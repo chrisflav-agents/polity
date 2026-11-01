@@ -22,6 +22,68 @@ private def es (dataset : String) (filters : List (String × String)) : SourceSp
   { provider := .eurostat, dataset,
     filters := filters.toArray.map fun (key, value) => { key, value } }
 
+/-- An OECD dataflow with the series key after the country, `.`-separated. -/
+private def oecd (dataset key : String) : SourceSpec :=
+  { provider := .oecd, dataset,
+    filters := (key.splitOn ".").toArray.map fun value => { key := "", value } }
+
+/-- Monthly amounts from the OECD's annualised minimum incomes, from 2002: the values before are
+in Deutsche Mark. -/
+private def minimumIncome (key : String) : SourceSpec :=
+  { oecd "OECD.ELS.JAI,DSD_TAXBEN_IA@DF_IA" s!"GMINISJF.{key}.A" with
+    fromYear := some 2002, scale := 1 / 12 }
+
+/-- A percentile of equivalised disposable income: the top of a quantile in `ilc_di01`. -/
+private def incomePercentile (id group quantile : String) : Indicator :=
+  { id, name := s!"Net income, {group}",
+    description := s!"The equivalised disposable income per year below which the poorer part of \
+      the population lives, here the {group}, in euros (current prices).",
+    category := .income, unit := "EUR per year", decimals := 0, polarity := .higherIsBetter,
+    nominal := true, family := some "income-distribution", group := some group,
+    sources := #[es "ilc_di01" [("quant_inc", quantile), ("statinfo", "TC"), ("unit", "EUR")]] }
+
+/-- A percentile of gross monthly earnings of full-time employees in the Structure of Earnings
+Survey, every four years; each wave is its own dataset, and the dimension of the quantile was
+renamed in 2022. -/
+private def earningsPercentile (id group quantile : String) : Indicator :=
+  let wave (dataset dim : String) := es dataset [(dim, quantile), ("worktime", "FT"),
+    ("unit", "EUR")]
+  { id, name := s!"Gross monthly earnings, {group}",
+    description := s!"Gross monthly earnings of full-time employees, {group}, in euros (current \
+      prices). From the Structure of Earnings Survey every four years; until 2018 it covered \
+      enterprises with ten employees or more, from 2022 all.",
+    category := .income, unit := "EUR per month", decimals := 0, polarity := .higherIsBetter,
+    nominal := true, merge := true, family := some "earnings-distribution",
+    group := some group,
+    sources := #[wave "earn_ses22_mdeci" "quant_inc", wave "earn_ses18_mdeci" "quantile",
+      wave "earn_ses14_mdeci" "quantile", wave "earn_ses10_mdeci" "quantile",
+      wave "earn_ses_mdeci" "quantile"] }
+
+/-- The housing cost overburden rate of an income quintile. -/
+private def overburden (id group quintile : String) : Indicator :=
+  { id, name := s!"Housing cost overburden, {group}",
+    description := s!"Share of persons in the {group} of incomes living in a household that \
+      spends more than 40% of its disposable income on housing.",
+    category := .housing, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter, family := some "housing-overburden", group := some group,
+    sources := #[es "ilc_lvho07b" [("quant_inc", quintile), ("unit", "PC")]] }
+
+/-- The mean share of housing costs in disposable household income of a group. -/
+private def housingShare (id group threshold : String) : Indicator :=
+  { id, name := s!"Housing costs as a share of income, {group}",
+    description := s!"Housing costs, heating and utilities included and housing allowances \
+      deducted, as a share of disposable household income, for {group}.",
+    category := .housing, unit := "% of disposable income", measure := .share, bounded := true,
+    polarity := .lowerIsBetter, family := some "housing-cost-share", group := some group,
+    sources := #[es "ilc_mded01" [("hhcomp", "TOTAL"), ("rskpovth", threshold),
+      ("unit", "PC")]] }
+
+/-- A price index of a part of the consumer's basket (HICP). -/
+private def hicp (id name description coicop : String) : Indicator :=
+  { id, name, description, category := .prices, unit := "index, 2015 = 100", measure := .index,
+    polarity := .neutral,
+    sources := #[es "prc_hicp_aind" [("coicop", coicop), ("unit", "INX_A_AVG")]] }
+
 def indicators : Array Indicator := #[
   -- Economy
   { id := "gdp-per-capita", name := "GDP per capita",
@@ -61,6 +123,11 @@ def indicators : Array Indicator := #[
     description := "Prices of all residential dwellings bought by households, 2015 = 100.",
     category := .housing, unit := "index, 2015 = 100", measure := .index, polarity := .neutral,
     sources := #[es "prc_hpi_a" [("purchase", "TOTAL"), ("unit", "I15_A_AVG")]] },
+  hicp "rent-prices" "Rents" "Consumer prices of rented housing, without heating and other \
+    services." "CP041",
+  hicp "food-prices" "Food prices" "Consumer prices of food and non-alcoholic beverages." "CP01",
+  hicp "energy-prices" "Household energy prices" "Consumer prices of electricity, gas and other \
+    fuels for the home." "CP045",
   -- Labour
   { id := "unemployment-rate", name := "Unemployment rate",
     description := "Unemployed persons as a share of the labour force (ILO definition, \
@@ -100,7 +167,8 @@ def indicators : Array Indicator := #[
   { id := "median-income", name := "Median equivalised net income",
     description := "Median disposable income per adult equivalent, in euros (current prices).",
     category := .income, unit := "EUR per year", decimals := 0, polarity := .higherIsBetter,
-    nominal := true, sources := #[es "ilc_di03" [("age", "TOTAL"), ("sex", "T"),
+    nominal := true, family := some "income-distribution", group := some "median",
+    sources := #[es "ilc_di03" [("age", "TOTAL"), ("sex", "T"),
       ("statinfo", "MED_EI"), ("unit", "EUR")]] },
   { id := "poverty-risk-rate", name := "At-risk-of-poverty rate",
     description := "Share of persons with an equivalised disposable income below 60% of the \
@@ -128,13 +196,73 @@ def indicators : Array Indicator := #[
     category := .income, unit := "index", measure := .share,
     bounded := true, polarity := .lowerIsBetter,
     sources := #[wb "SI.POV.GINI"] },
+  incomePercentile "income-p10" "10th percentile" "D1",
+  incomePercentile "income-p25" "25th percentile" "Q1",
+  incomePercentile "income-p75" "75th percentile" "Q3",
+  incomePercentile "income-p90" "90th percentile" "D9",
+  incomePercentile "income-p95" "95th percentile" "P95",
+  incomePercentile "income-p99" "99th percentile" "P99",
+  earningsPercentile "earnings-p10" "10th percentile" "P10",
+  earningsPercentile "earnings-p50" "median" "MED",
+  earningsPercentile "earnings-p90" "90th percentile" "P90",
+  { id := "poverty-threshold", name := "Poverty threshold, single adult",
+    description := "60% of the median equivalised disposable income: a single adult with less \
+      is counted as at risk of poverty. Per month, in euros (current prices).",
+    category := .income, unit := "EUR per month", decimals := 0, polarity := .neutral,
+    nominal := true,
+    sources := #[{ es "ilc_li01" [("hhcomp", "A1"), ("statinfo", "MED_EI"),
+      ("rskpovth", "B_60"), ("unit", "EUR")] with scale := 1 / 12 }] },
+  { id := "poverty-threshold-family", name := "Poverty threshold, couple with two children",
+    description := "The poverty threshold for two adults with two children under 14, per month, \
+      in euros (current prices).",
+    category := .income, unit := "EUR per month", decimals := 0, polarity := .neutral,
+    nominal := true,
+    sources := #[{ es "ilc_li01" [("hhcomp", "A2_CH2_LT14"), ("statinfo", "MED_EI"),
+      ("rskpovth", "B_60"), ("unit", "EUR")] with scale := 1 / 12 }] },
+  -- Social protection
+  { id := "standard-rate", name := "Basic benefit, single adult",
+    description := "The guaranteed minimum income of a single adult without work and without \
+      housing costs: Sozialhilfe until 2004, Arbeitslosengeld II from 2005, Bürgergeld from \
+      2023. Rent and heating are paid on top. Per month, in euros (current prices), from the \
+      OECD's tax-benefit model.",
+    category := .socialProtection, unit := "EUR per month", decimals := 0,
+    polarity := .higherIsBetter, nominal := true,
+    sources := #[minimumIncome "XDC.S_C0.Y4_6._Z.NO"] },
+  { id := "minimum-income-single", name := "Minimum income with housing, single adult",
+    description := "The basic benefit of a single adult without work together with the housing \
+      costs it covers, as modelled by the OECD. Per month, in euros (current prices).",
+    category := .socialProtection, unit := "EUR per month", decimals := 0,
+    polarity := .higherIsBetter, nominal := true,
+    sources := #[minimumIncome "XDC.S_C0.Y4_6._Z.YES"] },
+  { id := "minimum-income-family", name := "Minimum income with housing, couple with two children",
+    description := "The minimum income of a couple without work with two children aged four and \
+      six, including child benefits and housing costs, as modelled by the OECD. Per month, in \
+      euros (current prices).",
+    category := .socialProtection, unit := "EUR per month", decimals := 0,
+    polarity := .higherIsBetter, nominal := true,
+    sources := #[minimumIncome "XDC.C_C2.Y4_6._Z.YES"] },
+  { id := "minimum-income-adequacy", name := "Minimum income relative to the median",
+    description := "The minimum income of a single adult without work, housing included, as a \
+      share of the median disposable household income: how far the floor is below the middle.",
+    category := .socialProtection, unit := "% of median income", measure := .share,
+    bounded := true, polarity := .higherIsBetter,
+    sources := #[{ minimumIncome "PT_INC_DISP_HH_MEDIAN.S_C0.Y4_6._Z.YES" with scale := 1 }] },
   { id := "housing-cost-overburden", name := "Housing cost overburden rate",
     description := "Share of persons living in a household that spends more than 40% of its \
       disposable income on housing.",
     category := .housing, unit := "%", measure := .share,
     bounded := true, polarity := .lowerIsBetter,
+    family := some "housing-overburden", group := some "everyone",
     sources := #[es "ilc_lvho07a" [("rskpovth", "TOTAL"), ("age", "TOTAL"), ("sex", "T"),
       ("unit", "PC")]] },
+  overburden "housing-overburden-q1" "poorest fifth" "QU1",
+  overburden "housing-overburden-q2" "second fifth" "QU2",
+  overburden "housing-overburden-q3" "middle fifth" "QU3",
+  overburden "housing-overburden-q4" "fourth fifth" "QU4",
+  overburden "housing-overburden-q5" "richest fifth" "QU5",
+  housingShare "housing-cost-share" "everyone" "TOTAL",
+  housingShare "housing-cost-share-poor" "people at risk of poverty" "B_60",
+  housingShare "housing-cost-share-others" "people above the poverty threshold" "A_60",
   -- Public finance
   { id := "government-debt", name := "Government debt",
     description := "Consolidated gross debt of general government (Maastricht definition), \
@@ -214,6 +342,33 @@ def indicators : Array Indicator := #[
 ]
 
 def indicator? (id : String) : Option Indicator := indicators.find? (·.id == id)
+
+def families : Array Family := #[
+  { id := "income-distribution", name := "Income distribution",
+    description := "Equivalised disposable income per year at points of the distribution, from \
+      the poorest tenth to the richest hundredth. EU-SILC asks about the income of the year \
+      before the survey year; until 2004 the survey was the ECHP.",
+    members := #["income-p10", "income-p25", "median-income", "income-p75", "income-p90",
+      "income-p95", "income-p99"],
+    headline := "median-income" },
+  { id := "earnings-distribution", name := "Earnings distribution",
+    description := "Gross monthly earnings of full-time employees at the 10th percentile, the \
+      median and the 90th percentile, every four years.",
+    members := #["earnings-p10", "earnings-p50", "earnings-p90"], headline := "earnings-p50" },
+  { id := "housing-overburden", name := "Housing cost overburden by income",
+    description := "Share of persons spending more than 40% of their household's disposable \
+      income on housing, by fifth of the income distribution.",
+    members := #["housing-overburden-q1", "housing-overburden-q2", "housing-overburden-q3",
+      "housing-overburden-q4", "housing-overburden-q5"],
+    total := some "housing-cost-overburden", headline := "housing-cost-overburden" },
+  { id := "housing-cost-share", name := "Housing costs as a share of income",
+    description := "Housing costs as a share of disposable household income, below and above \
+      the poverty threshold.",
+    members := #["housing-cost-share-poor", "housing-cost-share-others"],
+    total := some "housing-cost-share", headline := "housing-cost-share" }
+]
+
+def family? (id : String) : Option Family := families.find? (·.id == id)
 
 /-- The indicator whose series deflates `Transform.real`. -/
 def deflatorId : String := "cpi"

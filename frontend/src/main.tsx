@@ -6,6 +6,7 @@ import { render } from "preact";
 import { api } from "./api/client";
 import { Compare } from "./pages/Compare";
 import { Explorer } from "./pages/Explorer";
+import { LivingStandards } from "./pages/LivingStandards";
 import { Overview } from "./pages/Overview";
 import { ReformPage } from "./pages/ReformPage";
 import { Reforms } from "./pages/Reforms";
@@ -23,6 +24,7 @@ function App() {
   const nav = [
     { page: "", label: "Overview" },
     { page: "explore", label: "Explore" },
+    { page: "living", label: "Living standards" },
     { page: "reforms", label: "Reforms" },
     { page: "compare", label: "Then and now" },
   ];
@@ -48,6 +50,8 @@ function App() {
           indicatorId={arg ?? "consumption-per-capita"}
           params={route.params}
         />
+      ) : page === "living" ? (
+        <LivingStandards data={d} indicators={indicators} params={route.params} />
       ) : page === "reforms" && arg ? (
         <ReformPage data={d} indicators={indicators} reformId={arg} params={route.params} />
       ) : page === "reforms" ? (
@@ -55,7 +59,7 @@ function App() {
       ) : page === "compare" ? (
         <Compare data={d} indicators={indicators} params={route.params} />
       ) : (
-        <Overview data={d} indicators={indicators} />
+        <Overview data={d} indicators={indicators} families={catalog.value.families} />
       );
   }
 
@@ -97,8 +101,8 @@ function App() {
       </header>
       <main id="main">{body}</main>
       <footer class="colophon">
-        Data from the World Bank and Eurostat, refreshed with <code>lake exe polity fetch</code>. Changes around a
-        reform describe what happened, not what caused it.
+        Data from the World Bank, Eurostat and the OECD, refreshed with <code>lake exe polity fetch</code>. Changes
+        around a reform describe what happened, not what caused it.
       </footer>
     </>
   );

@@ -13,6 +13,7 @@ GET /api/v1/health
 GET /api/v1/catalog                                   CatalogResponse
 GET /api/v1/countries/{c}                             CountryOverview
 GET /api/v1/countries/{c}/series/{indicator}          SeriesView        ?transform=real,index:2015
+GET /api/v1/countries/{c}/families/{family}           SeriesView[]      ?transform=real
 GET /api/v1/countries/{c}/compare                     YearComparison[]  ?from=1995&to=2024
 GET /api/v1/countries/{c}/reforms                     Reform[]
 GET /api/v1/countries/{c}/reforms/{id}                ReformDetail      ?window=8&model=…
@@ -62,7 +63,8 @@ private def liftErr {α : Type} (status : Nat) : Except String α → Except Rep
   | .error e => .error (fail status e)
 
 def catalog : Reply :=
-  ok ({ countries := Catalog.countries, indicators := Catalog.indicators } : CatalogResponse)
+  ok ({ countries := Catalog.countries, indicators := Catalog.indicators,
+         families := Catalog.families } : CatalogResponse)
 
 /-- An indicator, its series, and the series after the transforms in the query. -/
 def transformed (store : Store) (country : Country) (indicatorId transforms : String) :
@@ -82,6 +84,17 @@ def seriesView (store : Store) (country : Country) (indicatorId transforms : Str
   return { country := country.code, indicator := indicatorId, unit := t.unit, transforms,
            nominal := t.nominal, frequency := s.frequency, provenance := s.provenance,
            observations := t.observations }
+
+/-- The series of a family's members with data, then of its total, after the same transforms. -/
+def familyView (store : Store) (country : Country) (familyId transforms : String) :
+    Except Reply (Array SeriesView) := do
+  let some family := Catalog.family? familyId | throw (fail 404 s!"unknown family {familyId}")
+  let ids := family.members ++ family.total.toArray
+  let views ← ids.filterMapM fun id =>
+    if (store.find? country.code id).isNone then pure none
+    else some <$> seriesView store country id transforms
+  if views.isEmpty then throw (fail 404 s!"no series of {familyId} for {country.code}")
+  return views
 
 /-- The available year nearest to `year`, at most `slack` away; the later one on a tie. -/
 def nearestYear (s : Series) (year slack : Nat) : Option Nat := Id.run do
@@ -156,6 +169,8 @@ where
                      reforms := Catalog.reformsOf code } : CountryOverview)
       | ["series", indicator] =>
         return ok (← seriesView store country indicator ((params "transform").getD ""))
+      | ["families", family] =>
+        return ok (← familyView store country family ((params "transform").getD ""))
       | ["compare"] =>
         let fromYear ← natParam params "from" 1995
         let toYear ← natParam params "to" 2024

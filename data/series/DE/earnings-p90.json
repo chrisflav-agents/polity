@@ -1,0 +1,19 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/earn_ses22_mdeci?geo=DE&quant_inc=P90&worktime=FT&unit=EUR&format=JSON&lang=EN",
+  "updated": "2026-02-09T23:00:00+0100",
+  "retrievedAt": "2026-11-01T21:51:41Z",
+  "provider": "Eurostat",
+  "label":
+  "Monthly earnings by quantiles and contractual working time - NACE Rev. 2, B-S excluding O (2022)",
+  "dataset":
+  "earn_ses22_mdeci, earn_ses18_mdeci, earn_ses14_mdeci, earn_ses10_mdeci, earn_ses_mdeci"},
+ "observations":
+ [{"value": 4731, "period": "2006", "flag": null},
+  {"value": 5126, "period": "2010", "flag": null},
+  {"value": 5604, "period": "2014", "flag": null},
+  {"value": 6132, "period": "2018", "flag": null},
+  {"value": 6626, "period": "2022", "flag": null}],
+ "indicator": "earnings-p90",
+ "frequency": "annual",
+ "country": "DE"}

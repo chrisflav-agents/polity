@@ -19,6 +19,15 @@
   --marker: #9aa3b2;
   --good: #006300;
   --bad: #c43535;
+  --cat-1: #2a78d6;
+  --cat-2: #eb6834;
+  --cat-3: #1baf7a;
+  --cat-4: #eda100;
+  --seq-1: #86b6ef;
+  --seq-2: #5598e7;
+  --seq-3: #2a78d6;
+  --seq-4: #1c5cab;
+  --seq-5: #104281;
   --focus: #2a78d6;
   --font: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -40,6 +49,15 @@
     --marker: #6b7383;
     --good: #0ca30c;
     --bad: #e66767;
+    --cat-1: #3987e5;
+    --cat-2: #d95926;
+    --cat-3: #199e70;
+    --cat-4: #c98500;
+    --seq-1: #184f95;
+    --seq-2: #256abf;
+    --seq-3: #3987e5;
+    --seq-4: #6da7ec;
+    --seq-5: #9ec5f4;
     --focus: #6da7ec;
   }
 }
@@ -61,6 +79,15 @@
   --good: #0ca30c;
   --bad: #e66767;
   --focus: #6da7ec;
+  --cat-1: #3987e5;
+  --cat-2: #d95926;
+  --cat-3: #199e70;
+  --cat-4: #c98500;
+  --seq-1: #184f95;
+  --seq-2: #256abf;
+  --seq-3: #3987e5;
+  --seq-4: #6da7ec;
+  --seq-5: #9ec5f4;
 }
 
 * {
@@ -873,4 +900,21 @@ thead th {
   * {
     transition: none !important;
   }
+}
+
+/* Living standards */
+
+.intro {
+  max-width: 46rem;
+  color: var(--ink-2);
+  margin: 0 0 12px;
+}
+
+.figures-head {
+  margin: 0;
+  font-weight: 600;
+}
+
+.figures + .legend {
+  margin-top: 16px;
 }

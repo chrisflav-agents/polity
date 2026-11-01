@@ -1,0 +1,28 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/ilc_lvho07b?geo=DE&quant_inc=QU3&unit=PC&format=JSON&lang=EN",
+  "updated": "2026-10-29T23:00:00+0100",
+  "retrievedAt": "2026-11-01T21:51:49Z",
+  "provider": "Eurostat",
+  "label": "Housing cost overburden rate by income quintile",
+  "dataset": "ilc_lvho07b"},
+ "observations":
+ [{"value": 9.4, "period": "2010", "flag": null},
+  {"value": 9.4, "period": "2011", "flag": null},
+  {"value": 7.7, "period": "2012", "flag": null},
+  {"value": 9.5, "period": "2013", "flag": null},
+  {"value": 7.4, "period": "2014", "flag": null},
+  {"value": 7.3, "period": "2015", "flag": null},
+  {"value": 8.6, "period": "2016", "flag": null},
+  {"value": 7, "period": "2017", "flag": null},
+  {"value": 6.7, "period": "2018", "flag": null},
+  {"value": 7.1, "period": "2019", "flag": null},
+  {"value": 3.1, "period": "2020", "flag": "b"},
+  {"value": 5.1, "period": "2021", "flag": null},
+  {"value": 6.8, "period": "2022", "flag": null},
+  {"value": 8.2, "period": "2023", "flag": null},
+  {"value": 7.2, "period": "2024", "flag": null},
+  {"value": 7, "period": "2025", "flag": null}],
+ "indicator": "housing-overburden-q3",
+ "frequency": "annual",
+ "country": "DE"}

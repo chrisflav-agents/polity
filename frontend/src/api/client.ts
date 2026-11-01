@@ -37,6 +37,8 @@ export const api = {
   country: (c: string) => get<CountryOverview>(`countries/${enc(c)}`),
   series: (c: string, indicator: string, transform?: string) =>
     get<SeriesView>(`countries/${enc(c)}/series/${enc(indicator)}`, { transform }),
+  family: (c: string, family: string, transform?: string) =>
+    get<SeriesView[]>(`countries/${enc(c)}/families/${enc(family)}`, { transform }),
   compare: (c: string, from: number, to: number) => get<YearComparison[]>(`countries/${enc(c)}/compare`, { from, to }),
   reform: (c: string, id: string, window?: number, model?: TrendModel) =>
     get<ReformDetail>(`countries/${enc(c)}/reforms/${enc(id)}`, { window, model }),

@@ -11,8 +11,8 @@ namespace Polity.Ingest
 
 open Lean
 
-/-- `GET` a URL and parse the body as JSON. -/
-def getJson (url : String) : IO Json := do
+/-- `GET` a URL and return the body. -/
+def getText (url : String) : IO String := do
   let out ← IO.Process.output {
     cmd := "curl"
     args := #["--silent", "--show-error", "--fail-with-body", "--location", "--max-time", "180",
@@ -20,7 +20,11 @@ def getJson (url : String) : IO Json := do
   if out.exitCode != 0 then
     let body := out.stdout.take 300
     throw <| IO.userError s!"GET {url} failed ({out.exitCode}): {out.stderr.trimAscii} {body}"
-  match Json.parse out.stdout with
+  return out.stdout
+
+/-- `GET` a URL and parse the body as JSON. -/
+def getJson (url : String) : IO Json := do
+  match Json.parse (← getText url) with
   | .ok j => return j
   | .error e => throw <| IO.userError s!"GET {url}: not JSON: {e}"
 

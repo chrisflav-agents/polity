@@ -16,6 +16,25 @@ export interface Line {
   points: Point[];
   /** `data` is drawn in the series colour, `trend` as a dashed line in secondary ink. */
   kind: "data" | "trend";
+  /** A colour token (`--cat-2`) for a data line among several; the series colour otherwise. */
+  color?: string;
+}
+
+/** The stroke of a line, for its marks and its swatches. */
+export function lineColor(l: Pick<Line, "kind" | "color">): string {
+  return l.color ? `var(${l.color})` : l.kind === "trend" ? "var(--trend)" : "var(--series)";
+}
+
+/** Place labels at `y`, moved apart so that none is closer than `gap` to the next. */
+function spread(ys: number[], gap: number): number[] {
+  const order = ys.map((y, i) => [y, i]).sort((a, b) => a[0] - b[0]);
+  const out = [...ys];
+  let last = -Infinity;
+  for (const [y, i] of order) {
+    out[i] = Math.max(y, last + gap);
+    last = out[i];
+  }
+  return out;
 }
 
 export interface Band {
@@ -42,6 +61,8 @@ interface Props {
   /** A short description for screen readers. */
   label: string;
   xDomain?: [number, number];
+  /** Label each line at its end: on by default for two to five lines. */
+  directLabels?: boolean;
 }
 
 const margin = { top: 30, right: 20, bottom: 30, left: 60 };
@@ -62,7 +83,17 @@ function pathOf(points: { x: number; y: number }[]): string {
   return points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join("");
 }
 
-export function LineChart({ lines, band, markers = [], decimals, unit, height = 320, label, xDomain }: Props) {
+export function LineChart({
+  lines,
+  band,
+  markers = [],
+  decimals,
+  unit,
+  height = 320,
+  label,
+  xDomain,
+  directLabels = lines.length > 1 && lines.length <= 5,
+}: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hoverT, setHoverT] = useState<number | null>(null);
   const [hoverMarker, setHoverMarker] = useState<Marker | null>(null);
@@ -159,33 +190,41 @@ export function LineChart({ lines, band, markers = [], decimals, unit, height = 
           <path
             key={l.id}
             class={l.kind === "data" ? "line" : "trend"}
+            style={l.color ? { stroke: lineColor(l) } : undefined}
             d={pathOf(l.points.map((p) => ({ x: x(p.t), y: y(p.v) })))}
           />
         ))}
 
-        {lines.length > 1 &&
-          lines.map((l) => {
-            const last = l.points[l.points.length - 1];
-            if (!last) return null;
-            return (
-              <text
-                key={l.id}
-                class="direct-label"
-                x={Math.min(x(last.t) + 6, width - 4)}
-                y={y(last.v) - 8}
-                text-anchor="end"
-              >
-                {l.name}
-              </text>
+        {directLabels &&
+          (() => {
+            const ends = lines.map((l) => l.points[l.points.length - 1]);
+            const ys = spread(
+              ends.map((p) => (p ? y(p.v) - 8 : 0)),
+              13,
             );
-          })}
+            return lines.map((l, i) =>
+              ends[i] ? (
+                <text
+                  key={l.id}
+                  class="direct-label"
+                  x={Math.min(x(ends[i].t) + 6, width - 4)}
+                  y={ys[i]}
+                  text-anchor="end"
+                >
+                  {l.name}
+                </text>
+              ) : null,
+            );
+          })()}
 
         {hoverT !== null && (
           <g class="crosshair">
             <line x1={x(hoverT)} x2={x(hoverT)} y1={margin.top} y2={margin.top + innerH} />
             {lines.map((l) => {
               const p = at(l, hoverT);
-              return p ? <circle key={l.id} class={l.kind} cx={x(p.t)} cy={y(p.v)} r={4.5} /> : null;
+              return p ? (
+                <circle key={l.id} class={l.kind} style={{ fill: lineColor(l) }} cx={x(p.t)} cy={y(p.v)} r={4.5} />
+              ) : null;
             })}
           </g>
         )}
@@ -238,7 +277,7 @@ export function LineChart({ lines, band, markers = [], decimals, unit, height = 
             const p = at(l, hoverT);
             return p ? (
               <span key={l.id} class="tooltip-row">
-                <i class={`swatch swatch-${l.kind}`} />
+                <i class={`swatch swatch-${l.kind}`} style={{ borderTopColor: lineColor(l) }} />
                 {l.name}
                 <b>{formatNumber(p.v, decimals)}</b>
               </span>

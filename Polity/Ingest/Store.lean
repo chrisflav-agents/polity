@@ -3,6 +3,7 @@ import Polity.Catalog
 import Polity.Analysis.Transform
 import Polity.Ingest.WorldBank
 import Polity.Ingest.Eurostat
+import Polity.Ingest.Oecd
 
 /-!
 # The series store
@@ -68,45 +69,73 @@ def frequencyOf (obs : Array Observation) : Frequency :=
   let counts := fs.map fun f => (f, (obs.filter (·.period.frequency == f)).size)
   (counts.foldl (fun best c => if c.2 > best.2 then c else best) (Frequency.annual, 0)).1
 
-/-- Fetch one source for one country, or `none` if the provider does not cover the country. -/
-def fetchSource (country : Country) (spec : SourceSpec) :
-    IO (Option (String × Option String × Array Observation × String)) := do
-  match spec.provider with
-  | .worldBank =>
-    let some code := country.worldBankCode | return none
-    let url := WorldBank.url code spec.dataset
-    match WorldBank.parse (← getJson url) with
-    | .ok (label, updated, obs) => return some (label, updated, obs, url)
-    | .error e => throw <| IO.userError s!"{url}: {e}"
-  | .eurostat =>
-    let some geo := country.eurostatCode | return none
-    let url := Eurostat.url geo spec
-    match Eurostat.parse (← getJson url) with
-    | .ok (label, updated, obs) => return some (label, updated, obs, url)
-    | .error e => throw <| IO.userError s!"{url}: {e}"
+/-- What one source answered: its title, when it was updated, the observations, and the URL. -/
+structure Fetched where
+  label : String
+  updated : Option String
+  observations : Array Observation
+  url : String
 
-/-- Fetch an indicator for a country from the first of its sources that has observations. -/
+def _root_.Polity.Provider.name : Provider → String
+  | .worldBank => "World Bank"
+  | .eurostat => "Eurostat"
+  | .oecd => "OECD"
+
+/-- Fetch one source for one country, or `none` if the provider does not cover the country. The
+observations are cut to `spec.fromYear` and scaled by `spec.scale`. -/
+def fetchSource (country : Country) (spec : SourceSpec) : IO (Option Fetched) := do
+  let lift {α : Type} (url : String) : Except String α → IO α
+    | .ok a => pure a
+    | .error e => throw <| IO.userError s!"{url}: {e}"
+  let fetched ← match spec.provider with
+    | .worldBank =>
+      let some code := country.worldBankCode | return none
+      let url := WorldBank.url code spec.dataset
+      let (label, updated, obs) ← lift url (WorldBank.parse (← getJson url))
+      pure { label, updated, observations := obs, url : Fetched }
+    | .eurostat =>
+      let some geo := country.eurostatCode | return none
+      let url := Eurostat.url geo spec
+      let (label, updated, obs) ← lift url (Eurostat.parse (← getJson url))
+      pure { label, updated, observations := obs, url }
+    | .oecd =>
+      let url := Oecd.url country.iso3 spec
+      let (label, obs) ← lift url (Oecd.parse (← getText url))
+      pure { label, updated := none, observations := obs, url }
+  let obs := fetched.observations.filter fun o => spec.fromYear.all (o.period.year ≥ ·)
+  let obs := obs.map fun o => { o with value := o.value * spec.scale }
+  return some { fetched with observations := obs }
+
+/-- Fetch an indicator for a country: from the first of its sources that has observations, or
+from all of them for an indicator that merges its sources. -/
 def fetchSeries (country : Country) (indicator : Indicator) : IO Series := do
   let mut errors := #[]
+  let mut parts : Array (SourceSpec × Fetched) := #[]
   for spec in indicator.sources do
     try
       match ← fetchSource country spec with
       | none => continue
-      | some (label, updated, obs, url) =>
-        if obs.isEmpty then
+      | some f =>
+        if f.observations.isEmpty then
           errors := errors.push s!"{spec.dataset}: no observations"
           continue
-        let provider := match spec.provider with
-          | .worldBank => "World Bank"
-          | .eurostat => "Eurostat"
-        return { country := country.code, indicator := indicator.id,
-                 frequency := frequencyOf obs, observations := obs,
-                 provenance := { provider, dataset := spec.dataset, label, url, updated,
-                                 retrievedAt := ← nowIso } }
+        parts := parts.push (spec, f)
+        unless indicator.merge do break
     catch e => errors := errors.push (toString e)
-  if errors.isEmpty then
-    throw <| IO.userError s!"no source of {indicator.id} covers {country.code}"
-  throw <| IO.userError ("; ".intercalate errors.toList)
+  let some (spec, first) := parts[0]? |
+    if errors.isEmpty then
+      throw <| IO.userError s!"no source of {indicator.id} covers {country.code}"
+    else throw <| IO.userError ("; ".intercalate errors.toList)
+  if indicator.merge && !errors.isEmpty then
+    throw <| IO.userError s!"{indicator.id}: a source failed: {"; ".intercalate errors.toList}"
+  -- `normaliseObservations` keeps the last of a period, so the earlier sources go last.
+  let obs := normaliseObservations (parts.reverse.flatMap (·.2.observations))
+  let datasets := ", ".intercalate (parts.toList.map (·.1.dataset))
+  return { country := country.code, indicator := indicator.id, frequency := frequencyOf obs,
+           observations := obs,
+           provenance := { provider := spec.provider.name, dataset := datasets,
+                           label := first.label, url := first.url, updated := first.updated,
+                           retrievedAt := ← nowIso } }
 
 end Ingest
 

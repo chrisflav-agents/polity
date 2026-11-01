@@ -21,7 +21,7 @@ export interface Country {
 }
 
 /** The area of state and society an indicator belongs to. */
-export type Category = "economy" | "prices" | "labour" | "income" | "publicFinance" | "demography" | "health" | "housing" | "environment" | "education"
+export type Category = "economy" | "prices" | "labour" | "income" | "publicFinance" | "demography" | "health" | "housing" | "environment" | "education" | "socialProtection"
 
 /** Which direction of change is an improvement, for colouring changes. */
 export type Polarity = "higherIsBetter" | "lowerIsBetter" | "neutral"
@@ -33,7 +33,7 @@ export type Measure = "level" | "share" | "growth" | "index" | "balance"
 export type TrendModel = "linear" | "exponential" | "level"
 
 /** A statistical provider with an adapter in `Polity.Ingest`. */
-export type Provider = "worldBank" | "eurostat"
+export type Provider = "worldBank" | "eurostat" | "oecd"
 
 /** One fixed dimension of a multi-dimensional dataset. */
 export interface Filter {
@@ -44,10 +44,24 @@ export interface Filter {
 /** Where to fetch an indicator. */
 export interface SourceSpec {
   provider: Provider;
-  /** The World Bank indicator code, or the Eurostat dataset code. */
+  /**
+   * The World Bank indicator code, the Eurostat dataset code, or the OECD agency and dataflow
+   * (`OECD.ELS.JAI,DSD_TAXBEN_IA@DF_IA`).
+   */
   dataset: string;
-  /** Dimensions to fix so that one series remains (Eurostat); the country is added on fetch. */
+  /**
+   * Dimensions to fix so that one series remains; the country is added on fetch. For the OECD
+   * they are the dimensions after the country in the order of the series key, and only the values
+   * are used.
+   */
   filters: Array<Filter>;
+  /**
+   * Observations before this year are dropped: values in a currency before the euro, a survey
+   * that is not comparable.
+   */
+  fromYear: number | null;
+  /** Every value is multiplied by this: `1 / 12` turns an annual amount into a monthly one. */
+  scale: number;
 }
 
 export interface Indicator {
@@ -71,8 +85,34 @@ export interface Indicator {
   bounded: boolean;
   /** The trend model of an evaluation where `measure.defaultTrend` does not suit. */
   trend: TrendModel | null;
+  /**
+   * Whether every source contributes observations, for a survey published as one dataset per
+   * wave; otherwise the first source that covers the country is used. An earlier source wins
+   * where two have the same period.
+   */
+  merge: boolean;
+  /** The `Family` the indicator belongs to. */
+  family: string | null;
+  /** The part of the population the indicator describes within its family (`90th percentile`). */
+  group: string | null;
   /** Sources, tried in order until one has data for the country. */
   sources: Array<SourceSpec>;
+}
+
+/**
+ * Indicators that are the same quantity for different parts of the population: the percentiles
+ * of income, a rate by income quintile. Read together they show a distribution and how it moved.
+ */
+export interface Family {
+  id: string;
+  name: string;
+  description: string;
+  /** The indicators, from the bottom of the distribution to the top. */
+  members: Array<string>;
+  /** The indicator for the whole population, if the family has one besides its members. */
+  total: string | null;
+  /** The member that stands for the family where there is room for one (the median). */
+  headline: string;
 }
 
 export interface Observation {
@@ -219,10 +259,11 @@ export interface Evaluation {
   notes: Array<string>;
 }
 
-/** What exists: every country and indicator. */
+/** What exists: every country, indicator and family of indicators. */
 export interface CatalogResponse {
   countries: Array<Country>;
   indicators: Array<Indicator>;
+  families: Array<Family>;
 }
 
 /** Everything about one country, untransformed: the overview's data in one request. */

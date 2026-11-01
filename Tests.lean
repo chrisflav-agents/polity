@@ -194,7 +194,32 @@ def eurostatFixture : String :=
   \"geo\":{\"category\":{\"index\":{\"DE\":0}}},\
   \"time\":{\"category\":{\"index\":{\"2015-S1\":0,\"2015-S2\":1,\"2016-S1\":2}}}}}"
 
+def oecdFixture : String :=
+  "STRUCTURE,STRUCTURE_ID,STRUCTURE_NAME,REF_AREA,Reference area,HOUSEHOLD_TYPE,Household type,\
+  TIME_PERIOD,Time period,OBS_VALUE,Observation value,OBS_STATUS,Observation status\r\n\
+  DATAFLOW,OECD:DF_IA(1.0),Adequacy of minimum income benefits,DEU,Germany,S_C0,\
+  \"Single person, no children\",2024,,12702,,A,Normal value\r\n\
+  DATAFLOW,OECD:DF_IA(1.0),Adequacy of minimum income benefits,DEU,Germany,S_C0,\
+  \"Single person, no children\",2023,,11970,,E,Estimated\r\n\
+  DATAFLOW,OECD:DF_IA(1.0),Adequacy of minimum income benefits,DEU,Germany,S_C0,\
+  \"Single person, no children\",2022,,,,M,Missing\r\n"
+
 def parsers (s : Suite) : IO Unit := do
+  s.check "csv quotes" (Ingest.Oecd.csvRows "a,\"b, \"\"c\"\"\",d\n1,2,3" ==
+    #[#["a", "b, \"c\"", "d"], #["1", "2", "3"]])
+  match Ingest.Oecd.parse oecdFixture with
+  | .error e => s.check "oecd parse" false e
+  | .ok (label, o) =>
+    s.check "oecd label" (label == "Adequacy of minimum income benefits")
+    s.check "oecd values sorted, empty dropped"
+      (o.map (·.period) == #[.annual 2023, .annual 2024] && o.map (·.value) == #[11970, 12702])
+    s.check "oecd status as flag" (o.map (·.flag) == #[some "e", none])
+  let spec : SourceSpec :=
+    { provider := .oecd, dataset := "OECD.ELS.JAI,DF_IA",
+      filters := #[{ key := "", value := "GMINISJF" }, { key := "", value := "A" }],
+      fromYear := some 2002 }
+  s.check "oecd url" (Ingest.Oecd.url "DEU" spec == "https://sdmx.oecd.org/public/rest/data/\
+    OECD.ELS.JAI,DF_IA/DEU.GMINISJF.A?format=csvfilewithlabels&startPeriod=2002")
   match Json.parse worldBankFixture >>= Ingest.WorldBank.parse with
   | .error e => s.check "world bank parse" false e
   | .ok (label, updated, o) =>
@@ -228,6 +253,18 @@ def handlers (s : Suite) : IO Unit := do
     ((get ["countries", "DE", "series", "cpi"] [("transform", "bogus")]).status == 400)
   s.check "bad window"
     ((get ["countries", "DE", "reforms", "hartz-iv-2005"] [("window", "x")]).status == 400)
+  match fromJson? (α := Array Api.SeriesView)
+      (get ["countries", "DE", "families", "housing-overburden"]).body with
+  | .ok views =>
+    s.check "family lists members, then the total"
+      (views.map (·.indicator) == #["housing-overburden-q1", "housing-overburden-q2",
+        "housing-overburden-q3", "housing-overburden-q4", "housing-overburden-q5",
+        "housing-cost-overburden"])
+  | .error e => s.check "family decodes" false e
+  s.check "family in real terms"
+    ((get ["countries", "DE", "families", "income-distribution"] [("transform", "real")]).status
+      == 200)
+  s.check "unknown family" ((get ["countries", "DE", "families", "nope"]).status == 404)
   s.check "bad model"
     ((get ["countries", "DE", "reforms", "hartz-iv-2005"] [("model", "cubic")]).status == 400)
   let evalModel (params : List (String × String)) :=
@@ -260,6 +297,17 @@ def catalogIntegrity (s : Suite) : IO Unit := do
   for r in Catalog.reforms do
     s.check s!"reform {r.id} has a date" (fractionalYearOfDate? r.date).isSome
     s.check s!"reform {r.id} has a known country" (Catalog.country? r.country).isSome
+  for f in Catalog.families do
+    let ids := f.members ++ f.total.toArray
+    s.check s!"family {f.id} has its headline" (ids.contains f.headline)
+    for id in ids do
+      let i := Catalog.indicator? id
+      s.check s!"family {f.id} member {id} names the family"
+        (i.any fun i => i.family == some f.id && i.group.isSome)
+  for i in Catalog.indicators do
+    if let some f := i.family then
+      s.check s!"indicator {i.id} is in its family"
+        ((Catalog.family? f).any fun f => (f.members ++ f.total.toArray).contains i.id)
 
 def typeScript (s : Suite) : IO Unit := do
   let path : System.FilePath := "frontend/src/api/types.gen.ts"

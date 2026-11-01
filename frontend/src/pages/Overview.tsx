@@ -1,4 +1,4 @@
-import type { CountryOverview, Indicator, Series } from "../api/client";
+import type { CountryOverview, Family, Indicator, Series } from "../api/client";
 import { Delta } from "../components/Delta";
 import { ReformRail } from "../components/ReformRail";
 import { Sparkline } from "../components/Sparkline";
@@ -60,9 +60,20 @@ function Tile({ indicator, series, country }: { indicator: Indicator; series: Se
   );
 }
 
-export function Overview({ data, indicators }: { data: CountryOverview; indicators: Indicator[] }) {
+export function Overview({
+  data,
+  indicators,
+  families,
+}: {
+  data: CountryOverview;
+  indicators: Indicator[];
+  families: Family[];
+}) {
   const country = data.country.code;
   const byId = new Map(data.series.map((s) => [s.indicator, s]));
+  // Of a family, only the member that stands for it gets a tile.
+  const headlines = new Set(families.map((f) => f.headline));
+  const shown = indicators.filter((i) => !i.family || headlines.has(i.id));
   const thisYear = new Date().getFullYear();
   return (
     <>
@@ -71,13 +82,13 @@ export function Overview({ data, indicators }: { data: CountryOverview; indicato
           {data.country.name} <span class="native">{data.country.nativeName}</span>
         </h1>
         <p class="lede">
-          {data.series.length} indicators of the state, the economy and everyday life, from the World Bank and Eurostat,
-          read against {data.reforms.length} reforms and events. Choose an indicator for its full history.
+          {data.series.length} indicators of the state, the economy and everyday life, from the World Bank, Eurostat and
+          the OECD, read against {data.reforms.length} reforms and events. Choose an indicator for its full history.
         </p>
       </header>
       <ReformRail reforms={data.reforms} country={country} from={1960} to={thisYear + 1} />
       {categoryOrder.map((cat) => {
-        const inCat = indicators.filter((i) => i.category === cat && byId.has(i.id));
+        const inCat = shown.filter((i) => i.category === cat && byId.has(i.id));
         if (!inCat.length) return null;
         return (
           <section key={cat} class="category">

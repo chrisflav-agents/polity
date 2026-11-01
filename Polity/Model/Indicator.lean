@@ -25,6 +25,7 @@ inductive Category where
   | housing
   | environment
   | education
+  | socialProtection
   deriving Repr, BEq, DecidableEq, Inhabited, ToJson, FromJson
 
 /-- Which direction of change is an improvement, for colouring changes. -/
@@ -90,6 +91,8 @@ def Measure.defaultTrend : Measure → TrendModel
 inductive Provider where
   | worldBank
   | eurostat
+  /-- The OECD's SDMX API (`sdmx.oecd.org`). -/
+  | oecd
   deriving Repr, BEq, DecidableEq, Inhabited, ToJson, FromJson
 
 /-- One fixed dimension of a multi-dimensional dataset. -/
@@ -101,10 +104,18 @@ structure Filter where
 /-- Where to fetch an indicator. -/
 structure SourceSpec where
   provider : Provider
-  /-- The World Bank indicator code, or the Eurostat dataset code. -/
+  /-- The World Bank indicator code, the Eurostat dataset code, or the OECD agency and dataflow
+  (`OECD.ELS.JAI,DSD_TAXBEN_IA@DF_IA`). -/
   dataset : String
-  /-- Dimensions to fix so that one series remains (Eurostat); the country is added on fetch. -/
+  /-- Dimensions to fix so that one series remains; the country is added on fetch. For the OECD
+  they are the dimensions after the country in the order of the series key, and only the values
+  are used. -/
   filters : Array Filter := #[]
+  /-- Observations before this year are dropped: values in a currency before the euro, a survey
+  that is not comparable. -/
+  fromYear : Option Nat := none
+  /-- Every value is multiplied by this: `1 / 12` turns an annual amount into a monthly one. -/
+  scale : Float := 1
   deriving Repr, Inhabited, ToJson, FromJson
 
 structure Indicator where
@@ -126,8 +137,30 @@ structure Indicator where
   bounded : Bool := false
   /-- The trend model of an evaluation where `measure.defaultTrend` does not suit. -/
   trend : Option TrendModel := none
+  /-- Whether every source contributes observations, for a survey published as one dataset per
+  wave; otherwise the first source that covers the country is used. An earlier source wins
+  where two have the same period. -/
+  merge : Bool := false
+  /-- The `Family` the indicator belongs to. -/
+  family : Option String := none
+  /-- The part of the population the indicator describes within its family (`90th percentile`). -/
+  group : Option String := none
   /-- Sources, tried in order until one has data for the country. -/
   sources : Array SourceSpec
+  deriving Repr, Inhabited, ToJson, FromJson
+
+/-- Indicators that are the same quantity for different parts of the population: the percentiles
+of income, a rate by income quintile. Read together they show a distribution and how it moved. -/
+structure Family where
+  id : String
+  name : String
+  description : String
+  /-- The indicators, from the bottom of the distribution to the top. -/
+  members : Array String
+  /-- The indicator for the whole population, if the family has one besides its members. -/
+  total : Option String := none
+  /-- The member that stands for the family where there is room for one (the median). -/
+  headline : String
   deriving Repr, Inhabited, ToJson, FromJson
 
 end Polity

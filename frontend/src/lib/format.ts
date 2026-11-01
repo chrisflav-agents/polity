@@ -5,6 +5,7 @@ export const categoryNames: Record<Category, string> = {
   prices: "Prices",
   labour: "Work",
   income: "Income and poverty",
+  socialProtection: "Social protection",
   publicFinance: "Public finances",
   demography: "Population",
   health: "Health",
@@ -16,6 +17,7 @@ export const categoryNames: Record<Category, string> = {
 export const categoryOrder: Category[] = [
   "economy",
   "income",
+  "socialProtection",
   "labour",
   "prices",
   "housing",
@@ -96,7 +98,6 @@ export function formatDate(date: string): string {
   });
 }
 
-/** Decimals for a change in the indicator's own unit: at least one, except for a balance of counts. */
 /** The trend models, as named in the interface. */
 export const trendNames: Record<TrendModel, string> = {
   linear: "Straight line",
@@ -104,6 +105,7 @@ export const trendNames: Record<TrendModel, string> = {
   level: "Constant level",
 };
 
+/** Decimals for a change in the indicator's own unit: at least one, except for a balance of counts. */
 export function changeDecimals(i: Indicator): number {
   return i.measure === "balance" ? i.decimals : Math.max(1, i.decimals);
 }
