@@ -1,14 +1,22 @@
 import Polity.Analysis.Stats
+import Polity.Analysis.Transform
 import Polity.Model.Reform
-import Polity.Model.Series
 
 /-!
 # Evaluating a reform against one indicator
 
-The method is an interrupted time series: fit a line to the observations in the `window` years
+The method is an interrupted time series: fit a trend to the observations in the `window` years
 before the reform took effect, extrapolate it over the `window` years after, and compare. The gap
 between what happened and the extrapolated trend, and whether an observation lies outside the
 trend's 95% prediction interval, describe how far the series departed from its earlier course.
+
+The trend is one of three models (`TrendModel`). Amounts and prices grow by a percentage, so a
+straight line through them falls behind and makes any later year look like a gain: they get
+constant growth, a line through the logarithm. Shares move by points and get a straight line, cut
+off at 0 and 100 where they are parts of a whole. Rates of change and balances swing with the
+business cycle around a level, and a line through a boom or a bust is an accident of the window:
+they are compared with the mean before the reform. Any model can be asked for instead, to see
+whether a finding depends on the choice.
 
 This is descriptive, not causal. A departure can have any cause in the window — a recession,
 another reform — and an absent one does not prove the reform did nothing. The evaluation lists the
@@ -30,9 +38,59 @@ structure WindowStats where
   mean : Float
   startValue : Float
   endValue : Float
-  /-- Slope of the window's own least-squares line, per year. -/
-  trendPerYear : Option Float := none
   deriving Repr, Inhabited, ToJson, FromJson
+
+/-- A trend fitted with one of the models. -/
+structure TrendFit where
+  model : TrendModel
+  /-- The least-squares fit, of the logarithm of the values for `exponential`: its `r2` is on
+  that scale. -/
+  fit : Stats.LinearFit
+  /-- Change per year: in the unit for `linear`, in percent for `exponential`, 0 for `level`. -/
+  perYear : Float
+  deriving Repr, Inhabited, ToJson, FromJson
+
+namespace TrendFit
+
+/-- The observations a model needs to be fitted at all. -/
+def minPoints : TrendModel → Nat
+  | .level => 2
+  | .linear | .exponential => 3
+
+def fit? (model : TrendModel) (pts : Array (Float × Float)) : Option TrendFit := do
+  match model with
+  | .linear =>
+    let f ← Stats.ols? pts
+    return { model, fit := f, perYear := f.slope }
+  | .exponential =>
+    guard (pts.all (·.2 > 0))
+    let f ← Stats.ols? (pts.map fun (t, y) => (t, Float.log y))
+    return { model, fit := f, perYear := (Float.exp f.slope - 1) * 100 }
+  | .level =>
+    let f ← Stats.constant? pts
+    return { model, fit := f, perYear := 0 }
+
+/-- The trend at `t`, in the unit of the values. -/
+def predict (f : TrendFit) (t : Float) : Float :=
+  match f.model with
+  | .exponential => Float.exp (f.fit.predict t)
+  | .linear | .level => f.fit.predict t
+
+/-- The 95% prediction interval at `t`, in the unit of the values. -/
+def interval (f : TrendFit) (t : Float) : Float × Float :=
+  let p := f.fit.predict t
+  let h := f.fit.predictionHalfWidth t
+  match f.model with
+  | .exponential => (Float.exp (p - h), Float.exp (p + h))
+  | .linear | .level => (p - h, p + h)
+
+end TrendFit
+
+/-- The model that suits a series of `indicator` after transforms: the indicator's own choice
+while the transforms keep the kind of quantity, otherwise the one for the new kind. -/
+def suggestedTrend (indicator : Indicator) (series : Transformed) : TrendModel :=
+  if series.measure == indicator.measure then indicator.trend.getD series.measure.defaultTrend
+  else series.measure.defaultTrend
 
 structure EvalPoint where
   period : Period
@@ -61,10 +119,16 @@ structure Evaluation where
   effectiveAt : Float
   /-- Years considered on each side. -/
   window : Nat
+  /-- The trend model used. -/
+  model : TrendModel
+  /-- The model that suits the series (`suggestedTrend`), used unless another is asked for. -/
+  suggested : TrendModel
   pre : Option WindowStats := none
   post : Option WindowStats := none
-  preTrend : Option Stats.LinearFit := none
-  postTrend : Option Stats.LinearFit := none
+  /-- The trend of the years before, which is extended past the reform. -/
+  preTrend : Option TrendFit := none
+  /-- The same model fitted to the years after, to compare the rates. -/
+  postTrend : Option TrendFit := none
   points : Array EvalPoint
   /-- Mean of the post-reform gaps. -/
   meanGap : Option Float := none
@@ -82,10 +146,8 @@ private def windowStats? (obs : Array Observation) : Option WindowStats := do
   let first ← obs[0]?
   let last ← obs.back?
   let mean ← Stats.mean? (obs.map (·.value))
-  let fit := Stats.ols? (obs.map fun o => (o.period.midpoint, o.value))
   return { first := first.period, last := last.period, n := obs.size, mean,
-           startValue := first.value, endValue := last.value,
-           trendPerYear := fit.map (·.slope) }
+           startValue := first.value, endValue := last.value }
 
 /-- Other reforms of the same country within `window` years of `reform` that name `indicator`. -/
 def overlappingReforms (reform : Reform) (indicator : String) (window : Nat)
@@ -98,30 +160,40 @@ def overlappingReforms (reform : Reform) (indicator : String) (window : Nat)
       | none => none
     else none
 
-/-- Evaluate `reform` against the observations of one indicator (already transformed). -/
-def evaluate (reform : Reform) (indicator unit transforms : String) (window : Nat)
-    (obs : Array Observation) (all : Array Reform) : Except String Evaluation := do
+/-- Evaluate `reform` against a series of one indicator after the transforms `transforms`, with
+the trend model `model`, or `suggested` if none is asked for. -/
+def evaluate (reform : Reform) (indicator transforms : String) (window : Nat)
+    (series : Transformed) (suggested : TrendModel) (model : Option TrendModel)
+    (all : Array Reform) : Except String Evaluation := do
   let some eff := fractionalYearOfDate? reform.date
     | throw s!"reform {reform.id} has no valid date: {reform.date}"
   let w := window.toFloat
-  let inRange := obs.filter fun o =>
+  let clamp (v : Float) : Float := if series.bounded then max 0 (min 100 v) else v
+  let inRange := series.observations.filter fun o =>
     let t := o.period.midpoint
     eff - w ≤ t ∧ t ≤ eff + w
   let preObs := inRange.filter (·.period.midpoint < eff)
   let postObs := inRange.filter (·.period.midpoint ≥ eff)
-  let preTrend := Stats.ols? (preObs.map fun o => (o.period.midpoint, o.value))
-  let postTrend := Stats.ols? (postObs.map fun o => (o.period.midpoint, o.value))
+  let mut notes := #[]
+  let mut model := model.getD suggested
+  if model == .exponential && inRange.any (·.value ≤ 0) then
+    notes := notes.push "The series has values of zero or below, which constant growth cannot \
+      describe: the trend is a straight line."
+    model := .linear
+  let pairs (os : Array Observation) := os.map fun o => (o.period.midpoint, o.value)
+  let preTrend := TrendFit.fit? model (pairs preObs)
+  let postTrend := TrendFit.fit? model (pairs postObs)
   let points := inRange.map fun o =>
     let t := o.period.midpoint
     let post := t ≥ eff
     match preTrend with
     | none => { period := o.period, t, actual := o.value, post }
     | some fit =>
-      let trend := fit.predict t
+      let trend := clamp (fit.predict t)
       if post then
-        let h := fit.predictionHalfWidth t
+        let (lo, hi) := fit.interval t
         { period := o.period, t, actual := o.value, post, trend := some trend,
-          lower := some (trend - h), upper := some (trend + h), gap := some (o.value - trend) }
+          lower := some (clamp lo), upper := some (clamp hi), gap := some (o.value - trend) }
       else { period := o.period, t, actual := o.value, post, trend := some trend }
   let postPoints := points.filter (·.post)
   let gaps := postPoints.filterMap (·.gap)
@@ -134,8 +206,7 @@ def evaluate (reform : Reform) (indicator unit transforms : String) (window : Na
     match p.lower, p.upper with
     | some l, some u => p.actual < l ∨ p.actual > u
     | _, _ => false) |>.size
-  let mut notes := #[]
-  if preObs.size < 3 then
+  if preObs.size < TrendFit.minPoints model then
     notes := notes.push s!"Only {preObs.size} observations before the reform: no trend is fitted."
   else if preObs.size < 5 then
     notes := notes.push
@@ -147,14 +218,14 @@ def evaluate (reform : Reform) (indicator unit transforms : String) (window : Na
     let ps := ", ".intercalate (breaks.toList.map (toString ·.period))
     notes := notes.push s!"The provider marks a break in the series in {ps}: a change of method \
       or definition there can look like an effect."
-  if let some fit := preTrend then
-    if fit.r2 < 0.5 && preObs.size ≥ 5 then
+  if let some f := preTrend then
+    if f.model != .level && f.fit.r2 < 0.5 && preObs.size ≥ 5 then
       notes := notes.push
-        "The series did not follow a line before the reform (R² below 0.5): the extrapolation \
-        says little."
-  return { reform := reform.id, indicator, unit, transforms, effectiveAt := eff, window,
-           pre := windowStats? preObs, post := windowStats? postObs, preTrend, postTrend, points,
-           meanGap, meanGapPct, outsideBand, postCount := postPoints.size,
+        "The series did not follow the trend before the reform (R² below 0.5): the extrapolation \
+        says little. A constant level may describe it better."
+  return { reform := reform.id, indicator, unit := series.unit, transforms, effectiveAt := eff,
+           window, model, suggested, pre := windowStats? preObs, post := windowStats? postObs,
+           preTrend, postTrend, points, meanGap, meanGapPct, outsideBand, postCount := postPoints.size,
            overlapping := overlappingReforms reform indicator window all, notes }
 
 end Polity

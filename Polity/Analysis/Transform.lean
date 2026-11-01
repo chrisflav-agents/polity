@@ -75,6 +75,10 @@ structure Transformed where
   observations : Array Observation
   /-- Whether the values are still in current prices. -/
   nominal : Bool
+  /-- What kind of quantity the values are: a change of a level is a rate of change. -/
+  measure : Measure
+  /-- Whether the values still lie between 0 and 100 (`Indicator.bounded`). -/
+  bounded : Bool
 
 private def yoy (obs : Array Observation) (f : Float → Float → Float) : Array Observation :=
   obs.filterMap fun o =>
@@ -87,10 +91,10 @@ private def annual (s : Series) (year : Nat) : Option Float := s.annualValue? ye
 
 def Transform.apply (env : Transform.Env) (x : Transformed) : Transform → Except String Transformed
   | .pctChange =>
-    .ok { x with unit := "% on previous year",
+    .ok { x with unit := "% on previous year", measure := .growth, bounded := false,
                  observations := yoy x.observations fun v p => (v / p - 1) * 100 }
   | .change =>
-    .ok { x with unit := s!"{x.unit} on previous year",
+    .ok { x with unit := s!"{x.unit} on previous year", measure := .balance, bounded := false,
                  observations := yoy x.observations (· - ·) }
   | .index base => do
     let vs := x.observations.filter (·.period.year == base) |>.map (·.value)
@@ -98,7 +102,8 @@ def Transform.apply (env : Transform.Env) (x : Transformed) : Transform → Exce
     let b := vs.foldl (· + ·) 0 / vs.size.toFloat
     if b == 0 then throw s!"the base year {base} has the value 0"
     let observations := x.observations.map fun o => { o with value := o.value / b * 100 }
-    return { x with unit := s!"index, {base} = 100", observations }
+    return { x with unit := s!"index, {base} = 100", observations, measure := .index,
+                    bounded := false }
   | .real base => do
     unless x.nominal do throw "the series is not in current prices"
     let some cpi := env.deflator | throw "no consumer price index to deflate with"
@@ -107,18 +112,21 @@ def Transform.apply (env : Transform.Env) (x : Transformed) : Transform → Exce
     let some b := annual cpi baseYear | throw s!"no consumer price index for {baseYear}"
     let obs := x.observations.filterMap fun o =>
       (annual cpi o.period.year).map fun c => { o with value := o.value * b / c }
-    return { unit := s!"{x.unit}, prices of {baseYear}", observations := obs, nominal := false }
+    return { x with unit := s!"{x.unit}, prices of {baseYear}", observations := obs,
+                    nominal := false }
   | .perCapita => do
     let some pop := env.population | throw "no population series to divide by"
     let obs := x.observations.filterMap fun o =>
       (annual pop o.period.year).bind fun p => if p > 0 then some { o with value := o.value / p }
         else none
-    return { x with unit := s!"{x.unit} per person", observations := obs }
+    return { x with unit := s!"{x.unit} per person", observations := obs, measure := .level,
+                    bounded := false }
 
 /-- Apply a chain of transforms to a series of `indicator`. -/
 def applyTransforms (env : Transform.Env) (indicator : Indicator) (s : Series)
     (ts : List Transform) : Except String Transformed :=
   ts.foldlM (Transform.apply env)
-    { unit := indicator.unit, observations := s.observations, nominal := indicator.nominal }
+    { unit := indicator.unit, observations := s.observations, nominal := indicator.nominal,
+      measure := indicator.measure, bounded := indicator.bounded }
 
 end Polity

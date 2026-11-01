@@ -770,6 +770,11 @@ select {
   text-decoration: none;
 }
 
+.model {
+  margin: -4px 0 8px;
+  font-size: 0.9rem;
+}
+
 .finding {
   max-width: 46rem;
   margin: 0 0 12px;

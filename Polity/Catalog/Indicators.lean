@@ -65,21 +65,25 @@ def indicators : Array Indicator := #[
   { id := "unemployment-rate", name := "Unemployment rate",
     description := "Unemployed persons as a share of the labour force (ILO definition, \
       modelled estimate).",
-    category := .labour, unit := "%", measure := .share, polarity := .lowerIsBetter,
+    category := .labour, unit := "%", measure := .share,
+    bounded := true, polarity := .lowerIsBetter,
     sources := #[wb "SL.UEM.TOTL.ZS"] },
   { id := "youth-unemployment-rate", name := "Youth unemployment rate",
     description := "Unemployed persons aged 15–24 as a share of the labour force of that age.",
-    category := .labour, unit := "%", measure := .share, polarity := .lowerIsBetter,
+    category := .labour, unit := "%", measure := .share,
+    bounded := true, polarity := .lowerIsBetter,
     sources := #[wb "SL.UEM.1524.ZS"] },
   { id := "employment-rate", name := "Employment rate (20–64)",
     description := "Employed persons aged 20–64 as a share of the population of that age.",
-    category := .labour, unit := "%", measure := .share, polarity := .higherIsBetter,
+    category := .labour, unit := "%", measure := .share,
+    bounded := true, polarity := .higherIsBetter,
     sources := #[es "lfsa_ergan" [("age", "Y20-64"), ("sex", "T"), ("citizen", "TOTAL"),
       ("unit", "PC")], wb "SL.EMP.TOTL.SP.ZS"] },
   { id := "female-labour-participation", name := "Female labour force participation",
     description := "Women aged 15 and over in the labour force, as a share of all women of \
       that age.",
-    category := .labour, unit := "%", measure := .share, polarity := .higherIsBetter,
+    category := .labour, unit := "%", measure := .share,
+    bounded := true, polarity := .higherIsBetter,
     sources := #[wb "SL.TLF.CACT.FE.ZS"] },
   { id := "minimum-wage", name := "Statutory minimum wage",
     description := "Monthly statutory minimum wage in euros (current prices), as published \
@@ -101,29 +105,34 @@ def indicators : Array Indicator := #[
   { id := "poverty-risk-rate", name := "At-risk-of-poverty rate",
     description := "Share of persons with an equivalised disposable income below 60% of the \
       national median.",
-    category := .income, unit := "%", measure := .share, polarity := .lowerIsBetter,
+    category := .income, unit := "%", measure := .share,
+    bounded := true, polarity := .lowerIsBetter,
     sources := #[es "ilc_li02" [("age", "TOTAL"), ("sex", "T"), ("unit", "PC"),
       ("statinfo", "MED_EI"), ("rskpovth", "B_60")]] },
   { id := "poverty-or-exclusion-rate", name := "At risk of poverty or social exclusion",
     description := "Share of persons at risk of poverty, severely materially and socially \
       deprived, or living in a household with very low work intensity (EU 2030 target \
       definition).",
-    category := .income, unit := "%", measure := .share, polarity := .lowerIsBetter,
+    category := .income, unit := "%", measure := .share,
+    bounded := true, polarity := .lowerIsBetter,
     sources := #[es "ilc_peps01n" [("age", "TOTAL"), ("sex", "T"), ("unit", "PC")]] },
   { id := "severe-deprivation-rate", name := "Severe material and social deprivation",
     description := "Share of persons who cannot afford at least seven of thirteen items \
       considered necessary for an adequate life.",
-    category := .income, unit := "%", measure := .share, polarity := .lowerIsBetter,
+    category := .income, unit := "%", measure := .share,
+    bounded := true, polarity := .lowerIsBetter,
     sources := #[es "ilc_mdsd11" [("age", "TOTAL"), ("sex", "T"), ("unit", "PC")]] },
   { id := "gini", name := "Gini index of income",
     description := "Inequality of income (0 = everyone has the same, 100 = one has all), \
       World Bank estimate.",
-    category := .income, unit := "index", measure := .share, polarity := .lowerIsBetter,
+    category := .income, unit := "index", measure := .share,
+    bounded := true, polarity := .lowerIsBetter,
     sources := #[wb "SI.POV.GINI"] },
   { id := "housing-cost-overburden", name := "Housing cost overburden rate",
     description := "Share of persons living in a household that spends more than 40% of its \
       disposable income on housing.",
-    category := .housing, unit := "%", measure := .share, polarity := .lowerIsBetter,
+    category := .housing, unit := "%", measure := .share,
+    bounded := true, polarity := .lowerIsBetter,
     sources := #[es "ilc_lvho07a" [("rskpovth", "TOTAL"), ("age", "TOTAL"), ("sex", "T"),
       ("unit", "PC")]] },
   -- Public finance
@@ -137,7 +146,7 @@ def indicators : Array Indicator := #[
   { id := "government-balance", name := "Government budget balance",
     description := "Net lending (+) or borrowing (−) of general government, as a share of GDP.",
     category := .publicFinance, unit := "% of GDP", measure := .share,
-    polarity := .higherIsBetter,
+    polarity := .higherIsBetter, trend := some .level,
     sources := #[es "gov_10a_main" [("na_item", "B9"), ("sector", "S13"),
       ("unit", "PC_GDP")]] },
   { id := "government-expenditure", name := "Government expenditure",
@@ -189,7 +198,8 @@ def indicators : Array Indicator := #[
     sources := #[wb "SE.XPD.TOTL.GD.ZS"] },
   { id := "internet-users", name := "Internet users",
     description := "Share of the population that used the internet in the last three months.",
-    category := .education, unit := "%", measure := .share, polarity := .higherIsBetter,
+    category := .education, unit := "%", measure := .share,
+    bounded := true, polarity := .higherIsBetter,
     sources := #[wb "IT.NET.USER.ZS"] },
   -- Environment
   { id := "co2-per-capita", name := "CO₂ emissions per capita",
@@ -198,7 +208,8 @@ def indicators : Array Indicator := #[
     polarity := .lowerIsBetter, sources := #[wb "EN.GHG.CO2.PC.CE.AR5"] },
   { id := "renewable-energy-share", name := "Renewable energy share",
     description := "Renewable energy as a share of total final energy consumption.",
-    category := .environment, unit := "%", measure := .share, polarity := .higherIsBetter,
+    category := .environment, unit := "%", measure := .share,
+    bounded := true, polarity := .higherIsBetter,
     sources := #[wb "EG.FEC.RNEW.ZS"] }
 ]
 

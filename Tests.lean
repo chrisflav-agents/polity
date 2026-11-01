@@ -66,6 +66,14 @@ def stats (s : Suite) : IO Unit := do
       (fit.predictionHalfWidth 8 > fit.predictionHalfWidth 2)
   s.check "ols needs three points" (Stats.ols? #[(0, 1), (1, 2)]).isNone
   s.check "ols needs distinct t" (Stats.ols? #[(1, 1), (1, 2), (1, 3)]).isNone
+  match Stats.constant? #[(0, 1), (1, 3), (2, 2)] with
+  | none => s.check "constant fit" false "no fit"
+  | some fit =>
+    s.check "constant fit is the mean" (approx (fit.predict 10) 2 && fit.slope == 0)
+    -- t(2) = 4.303, sd = 1, sqrt(1 + 1/3): the same width at any distance.
+    s.check "constant band" (approx (fit.predictionHalfWidth 50) (4.303 * Float.sqrt (4 / 3)))
+      s!"{fit.predictionHalfWidth 50}"
+  s.check "constant needs two points" (Stats.constant? #[(0, 1)]).isNone
 
 def transforms (s : Suite) : IO Unit := do
   let wage := annualSeries "net-earnings" [(2010, 100), (2011, 110), (2012, 121)]
@@ -97,29 +105,76 @@ def transforms (s : Suite) : IO Unit := do
   let realOnReal := applyTransforms env { ind with nominal := false } wage [.real none]
   s.check "real needs a nominal series" (realOnReal matches .error _)
 
+/-- Values for 2010 to 2020, as a series of the kind `measure`. -/
+def yearly (f : Nat → Float) (measure : Measure := .level) (bounded := false) : Transformed :=
+  { unit := "u", nominal := false, measure, bounded,
+    observations := obs ((List.range 11).map fun i => (Period.annual (2010 + i), f (2010 + i))) }
+
 def evaluation (s : Suite) : IO Unit := do
   -- A line with slope 1 until 2014, then 5 above it from 2015.
-  let pts := (List.range 11).map fun i =>
-    let y := 2010 + i
-    (Period.annual y, (y - 2000).toFloat + (if y ≥ 2015 then 5 else 0))
+  let line := yearly fun y => (y - 2000).toFloat + (if y ≥ 2015 then 5 else 0)
   let reform : Reform :=
     { id := "r", country := "DE", title := "", nativeTitle := "", date := "2015-01-01",
       kind := .law, category := .labour, summary := "", indicators := #["x"] }
-  match evaluate reform "x" "u" "" 5 (obs pts) #[reform] with
+  let eval (series : Transformed) (model : TrendModel) :=
+    evaluate reform "x" "" 5 series .linear (some model) #[reform]
+  match eval line .linear with
   | .error e => s.check "evaluate" false e
   | .ok e =>
     -- 2020 lies outside the window: its midpoint 2020.5 is more than five years after 2015.0.
     s.check "evaluate pre/post split" (e.pre.map (·.n) == some 5 && e.postCount == 5)
     s.check "evaluate mean gap" ((e.meanGap.map (approx · 5)) == some true) s!"{e.meanGap}"
-    s.check "evaluate trend slope" ((e.preTrend.map (approx ·.slope 1)) == some true)
+    s.check "evaluate trend slope" ((e.preTrend.map (approx ·.fit.slope 1)) == some true)
     s.check "evaluate outside band" (e.outsideBand == 5)
   let other := { reform with id := "s", date := "2017-01-01" }
   let far := { reform with id := "t", date := "2030-01-01" }
-  let flagged := (obs pts).modify 7 fun o => { o with flag := some "b" }
-  match evaluate reform "x" "u" "" 5 flagged #[reform] with
+  let flagged := { line with observations := line.observations.modify 7 fun o =>
+    { o with flag := some "b" } }
+  match eval flagged .linear with
   | .ok e => s.check "evaluate notes a break" (e.notes.any (·.startsWith "The provider marks"))
   | .error err => s.check "evaluate notes a break" false err
   s.check "overlapping reforms" (overlappingReforms reform "x" 5 #[reform, other, far] == #["s"])
+  -- Steady growth of 5% a year: on track for constant growth, above a straight line.
+  let growing := yearly fun y => 100 * Float.pow 1.05 (y - 2010).toFloat
+  match eval growing .exponential, eval growing .linear with
+  | .ok ex, .ok lin =>
+    s.check "exponential fits steady growth"
+      ((ex.meanGap.map (approx · 0 1e-6)) == some true && ex.outsideBand == 0) s!"{ex.meanGap}"
+    s.check "exponential rate per year" ((ex.preTrend.map (approx ·.perYear 5 1e-6)) == some true)
+    s.check "a line falls behind steady growth" (lin.meanGap.any (· > 1))
+  | _, _ => s.check "evaluate growth" false
+  -- A rate around 2 that moves to around 5.
+  let rate := yearly (measure := .growth) fun y =>
+    (if y ≥ 2015 then 5 else 2) + (if y % 2 == 0 then 0.5 else -0.5)
+  match eval rate .level with
+  | .ok e =>
+    -- 2.5, 1.5, 2.5, 1.5, 2.5 before; 4.5, 5.5, 4.5, 5.5, 4.5 after.
+    let onMean (p : EvalPoint) : Bool := !p.post || p.trend.any (approx · 2.1)
+    s.check "level compares with the mean before" (e.points.all onMean)
+      s!"{e.points.map (·.trend)}"
+    s.check "level gap" ((e.meanGap.map (approx · 2.8 1e-9)) == some true) s!"{e.meanGap}"
+    s.check "level notes no R²" (!e.notes.any (·.startsWith "The series did not follow"))
+  | .error err => s.check "evaluate level" false err
+  -- A share falling by 3 points a year would cross 0 by 2018.
+  let share := yearly (measure := .share) (bounded := true) fun y =>
+    max 1 (12 - 3 * (y - 2010).toFloat)
+  let nonNegative (p : EvalPoint) : Bool := p.trend.all (· ≥ 0) && p.lower.all (· ≥ 0)
+  match eval share .linear with
+  | .ok e => s.check "bounded trend stops at 0" (e.points.all nonNegative)
+  | .error err => s.check "evaluate bounded" false err
+  let negative := yearly fun y => (y - 2012).toFloat
+  match eval negative .exponential with
+  | .ok e =>
+    s.check "exponential falls back to a line on values ≤ 0"
+      (e.model == .linear && !e.notes.isEmpty)
+  | .error err => s.check "evaluate negative" false err
+  let ind : Indicator := { id := "x", name := "", description := "", category := .economy,
+                           unit := "u", sources := #[] }
+  s.check "levels grow" (suggestedTrend ind (yearly Nat.toFloat) == .exponential)
+  s.check "a change of a level is a rate"
+    (suggestedTrend ind { yearly Nat.toFloat with measure := .growth } == .level)
+  s.check "the indicator's choice wins"
+    (suggestedTrend { ind with trend := some .linear } (yearly Nat.toFloat) == .linear)
 
 def worldBankFixture : String :=
   "[{\"page\":1,\"pages\":1,\"per_page\":20000,\"total\":3,\"lastupdated\":\"2026-10-08\"},\
@@ -173,6 +228,15 @@ def handlers (s : Suite) : IO Unit := do
     ((get ["countries", "DE", "series", "cpi"] [("transform", "bogus")]).status == 400)
   s.check "bad window"
     ((get ["countries", "DE", "reforms", "hartz-iv-2005"] [("window", "x")]).status == 400)
+  s.check "bad model"
+    ((get ["countries", "DE", "reforms", "hartz-iv-2005"] [("model", "cubic")]).status == 400)
+  let evalModel (params : List (String × String)) :=
+    let reply := get ["countries", "DE", "reforms", "covid-19-2020", "evaluation"]
+      (("indicator", "government-balance") :: params)
+    (fromJson? (α := Evaluation) reply.body).toOption.map fun e => (e.model, e.suggested)
+  s.check "budget balance suggests a level" (evalModel [] == some (.level, .level))
+  s.check "a model can be asked for"
+    (evalModel [("model", "linear")] == some (.linear, .level))
   for r in Catalog.reforms do
     let reply := get ["countries", r.country, "reforms", r.id]
     s.check s!"reform detail {r.id}" (reply.status == 200)

@@ -29,6 +29,9 @@ export type Polarity = "higherIsBetter" | "lowerIsBetter" | "neutral"
 /** What kind of quantity an indicator is, which decides how a change of it is expressed. */
 export type Measure = "level" | "share" | "growth" | "index" | "balance"
 
+/** The shape of the trend an evaluation extends past a reform. */
+export type TrendModel = "linear" | "exponential" | "level"
+
 /** A statistical provider with an adapter in `Polity.Ingest`. */
 export type Provider = "worldBank" | "eurostat"
 
@@ -61,6 +64,13 @@ export interface Indicator {
   polarity: Polarity;
   /** Whether the values are in current prices and can be deflated (`Transform.real`). */
   nominal: boolean;
+  /**
+   * Whether the values are a part of a whole in percent, so that a trend cannot leave
+   * 0 to 100.
+   */
+  bounded: boolean;
+  /** The trend model of an evaluation where `measure.defaultTrend` does not suit. */
+  trend: TrendModel | null;
   /** Sources, tried in order until one has data for the country. */
   sources: Array<SourceSpec>;
 }
@@ -120,19 +130,21 @@ export interface Reform {
   links: Array<Link>;
 }
 
-/** A fitted line `y = intercept + slope * t`. */
+/** A fitted line `y = intercept + slope * t`, or a constant `y = intercept`. */
 export interface LinearFit {
   slope: number;
   intercept: number;
   /** Coefficient of determination. */
   r2: number;
-  /** Standard deviation of the residuals, with `n - 2` degrees of freedom. */
+  /** Standard deviation of the residuals, with `n - params` degrees of freedom. */
   residualSd: number;
   n: number;
   /** Mean of the regressor. */
   meanT: number;
   /** Sum of squared deviations of the regressor. */
   sxx: number;
+  /** Parameters estimated: 2 for a line, 1 for a constant. */
+  params: number;
 }
 
 /** Summary of the observations on one side of the reform. */
@@ -143,8 +155,18 @@ export interface WindowStats {
   mean: number;
   startValue: number;
   endValue: number;
-  /** Slope of the window's own least-squares line, per year. */
-  trendPerYear: number | null;
+}
+
+/** A trend fitted with one of the models. */
+export interface TrendFit {
+  model: TrendModel;
+  /**
+   * The least-squares fit, of the logarithm of the values for `exponential`: its `r2` is on
+   * that scale.
+   */
+  fit: LinearFit;
+  /** Change per year: in the unit for `linear`, in percent for `exponential`, 0 for `level`. */
+  perYear: number;
 }
 
 export interface EvalPoint {
@@ -174,10 +196,16 @@ export interface Evaluation {
   effectiveAt: number;
   /** Years considered on each side. */
   window: number;
+  /** The trend model used. */
+  model: TrendModel;
+  /** The model that suits the series (`suggestedTrend`), used unless another is asked for. */
+  suggested: TrendModel;
   pre: WindowStats | null;
   post: WindowStats | null;
-  preTrend: LinearFit | null;
-  postTrend: LinearFit | null;
+  /** The trend of the years before, which is extended past the reform. */
+  preTrend: TrendFit | null;
+  /** The same model fitted to the years after, to compare the rates. */
+  postTrend: TrendFit | null;
   points: Array<EvalPoint>;
   /** Mean of the post-reform gaps. */
   meanGap: number | null;

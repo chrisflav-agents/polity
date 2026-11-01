@@ -1,4 +1,4 @@
-import type { Category, Indicator, Observation, Polarity } from "../api/client";
+import type { Category, Indicator, Observation, Polarity, TrendModel } from "../api/client";
 
 export const categoryNames: Record<Category, string> = {
   economy: "Economy",
@@ -35,7 +35,9 @@ export function formatNumber(v: number, decimals: number): string {
 
 export function formatSigned(v: number, decimals: number, suffix = ""): string {
   const s = formatNumber(Math.abs(v), decimals);
-  return `${v > 0 ? "+" : v < 0 ? "−" : "±"}${s}${suffix}`;
+  // The sign of the value as shown: −0.04 shown with one decimal is ±0.0, not −0.0.
+  const shown = Number(v.toFixed(decimals));
+  return `${shown > 0 ? "+" : shown < 0 ? "−" : "±"}${s}${suffix}`;
 }
 
 /** Whether a change of the indicator is expressed relative to the start (percent) or in points. */
@@ -95,6 +97,13 @@ export function formatDate(date: string): string {
 }
 
 /** Decimals for a change in the indicator's own unit: at least one, except for a balance of counts. */
+/** The trend models, as named in the interface. */
+export const trendNames: Record<TrendModel, string> = {
+  linear: "Straight line",
+  exponential: "Constant growth",
+  level: "Constant level",
+};
+
 export function changeDecimals(i: Indicator): number {
   return i.measure === "balance" ? i.decimals : Math.max(1, i.decimals);
 }

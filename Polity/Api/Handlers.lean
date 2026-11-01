@@ -15,9 +15,9 @@ GET /api/v1/countries/{c}                             CountryOverview
 GET /api/v1/countries/{c}/series/{indicator}          SeriesView        ?transform=real,index:2015
 GET /api/v1/countries/{c}/compare                     YearComparison[]  ?from=1995&to=2024
 GET /api/v1/countries/{c}/reforms                     Reform[]
-GET /api/v1/countries/{c}/reforms/{id}                ReformDetail      ?window=8
+GET /api/v1/countries/{c}/reforms/{id}                ReformDetail      ?window=8&model=…
 GET /api/v1/countries/{c}/reforms/{id}/evaluation     Evaluation
-    ?indicator=…&window=…&transform=…
+    ?indicator=…&window=…&transform=…&model=linear|exponential|level
 ```
 
 Errors are `ApiError` with status 400 or 404.
@@ -50,6 +50,13 @@ private def natParam (params : Params) (key : String) (default : Nat) : Except R
     | some n => .ok n
     | none => .error (fail 400 s!"{key} must be a number, not '{s}'")
 
+private def modelParam (params : Params) : Except Reply (Option TrendModel) :=
+  match params "model" with
+  | none | some "" => .ok none
+  | some s => match TrendModel.parse? s with
+    | some m => .ok (some m)
+    | none => .error (fail 400 s!"model must be linear, exponential or level, not '{s}'")
+
 private def liftErr {α : Type} (status : Nat) : Except String α → Except Reply α
   | .ok a => .ok a
   | .error e => .error (fail status e)
@@ -57,15 +64,21 @@ private def liftErr {α : Type} (status : Nat) : Except String α → Except Rep
 def catalog : Reply :=
   ok ({ countries := Catalog.countries, indicators := Catalog.indicators } : CatalogResponse)
 
-/-- The series of an indicator after the transforms in the query. -/
-def seriesView (store : Store) (country : Country) (indicatorId transforms : String) :
-    Except Reply SeriesView := do
+/-- An indicator, its series, and the series after the transforms in the query. -/
+def transformed (store : Store) (country : Country) (indicatorId transforms : String) :
+    Except Reply (Indicator × Series × Transformed) := do
   let some indicator := Catalog.indicator? indicatorId
     | throw (fail 404 s!"unknown indicator {indicatorId}")
   let some s := store.find? country.code indicatorId
     | throw (fail 404 s!"no series of {indicatorId} for {country.code}")
   let chain ← liftErr 400 (Transform.parseChain? transforms)
   let t ← liftErr 400 (applyTransforms (store.transformEnv country.code) indicator s chain)
+  return (indicator, s, t)
+
+/-- The series of an indicator after the transforms in the query. -/
+def seriesView (store : Store) (country : Country) (indicatorId transforms : String) :
+    Except Reply SeriesView := do
+  let (_, s, t) ← transformed store country indicatorId transforms
   return { country := country.code, indicator := indicatorId, unit := t.unit, transforms,
            nominal := t.nominal, frequency := s.frequency, provenance := s.provenance,
            observations := t.observations }
@@ -105,19 +118,21 @@ def compare (store : Store) (country : Country) (fromYear toYear : Nat) : Array 
 /-- The transforms an evaluation applies by default: nominal series are deflated first. -/
 def defaultTransforms (i : Indicator) : String := if i.nominal then "real" else ""
 
+/-- Evaluate `reform` against one indicator, with the trend model `model` or the suggested one. -/
 def evaluation (store : Store) (country : Country) (reform : Reform) (indicatorId : String)
-    (window : Nat) (transforms : String) : Except Reply Evaluation := do
-  let view ← seriesView store country indicatorId transforms
-  liftErr 400 <| evaluate reform indicatorId view.unit transforms window view.observations
-    (Catalog.reformsOf country.code)
+    (window : Nat) (transforms : String) (model : Option TrendModel) :
+    Except Reply Evaluation := do
+  let (indicator, _, t) ← transformed store country indicatorId transforms
+  liftErr 400 <| evaluate reform indicatorId transforms window t (suggestedTrend indicator t)
+    model (Catalog.reformsOf country.code)
 
-def reformDetail (store : Store) (country : Country) (reform : Reform) (window : Nat) :
-    ReformDetail := Id.run do
+def reformDetail (store : Store) (country : Country) (reform : Reform) (window : Nat)
+    (model : Option TrendModel) : ReformDetail := Id.run do
   let mut evaluations := #[]
   let mut missing := #[]
   for id in reform.indicators do
     let transforms := (Catalog.indicator? id).map defaultTransforms |>.getD ""
-    match evaluation store country reform id window transforms with
+    match evaluation store country reform id window transforms model with
     | .ok e => evaluations := evaluations.push e
     | .error _ => missing := missing.push id
   return { reform, evaluations, missing }
@@ -150,14 +165,15 @@ where
         let some reform := Catalog.reform? code id | throw (fail 404 s!"unknown reform {id}")
         let window ← natParam params "window" defaultWindow
         if window == 0 then throw (fail 400 "window must be positive")
+        let model ← modelParam params
         match rest with
-        | [] => return ok (reformDetail store country reform window)
+        | [] => return ok (reformDetail store country reform window model)
         | ["evaluation"] =>
           let indicator := (params "indicator").orElse (fun _ => reform.indicators[0]?)
           let some indicator := indicator | throw (fail 400 "indicator is required")
           let transforms := (params "transform").getD
             ((Catalog.indicator? indicator).map defaultTransforms |>.getD "")
-          return ok (← evaluation store country reform indicator window transforms)
+          return ok (← evaluation store country reform indicator window transforms model)
         | _ => throw (fail 404 "not found")
       | _ => throw (fail 404 "not found")
     | _ => throw (fail 404 "not found")
