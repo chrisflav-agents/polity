@@ -1,0 +1,159 @@
+import Polity.Model.Reform
+
+/-!
+# Reforms and events in Germany
+
+A first selection: the measures most discussed for their effect on the labour market, incomes,
+families, public finances and energy, and the events without which the series cannot be read.
+The `indicators` of each are the ones it was expected to move, not a claim that it did.
+-/
+
+namespace Polity.Catalog.DE
+
+open Polity
+
+private def gii (label path : String) : Link :=
+  { label, url := s!"https://www.gesetze-im-internet.de/{path}" }
+
+def reforms : Array Reform := #[
+  { id := "reunification-1990", country := "DE", title := "Reunification",
+    nativeTitle := "Deutsche Wiedervereinigung", date := "1990-10-03", kind := .event,
+    category := .economy,
+    summary := "The German Democratic Republic joined the Federal Republic. Every national \
+      series before 1991 covers either West Germany alone or a reconstruction of the whole.",
+    indicators := #["gdp-per-capita", "population", "unemployment-rate"] },
+  { id := "eeg-2000", country := "DE", title := "Renewable Energy Sources Act",
+    nativeTitle := "Erneuerbare-Energien-Gesetz (EEG)", date := "2000-04-01", kind := .law,
+    category := .environment,
+    summary := "Guaranteed feed-in tariffs for electricity from renewable sources for twenty \
+      years, financed by a levy on electricity prices.",
+    indicators := #["renewable-energy-share", "co2-per-capita"],
+    links := #[gii "EEG (current version)" "eeg_2014/"] },
+  { id := "income-tax-reform-2001", country := "DE", title := "Income tax reform 2000",
+    nativeTitle := "Steuersenkungsgesetz", date := "2001-01-01", kind := .law,
+    category := .publicFinance,
+    summary := "Lowered the income tax rates in steps from 2001 to 2005, the top rate from 51% \
+      to 42% and the entry rate from 22.9% to 15%, and cut the corporate tax rate to 25%.",
+    indicators := #["tax-revenue", "gini", "government-balance"] },
+  { id := "euro-cash-2002", country := "DE", title := "Euro cash introduction",
+    nativeTitle := "Euro-Bargeldeinführung", date := "2002-01-01", kind := .event,
+    category := .prices,
+    summary := "Euro notes and coins replaced the Deutsche Mark; the euro had been the unit of \
+      account since 1999.",
+    indicators := #["inflation"] },
+  { id := "hartz-iv-2005", country := "DE", title := "Hartz IV",
+    nativeTitle := "Viertes Gesetz für moderne Dienstleistungen am Arbeitsmarkt",
+    date := "2005-01-01",
+    kind := .law, category := .labour,
+    summary := "Merged unemployment assistance and social assistance for those able to work into \
+      one means-tested benefit (Arbeitslosengeld II) with stricter obligations to accept work; \
+      the last step of the Hartz reforms of the Agenda 2010.",
+    indicators := #["unemployment-rate", "employment-rate", "youth-unemployment-rate",
+      "poverty-risk-rate"],
+    links := #[gii "SGB II" "sgb_2/"] },
+  { id := "vat-increase-2007", country := "DE", title := "VAT increase to 19%",
+    nativeTitle := "Mehrwertsteuererhöhung", date := "2007-01-01", kind := .law,
+    category := .prices,
+    summary := "The standard rate of value-added tax rose from 16% to 19%.",
+    indicators := #["inflation", "tax-revenue", "government-balance"],
+    links := #[gii "UStG" "ustg_1980/"] },
+  { id := "parental-allowance-2007", country := "DE", title := "Parental allowance",
+    nativeTitle := "Elterngeld", date := "2007-01-01", kind := .law, category := .demography,
+    summary := "Replaced the flat child-rearing allowance with an earnings-related benefit of \
+      67% of previous net income for up to twelve months, fourteen if both parents take part.",
+    indicators := #["fertility-rate", "female-labour-participation"],
+    links := #[gii "BEEG" "beeg/"] },
+  { id := "debt-brake-2009", country := "DE", title := "Debt brake",
+    nativeTitle := "Schuldenbremse", date := "2009-08-01", kind := .law,
+    category := .publicFinance,
+    summary := "A constitutional limit on structural deficits: 0.35% of GDP for the federal \
+      government from 2016, none for the states from 2020, with a transition from 2011.",
+    indicators := #["government-debt", "government-balance"],
+    links := #[gii "Basic Law, Article 115" "gg/art_115.html"] },
+  { id := "free-movement-2011", country := "DE", title := "Free movement for 2004 accession states",
+    nativeTitle := "Arbeitnehmerfreizügigkeit für die EU-8-Staaten", date := "2011-05-01",
+    kind := .policy, category := .labour,
+    summary := "The transitional restrictions on workers from the member states that joined the \
+      EU in 2004 ended.",
+    indicators := #["net-migration", "employment-rate"] },
+  { id := "nuclear-phase-out-2011", country := "DE", title := "Nuclear phase-out",
+    nativeTitle := "Atomausstieg", date := "2011-08-06", kind := .law,
+    category := .environment,
+    summary := "After Fukushima, eight reactors lost their licence at once and the others were \
+      given end dates; the last three were shut down in April 2023.",
+    indicators := #["renewable-energy-share", "co2-per-capita"],
+    links := #[gii "AtG" "atg/"] },
+  { id := "pension-at-67-2012", country := "DE", title := "Retirement age 67",
+    nativeTitle := "Rente mit 67", date := "2012-01-01", kind := .law, category := .labour,
+    summary := "The standard retirement age began to rise from 65, by one month a year and \
+      later two, to reach 67 for those born in 1964.",
+    indicators := #["employment-rate"] },
+  { id := "childcare-entitlement-2013", country := "DE", title := "Right to childcare from age one",
+    nativeTitle := "Rechtsanspruch auf einen Betreuungsplatz ab dem ersten Lebensjahr",
+    date := "2013-08-01", kind := .law, category := .demography,
+    summary := "Every child from the age of one has a legal claim to a place in day care.",
+    indicators := #["female-labour-participation", "fertility-rate", "employment-rate"],
+    links := #[gii "SGB VIII § 24" "sgb_8/__24.html"] },
+  { id := "pension-at-63-2014", country := "DE", title := "Retirement at 63 after 45 years",
+    nativeTitle := "Rente mit 63", date := "2014-07-01", kind := .law, category := .labour,
+    summary := "Insured persons with 45 contribution years may retire at 63 without deductions.",
+    indicators := #["employment-rate"] },
+  { id := "minimum-wage-2015", country := "DE", title := "Statutory minimum wage",
+    nativeTitle := "Mindestlohngesetz", date := "2015-01-01", kind := .law, category := .labour,
+    summary := "A general statutory minimum wage of €8.50 an hour, raised since on the \
+      recommendation of a commission of employers and unions.",
+    indicators := #["minimum-wage", "unemployment-rate", "employment-rate", "poverty-risk-rate",
+      "net-earnings"],
+    links := #[gii "MiLoG" "milog/"] },
+  { id := "rent-brake-2015", country := "DE", title := "Rent brake",
+    nativeTitle := "Mietpreisbremse", date := "2015-06-01", kind := .law, category := .housing,
+    summary := "In tight housing markets designated by the states, the rent of a new tenancy may \
+      exceed the local comparative rent by at most 10%.",
+    indicators := #["housing-cost-overburden", "house-prices"],
+    links := #[gii "BGB § 556d" "bgb/__556d.html"] },
+  { id := "refugee-arrivals-2015", country := "DE", title := "Refugee arrivals",
+    nativeTitle := "Flüchtlingszuwanderung 2015", date := "2015-09-04", kind := .event,
+    category := .demography,
+    summary := "Germany admitted the refugees stranded in Hungary; about 890,000 asylum seekers \
+      arrived in 2015.",
+    indicators := #["net-migration", "population"] },
+  { id := "skilled-immigration-2020", country := "DE", title := "Skilled Immigration Act",
+    nativeTitle := "Fachkräfteeinwanderungsgesetz", date := "2020-03-01", kind := .law,
+    category := .labour,
+    summary := "Opened the labour market to workers from outside the EU with vocational \
+      qualifications, not only university graduates.",
+    indicators := #["net-migration", "employment-rate"] },
+  { id := "covid-19-2020", country := "DE", title := "COVID-19 pandemic",
+    nativeTitle := "COVID-19-Pandemie", date := "2020-03-22", kind := .event,
+    category := .health,
+    summary := "The first nationwide restrictions on contact; short-time work and aid programmes \
+      followed.",
+    indicators := #["gdp-growth", "unemployment-rate", "government-balance", "government-debt",
+      "life-expectancy"] },
+  { id := "energy-price-shock-2022", country := "DE", title := "Energy price shock",
+    nativeTitle := "Energiepreiskrise", date := "2022-02-24", kind := .event,
+    category := .prices,
+    summary := "Russia's invasion of Ukraine and the end of Russian gas deliveries drove up \
+      energy and then consumer prices.",
+    indicators := #["inflation", "cpi", "hicp", "gdp-growth"] },
+  { id := "minimum-wage-12-2022", country := "DE", title := "Minimum wage €12",
+    nativeTitle := "Mindestlohnerhöhung auf 12 Euro", date := "2022-10-01", kind := .law,
+    category := .labour,
+    summary := "Parliament raised the minimum wage to €12 an hour, outside the commission's \
+      procedure.",
+    indicators := #["minimum-wage", "employment-rate", "unemployment-rate", "poverty-risk-rate"],
+    links := #[gii "MiLoG" "milog/"] },
+  { id := "citizens-income-2023", country := "DE", title := "Citizen's income",
+    nativeTitle := "Bürgergeld", date := "2023-01-01", kind := .law, category := .labour,
+    summary := "Replaced Arbeitslosengeld II: higher standard rates, a grace period for wealth \
+      and housing costs, and priority for training over placement.",
+    indicators := #["unemployment-rate", "employment-rate", "poverty-risk-rate"],
+    links := #[gii "SGB II" "sgb_2/"] },
+  { id := "deutschlandticket-2023", country := "DE", title := "Deutschlandticket",
+    nativeTitle := "Deutschlandticket", date := "2023-05-01", kind := .policy,
+    category := .environment,
+    summary := "A monthly ticket for all local and regional public transport in Germany for €49.",
+    indicators := #["inflation", "co2-per-capita"] }
+]
+
+end Polity.Catalog.DE

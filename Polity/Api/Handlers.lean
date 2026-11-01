@@ -1,0 +1,165 @@
+import Polity.Api.Types
+import Polity.Catalog
+import Polity.Ingest.Store
+
+/-!
+# API handlers
+
+Every endpoint is a pure function of the store and the request: the store is read once at start
+and never changes while the server runs, so a handler needs no IO and can be tested by calling it.
+
+```
+GET /api/v1/health
+GET /api/v1/catalog                                   CatalogResponse
+GET /api/v1/countries/{c}                             CountryOverview
+GET /api/v1/countries/{c}/series/{indicator}          SeriesView        ?transform=real,index:2015
+GET /api/v1/countries/{c}/compare                     YearComparison[]  ?from=1995&to=2024
+GET /api/v1/countries/{c}/reforms                     Reform[]
+GET /api/v1/countries/{c}/reforms/{id}                ReformDetail      ?window=8
+GET /api/v1/countries/{c}/reforms/{id}/evaluation     Evaluation
+    ?indicator=…&window=…&transform=…
+```
+
+Errors are `ApiError` with status 400 or 404.
+-/
+
+namespace Polity.Api
+
+open Lean Polity
+
+/-- A status and a JSON body. -/
+structure Reply where
+  status : Nat
+  body : Json
+
+def ok {α : Type} [ToJson α] (a : α) : Reply := { status := 200, body := toJson a }
+
+def fail (status : Nat) (msg : String) : Reply :=
+  { status, body := toJson ({ error := msg } : ApiError) }
+
+/-- The query parameters of a request. -/
+abbrev Params := String → Option String
+
+/-- The years on each side of a reform an evaluation considers, unless the query says. -/
+def defaultWindow : Nat := 8
+
+private def natParam (params : Params) (key : String) (default : Nat) : Except Reply Nat :=
+  match params key with
+  | none => .ok default
+  | some s => match s.toNat? with
+    | some n => .ok n
+    | none => .error (fail 400 s!"{key} must be a number, not '{s}'")
+
+private def liftErr {α : Type} (status : Nat) : Except String α → Except Reply α
+  | .ok a => .ok a
+  | .error e => .error (fail status e)
+
+def catalog : Reply :=
+  ok ({ countries := Catalog.countries, indicators := Catalog.indicators } : CatalogResponse)
+
+/-- The series of an indicator after the transforms in the query. -/
+def seriesView (store : Store) (country : Country) (indicatorId transforms : String) :
+    Except Reply SeriesView := do
+  let some indicator := Catalog.indicator? indicatorId
+    | throw (fail 404 s!"unknown indicator {indicatorId}")
+  let some s := store.find? country.code indicatorId
+    | throw (fail 404 s!"no series of {indicatorId} for {country.code}")
+  let chain ← liftErr 400 (Transform.parseChain? transforms)
+  let t ← liftErr 400 (applyTransforms (store.transformEnv country.code) indicator s chain)
+  return { country := country.code, indicator := indicatorId, unit := t.unit, transforms,
+           nominal := t.nominal, frequency := s.frequency, provenance := s.provenance,
+           observations := t.observations }
+
+/-- The available year nearest to `year`, at most `slack` away; the later one on a tie. -/
+def nearestYear (s : Series) (year slack : Nat) : Option Nat := Id.run do
+  for d in List.range (slack + 1) do
+    if (s.annualValue? (year + d)).isSome then return some (year + d)
+    if d > 0 && d ≤ year && (s.annualValue? (year - d)).isSome then return some (year - d)
+  return none
+
+def compare (store : Store) (country : Country) (fromYear toYear : Nat) : Array YearComparison :=
+  let cpi := store.find? country.code Catalog.deflatorId
+  Catalog.indicators.filterMap fun i => do
+    let s ← store.find? country.code i.id
+    let fy := nearestYear s fromYear 2
+    let ty := nearestYear s toYear 2
+    let fv := fy.bind s.annualValue?
+    let tv := ty.bind s.annualValue?
+    let change := match fv, tv with
+      | some a, some b => some (b - a)
+      | _, _ => none
+    let pct := match fv, tv with
+      | some a, some b =>
+        if i.measure.relativeChange && a != 0 then some ((b / a - 1) * 100) else none
+      | _, _ => none
+    let real := if !i.nominal then none else do
+      let cpi ← cpi
+      let (a, b, fy, ty) ← (do return (← fv, ← tv, ← fy, ← ty))
+      let ca ← cpi.annualValue? fy
+      let cb ← cpi.annualValue? ty
+      if a == 0 then none
+      some ((b / (a * cb / ca) - 1) * 100)
+    return { indicator := i.id, fromYear := fy, fromValue := fv, toYear := ty, toValue := tv,
+             change, pctChange := pct, realPctChange := real }
+
+/-- The transforms an evaluation applies by default: nominal series are deflated first. -/
+def defaultTransforms (i : Indicator) : String := if i.nominal then "real" else ""
+
+def evaluation (store : Store) (country : Country) (reform : Reform) (indicatorId : String)
+    (window : Nat) (transforms : String) : Except Reply Evaluation := do
+  let view ← seriesView store country indicatorId transforms
+  liftErr 400 <| evaluate reform indicatorId view.unit transforms window view.observations
+    (Catalog.reformsOf country.code)
+
+def reformDetail (store : Store) (country : Country) (reform : Reform) (window : Nat) :
+    ReformDetail := Id.run do
+  let mut evaluations := #[]
+  let mut missing := #[]
+  for id in reform.indicators do
+    let transforms := (Catalog.indicator? id).map defaultTransforms |>.getD ""
+    match evaluation store country reform id window transforms with
+    | .ok e => evaluations := evaluations.push e
+    | .error _ => missing := missing.push id
+  return { reform, evaluations, missing }
+
+/-- Answer a `GET` for the path segments after `/api/v1`. -/
+def handle (store : Store) (segments : List String) (params : Params) : Reply :=
+  match go with
+  | .ok r => r
+  | .error r => r
+where
+  go : Except Reply Reply := do
+    match segments with
+    | ["health"] =>
+      return ok (Json.mkObj [("status", "ok"), ("series", toJson store.series.size)])
+    | ["catalog"] => return catalog
+    | "countries" :: code :: rest =>
+      let some country := Catalog.country? code | throw (fail 404 s!"unknown country {code}")
+      match rest with
+      | [] =>
+        return ok ({ country, series := store.ofCountry code,
+                     reforms := Catalog.reformsOf code } : CountryOverview)
+      | ["series", indicator] =>
+        return ok (← seriesView store country indicator ((params "transform").getD ""))
+      | ["compare"] =>
+        let fromYear ← natParam params "from" 1995
+        let toYear ← natParam params "to" 2024
+        return ok (compare store country fromYear toYear)
+      | ["reforms"] => return ok (Catalog.reformsOf code)
+      | "reforms" :: id :: rest =>
+        let some reform := Catalog.reform? code id | throw (fail 404 s!"unknown reform {id}")
+        let window ← natParam params "window" defaultWindow
+        if window == 0 then throw (fail 400 "window must be positive")
+        match rest with
+        | [] => return ok (reformDetail store country reform window)
+        | ["evaluation"] =>
+          let indicator := (params "indicator").orElse (fun _ => reform.indicators[0]?)
+          let some indicator := indicator | throw (fail 400 "indicator is required")
+          let transforms := (params "transform").getD
+            ((Catalog.indicator? indicator).map defaultTransforms |>.getD "")
+          return ok (← evaluation store country reform indicator window transforms)
+        | _ => throw (fail 404 "not found")
+      | _ => throw (fail 404 "not found")
+    | _ => throw (fail 404 "not found")
+
+end Polity.Api

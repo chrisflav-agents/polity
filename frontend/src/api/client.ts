@@ -1,0 +1,44 @@
+import type {
+  CatalogResponse,
+  CountryOverview,
+  Evaluation,
+  ReformDetail,
+  SeriesView,
+  YearComparison,
+} from "./types.gen";
+
+export * from "./types.gen";
+
+/** An answer of the API other than 200, with the API's own message. */
+export class ApiFailure extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function get<T>(path: string, params: Record<string, string | number | undefined> = {}): Promise<T> {
+  const query = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") query.set(k, String(v));
+  const qs = query.toString();
+  const res = await fetch(`/api/v1/${path}${qs ? `?${qs}` : ""}`);
+  const body = await res.json().catch(() => ({ error: `The server answered ${res.status} without JSON.` }));
+  if (!res.ok) throw new ApiFailure(res.status, body.error ?? `The server answered ${res.status}.`);
+  return body as T;
+}
+
+const enc = encodeURIComponent;
+
+export const api = {
+  catalog: () => get<CatalogResponse>("catalog"),
+  country: (c: string) => get<CountryOverview>(`countries/${enc(c)}`),
+  series: (c: string, indicator: string, transform?: string) =>
+    get<SeriesView>(`countries/${enc(c)}/series/${enc(indicator)}`, { transform }),
+  compare: (c: string, from: number, to: number) => get<YearComparison[]>(`countries/${enc(c)}/compare`, { from, to }),
+  reform: (c: string, id: string, window?: number) =>
+    get<ReformDetail>(`countries/${enc(c)}/reforms/${enc(id)}`, { window }),
+  evaluation: (c: string, id: string, indicator: string, window?: number, transform?: string) =>
+    get<Evaluation>(`countries/${enc(c)}/reforms/${enc(id)}/evaluation`, { indicator, window, transform }),
+};

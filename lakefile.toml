@@ -1,0 +1,22 @@
+name = "polity"
+version = "0.1.0"
+defaultTargets = ["polity"]
+testDriver = "tests"
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[lean_lib]]
+name = "Polity"
+
+[[lean_lib]]
+name = "Tests"
+
+[[lean_exe]]
+name = "polity"
+root = "Main"
+
+[[lean_exe]]
+name = "tests"
+root = "Tests"
