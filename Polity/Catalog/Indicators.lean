@@ -78,6 +78,73 @@ private def housingShare (id group threshold : String) : Indicator :=
     sources := #[es "ilc_mded01" [("hhcomp", "TOTAL"), ("rskpovth", threshold),
       ("unit", "PC")]] }
 
+/-- A column of an Our World in Data chart, with the chart's other settings. -/
+private def owid (chart column : String) (params : List (String × String) := []) : SourceSpec :=
+  { provider := .owid, dataset := chart,
+    filters := (("column", column) :: params).toArray.map fun (key, value) => { key, value } }
+
+/-- A score of RSF's World Press Freedom Index (`Score`, `Safety`). -/
+private def rsf (score : String) : SourceSpec := { provider := .rsf, dataset := score }
+
+/-- Business demography of industry, construction and market services: the current dataset from
+2021, and the historical one (other codes, the same definitions) until 2020. -/
+private def business (current : String) (age : String) (historical : String) : Array SourceSpec :=
+  #[es "bd_size" [("indic_sbs", current), ("age", age), ("sizeclas", "TOTAL"),
+      ("nace_r2", "B-S_X_O_S94")],
+    es "bd_9bd_sz_cl_r2" [("indic_sb", historical), ("sizeclas", "TOTAL"),
+      ("nace_r2", "B-S_X_K642")]]
+
+/-- A confidence indicator of the European Commission's business and consumer surveys. -/
+private def confidence (id name description indic unit : String) : Indicator :=
+  { id, name, description, category := .economy, unit, measure := .balance, trend := some .level,
+    polarity := .higherIsBetter,
+    sources := #[es "ei_bssi_m_r2" [("indic", indic), ("s_adj", "SA")]] }
+
+/-- PISA: the mean score of 15-year-olds in one subject. -/
+private def pisa (id subject column : String) : Indicator :=
+  { id, name := s!"PISA {subject}",
+    description := s!"Mean score of 15-year-olds in {subject} in the OECD's PISA study, every \
+      three years (2022 after a year's delay). The scale was set to a mean of 500 across OECD \
+      countries.",
+    category := .education, unit := "PISA points", measure := .share, decimals := 0,
+    polarity := .higherIsBetter,
+    sources := #[owid "academic-performance" column [("sex", "both"),
+      ("subject", subject)]] }
+
+/-- PISA: the share of 15-year-olds below the baseline level of proficiency in one subject. -/
+private def lowAchievers (id subject field : String) : Indicator :=
+  { id, name := s!"Low achievers in {subject}",
+    description := s!"Share of 15-year-olds below level 2 in {subject} in PISA: they cannot use \
+      what they learnt in simple everyday situations.",
+    category := .education, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[es "educ_outc_pisa" [("field", field), ("sex", "T"), ("unit", "PC")]] }
+
+/-- A party's share in the polls for the Bundestag, as the mean of the polls of each month. -/
+private def poll (id party partyId : String) : Indicator :=
+  { id, name := s!"Polls: {party}",
+    description := s!"Share of {party} in the published polls on the next Bundestag election, as \
+      the mean of all polls of each month (DAWUM).",
+    category := .politics, unit := "% of voting intentions", measure := .share, bounded := true,
+    polarity := .neutral, family := some "polls-bundestag", group := some party,
+    sources := #[{ provider := .dawum, dataset := "polls",
+                   filters := #[{ key := "parliament", value := "0" },
+                     { key := "party", value := partyId }] }] }
+
+/-- Offences of a category recorded by the police, per 100,000 inhabitants. -/
+private def recorded (id name iccs : String) : Indicator :=
+  { id, name := s!"Recorded {name}",
+    description := s!"Offences of {name} recorded by the police per 100,000 inhabitants. Recorded \
+      crime depends on what is reported and how the police record it, not only on what happens.",
+    category := .safety, unit := "per 100,000 inhabitants", decimals := 1,
+    polarity := .lowerIsBetter,
+    sources := #[es "crim_off_cat" [("iccs", iccs), ("unit", "P_HTHAB")]] }
+
+/-- The column of the UNODC's total homicide rate in Our World in Data's chart. -/
+private def homicideColumn : String :=
+  "value__category_total__sex_total__age_total__unit_of_measurement_rate_per_100_000_" ++
+    "population"
+
 /-- A price index of a part of the consumer's basket (HICP). -/
 private def hicp (id name description coicop : String) : Indicator :=
   { id, name, description, category := .prices, unit := "index, 2015 = 100", measure := .index,
@@ -128,6 +195,45 @@ def indicators : Array Indicator := #[
   hicp "food-prices" "Food prices" "Consumer prices of food and non-alcoholic beverages." "CP01",
   hicp "energy-prices" "Household energy prices" "Consumer prices of electricity, gas and other \
     fuels for the home." "CP045",
+  -- Business
+  { id := "business-births", name := "New enterprises",
+    description := "Enterprise births in industry, construction and market services: businesses \
+      newly started, not created by a merger or a change of legal form.",
+    category := .economy, unit := "enterprises", decimals := 0, polarity := .higherIsBetter,
+    merge := true, sources := business "ENT_BRTH_NR" "TOTAL" "V11920" },
+  { id := "business-birth-rate", name := "Enterprise birth rate",
+    description := "Enterprise births as a share of the active enterprises of the year.",
+    category := .economy, unit := "% of active enterprises", measure := .share, bounded := true,
+    polarity := .higherIsBetter, merge := true,
+    sources := business "ENT_BRTHR_PC" "TOTAL" "V97020" },
+  { id := "business-survival-3y", name := "Three-year survival of new enterprises",
+    description := "Share of the enterprises born three years earlier that are still active.",
+    category := .economy, unit := "% of enterprises born three years before", measure := .share,
+    bounded := true, polarity := .higherIsBetter, merge := true,
+    sources := business "ENT_SRVLR_BRTH_PC" "Y3" "V97043" },
+  { id := "business-survival-5y", name := "Five-year survival of new enterprises",
+    description := "Share of the enterprises born five years earlier that are still active. Not \
+      yet published for Germany since the change of source in 2021.",
+    category := .economy, unit := "% of enterprises born five years before", measure := .share,
+    bounded := true, polarity := .higherIsBetter,
+    sources := #[es "bd_9bd_sz_cl_r2" [("indic_sb", "V97045"), ("sizeclas", "TOTAL"),
+      ("nace_r2", "B-S_X_K642")]] },
+  -- Business and consumer surveys
+  confidence "economic-sentiment" "Economic sentiment"
+    "The European Commission's composite of confidence in industry, services, retail, \
+    construction and among consumers, monthly; 100 is the long-term average. In Germany the \
+    business surveys are carried out by the ifo Institute." "BS-ESI-I"
+    "index, long-term average = 100",
+  confidence "industry-confidence" "Industrial confidence"
+    "Balance of manufacturers' answers on order books, stocks and expected production, monthly."
+    "BS-ICI-BAL" "balance of answers, points",
+  confidence "services-confidence" "Services confidence"
+    "Balance of service providers' answers on the business situation and past and expected \
+    demand, monthly." "BS-SCI-BAL" "balance of answers, points",
+  confidence "consumer-confidence" "Consumer confidence"
+    "Balance of households' answers on their financial situation, the general economic situation \
+    and major purchases, past and expected, monthly." "BS-CSMCI-BAL"
+    "balance of answers, points",
   -- Labour
   { id := "unemployment-rate", name := "Unemployment rate",
     description := "Unemployed persons as a share of the labour force (ILO definition, \
@@ -338,7 +444,162 @@ def indicators : Array Indicator := #[
     description := "Renewable energy as a share of total final energy consumption.",
     category := .environment, unit := "%", measure := .share,
     bounded := true, polarity := .higherIsBetter,
-    sources := #[wb "EG.FEC.RNEW.ZS"] }
+    sources := #[wb "EG.FEC.RNEW.ZS"] },
+  -- Education
+  pisa "pisa-maths" "mathematics" "pisa_math_all_average",
+  pisa "pisa-reading" "reading" "pisa_reading_all_average",
+  pisa "pisa-science" "science" "pisa_science_all_average",
+  lowAchievers "pisa-low-maths" "mathematics" "EF461",
+  lowAchievers "pisa-low-reading" "reading" "READ",
+  lowAchievers "pisa-low-science" "science" "SCI",
+  { id := "early-leavers", name := "Early leavers from education",
+    description := "Share of 18 to 24-year-olds with at most lower secondary education who are \
+      not in education or training.",
+    category := .education, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[es "edat_lfse_14" [("sex", "T"), ("age", "Y18-24"), ("wstatus", "POP"),
+      ("unit", "PC")]] },
+  { id := "neet-rate", name := "Young people not in work or education",
+    description := "Share of 15 to 29-year-olds neither in employment nor in education or \
+      training (NEET).",
+    category := .education, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[es "edat_lfse_20" [("sex", "T"), ("age", "Y15-29"), ("wstatus", "NEMP"),
+      ("unit", "PC")]] },
+  { id := "tertiary-attainment", name := "Tertiary education, 25 to 34-year-olds",
+    description := "Share of 25 to 34-year-olds with a tertiary qualification: a university \
+      degree, a master craftsman's or technician's certificate, or equivalent (ISCED 5–8).",
+    category := .education, unit := "%", measure := .share, bounded := true,
+    polarity := .higherIsBetter,
+    sources := #[es "edat_lfse_03" [("sex", "T"), ("age", "Y25-34"), ("isced11", "ED5-8"),
+      ("unit", "PC")]] },
+  -- Democracy and politics
+  { id := "liberal-democracy", name := "Liberal democracy index",
+    description := "V-Dem's index of free and fair elections, freedom of association and \
+      expression, civil liberties, the rule of law and checks on the executive, from 0 to 1, \
+      based on country experts' assessments.",
+    category := .politics, unit := "index, 0–1", measure := .share, decimals := 2,
+    polarity := .higherIsBetter,
+    sources := #[owid "liberal-democracy-index" "libdem_vdem__estimate_best"] },
+  { id := "electoral-democracy", name := "Electoral democracy index",
+    description := "V-Dem's index of how far rulers are chosen in free and fair elections with \
+      universal suffrage, freedom of association and expression, from 0 to 1.",
+    category := .politics, unit := "index, 0–1", measure := .share, decimals := 2,
+    polarity := .higherIsBetter,
+    sources := #[owid "electoral-democracy-index" "electdem_vdem__estimate_best"] },
+  { id := "corruption-perceptions", name := "Corruption Perceptions Index",
+    description := "Transparency International's score of how corrupt the public sector is \
+      perceived to be, from 0 (highly corrupt) to 100 (very clean); comparable from 2012.",
+    category := .politics, unit := "score, 0–100", measure := .share, decimals := 0,
+    bounded := true, polarity := .higherIsBetter,
+    sources := #[owid "ti-corruption-perception-index" "cpi_score"] },
+  { id := "press-freedom", name := "Press freedom score",
+    description := "The score of Reporters Without Borders' World Press Freedom Index, from 0 to \
+      100 (higher is freer), from five indicators: the political, economic, legal and social \
+      context and the safety of journalists. Comparable from 2022, when the method changed.",
+    category := .politics, unit := "score, 0–100", measure := .share, bounded := true,
+    polarity := .higherIsBetter, sources := #[rsf "Score"] },
+  { id := "journalist-safety", name := "Safety of journalists",
+    description := "The safety indicator of RSF's World Press Freedom Index, from 0 to 100: \
+      physical attacks, arrests, threats and harassment of journalists, and the protection the \
+      state gives them.",
+    category := .politics, unit := "score, 0–100", measure := .share, bounded := true,
+    polarity := .higherIsBetter, sources := #[rsf "Safety"] },
+  { id := "voter-turnout", name := "Turnout in national elections",
+    description := "Votes cast as a share of registered voters in elections to the national \
+      parliament (V-Dem).",
+    category := .politics, unit := "% of registered voters", measure := .share, bounded := true,
+    polarity := .higherIsBetter,
+    sources := #[owid "voter-turnout-of-registered-voters" "turnout_vdem"] },
+  poll "poll-cdu-csu" "CDU/CSU" "1",
+  poll "poll-afd" "AfD" "7",
+  poll "poll-spd" "SPD" "2",
+  poll "poll-greens" "Greens" "4",
+  poll "poll-left" "Left" "5",
+  poll "poll-bsw" "BSW" "23",
+  poll "poll-fdp" "FDP" "3",
+  poll "poll-others" "others" "0",
+  -- Crime and safety
+  { id := "homicide-rate", name := "Homicide rate",
+    description := "Victims of intentional homicide per 100,000 people (UNODC).",
+    category := .safety, unit := "per 100,000 people", decimals := 2, polarity := .lowerIsBetter,
+    sources := #[owid "homicide-rate-unodc" homicideColumn] },
+  recorded "recorded-assault" "serious assault" "ICCS020111",
+  recorded "recorded-sexual-violence" "sexual violence" "ICCS0301",
+  recorded "recorded-robbery" "robbery" "ICCS0401",
+  recorded "recorded-burglary" "burglary of homes" "ICCS05012",
+  recorded "recorded-theft" "theft" "ICCS0502",
+  recorded "recorded-fraud" "fraud" "ICCS0701",
+  recorded "recorded-cybercrime" "attacks on computer systems" "ICCS0903",
+  -- For the reforms to come
+  { id := "low-wage-share", name := "Low-wage earners",
+    description := "Share of employees earning less than two thirds of the national median \
+      gross hourly wage, from the Structure of Earnings Survey every four years.",
+    category := .labour, unit := "% of employees", measure := .share, bounded := true,
+    polarity := .lowerIsBetter, sources := #[es "earn_ses_pub1s" [("sex", "T")]] },
+  { id := "net-earnings-family", name := "Net earnings of a family on the average wage",
+    description := "Annual net earnings, child benefit included, of a one-earner couple with two \
+      children earning the average wage, in euros (current prices).",
+    category := .income, unit := "EUR per year", decimals := 0, polarity := .higherIsBetter,
+    nominal := true, sources := #[es "earn_nt_net" [("currency", "EUR"), ("estruct", "NET"),
+      ("ecase", "CPL_CH2_AW100")]] },
+  { id := "poverty-rate-families", name := "Poverty risk of households with children",
+    description := "At-risk-of-poverty rate of persons in households with dependent children.",
+    category := .income, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[es "ilc_li03" [("hhcomp", "DCH"), ("statinfo", "MED_EI"), ("rskpovth", "B_60"),
+      ("unit", "PC")]] },
+  { id := "poverty-rate-childless", name := "Poverty risk of households without children",
+    description := "At-risk-of-poverty rate of persons in households without dependent children.",
+    category := .income, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[es "ilc_li03" [("hhcomp", "NDCH"), ("statinfo", "MED_EI"), ("rskpovth", "B_60"),
+      ("unit", "PC")]] },
+  { id := "poverty-rate-65plus", name := "Poverty risk at 65 and over",
+    description := "At-risk-of-poverty rate of persons aged 65 and over.",
+    category := .income, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[es "ilc_li02" [("age", "Y_GE65"), ("sex", "T"), ("unit", "PC"),
+      ("statinfo", "MED_EI"), ("rskpovth", "B_60")]] },
+  { id := "employment-rate-60-64", name := "Employment rate (60–64)",
+    description := "Employed persons aged 60–64 as a share of the population of that age.",
+    category := .labour, unit := "%", measure := .share, bounded := true,
+    polarity := .higherIsBetter,
+    sources := #[es "lfsa_ergan" [("age", "Y60-64"), ("sex", "T"), ("citizen", "TOTAL"),
+      ("unit", "PC")]] },
+  { id := "employment-rate-65-69", name := "Employment rate (65–69)",
+    description := "Employed persons aged 65–69 as a share of the population of that age.",
+    category := .labour, unit := "%", measure := .share, bounded := true,
+    polarity := .higherIsBetter,
+    sources := #[es "lfsa_ergan" [("age", "Y65-69"), ("sex", "T"), ("citizen", "TOTAL"),
+      ("unit", "PC")]] },
+  { id := "pension-expenditure", name := "Public spending on old-age pensions",
+    description := "General government expenditure on old age (COFOG 10.2), as a share of GDP.",
+    category := .publicFinance, unit := "% of GDP", measure := .share, polarity := .neutral,
+    sources := #[es "gov_10a_exp" [("cofog99", "GF1002"), ("na_item", "TE"), ("sector", "S13"),
+      ("unit", "PC_GDP")]] },
+  { id := "out-of-pocket-health", name := "Out-of-pocket health spending",
+    description := "Health spending paid directly by households, as a share of current health \
+      expenditure.",
+    category := .health, unit := "% of health expenditure", measure := .share, bounded := true,
+    polarity := .lowerIsBetter, sources := #[wb "SH.XPD.OOPC.CH.ZS"] },
+  { id := "renewable-heating", name := "Renewable share in heating and cooling",
+    description := "Renewable energy as a share of the energy used for heating and cooling.",
+    category := .environment, unit := "%", measure := .share, bounded := true,
+    polarity := .higherIsBetter,
+    sources := #[es "nrg_ind_ren" [("nrg_bal", "REN_HEAT_CL"), ("unit", "PC")]] },
+  { id := "overburden-tenants", name := "Housing cost overburden of tenants",
+    description := "Share of tenants paying a market rent whose household spends more than 40% \
+      of its disposable income on housing.",
+    category := .housing, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[es "ilc_lvho07c" [("tenure", "RENT_MKT"), ("unit", "PC")]] },
+  hicp "electricity-prices" "Electricity prices" "Consumer prices of electricity for the home."
+    "CP0451",
+  { id := "investment-share", name := "Investment",
+    description := "Gross fixed capital formation of the whole economy, as a share of GDP.",
+    category := .economy, unit := "% of GDP", measure := .share, polarity := .higherIsBetter,
+    sources := #[es "nama_10_gdp" [("na_item", "P51G"), ("unit", "PC_GDP")]] }
 ]
 
 def indicator? (id : String) : Option Indicator := indicators.find? (·.id == id)
@@ -350,22 +611,27 @@ def families : Array Family := #[
       before the survey year; until 2004 the survey was the ECHP.",
     members := #["income-p10", "income-p25", "median-income", "income-p75", "income-p90",
       "income-p95", "income-p99"],
-    headline := "median-income" },
+    headline := some "median-income" },
   { id := "earnings-distribution", name := "Earnings distribution",
     description := "Gross monthly earnings of full-time employees at the 10th percentile, the \
       median and the 90th percentile, every four years.",
-    members := #["earnings-p10", "earnings-p50", "earnings-p90"], headline := "earnings-p50" },
+    members := #["earnings-p10", "earnings-p50", "earnings-p90"], headline := some "earnings-p50" },
   { id := "housing-overburden", name := "Housing cost overburden by income",
     description := "Share of persons spending more than 40% of their household's disposable \
       income on housing, by fifth of the income distribution.",
     members := #["housing-overburden-q1", "housing-overburden-q2", "housing-overburden-q3",
       "housing-overburden-q4", "housing-overburden-q5"],
-    total := some "housing-cost-overburden", headline := "housing-cost-overburden" },
+    total := some "housing-cost-overburden", headline := some "housing-cost-overburden" },
   { id := "housing-cost-share", name := "Housing costs as a share of income",
     description := "Housing costs as a share of disposable household income, below and above \
       the poverty threshold.",
     members := #["housing-cost-share-poor", "housing-cost-share-others"],
-    total := some "housing-cost-share", headline := "housing-cost-share" }
+    total := some "housing-cost-share", headline := some "housing-cost-share" },
+  { id := "polls-bundestag", name := "Polls for the Bundestag",
+    description := "Each party's share in the published polls on the next federal election, as \
+      the mean of the polls of each month, from 2017 (DAWUM).",
+    members := #["poll-cdu-csu", "poll-afd", "poll-spd", "poll-greens", "poll-left", "poll-bsw",
+      "poll-fdp", "poll-others"] }
 ]
 
 def family? (id : String) : Option Family := families.find? (·.id == id)

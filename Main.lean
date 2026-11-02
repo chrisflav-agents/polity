@@ -6,6 +6,7 @@ import Polity
 ```
 polity fetch [--data dir] [--country CODE]... [--indicator ID]...   refresh the series store
 polity serve [--data dir] [--port N] [--host H] [--static dir]      serve the API (and frontend)
+polity freeze [--data dir] [--reform ID]... [--refreeze]            fix reform trends in advance
 polity gen-ts [path]                                                write the TypeScript types
 ```
 -/
@@ -15,6 +16,7 @@ open Polity
 def usage : String :=
   "usage: polity fetch [--data dir] [--country CODE]... [--indicator ID]...\n\
   \x20      polity serve [--data dir] [--port N] [--host H] [--static dir]\n\
+  \x20      polity freeze [--data dir] [--reform ID]... [--refreeze]\n\
   \x20      polity gen-ts [path]"
 
 /-- The values of every `--flag value` occurrence. -/
@@ -70,6 +72,28 @@ def serve (args : List String) : IO UInt32 := do
   Api.Server.run store { host, port, staticDir }
   return 0
 
+/-- Freeze the trends of reforms that have not shown in the data yet, keeping those already
+frozen unless `--refreeze`. -/
+def freezeCmd (args : List String) : IO UInt32 := do
+  let dir := dataDir args
+  let reformIds := flagValues "--reform" args
+  let refreeze := args.contains "--refreeze"
+  let (store, problems) ← Store.load dir
+  for p in problems do IO.eprintln p
+  let today := ((← Ingest.nowIso).take 10).toString
+  for c in Catalog.countries do
+    for r in Catalog.reformsOf c.code do
+      unless reformIds.isEmpty || reformIds.contains r.id do continue
+      let fresh := Api.baselinesToFreeze store c r today refreeze
+      if fresh.isEmpty then continue
+      let kept := (store.baselines.getD (c.code, r.id) #[]).filter fun b =>
+        !fresh.any fun f => f.indicator == b.indicator && f.transforms == b.transforms
+      Store.saveBaselines dir c.code r.id (kept ++ fresh)
+      for b in fresh do
+        IO.println s!"{c.code} {r.id} {b.indicator}: {b.trend.model} trend fitted to the data \
+          until {b.dataUntil}"
+  return 0
+
 /-- Where `gen-ts` writes unless told otherwise. -/
 def typeScriptPath : System.FilePath := "frontend/src/api/types.gen.ts"
 
@@ -84,5 +108,6 @@ def main (args : List String) : IO UInt32 := do
   match args with
   | "fetch" :: rest => fetch rest
   | "serve" :: rest => serve rest
+  | "freeze" :: rest => freezeCmd rest
   | "gen-ts" :: rest => genTs rest
   | _ => IO.eprintln usage; return 2

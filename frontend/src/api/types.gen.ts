@@ -21,7 +21,7 @@ export interface Country {
 }
 
 /** The area of state and society an indicator belongs to. */
-export type Category = "economy" | "prices" | "labour" | "income" | "publicFinance" | "demography" | "health" | "housing" | "environment" | "education" | "socialProtection"
+export type Category = "economy" | "prices" | "labour" | "income" | "publicFinance" | "demography" | "health" | "housing" | "environment" | "education" | "socialProtection" | "politics" | "safety"
 
 /** Which direction of change is an improvement, for colouring changes. */
 export type Polarity = "higherIsBetter" | "lowerIsBetter" | "neutral"
@@ -33,7 +33,7 @@ export type Measure = "level" | "share" | "growth" | "index" | "balance"
 export type TrendModel = "linear" | "exponential" | "level"
 
 /** A statistical provider with an adapter in `Polity.Ingest`. */
-export type Provider = "worldBank" | "eurostat" | "oecd"
+export type Provider = "worldBank" | "eurostat" | "oecd" | "owid" | "rsf" | "dawum"
 
 /** One fixed dimension of a multi-dimensional dataset. */
 export interface Filter {
@@ -111,8 +111,11 @@ export interface Family {
   members: Array<string>;
   /** The indicator for the whole population, if the family has one besides its members. */
   total: string | null;
-  /** The member that stands for the family where there is room for one (the median). */
-  headline: string;
+  /**
+   * The member that stands for the family where there is room for one (the median), if one
+   * can.
+   */
+  headline: string | null;
 }
 
 export interface Observation {
@@ -152,6 +155,41 @@ export interface Link {
   url: string;
 }
 
+/** How far a measure has come. */
+export type ReformStatus = "proposed" | "inParliament" | "enacted" | "inForce"
+
+export type Direction = "up" | "down" | "unclear"
+
+/** What someone expects a reform to do to one indicator, written down before it can be seen. */
+export interface Expectation {
+  /** An indicator id, or the id of one of the reform's `Comparison`s. */
+  indicator: string;
+  direction: Direction;
+  /** The size expected, in words (`€10 billion a year less revenue`). */
+  size: string | null;
+  /** Years after the reform took effect by which the change should show. */
+  horizon: number;
+  /** Who expects it, and why. */
+  claim: string;
+  source: Link | null;
+}
+
+/**
+ * A group a reform targets read against a similar group it leaves alone: the bottom of the
+ * earnings distribution against the middle for a minimum wage. What moves both is taken out; what
+ * moves only the targeted group remains.
+ */
+export interface Comparison {
+  /** Stable identifier, unique within the reform. */
+  id: string;
+  /** The indicator of the group the reform targets. */
+  treated: string;
+  /** The indicator of the comparison group. */
+  control: string;
+  label: string;
+  description: string;
+}
+
 export interface Reform {
   /** Stable identifier, unique within the country (`minimum-wage-2015`). */
   id: string;
@@ -160,14 +198,22 @@ export interface Reform {
   title: string;
   /** The title in the country's language, as it is known there. */
   nativeTitle: string;
-  /** The date the measure took effect, ISO 8601 (`2015-01-01`). */
+  /** The date the measure took or takes effect, ISO 8601 (`2015-01-01`). */
   date: string;
+  /**
+   * When the measure became known in its final form, if well before it took effect: from then
+   * on people can adjust to it, so the trend is fitted to the years before.
+   */
+  announced: string | null;
+  status: ReformStatus;
   kind: ReformKind;
   category: Category;
   summary: string;
   /** Ids of the indicators the measure was expected to affect. */
   indicators: Array<string>;
   links: Array<Link>;
+  expectations: Array<Expectation>;
+  comparisons: Array<Comparison>;
 }
 
 /** A fitted line `y = intercept + slope * t`, or a constant `y = intercept`. */
@@ -225,6 +271,15 @@ export interface EvalPoint {
   post: boolean;
 }
 
+/** The trend and its 95% range at a year still without an observation. */
+export interface ProjectionPoint {
+  /** Mid-year, in fractional years. */
+  t: number;
+  trend: number;
+  lower: number;
+  upper: number;
+}
+
 export interface Evaluation {
   reform: string;
   indicator: string;
@@ -234,6 +289,12 @@ export interface Evaluation {
   transforms: string;
   /** When the reform took effect, in fractional years. */
   effectiveAt: number;
+  /** The trend is fitted to the observations before this: the announcement or `effectiveAt`. */
+  fittedBefore: number;
+  /** When the trend was frozen, if it was (`Baseline`). */
+  frozenAt: string | null;
+  /** The last period of the data a frozen trend was fitted to. */
+  dataUntil: string | null;
   /** Years considered on each side. */
   window: number;
   /** The trend model used. */
@@ -247,6 +308,11 @@ export interface Evaluation {
   /** The same model fitted to the years after, to compare the rates. */
   postTrend: TrendFit | null;
   points: Array<EvalPoint>;
+  /**
+   * The trend carried on, year by year, from after the last observation to the end of the
+   * window: what later observations will be read against.
+   */
+  projection: Array<ProjectionPoint>;
   /** Mean of the post-reform gaps. */
   meanGap: number | null;
   /** Mean gap relative to the mean extrapolated trend, in percent. */
@@ -311,6 +377,8 @@ export interface YearComparison {
 export interface ReformDetail {
   reform: Reform;
   evaluations: Array<Evaluation>;
+  /** The evaluations of the reform's comparisons of a targeted group with another, by id. */
+  comparisons: Array<Evaluation>;
   /** Indicators the reform names that have no series for the country. */
   missing: Array<string>;
 }

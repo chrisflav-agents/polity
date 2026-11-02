@@ -1,9 +1,18 @@
 import { api } from "../api/client";
-import type { CountryOverview, Evaluation, Indicator, TrendModel } from "../api/client";
+import type { Comparison, CountryOverview, Direction, Evaluation, Indicator, Reform, TrendModel } from "../api/client";
 import { LineChart } from "../components/LineChart";
 import type { Line } from "../components/LineChart";
 import { ReformRail } from "../components/ReformRail";
-import { formatDate, formatNumber, formatSigned, fractionalYear, changeDecimals, trendNames } from "../lib/format";
+import {
+  formatDate,
+  formatNumber,
+  formatSigned,
+  fractionalYear,
+  changeDecimals,
+  statusNames,
+  trendNames,
+  upcoming,
+} from "../lib/format";
 import { href, setParams } from "../lib/router";
 import { useAsync } from "../lib/useAsync";
 
@@ -55,10 +64,118 @@ function rates(e: Evaluation, i: Indicator): [string, string][] {
   ];
 }
 
+/** A comparison presented as an indicator, for the evaluation view. */
+function comparisonIndicator(c: Comparison, e: Evaluation): Indicator {
+  return {
+    id: c.id,
+    name: c.label,
+    description: c.description,
+    category: "income",
+    unit: e.unit,
+    measure: "share",
+    decimals: 1,
+    polarity: "neutral",
+    nominal: false,
+    bounded: false,
+    trend: null,
+    merge: false,
+    family: null,
+    group: null,
+    sources: [],
+  };
+}
+
+const directionWords: Record<Direction, [string, string]> = {
+  up: ["▲", "Up"],
+  down: ["▼", "Down"],
+  unclear: ["◆", "Disputed"],
+};
+
+/** What the data say so far about one expectation. */
+function soFar(x: { direction: Direction }, e: Evaluation | undefined): string {
+  if (!e) return "No data for this indicator yet.";
+  const last = e.points[e.points.length - 1]?.period;
+  if (e.postCount === 0) return `Waiting for data after the reform; the latest is from ${last ?? "–"}.`;
+  const outside = `${e.outsideBand} of ${e.postCount} observations outside the range of the trend`;
+  if (e.outsideBand === 0 || e.meanGap === null) return `No clear departure from the trend yet (${outside}).`;
+  const moved = e.meanGap > 0 ? "up" : "down";
+  if (x.direction === "unclear") return `Moved ${moved} against the trend (${outside}).`;
+  return x.direction === moved ? `As expected so far (${outside}).` : `Against the expectation so far (${outside}).`;
+}
+
+function Expectations({
+  reform,
+  evaluations,
+  byId,
+}: {
+  reform: Reform;
+  evaluations: Evaluation[];
+  byId: Map<string, Indicator>;
+}) {
+  const name = (id: string) => byId.get(id)?.name ?? reform.comparisons.find((c) => c.id === id)?.label ?? id;
+  const year = Number(reform.date.slice(0, 4));
+  return (
+    <section class="panel">
+      <h2>What is expected</h2>
+      <p class="intro">
+        Written down before the data can show it, with who expects it. Each is checked against the trend as the data
+        arrive.
+      </p>
+      <div class="table-wrap">
+        <table class="expectations">
+          <thead>
+            <tr>
+              <th scope="col">Indicator</th>
+              <th scope="col">Expected</th>
+              <th scope="col">By</th>
+              <th scope="col">Who says so</th>
+              <th scope="col">So far</th>
+            </tr>
+          </thead>
+          <tbody>
+            {reform.expectations.map((x) => {
+              const [arrow, word] = directionWords[x.direction];
+              return (
+                <tr key={x.indicator}>
+                  <td>{name(x.indicator)}</td>
+                  <td>
+                    <span aria-hidden="true">{arrow}</span> {word}
+                    {x.size && <>, {x.size}</>}
+                  </td>
+                  <td>{year + x.horizon}</td>
+                  <td>
+                    {x.claim}
+                    {x.source && (
+                      <>
+                        {" "}
+                        <a href={x.source.url}>{x.source.label}</a>
+                      </>
+                    )}
+                  </td>
+                  <td>
+                    {soFar(
+                      x,
+                      evaluations.find((e) => e.indicator === x.indicator),
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 function EvaluationView({ e, indicator, data }: { e: Evaluation; indicator: Indicator; data: CountryOverview }) {
   const country = data.country.code;
   const actual = e.points.map((p) => ({ t: p.t, v: p.actual, period: p.period }));
-  const trend = e.points.filter((p) => p.trend !== null).map((p) => ({ t: p.t, v: p.trend!, period: p.period }));
+  // The trend carries on past the last observation: what the data to come will be read against.
+  const trend = [
+    ...e.points.filter((p) => p.trend !== null).map((p) => ({ t: p.t, v: p.trend!, period: p.period })),
+    ...e.projection.map((p) => ({ t: p.t, v: p.trend, period: String(Math.floor(p.t)) })),
+  ];
   const lines: Line[] = [{ id: "actual", name: "Observed", points: actual, kind: "data" }];
   if (trend.length) {
     lines.push({
@@ -68,9 +185,12 @@ function EvaluationView({ e, indicator, data }: { e: Evaluation; indicator: Indi
       kind: "trend",
     });
   }
-  const bandPoints = e.points
-    .filter((p) => p.lower !== null && p.upper !== null)
-    .map((p) => ({ t: p.t, lo: p.lower!, hi: p.upper! }));
+  const bandPoints = [
+    ...e.points
+      .filter((p) => p.lower !== null && p.upper !== null)
+      .map((p) => ({ t: p.t, lo: p.lower!, hi: p.upper! })),
+    ...e.projection.map((p) => ({ t: p.t, lo: p.lower, hi: p.upper })),
+  ];
   const reform = data.reforms.find((r) => r.id === e.reform)!;
   const others = data.reforms.filter((r) => e.overlapping.includes(r.id));
   return (
@@ -110,6 +230,16 @@ function EvaluationView({ e, indicator, data }: { e: Evaluation; indicator: Indi
             href: href([country, "reforms", reform.id]),
             emphasis: true,
           },
+          ...(e.fittedBefore < e.effectiveAt
+            ? [
+                {
+                  id: "announced",
+                  t: e.fittedBefore,
+                  title: `Announced, ${reform.announced ?? ""}`,
+                  href: href([country, "reforms", reform.id]),
+                },
+              ]
+            : []),
           ...others.map((r) => ({
             id: r.id,
             t: fractionalYear(r.date),
@@ -120,7 +250,7 @@ function EvaluationView({ e, indicator, data }: { e: Evaluation; indicator: Indi
         decimals={indicator.decimals}
         unit={e.unit}
         height={300}
-        xDomain={[Math.floor(e.effectiveAt - e.window), Math.ceil(e.effectiveAt + e.window)]}
+        xDomain={[Math.floor(e.fittedBefore - e.window), Math.ceil(e.effectiveAt + e.window)]}
         label={`${indicator.name} around ${reform.title}: observed values and the earlier trend`}
       />
       <dl class="figures">
@@ -190,7 +320,7 @@ export function ReformPage({
   const thisYear = new Date().getFullYear();
   if (detail.state === "loading") return <p class="status">Loading the evaluation…</p>;
   if (detail.state === "error") return <p class="status status-error">{detail.message}</p>;
-  const { reform, evaluations, missing } = detail.value;
+  const { reform, evaluations, comparisons, missing } = detail.value;
   return (
     <>
       <header class="page-head">
@@ -199,8 +329,15 @@ export function ReformPage({
         </p>
         <h1>{reform.title}</h1>
         <p class="native">
-          {reform.nativeTitle}, in effect from <time dateTime={reform.date}>{formatDate(reform.date)}</time>
+          {reform.nativeTitle}, {upcoming(reform) ? "takes effect on" : "in effect from"}{" "}
+          <time dateTime={reform.date}>{formatDate(reform.date)}</time>
+          {reform.announced && (
+            <>
+              , announced on <time dateTime={reform.announced}>{formatDate(reform.announced)}</time>
+            </>
+          )}
         </p>
+        {upcoming(reform) && <p class="status-line">{statusNames[reform.status]}</p>}
         <p class="lede">{reform.summary}</p>
         {reform.links.length > 0 && (
           <p class="links">
@@ -255,12 +392,30 @@ export function ReformPage({
         prices are extended at their earlier rate of growth, shares along a straight line, and rates and balances are
         compared with their earlier mean. Choose another trend to see whether a finding depends on that choice. A gap
         shows that the series changed course, not why: recessions, other reforms and changes in how the data are
-        collected can all produce one. Amounts in euros are compared in today's prices.
+        collected can all produce one. Amounts in euros are compared in today's prices. For a reform that has not shown
+        in the data yet, the trend was frozen in advance and is carried on unchanged, so that what comes can be read
+        against a comparison nobody could fit to it.
       </p>
+      {reform.expectations.length > 0 && (
+        <Expectations reform={reform} evaluations={[...evaluations, ...comparisons]} byId={byId} />
+      )}
       {evaluations.map((e) => {
         const i = byId.get(e.indicator);
         return i ? <EvaluationView key={e.indicator} e={e} indicator={i} data={data} /> : null;
       })}
+      {comparisons.length > 0 && (
+        <>
+          <h2 class="list-head">The targeted group against the rest</h2>
+          <p class="intro">
+            A reform aimed at one group is read against a similar group it leaves alone: what moves both alike, such as
+            a recession or prices, cancels out.
+          </p>
+          {comparisons.map((e) => {
+            const c = reform.comparisons.find((x) => x.id === e.indicator);
+            return c ? <EvaluationView key={c.id} e={e} indicator={comparisonIndicator(c, e)} data={data} /> : null;
+          })}
+        </>
+      )}
       {missing.length > 0 && (
         <p class="status">
           No data yet for{" "}

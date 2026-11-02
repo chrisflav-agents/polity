@@ -28,6 +28,14 @@
   --seq-3: #2a78d6;
   --seq-4: #1c5cab;
   --seq-5: #104281;
+  --party-union: #252422;
+  --party-afd: #0489db;
+  --party-spd: #e3000f;
+  --party-greens: #1aa037;
+  --party-left: #be3075;
+  --party-bsw: #7d254f;
+  --party-fdp: #c9a700;
+  --party-others: #8a93a3;
   --focus: #2a78d6;
   --font: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -58,6 +66,14 @@
     --seq-3: #3987e5;
     --seq-4: #6da7ec;
     --seq-5: #9ec5f4;
+    --party-union: #d8d8d8;
+    --party-afd: #3fb0f0;
+    --party-spd: #ff4d57;
+    --party-greens: #3cc35a;
+    --party-left: #e0559a;
+    --party-bsw: #b0507f;
+    --party-fdp: #ffe14d;
+    --party-others: #8d96a6;
     --focus: #6da7ec;
   }
 }
@@ -88,6 +104,14 @@
   --seq-3: #3987e5;
   --seq-4: #6da7ec;
   --seq-5: #9ec5f4;
+  --party-union: #d8d8d8;
+  --party-afd: #3fb0f0;
+  --party-spd: #ff4d57;
+  --party-greens: #3cc35a;
+  --party-left: #e0559a;
+  --party-bsw: #b0507f;
+  --party-fdp: #ffe14d;
+  --party-others: #8d96a6;
 }
 
 * {
@@ -337,6 +361,12 @@ p.native {
   background: var(--ink-2);
 }
 
+.rail-upcoming::after {
+  background: transparent;
+  border: 1.5px solid var(--ink);
+  width: 4px;
+}
+
 .rail-tick:hover::after,
 .rail-tick:focus-visible::after,
 .rail-current::after {
@@ -363,6 +393,12 @@ p.native {
   height: 12px;
   vertical-align: -1px;
   margin: 0 4px 0 12px;
+}
+
+.rail-key-upcoming {
+  background: transparent;
+  border: 1.5px solid var(--ink);
+  width: 4px;
 }
 
 .rail-key:first-child {
@@ -917,4 +953,47 @@ thead th {
 
 .figures + .legend {
   margin-top: 16px;
+}
+
+/* State and society */
+
+.contents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  list-style: none;
+  padding: 0;
+  margin: 20px 0 8px;
+}
+
+.section-head {
+  margin: 40px 0 16px;
+  font-size: 1.6rem;
+  letter-spacing: -0.025em;
+}
+
+.tiles-compact {
+  margin-bottom: 20px;
+}
+
+/* Expectations */
+
+.status-line {
+  margin: 8px 0 0;
+  font-weight: 600;
+}
+
+.expectations td,
+.expectations th {
+  vertical-align: top;
+  text-align: left;
+}
+
+.expectations td:first-child {
+  font-weight: 600;
+}
+
+.list-head {
+  margin: 32px 0 0;
+  font-size: 1.3rem;
 }

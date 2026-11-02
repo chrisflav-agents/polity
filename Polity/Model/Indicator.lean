@@ -26,6 +26,8 @@ inductive Category where
   | environment
   | education
   | socialProtection
+  | politics
+  | safety
   deriving Repr, BEq, DecidableEq, Inhabited, ToJson, FromJson
 
 /-- Which direction of change is an improvement, for colouring changes. -/
@@ -93,6 +95,12 @@ inductive Provider where
   | eurostat
   /-- The OECD's SDMX API (`sdmx.oecd.org`). -/
   | oecd
+  /-- Our World in Data's chart downloads, for datasets it republishes (V-Dem, UNODC, PISA). -/
+  | owid
+  /-- Reporters Without Borders' World Press Freedom Index. -/
+  | rsf
+  /-- DAWUM's collection of German election polls. -/
+  | dawum
   deriving Repr, BEq, DecidableEq, Inhabited, ToJson, FromJson
 
 /-- One fixed dimension of a multi-dimensional dataset. -/
@@ -159,8 +167,9 @@ structure Family where
   members : Array String
   /-- The indicator for the whole population, if the family has one besides its members. -/
   total : Option String := none
-  /-- The member that stands for the family where there is room for one (the median). -/
-  headline : String
+  /-- The member that stands for the family where there is room for one (the median), if one
+  can. -/
+  headline : Option String := none
   deriving Repr, Inhabited, ToJson, FromJson
 
 end Polity

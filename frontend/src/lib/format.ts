@@ -1,4 +1,4 @@
-import type { Category, Indicator, Observation, Polarity, TrendModel } from "../api/client";
+import type { Category, Indicator, Observation, Polarity, Reform, ReformStatus, TrendModel } from "../api/client";
 
 export const categoryNames: Record<Category, string> = {
   economy: "Economy",
@@ -12,6 +12,8 @@ export const categoryNames: Record<Category, string> = {
   housing: "Housing",
   environment: "Environment",
   education: "Education and access",
+  politics: "Democracy and politics",
+  safety: "Crime and safety",
 };
 
 export const categoryOrder: Category[] = [
@@ -25,6 +27,8 @@ export const categoryOrder: Category[] = [
   "demography",
   "health",
   "education",
+  "politics",
+  "safety",
   "environment",
 ];
 
@@ -108,4 +112,21 @@ export const trendNames: Record<TrendModel, string> = {
 /** Decimals for a change in the indicator's own unit: at least one, except for a balance of counts. */
 export function changeDecimals(i: Indicator): number {
   return i.measure === "balance" ? i.decimals : Math.max(1, i.decimals);
+}
+
+export const statusNames: Record<ReformStatus, string> = {
+  proposed: "Proposed",
+  inParliament: "In parliament",
+  enacted: "Passed, not yet in effect",
+  inForce: "In force",
+};
+
+/** Whether a reform has not taken effect yet, by its status or its date. */
+export function upcoming(r: Reform): boolean {
+  return r.status !== "inForce" || new Date(`${r.date}T00:00:00Z`).getTime() > Date.now();
+}
+
+/** Whether a reform's effects are still to be seen: upcoming, or with expectations on record. */
+export function underWay(r: Reform): boolean {
+  return upcoming(r) || r.expectations.length > 0;
 }

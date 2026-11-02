@@ -131,13 +131,32 @@ def compare (store : Store) (country : Country) (fromYear toYear : Nat) : Array 
 /-- The transforms an evaluation applies by default: nominal series are deflated first. -/
 def defaultTransforms (i : Indicator) : String := if i.nominal then "real" else ""
 
-/-- Evaluate `reform` against one indicator, with the trend model `model` or the suggested one. -/
-def evaluation (store : Store) (country : Country) (reform : Reform) (indicatorId : String)
+/-- The frozen trend to evaluate against: the reform's for this series, unless another model than
+the frozen one is asked for. -/
+def frozen (store : Store) (country : Country) (reform : Reform) (id transforms : String)
+    (model : Option TrendModel) : Option Baseline := do
+  let b ← store.baseline? country.code reform.id id transforms
+  if model.all (· == b.trend.model) then some b else none
+
+/-- The series of a comparison: the targeted group's relative to the other group's. -/
+def comparisonSeries (store : Store) (country : Country) (c : Comparison) :
+    Except Reply Transformed := do
+  let (_, _, treated) ← transformed store country c.treated ""
+  let (_, _, control) ← transformed store country c.control ""
+  liftErr 400 (Comparison.series treated control)
+
+/-- Evaluate `reform` against one indicator or one of its comparisons, with the trend model
+`model` or the suggested one, and against the frozen trend if there is one. -/
+def evaluation (store : Store) (country : Country) (reform : Reform) (id : String)
     (window : Nat) (transforms : String) (model : Option TrendModel) :
     Except Reply Evaluation := do
-  let (indicator, _, t) ← transformed store country indicatorId transforms
-  liftErr 400 <| evaluate reform indicatorId transforms window t (suggestedTrend indicator t)
-    model (Catalog.reformsOf country.code)
+  let (series, suggested, transforms) ← match reform.comparisons.find? (·.id == id) with
+    | some c => pure (← comparisonSeries store country c, TrendModel.linear, "")
+    | none =>
+      let (indicator, _, t) ← transformed store country id transforms
+      pure (t, suggestedTrend indicator t, transforms)
+  liftErr 400 <| evaluate reform id transforms window series suggested model
+    (Catalog.reformsOf country.code) (frozen store country reform id transforms model)
 
 def reformDetail (store : Store) (country : Country) (reform : Reform) (window : Nat)
     (model : Option TrendModel) : ReformDetail := Id.run do
@@ -148,7 +167,32 @@ def reformDetail (store : Store) (country : Country) (reform : Reform) (window :
     match evaluation store country reform id window transforms model with
     | .ok e => evaluations := evaluations.push e
     | .error _ => missing := missing.push id
-  return { reform, evaluations, missing }
+  let comparisons := reform.comparisons.filterMap fun c =>
+    (evaluation store country reform c.id window "" model).toOption
+  return { reform, evaluations, comparisons, missing }
+
+/-- The trends to freeze for a reform today: of each of its indicators and comparisons that has
+no observation since the reform became known and no frozen trend yet (or any, with `refreeze`). -/
+def baselinesToFreeze (store : Store) (country : Country) (reform : Reform) (today : String)
+    (refreeze : Bool) : Array Baseline := Id.run do
+  let some known := reform.knownFrom? | return #[]
+  let mut out := #[]
+  let ids := reform.indicators ++ reform.comparisons.map (·.id)
+  for id in ids do
+    let transforms := (Catalog.indicator? id).map defaultTransforms |>.getD ""
+    if !refreeze && (store.baseline? country.code reform.id id transforms).isSome then continue
+    let some (series, model) := (do
+        match reform.comparisons.find? (·.id == id) with
+        | some c => return (← comparisonSeries store country c, TrendModel.linear)
+        | none =>
+          let (i, _, t) ← transformed store country id transforms
+          return (t, suggestedTrend i t) : Except Reply (Transformed × TrendModel)).toOption
+      | continue
+    -- Only a reform that has not shown in the data yet gets a trend fixed in advance.
+    if series.observations.any (·.period.midpoint ≥ known) then continue
+    if let some b := freeze reform id transforms today defaultWindow series model then
+      out := out.push b
+  return out
 
 /-- Answer a `GET` for the path segments after `/api/v1`. -/
 def handle (store : Store) (segments : List String) (params : Params) : Reply :=

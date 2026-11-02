@@ -1,0 +1,19 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/educ_outc_pisa?geo=DE&field=SCI&sex=T&unit=PC&format=JSON&lang=EN",
+  "updated": "2026-10-08T11:00:00+0200",
+  "retrievedAt": "2026-11-01T22:33:26Z",
+  "provider": "Eurostat",
+  "label": "Low achieving 15-year-olds in reading, mathematics or science by sex",
+  "dataset": "educ_outc_pisa"},
+ "observations":
+ [{"value": 15.4, "period": "2006", "flag": null},
+  {"value": 14.8, "period": "2009", "flag": null},
+  {"value": 12.2, "period": "2012", "flag": null},
+  {"value": 17, "period": "2015", "flag": null},
+  {"value": 19.6, "period": "2018", "flag": null},
+  {"value": 22.9, "period": "2022", "flag": null},
+  {"value": 26.8, "period": "2025", "flag": null}],
+ "indicator": "pisa-low-science",
+ "frequency": "annual",
+ "country": "DE"}

@@ -1,0 +1,25 @@
+{"provenance":
+ {"url":
+  "https://ourworldindata.org/grapher/ti-corruption-perception-index.csv?v=1&csvType=full&useColumnShortNames=true",
+  "updated": "2026-11-01",
+  "retrievedAt": "2026-11-01T22:33:36Z",
+  "provider": "Our World in Data",
+  "label": "Corruption Perceptions Index (CPI)",
+  "dataset": "ti-corruption-perception-index"},
+ "observations":
+ [{"value": 79, "period": "2012", "flag": null},
+  {"value": 78, "period": "2013", "flag": null},
+  {"value": 79, "period": "2014", "flag": null},
+  {"value": 81, "period": "2015", "flag": null},
+  {"value": 81, "period": "2016", "flag": null},
+  {"value": 81, "period": "2017", "flag": null},
+  {"value": 80, "period": "2018", "flag": null},
+  {"value": 80, "period": "2019", "flag": null},
+  {"value": 80, "period": "2020", "flag": null},
+  {"value": 80, "period": "2021", "flag": null},
+  {"value": 79, "period": "2022", "flag": null},
+  {"value": 78, "period": "2023", "flag": null},
+  {"value": 75, "period": "2024", "flag": null}],
+ "indicator": "corruption-perceptions",
+ "frequency": "annual",
+ "country": "DE"}

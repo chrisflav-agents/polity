@@ -175,6 +175,46 @@ def evaluation (s : Suite) : IO Unit := do
     (suggestedTrend ind { yearly Nat.toFloat with measure := .growth } == .level)
   s.check "the indicator's choice wins"
     (suggestedTrend { ind with trend := some .linear } (yearly Nat.toFloat) == .linear)
+  -- Announced in 2013, in effect from 2015: the trend ends before the announcement.
+  let announced := { reform with announced := some "2013-01-01" }
+  let kinked := yearly fun y => (y - 2000).toFloat + (if y ≥ 2013 then 3 else 0)
+  match evaluate announced "x" "" 5 kinked .linear (some .linear) #[announced] with
+  | .ok e =>
+    s.check "fitted before the announcement"
+      (approx e.fittedBefore 2013 && e.pre.any (·.last == .annual 2012))
+    s.check "the years between show against the trend, without a gap"
+      (e.points.any fun p => p.period == .annual 2013 && p.trend.isSome && p.gap.isNone)
+    s.check "the gap includes the anticipation" ((e.meanGap.map (approx · 3 1e-6)) == some true)
+      s!"{e.meanGap}"
+  | .error err => s.check "evaluate announced" false err
+  -- Frozen on the data until 2014; the data before are revised afterwards, the trend is not.
+  match freeze reform "x" "" "2014-12-31" 5 (yearly fun y => (y - 2000).toFloat) .linear with
+  | none => s.check "freeze" false "no baseline"
+  | some b =>
+    s.check "freeze fits the years before"
+      (b.dataUntil == .annual 2014 && b.frozenAt == "2014-12-31")
+    let revised := yearly fun y => (y - 2000).toFloat + (if y < 2015 then 10 else 5)
+    match evaluate reform "x" "" 5 revised .linear none #[reform] (some b) with
+    | .ok e =>
+      s.check "frozen trend is extended unchanged" ((e.meanGap.map (approx · 5 1e-6)) == some true)
+        s!"{e.meanGap}"
+      s.check "frozen trend is reported" (e.frozenAt == some "2014-12-31")
+    | .error err => s.check "evaluate frozen" false err
+  -- Every four years: the window widens until three observations fit.
+  let sparse : Transformed := { yearly Nat.toFloat with
+    observations := obs [(.annual 2006, 6), (.annual 2010, 10), (.annual 2014, 14)] }
+  s.check "freeze widens the window for a sparse survey"
+    ((freeze reform "x" "" "t" 5 sparse .linear).any (·.dataUntil == .annual 2014))
+  -- Comparisons: a ratio for amounts, a difference for shares.
+  let bottom : Transformed := { yearly fun _ => 50 with measure := .level }
+  let middle : Transformed := { yearly fun _ => 200 with measure := .level }
+  s.check "comparison of amounts is a ratio"
+    ((Comparison.series bottom middle).toOption.any fun t => t.observations.all (·.value == 25))
+  let a : Transformed := { yearly fun _ => 20 with measure := .share }
+  let b : Transformed := { yearly fun _ => 12 with measure := .share }
+  s.check "comparison of shares is a difference"
+    ((Comparison.series a b).toOption.any fun t => t.observations.all (·.value == 8))
+  s.check "comparison needs the same kind" (Comparison.series a bottom matches .error _)
 
 def worldBankFixture : String :=
   "[{\"page\":1,\"pages\":1,\"per_page\":20000,\"total\":3,\"lastupdated\":\"2026-10-08\"},\
@@ -204,8 +244,49 @@ def oecdFixture : String :=
   DATAFLOW,OECD:DF_IA(1.0),Adequacy of minimum income benefits,DEU,Germany,S_C0,\
   \"Single person, no children\",2022,,,,M,Missing\r\n"
 
+def owidFixture : String :=
+  "entity,code,year,libdem_vdem__estimate_best,owid_region\n\
+  France,FRA,2024,0.8,Europe\n\
+  Germany,DEU,2025,0.84,Europe\n\
+  Germany,DEU,2024,0.85,Europe\n\
+  Germany,DEU,2023,,Europe\n"
+
+def rsfFixture : String :=
+  "\uFEFFISO;Score 2025;Rank;Safety;Rank_Saf;Country_EN\n\
+  NOR;92,31;1;93,1;3;Norway\n\
+  DEU;83,85;11;90,8;20;Germany\n"
+
+def dawumFixture : String :=
+  "{\"Database\":{\"Last_Update\":\"2026-11-01T15:34:27+01:00\"},\
+  \"Parliaments\":{\"0\":{\"Shortcut\":\"Bundestag\"}},\
+  \"Parties\":{\"1\":{\"Shortcut\":\"CDU/CSU\"}},\
+  \"Surveys\":{\
+  \"1\":{\"Date\":\"2026-10-31\",\"Parliament_ID\":\"0\",\"Results\":{\"1\":20}},\
+  \"2\":{\"Date\":\"2026-10-02\",\"Parliament_ID\":\"0\",\"Results\":{\"1\":24}},\
+  \"3\":{\"Date\":\"2026-09-15\",\"Parliament_ID\":\"0\",\"Results\":{\"1\":25}},\
+  \"4\":{\"Date\":\"2026-10-10\",\"Parliament_ID\":\"8\",\"Results\":{\"1\":30}}}}"
+
 def parsers (s : Suite) : IO Unit := do
-  s.check "csv quotes" (Ingest.Oecd.csvRows "a,\"b, \"\"c\"\"\",d\n1,2,3" ==
+  match Ingest.Owid.parse owidFixture "DEU" "libdem_vdem__estimate_best" with
+  | .error e => s.check "owid parse" false e
+  | .ok o =>
+    s.check "owid one country, empty values dropped, sorted"
+      (o.map (·.period) == #[.annual 2024, .annual 2025] && o.map (·.value) == #[0.85, 0.84])
+  s.check "owid unknown column" (Ingest.Owid.parse owidFixture "DEU" "nope" matches .error _)
+  s.check "rsf score with decimal comma"
+    ((Ingest.Rsf.parse rsfFixture "DEU" "Score").toOption == some (some 83.85))
+  s.check "rsf safety" ((Ingest.Rsf.parse rsfFixture "DEU" "Safety").toOption == some (some 90.8))
+  s.check "rsf missing country" ((Ingest.Rsf.parse rsfFixture "XYZ" "Score").toOption == some none)
+  s.check "latin-1 decoded" (Ingest.decode ⟨#[0x4c, 0xe9, 0x6f]⟩ == "Léo")
+  match Json.parse dawumFixture >>= (Ingest.Dawum.parse · "0" "1") with
+  | .error e => s.check "dawum parse" false e
+  | .ok (label, updated, o) =>
+    s.check "dawum monthly means of one parliament"
+      (o.map (·.period) == #[.month 2026 9, .month 2026 10] && o.map (·.value) == #[25, 22])
+      s!"{o.map (·.value)}"
+    s.check "dawum label" (label == "Polls for the Bundestag: CDU/CSU")
+    s.check "dawum updated" (updated == some "2026-11-01T15:34:27+01:00")
+  s.check "csv quotes" (Ingest.csvRows "a,\"b, \"\"c\"\"\",d\n1,2,3" ==
     #[#["a", "b, \"c\"", "d"], #["1", "2", "3"]])
   match Ingest.Oecd.parse oecdFixture with
   | .error e => s.check "oecd parse" false e
@@ -265,6 +346,19 @@ def handlers (s : Suite) : IO Unit := do
     ((get ["countries", "DE", "families", "income-distribution"] [("transform", "real")]).status
       == 200)
   s.check "unknown family" ((get ["countries", "DE", "families", "nope"]).status == 404)
+  match fromJson? (α := Api.ReformDetail)
+      (get ["countries", "DE", "reforms", "income-tax-reform-2027"]).body with
+  | .ok d =>
+    s.check "upcoming reform evaluated against frozen trends"
+      (!d.evaluations.isEmpty && d.evaluations.all (·.frozenAt.isSome))
+    s.check "frozen trend projected into the years to come"
+      (d.evaluations.all fun e => e.projection.any fun p => p.t > 2027)
+    s.check "upcoming reform has its comparison"
+      (d.comparisons.map (·.indicator) == #["families-to-childless"])
+  | .error e => s.check "reform detail decodes" false e
+  s.check "comparison as an evaluation"
+    ((get ["countries", "DE", "reforms", "minimum-wage-2026-2027", "evaluation"]
+      [("indicator", "earnings-bottom-to-middle")]).status == 200)
   s.check "bad model"
     ((get ["countries", "DE", "reforms", "hartz-iv-2005"] [("model", "cubic")]).status == 400)
   let evalModel (params : List (String × String)) :=
@@ -297,9 +391,19 @@ def catalogIntegrity (s : Suite) : IO Unit := do
   for r in Catalog.reforms do
     s.check s!"reform {r.id} has a date" (fractionalYearOfDate? r.date).isSome
     s.check s!"reform {r.id} has a known country" (Catalog.country? r.country).isSome
+  for r in Catalog.reforms do
+    for c in r.comparisons do
+      s.check s!"reform {r.id} compares known indicators"
+        ((Catalog.indicator? c.treated).isSome && (Catalog.indicator? c.control).isSome)
+    for e in r.expectations do
+      s.check s!"reform {r.id} expects something of a known series {e.indicator}"
+        (r.indicators.contains e.indicator || r.comparisons.any (·.id == e.indicator))
+    if let some a := r.announced then
+      s.check s!"reform {r.id} is announced before it takes effect"
+        ((fractionalYearOfDate? a).any fun a => (fractionalYearOfDate? r.date).any (a ≤ ·))
   for f in Catalog.families do
     let ids := f.members ++ f.total.toArray
-    s.check s!"family {f.id} has its headline" (ids.contains f.headline)
+    s.check s!"family {f.id} has its headline" (f.headline.all ids.contains)
     for id in ids do
       let i := Catalog.indicator? id
       s.check s!"family {f.id} member {id} names the family"

@@ -1,0 +1,26 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/bd_size?geo=DE&indic_sbs=ENT_SRVLR_BRTH_PC&age=Y3&sizeclas=TOTAL&nace_r2=B-S_X_O_S94&format=JSON&lang=EN",
+  "updated": "2026-10-23T23:00:00+0200",
+  "retrievedAt": "2026-11-01T22:33:07Z",
+  "provider": "Eurostat",
+  "label": "Business demography by size class and NACE Rev. 2 activity",
+  "dataset": "bd_size, bd_9bd_sz_cl_r2"},
+ "observations":
+ [{"value": 52.94, "period": "2008", "flag": null},
+  {"value": 51.71, "period": "2009", "flag": null},
+  {"value": 53.06, "period": "2010", "flag": null},
+  {"value": 50.54, "period": "2011", "flag": null},
+  {"value": 52.41, "period": "2012", "flag": null},
+  {"value": 52.68, "period": "2013", "flag": null},
+  {"value": 52.97, "period": "2014", "flag": null},
+  {"value": 50.83, "period": "2015", "flag": null},
+  {"value": 50.1, "period": "2016", "flag": null},
+  {"value": 52.96, "period": "2017", "flag": null},
+  {"value": 50.65, "period": "2018", "flag": "b"},
+  {"value": 50.83, "period": "2019", "flag": null},
+  {"value": 47.8, "period": "2020", "flag": null},
+  {"value": 57.83, "period": "2024", "flag": "b"}],
+ "indicator": "business-survival-3y",
+ "frequency": "annual",
+ "country": "DE"}

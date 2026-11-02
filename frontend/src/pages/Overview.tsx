@@ -17,7 +17,7 @@ import { href } from "../lib/router";
 /** How far back a tile compares. */
 const SPAN = 10;
 
-function Tile({ indicator, series, country }: { indicator: Indicator; series: Series; country: string }) {
+export function Tile({ indicator, series, country }: { indicator: Indicator; series: Series; country: string }) {
   const obs = series.observations;
   const last = obs[obs.length - 1];
   const years = annual(obs);

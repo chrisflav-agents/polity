@@ -1,5 +1,5 @@
 import type { Reform } from "../api/client";
-import { fractionalYear } from "../lib/format";
+import { fractionalYear, upcoming } from "../lib/format";
 import { href } from "../lib/router";
 import { linear } from "../lib/scale";
 
@@ -37,9 +37,9 @@ export function ReformRail({
             <a
               key={r.id}
               href={href([country, "reforms", r.id])}
-              class={`rail-tick rail-${r.kind === "event" ? "event" : "policy"}${r.id === current ? " rail-current" : ""}`}
+              class={`rail-tick rail-${r.kind === "event" ? "event" : "policy"}${upcoming(r) ? " rail-upcoming" : ""}${r.id === current ? " rail-current" : ""}`}
               style={{ left: `${x(t)}%` }}
-              title={`${r.title} (${r.date.slice(0, 4)})`}
+              title={`${r.title} (${r.date.slice(0, 4)}${upcoming(r) ? ", to come" : ""})`}
             >
               <span class="sr-only">
                 {r.title}, {r.date.slice(0, 4)}
@@ -49,7 +49,8 @@ export function ReformRail({
         })}
       </div>
       <p class="rail-legend">
-        <span class="rail-key rail-key-policy" /> laws and policies <span class="rail-key rail-key-event" /> events
+        <span class="rail-key rail-key-policy" /> laws and policies <span class="rail-key rail-key-event" /> events{" "}
+        <span class="rail-key rail-key-upcoming" /> to come
       </p>
     </nav>
   );

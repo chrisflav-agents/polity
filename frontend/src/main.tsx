@@ -10,6 +10,7 @@ import { LivingStandards } from "./pages/LivingStandards";
 import { Overview } from "./pages/Overview";
 import { ReformPage } from "./pages/ReformPage";
 import { Reforms } from "./pages/Reforms";
+import { Society } from "./pages/Society";
 import { href, useRoute } from "./lib/router";
 import { useAsync } from "./lib/useAsync";
 
@@ -25,6 +26,7 @@ function App() {
     { page: "", label: "Overview" },
     { page: "explore", label: "Explore" },
     { page: "living", label: "Living standards" },
+    { page: "society", label: "State and society" },
     { page: "reforms", label: "Reforms" },
     { page: "compare", label: "Then and now" },
   ];
@@ -52,6 +54,8 @@ function App() {
         />
       ) : page === "living" ? (
         <LivingStandards data={d} indicators={indicators} params={route.params} />
+      ) : page === "society" ? (
+        <Society data={d} indicators={indicators} />
       ) : page === "reforms" && arg ? (
         <ReformPage data={d} indicators={indicators} reformId={arg} params={route.params} />
       ) : page === "reforms" ? (
@@ -101,8 +105,8 @@ function App() {
       </header>
       <main id="main">{body}</main>
       <footer class="colophon">
-        Data from the World Bank, Eurostat and the OECD, refreshed with <code>lake exe polity fetch</code>. Changes
-        around a reform describe what happened, not what caused it.
+        Data from the World Bank, Eurostat, the OECD, Our World in Data, Reporters Without Borders and DAWUM, refreshed
+        with <code>lake exe polity fetch</code>. Changes around a reform describe what happened, not what caused it.
       </footer>
     </>
   );

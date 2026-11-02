@@ -101,7 +101,14 @@ export function LineChart({
   const all = lines.flatMap((l) => l.points);
   const ts = all.map((p) => p.t);
   const [t0, t1] = xDomain ?? [Math.floor(Math.min(...ts)), Math.ceil(Math.max(...ts))];
-  const values = [...all.map((p) => p.v), ...(band?.points.flatMap((p) => [p.lo, p.hi]) ?? [])];
+  // A band from few observations can be far wider than the data: it is drawn cut off at half
+  // the data's span beyond them, so that the lines stay readable.
+  const lineMin = Math.min(...all.map((p) => p.v));
+  const lineMax = Math.max(...all.map((p) => p.v));
+  const slack = (lineMax - lineMin || Math.abs(lineMax) * 0.1 || 1) * 0.5;
+  const cut = (v: number) => Math.min(lineMax + slack, Math.max(lineMin - slack, v));
+  const bandShown = band && { ...band, points: band.points.map((p) => ({ ...p, lo: cut(p.lo), hi: cut(p.hi) })) };
+  const values = [...all.map((p) => p.v), ...(bandShown?.points.flatMap((p) => [p.lo, p.hi]) ?? [])];
   const [v0, v1] = niceDomain(Math.min(...values), Math.max(...values), 5);
   const innerW = width - margin.left - margin.right;
   const innerH = height - margin.top - margin.bottom;
@@ -159,12 +166,12 @@ export function LineChart({
           {unit}
         </text>
 
-        {band && band.points.length > 1 && (
+        {bandShown && bandShown.points.length > 1 && (
           <path
             class="band"
             d={
-              pathOf(band.points.map((p) => ({ x: x(p.t), y: y(p.hi) }))) +
-              pathOf([...band.points].reverse().map((p) => ({ x: x(p.t), y: y(p.lo) }))).replace(/^M/, "L") +
+              pathOf(bandShown.points.map((p) => ({ x: x(p.t), y: y(p.hi) }))) +
+              pathOf([...bandShown.points].reverse().map((p) => ({ x: x(p.t), y: y(p.lo) }))).replace(/^M/, "L") +
               "Z"
             }
           />

@@ -1,131 +1,14 @@
-import { useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { api } from "../api/client";
 import type { CountryOverview, Indicator, SeriesView } from "../api/client";
-import { DataTable } from "../components/DataTable";
 import { Delta } from "../components/Delta";
-import { LineChart, lineColor } from "../components/LineChart";
-import type { Line } from "../components/LineChart";
-import { annual, formatNumber, midpoint } from "../lib/format";
+import { capitalise, ChartPanel, euros, Figure, Loading, toLine, valueIn, years } from "../components/Panels";
+import { formatNumber } from "../lib/format";
 import { setParams } from "../lib/router";
 import { useAsync } from "../lib/useAsync";
 
 /** The years pay, prices and incomes can be compared with. */
 const bases = [2000, 2005, 2010, 2015, 2020];
-
-const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
-function valueIn(s: SeriesView | undefined, year: number): number | undefined {
-  return s ? annual(s.observations).find((a) => a.year === year)?.value : undefined;
-}
-
-function years(s: SeriesView): number[] {
-  return annual(s.observations).map((a) => a.year);
-}
-
-function toLine(s: SeriesView, name: string, color?: string, kind: Line["kind"] = "data"): Line {
-  return {
-    id: s.indicator,
-    name,
-    kind,
-    color,
-    points: s.observations.map((o) => ({ t: midpoint(o.period), v: o.value, period: o.period })),
-  };
-}
-
-/** The periods in which a provider marks a break in any of the series. */
-function breaks(views: SeriesView[]): string[] {
-  const ps = views.flatMap((v) => v.observations.filter((o) => o.flag?.includes("b")).map((o) => o.period));
-  return [...new Set(ps)].sort();
-}
-
-function Legend({ lines }: { lines: Line[] }) {
-  return (
-    <ul class="legend" aria-label="Legend">
-      {lines.map((l) => (
-        <li key={l.id}>
-          <i class={`swatch swatch-${l.kind}`} style={{ borderTopColor: lineColor(l) }} /> {l.name}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** A chart of several series with its legend, sources, breaks and table. */
-function ChartPanel({
-  title,
-  intro,
-  views,
-  lines,
-  decimals,
-  children,
-}: {
-  title: string;
-  intro: ComponentChildren;
-  views: SeriesView[];
-  lines: Line[];
-  decimals: number;
-  children?: ComponentChildren;
-}) {
-  const [showTable, setShowTable] = useState(false);
-  const unit = views[0]?.unit ?? "";
-  const periods = [...new Set(lines.flatMap((l) => l.points.map((p) => p.period)))].sort();
-  const sources = [
-    ...new Map(views.map((v) => [`${v.provenance.provider} ${v.provenance.label}`, v.provenance])).values(),
-  ];
-  const marked = breaks(views);
-  return (
-    <section class="panel">
-      <h2>{title}</h2>
-      <p class="intro">{intro}</p>
-      {children}
-      <Legend lines={lines} />
-      <LineChart lines={lines} decimals={decimals} unit={unit} height={320} label={`${title}, ${unit}`} />
-      <p class="source">
-        Source:{" "}
-        {sources.map((p, k) => (
-          <span key={p.url}>
-            {k > 0 && "; "}
-            {p.provider}, <a href={p.url}>{p.label || p.dataset}</a>
-          </span>
-        ))}
-        .
-      </p>
-      {marked.length > 0 && (
-        <p class="source">
-          The provider marks a break in the series in {marked.join(", ")}: the survey changed, and levels on either side
-          are not strictly comparable.
-        </p>
-      )}
-      <button class="link-button" onClick={() => setShowTable(!showTable)} aria-expanded={showTable}>
-        {showTable ? "Hide the numbers" : "Show the numbers"}
-      </button>
-      {showTable && (
-        <DataTable
-          caption={`${title}, ${unit}`}
-          columns={["Period", ...lines.map((l) => l.name)]}
-          rows={periods.map((p) => [p, ...lines.map((l) => l.points.find((x) => x.period === p)?.v ?? null)])}
-          decimals={decimals}
-        />
-      )}
-    </section>
-  );
-}
-
-function Figure({ label, children }: { label: string; children: ComponentChildren }) {
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
-
-const euros = (v: number | undefined) => (v === undefined ? "–" : `€${formatNumber(v, 0)}`);
-
-function Loading({ state, message }: { state: "loading" | "error"; message?: string }) {
-  return state === "loading" ? <p class="status">Loading…</p> : <p class="status status-error">{message}</p>;
-}
 
 function PayAndPrices({ country, base }: { country: string; base: number }) {
   const pay = { id: "net-earnings", name: "Net pay", color: "--cat-1" };

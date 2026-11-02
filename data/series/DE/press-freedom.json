@@ -1,0 +1,16 @@
+{"provenance":
+ {"url": "https://rsf.org/sites/default/files/import_classement/2026.csv",
+  "updated": null,
+  "retrievedAt": "2026-11-01T22:33:39Z",
+  "provider": "Reporters Without Borders",
+  "label": "World Press Freedom Index: Score",
+  "dataset": "Score"},
+ "observations":
+ [{"value": 82.04, "period": "2022", "flag": null},
+  {"value": 81.91, "period": "2023", "flag": null},
+  {"value": 83.84, "period": "2024", "flag": null},
+  {"value": 83.85, "period": "2025", "flag": null},
+  {"value": 82.17, "period": "2026", "flag": null}],
+ "indicator": "press-freedom",
+ "frequency": "annual",
+ "country": "DE"}

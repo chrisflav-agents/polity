@@ -1,9 +1,12 @@
 import Std.Data.HashMap
 import Polity.Catalog
-import Polity.Analysis.Transform
+import Polity.Analysis.Evaluation
 import Polity.Ingest.WorldBank
 import Polity.Ingest.Eurostat
 import Polity.Ingest.Oecd
+import Polity.Ingest.Owid
+import Polity.Ingest.Rsf
+import Polity.Ingest.Dawum
 
 /-!
 # The series store
@@ -21,6 +24,8 @@ open Lean
 structure Store where
   /-- Keyed by country code and indicator id. -/
   series : Std.HashMap (String × String) Series := {}
+  /-- The frozen trends of the reforms, keyed by country code and reform id. -/
+  baselines : Std.HashMap (String × String) (Array Baseline) := {}
 
 namespace Store
 
@@ -29,6 +34,15 @@ def seriesPath (dir : System.FilePath) (country indicator : String) : System.Fil
 
 def find? (s : Store) (country indicator : String) : Option Series :=
   s.series.get? (country, indicator)
+
+/-- Frozen trends live under `data/baselines/<country>/<reform>.json`, one file per reform. -/
+def baselinePath (dir : System.FilePath) (country reform : String) : System.FilePath :=
+  dir / "baselines" / country / s!"{reform}.json"
+
+/-- The frozen trend of a reform for an indicator (or comparison) after the given transforms. -/
+def baseline? (s : Store) (country reform indicator transforms : String) : Option Baseline :=
+  (s.baselines.getD (country, reform) #[]).find? fun b =>
+    b.indicator == indicator && b.transforms == transforms
 
 /-- All series of a country, in catalog order. -/
 def ofCountry (s : Store) (country : String) : Array Series :=
@@ -50,9 +64,21 @@ def load (dir : System.FilePath) : IO (Store × Array String) := do
       unless ← path.pathExists do continue
       let text ← IO.FS.readFile path
       match Json.parse text >>= fromJson? (α := Series) with
-      | .ok s => store := { series := store.series.insert (c.code, i.id) s }
+      | .ok s => store := { store with series := store.series.insert (c.code, i.id) s }
+      | .error e => problems := problems.push s!"{path}: {e}"
+    for r in Catalog.reformsOf c.code do
+      let path := baselinePath dir c.code r.id
+      unless ← path.pathExists do continue
+      match Json.parse (← IO.FS.readFile path) >>= fromJson? (α := Array Baseline) with
+      | .ok bs => store := { store with baselines := store.baselines.insert (c.code, r.id) bs }
       | .error e => problems := problems.push s!"{path}: {e}"
   return (store, problems)
+
+def saveBaselines (dir : System.FilePath) (country reform : String) (bs : Array Baseline) :
+    IO Unit := do
+  let path := baselinePath dir country reform
+  if let some parent := path.parent then IO.FS.createDirAll parent
+  IO.FS.writeFile path ((toJson bs).pretty 100 ++ "\n")
 
 def save (dir : System.FilePath) (s : Series) : IO Unit := do
   let path := seriesPath dir s.country s.indicator
@@ -80,6 +106,28 @@ def _root_.Polity.Provider.name : Provider → String
   | .worldBank => "World Bank"
   | .eurostat => "Eurostat"
   | .oecd => "OECD"
+  | .owid => "Our World in Data"
+  | .rsf => "Reporters Without Borders"
+  | .dawum => "DAWUM"
+
+/-- The press freedom score `spec.dataset` (`Score`, `Safety`) of every year RSF has published
+since the current method. A year that fails after the last that answered is one not published
+yet. -/
+def fetchRsf (country : Country) (spec : SourceSpec) : IO Fetched := do
+  let thisYear := ((← nowIso).take 4).toNat?.getD Rsf.firstYear
+  let mut obs := #[]
+  let mut failed : Array (Nat × String) := #[]
+  for year in (List.range (thisYear + 1 - Rsf.firstYear)).map (· + Rsf.firstYear) do
+    try
+      match Rsf.parse (← getText (Rsf.url year)) country.iso3 spec.dataset with
+      | .ok (some v) => obs := obs.push { period := .annual year, value := v : Observation }
+      | .ok none => pure ()
+      | .error e => failed := failed.push (year, s!"{Rsf.url year}: {e}")
+    catch e => failed := failed.push (year, toString e)
+  let some last := obs.back? | throw <| IO.userError s!"RSF: {failed.map (·.2)}"
+  if let some (_, e) := failed.find? (·.1 < last.period.year) then throw <| IO.userError e
+  return { label := s!"World Press Freedom Index: {spec.dataset}", updated := none,
+           observations := obs, url := Rsf.url last.period.year }
 
 /-- Fetch one source for one country, or `none` if the provider does not cover the country. The
 observations are cut to `spec.fromYear` and scaled by `spec.scale`. -/
@@ -102,6 +150,19 @@ def fetchSource (country : Country) (spec : SourceSpec) : IO (Option Fetched) :=
       let url := Oecd.url country.iso3 spec
       let (label, obs) ← lift url (Oecd.parse (← getText url))
       pure { label, updated := none, observations := obs, url }
+    | .owid =>
+      let url := Owid.url spec
+      let some col := Owid.column spec | throw <| IO.userError s!"{spec.dataset}: no column"
+      let obs ← lift url (Owid.parse (← getText url) country.iso3 col)
+      let (label, updated) := Owid.parseMetadata (← getJson (Owid.metadataUrl spec)) col
+      pure { label, updated, observations := obs, url }
+    | .rsf => fetchRsf country spec
+    | .dawum =>
+      if country.code != "DE" then return none
+      let filter (k : String) := (spec.filters.find? (·.key == k)).map (·.value) |>.getD ""
+      let (label, updated, obs) ← lift Dawum.url
+        (Dawum.parse (← getJson Dawum.url) (filter "parliament") (filter "party"))
+      pure { label, updated, observations := obs, url := Dawum.url }
   let obs := fetched.observations.filter fun o => spec.fromYear.all (o.period.year ≥ ·)
   let obs := obs.map fun o => { o with value := o.value * spec.scale }
   return some { fetched with observations := obs }
