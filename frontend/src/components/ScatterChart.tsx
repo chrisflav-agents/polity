@@ -74,6 +74,14 @@ export function ScatterChart({
       ? ""
       : steps.map((p, i) => (i === 0 ? `M${x(p.x)},${y(p.y)}` : `H${x(p.x)}V${y(p.y)}`)).join("") +
         `H${margin.left + innerW}`;
+  // The label sits above the run past the last point, or, where that is short, above the last step.
+  const right = margin.left + innerW;
+  const before = steps[steps.length - 2];
+  const labelAt = !last
+    ? null
+    : !before || right - x(last.x) > 80
+      ? { x: (x(last.x) + right) / 2, y: y(last.y) - 6 }
+      : { x: (x(before.x) + x(last.x)) / 2, y: y(before.y) - 6 };
 
   return (
     <div class="chart" ref={ref}>
@@ -113,9 +121,11 @@ export function ScatterChart({
         {stepPath && (
           <>
             <path class="frontier" d={stepPath} />
-            <text class="frontier-label" x={margin.left + innerW} y={y(last.y) - 6} text-anchor="end">
-              frontier
-            </text>
+            {labelAt && (
+              <text class="frontier-label" x={labelAt.x} y={labelAt.y} text-anchor="middle">
+                frontier
+              </text>
+            )}
           </>
         )}
         {ordered.map((p) => (

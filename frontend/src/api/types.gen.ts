@@ -490,9 +490,14 @@ export interface CountryPensions {
   privateSpending: Dated | null;
   /** People 65+ per 100 aged 15–64, in the year of the public spending. */
   dependency: number | null;
-  /** Public pension spending per person 65+, in % of GDP per person aged 15–64. */
+  /**
+   * GDP over gross national income, in the year of the public spending: it turns a share of GDP
+   * into a share of GNI. Above 1 where profits or commuters' wages leave the country.
+   */
+  gdpToGni: number | null;
+  /** Public pension spending per person 65+, in % of GNI per person aged 15–64. */
   publicCost: number | null;
-  /** Public and private spending per person 65+, in % of GDP per person aged 15–64. */
+  /** Public and private spending per person 65+, in % of GNI per person aged 15–64. */
   totalCost: number | null;
   /** Disposable income of people 66+ in % of the whole population's. */
   relativeIncome: Dated | null;

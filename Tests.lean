@@ -435,13 +435,20 @@ def pensions (s : Suite) : IO Unit := do
     [("public-pension-spending", annualSeries "p" [(2020, 9), (2021, 10)]),
      ("old-age-dependency", annualSeries "d" [(2021, 40), (2022, 41)]),
      ("private-pension-spending", annualSeries "q" [(2019, 2)]),
-     ("old-age-relative-income", annualSeries "i" [(2022, 80)])]
+     ("old-age-relative-income", annualSeries "i" [(2022, 80)]),
+     ("gdp-current", annualSeries "g" [(2021, 125)]),
+     -- The GNI of 2020 must not be set against the GDP of 2021.
+     ("gni-current", annualSeries "n" [(2020, 50), (2021, 100)])]
   let c : Country :=
     { code := "XX", iso3 := "XXX", name := "X", nativeName := "X", currency := "X" }
   let r := Pensions.countryPensions c (fun id => (series.find? (·.1 == id)).map (·.2)) #[]
-  s.check "cost per old person" (r.publicCost.any (approx · 25))
-  s.check "private spending within two years" (r.totalCost.any (approx · 30))
-  s.check "cost per point of income" (r.costPerIncomePoint.any (approx · 31.25))
+  s.check "GDP over GNI of the same year" (r.gdpToGni.any (approx · 1.25))
+  s.check "cost per old person, in GNI" (r.publicCost.any (approx · 31.25))
+  s.check "private spending within two years" (r.totalCost.any (approx · 37.5))
+  s.check "cost per point of income" (r.costPerIncomePoint.any (approx · 39.0625))
+  let noGni := Pensions.countryPensions c
+    (fun id => if id == "gni-current" then none else (series.find? (·.1 == id)).map (·.2)) #[]
+  s.check "no GNI, no cost" (noGni.publicCost.isNone && noGni.totalCost.isNone)
   s.check "no wage bill, no return" r.wageBillReturn.isNone
 
 def catalogIntegrity (s : Suite) : IO Unit := do

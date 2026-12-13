@@ -97,7 +97,7 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
       emphasis: r.country === p.country,
       detail: [
         `Public spending ${fmt(r.publicSpending?.value)}% of GDP (${r.publicSpending?.year ?? "–"}), ` +
-          `${fmt(r.dependency, 0)} people 65+ per 100 aged 15–64`,
+          `GDP ${fmt(r.gdpToGni, 2)} × GNI, ${fmt(r.dependency, 0)} people 65+ per 100 aged 15–64`,
         `Poverty 66+ ${fmt(r.poverty?.value)}%, pension assets ${fmt(r.assets?.value, 0)}% of GDP`,
       ],
     }));
@@ -169,16 +169,17 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
         <h1>Pensions across countries</h1>
         {own?.publicCost != null && m.publicCost != null ? (
           <p class="lede">
-            For each person of 65 and over, the state in {focusName} spends {fmt(own.publicCost, 0)}% of what a person
-            of working age produces, against a median of {fmt(m.publicCost, 0)}% in the {rows.length} countries
-            compared.
+            For each person of 65 and over, the state in {focusName} spends {fmt(own.publicCost, 0)}% of the national
+            income of a person of working age, against a median of {fmt(m.publicCost, 0)}% in the {rows.length}{" "}
+            countries compared.
             {own.totalCost != null && m.totalCost != null && (
               <>
                 {" "}
                 Counting private pensions too, it is {fmt(own.totalCost, 0)}% against {fmt(m.totalCost, 0)}%.
               </>
             )}{" "}
-            Dividing by the number of old people removes demography; dividing by output removes income and price levels.
+            Dividing by the number of old people removes demography; dividing by national income removes income and
+            price levels.
           </p>
         ) : (
           <p class="lede">The OECD publishes no pension spending for {focusName}.</p>
@@ -210,10 +211,10 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
       <section class="panel">
         <h2>Cost and outcome</h2>
         <p class="intro">
-          Left: the pension system costs less for each old person, measured against what the working-age population
-          produces. Up: the old live better relative to everyone else. The dashed lines are the medians. The solid line
-          is the frontier: the countries no other country beats on both, so that along it more income for the old costs
-          more.
+          Left: the pension system costs less for each old person, measured against the national income of the
+          working-age population. Up: the old live better relative to everyone else. The dashed lines are the medians.
+          The solid line is the frontier: the countries no other country beats on both, so that along it more income for
+          the old costs more.
           {own?.publicCost != null && (
             <>
               {" "}
@@ -239,7 +240,7 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
         </div>
         <ScatterChart
           points={scatter}
-          xUnit="spending per person 65+, % of GDP per person 15–64"
+          xUnit="spending per person 65+, % of GNI per person 15–64"
           yUnit="income of people 66+, % of the population's"
           decimals={1}
           xReference={total ? m.totalCost : m.publicCost}
@@ -481,9 +482,15 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
           <h3>How the figures are made</h3>
           <ul>
             <li>
-              Public cost per person 65+ is public pension spending in % of GDP divided by the people of 65 and over per
-              person of 15–64, in the same year. It is the spending on each old person in % of the output of each person
-              of working age.
+              Public cost per person 65+ is public pension spending in % of gross national income divided by the people
+              of 65 and over per person of 15–64, in the same year. It is the spending on each old person in % of the
+              national income of each person of working age.
+            </li>
+            <li>
+              The OECD gives spending in % of GDP; it is turned into % of GNI with the World Bank's GDP and GNI of the
+              same year, in the national currency. GNI leaves out income that leaves the country: the profits of
+              foreign-owned firms, which make Ireland's GDP 40% larger than its GNI, and the wages of commuters from
+              abroad, which do the same for Luxembourg. Measured against GDP, both would look cheaper than they are.
             </li>
             <li>
               Public cost per point of income divides that by the income of people 66+ relative to everyone's: what the

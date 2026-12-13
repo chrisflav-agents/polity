@@ -135,6 +135,8 @@ def replacementVoluntaryId : String := "pension-replacement-rate-voluntary"
 def assetsId : String := "pension-assets"
 def wageBillId : String := "compensation-of-employees"
 def cpiId : String := "cpi"
+def gdpId : String := "gdp-current"
+def gniId : String := "gni-current"
 /-- The sources of the income of the old, in the order they are stacked. -/
 def incomeSourceIds : Array String :=
   #["old-age-income-public", "old-age-income-occupational", "old-age-income-capital",
@@ -142,7 +144,7 @@ def incomeSourceIds : Array String :=
 
 def indicatorIds : Array String :=
   #[publicSpendingId, privateSpendingId, dependencyId, relativeIncomeId, povertyId,
-    replacementId, replacementVoluntaryId, assetsId, wageBillId] ++ incomeSourceIds
+    replacementId, replacementVoluntaryId, assetsId, wageBillId, gdpId, gniId] ++ incomeSourceIds
 
 /-- A value with the year it is of. -/
 structure Dated where
@@ -161,9 +163,12 @@ structure CountryPensions where
   privateSpending : Option Dated := none
   /-- People 65+ per 100 aged 15–64, in the year of the public spending. -/
   dependency : Option Float := none
-  /-- Public pension spending per person 65+, in % of GDP per person aged 15–64. -/
+  /-- GDP over gross national income, in the year of the public spending: it turns a share of GDP
+  into a share of GNI. Above 1 where profits or commuters' wages leave the country. -/
+  gdpToGni : Option Float := none
+  /-- Public pension spending per person 65+, in % of GNI per person aged 15–64. -/
   publicCost : Option Float := none
-  /-- Public and private spending per person 65+, in % of GDP per person aged 15–64. -/
+  /-- Public and private spending per person 65+, in % of GNI per person aged 15–64. -/
   totalCost : Option Float := none
   /-- Disposable income of people 66+ in % of the whole population's. -/
   relativeIncome : Option Dated := none
@@ -267,8 +272,17 @@ def countryPensions (c : Country) (find : String → Option Series)
     return { year, value }
   let priv := near privateSpendingId
   let dep := (near dependencyId).map (·.value)
-  let perOld (spending : Float) : Option Float := dep.bind fun d =>
-    if d > 0 then some (spending / d * 100) else none
+  -- GDP and GNI of one and the same year, so that prices and the currency cancel.
+  let gdpToGni := do
+    let p ← pub
+    let (year, gdp) ← valueNear (← find gdpId) p.year 2
+    let (_, gni) ← valueNear (← find gniId) year 0
+    if gni > 0 then some (gdp / gni) else none
+  -- Spending in % of GDP, per old person, in % of GNI per person of working age.
+  let perOld (spending : Float) : Option Float := do
+    let d ← dep
+    let r ← gdpToGni
+    if d > 0 then some (spending * r / d * 100) else none
   let publicCost := pub.bind (perOld ·.value)
   let totalCost := do perOld ((← pub).value + (← priv).value)
   let income := dated relativeIncomeId
@@ -285,7 +299,7 @@ def countryPensions (c : Country) (find : String → Option Series)
                prices.",
              source := { label := comp.provenance.label, url := comp.provenance.url } }
   return { country := c.code, name := c.name, publicSpending := pub, privateSpending := priv,
-           dependency := dep, publicCost, totalCost, relativeIncome := income,
+           dependency := dep, gdpToGni, publicCost, totalCost, relativeIncome := income,
            poverty := dated povertyId, replacement := latestValue replacementId,
            replacementVoluntary := latestValue replacementVoluntaryId,
            assets := dated assetsId,

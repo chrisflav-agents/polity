@@ -658,6 +658,17 @@ def indicators : Array Indicator := #[
     category := .income, unit := "million, national currency", measure := .level, decimals := 0,
     polarity := .higherIsBetter, nominal := true,
     sources := #[es "nama_10_gdp" [("na_item", "D1"), ("unit", "CP_MNAC")]] },
+  { id := "gdp-current", name := "GDP, current prices",
+    description := "Gross domestic product in the national currency, current prices: what is \
+      produced in the country, by residents and by commuters from abroad.",
+    category := .income, unit := "national currency", measure := .level, decimals := 0,
+    polarity := .higherIsBetter, nominal := true, sources := #[wb "NY.GDP.MKTP.CN"] },
+  { id := "gni-current", name := "Gross national income, current prices",
+    description := "Gross national income in the national currency, current prices: GDP less \
+      the income sent abroad, such as the profits of foreign-owned firms and the wages of \
+      commuters, plus the income received from abroad.",
+    category := .income, unit := "national currency", measure := .level, decimals := 0,
+    polarity := .higherIsBetter, nominal := true, sources := #[wb "NY.GNP.MKTP.CN"] },
   oldAgeIncome "old-age-income-public" "public transfers" "PTOP",
   oldAgeIncome "old-age-income-occupational" "occupational pensions" "OCOP",
   oldAgeIncome "old-age-income-capital" "capital" "CIOP",
