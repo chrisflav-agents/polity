@@ -1,0 +1,25 @@
+{"provenance":
+ {"url":
+  "https://sdmx.oecd.org/public/rest/data/OECD.WISE.INE,DSD_WISE_IDD@DF_IDD/KOR.A.INC_DISP.MEDIAN.XDC_HH_EQ.Y_GT65.METH2012.D_CUR._Z?format=csvfilewithlabels",
+  "updated": null,
+  "retrievedAt": "2026-12-13T14:45:37Z",
+  "provider": "OECD",
+  "label": "Income distribution database",
+  "dataset": "OECD.WISE.INE,DSD_WISE_IDD@DF_IDD"},
+ "observations":
+ [{"value": 10930000, "period": "2011", "flag": null},
+  {"value": 11860000, "period": "2012", "flag": null},
+  {"value": 12500000, "period": "2013", "flag": null},
+  {"value": 13240000, "period": "2014", "flag": null},
+  {"value": 14040000, "period": "2015", "flag": null},
+  {"value": 14450000, "period": "2016", "flag": null},
+  {"value": 15370000, "period": "2017", "flag": null},
+  {"value": 16050000, "period": "2018", "flag": null},
+  {"value": 16590000, "period": "2019", "flag": null},
+  {"value": 18280000, "period": "2020", "flag": null},
+  {"value": 19710000, "period": "2021", "flag": null},
+  {"value": 21350000, "period": "2022", "flag": null},
+  {"value": 23460000, "period": "2023", "flag": null}],
+ "indicator": "median-income-66",
+ "frequency": "annual",
+ "country": "KR"}

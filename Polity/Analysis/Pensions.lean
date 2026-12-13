@@ -107,6 +107,14 @@ def latest (s : Series) : Option (Nat × Float) := do
   let o ← s.observations.back?
   return (o.period.year, ← s.annualValue? o.period.year)
 
+/-- `num` in percent of `den`, in the latest year both have. -/
+def latestRatio (num den : Series) : Option (Nat × Float) :=
+  num.observations.reverse.findSome? fun o => do
+    let y := o.period.year
+    let n ← num.annualValue? y
+    let d ← den.annualValue? y
+    if d > 0 then some (y, n / d * 100) else none
+
 /-- The average real growth of a nominal series over `years` up to the last year both it and the
 price index have, in percent a year. -/
 def realGrowth (nominal cpi : Series) (years : Nat := 20) : Option (Nat × Nat × Float) := do
@@ -129,6 +137,8 @@ def publicSpendingId : String := "public-pension-spending"
 def privateSpendingId : String := "private-pension-spending"
 def dependencyId : String := "old-age-dependency"
 def relativeIncomeId : String := "old-age-relative-income"
+def medianIncomeId : String := "median-income-oecd"
+def medianIncomeOldId : String := "median-income-66"
 def povertyId : String := "old-age-poverty"
 def replacementId : String := "pension-replacement-rate"
 def replacementVoluntaryId : String := "pension-replacement-rate-voluntary"
@@ -143,7 +153,8 @@ def incomeSourceIds : Array String :=
     "old-age-income-work"]
 
 def indicatorIds : Array String :=
-  #[publicSpendingId, privateSpendingId, dependencyId, relativeIncomeId, povertyId,
+  #[publicSpendingId, privateSpendingId, dependencyId, relativeIncomeId, medianIncomeOldId,
+    medianIncomeId, povertyId,
     replacementId, replacementVoluntaryId, assetsId, wageBillId, gdpId, gniId] ++ incomeSourceIds
 
 /-- A value with the year it is of. -/
@@ -172,6 +183,9 @@ structure CountryPensions where
   totalCost : Option Float := none
   /-- Disposable income of people 66+ in % of the whole population's. -/
   relativeIncome : Option Dated := none
+  /-- The median disposable income of people over 65 in % of the median of the whole population:
+  where the middle of the old stands, unmoved by the richest. -/
+  medianIncome : Option Dated := none
   /-- Share of people 66+ below half the median income. -/
   poverty : Option Dated := none
   replacement : Option Float := none
@@ -194,6 +208,7 @@ structure Medians where
   publicCost : Option Float
   totalCost : Option Float
   relativeIncome : Option Float
+  medianIncome : Option Float
   poverty : Option Float
   replacement : Option Float
   assets : Option Float
@@ -233,6 +248,9 @@ structure PensionComparison where
   publicFrontier : Array String
   /-- The same, with private pension spending counted in the cost. -/
   totalFrontier : Array String
+  /-- The frontiers against the median income of the old instead of the average. -/
+  publicMedianFrontier : Array String
+  totalMedianFrontier : Array String
   sources : Array IndicatorSource
   deriving Repr, Inhabited, ToJson, FromJson
 
@@ -251,13 +269,11 @@ def frontier (points : Array (String × Float × Float)) : Array String :=
   let kept := points.filter fun p => !points.any (dominates · p)
   (kept.qsort fun a b => a.2.1 < b.2.1 || (a.2.1 == b.2.1 && a.1 < b.1)).map (·.1)
 
-/-- The frontier of cost against the relative income of the old, for one measure of cost. -/
-def costFrontier (rows : Array CountryPensions) (cost : CountryPensions → Option Float) :
+/-- The frontier of cost against an outcome, each read from a country's figures. -/
+def costFrontier (rows : Array CountryPensions) (cost outcome : CountryPensions → Option Float) :
     Array String :=
   frontier <| rows.filterMap fun r => do
-    let c ← cost r
-    let i ← r.relativeIncome
-    return (r.country, c, i.value)
+    return (r.country, ← cost r, ← outcome r)
 
 /-- The figures of one country. `find` looks up a series by indicator. -/
 def countryPensions (c : Country) (find : String → Option Series)
@@ -286,6 +302,9 @@ def countryPensions (c : Country) (find : String → Option Series)
   let publicCost := pub.bind (perOld ·.value)
   let totalCost := do perOld ((← pub).value + (← priv).value)
   let income := dated relativeIncomeId
+  let medianIncome := do
+    let (year, value) ← latestRatio (← find medianIncomeOldId) (← find medianIncomeId)
+    return { year, value }
   let costPerIncomePoint := do
     let i ← income
     if i.value > 0 then some ((← publicCost) / i.value * 100) else none
@@ -300,6 +319,7 @@ def countryPensions (c : Country) (find : String → Option Series)
              source := { label := comp.provenance.label, url := comp.provenance.url } }
   return { country := c.code, name := c.name, publicSpending := pub, privateSpending := priv,
            dependency := dep, gdpToGni, publicCost, totalCost, relativeIncome := income,
+           medianIncome,
            poverty := dated povertyId, replacement := latestValue replacementId,
            replacementVoluntary := latestValue replacementVoluntaryId,
            assets := dated assetsId,
@@ -310,7 +330,8 @@ def countryPensions (c : Country) (find : String → Option Series)
 def medians (rows : Array CountryPensions) : Medians :=
   let m (f : CountryPensions → Option Float) := median (rows.filterMap f)
   { publicCost := m (·.publicCost), totalCost := m (·.totalCost),
-    relativeIncome := m (·.relativeIncome.map (·.value)), poverty := m (·.poverty.map (·.value)),
+    relativeIncome := m (·.relativeIncome.map (·.value)),
+    medianIncome := m (·.medianIncome.map (·.value)), poverty := m (·.poverty.map (·.value)),
     replacement := m (·.replacement), assets := m (·.assets.map (·.value)),
     contribution := m (·.contribution.map (·.effective)),
     costPerIncomePoint := m (·.costPerIncomePoint),
@@ -323,6 +344,8 @@ def compare (focus : String) (countries : Array Country)
     (accounts : Array PensionAccounts) (l : LifeCycle := {}) : PensionComparison :=
   let rows := countries.map fun c => countryPensions c (find c.code) rates
   let wageBills := rows.filterMap (·.wageBillReturn)
+  let mean (r : CountryPensions) := r.relativeIncome.map (·.value)
+  let middle (r : CountryPensions) := r.medianIncome.map (·.value)
   let sources := indicatorIds.filterMap fun id =>
     let s := (find focus id).orElse fun _ => countries.findSome? fun c => find c.code id
     s.map fun s => { indicator := id, provenance := s.provenance }
@@ -332,7 +355,10 @@ def compare (focus : String) (countries : Array Country)
     accounts := (accounts.filter (·.country == focus)).map fun a =>
       { accounts := a,
         stateShare := if a.expenditure > 0 then a.stateFunds / a.expenditure * 100 else 0 },
-    curve := curve l, publicFrontier := costFrontier rows (·.publicCost),
-    totalFrontier := costFrontier rows (·.totalCost), sources }
+    curve := curve l,
+    publicFrontier := costFrontier rows (·.publicCost) mean,
+    totalFrontier := costFrontier rows (·.totalCost) mean,
+    publicMedianFrontier := costFrontier rows (·.publicCost) middle,
+    totalMedianFrontier := costFrontier rows (·.totalCost) middle, sources }
 
 end Polity.Pensions

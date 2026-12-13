@@ -1,0 +1,21 @@
+{"provenance":
+ {"url":
+  "https://sdmx.oecd.org/public/rest/data/OECD.WISE.INE,DSD_WISE_IDD@DF_IDD/LUX.A.INC_DISP.MEDIAN.XDC_HH_EQ.Y_GT65.METH2012.D_CUR._Z?format=csvfilewithlabels",
+  "updated": null,
+  "retrievedAt": "2026-12-13T14:45:37Z",
+  "provider": "OECD",
+  "label": "Income distribution database",
+  "dataset": "OECD.WISE.INE,DSD_WISE_IDD@DF_IDD"},
+ "observations":
+ [{"value": 41500, "period": "2015", "flag": null},
+  {"value": 42092.628906, "period": "2016", "flag": null},
+  {"value": 43377.21875, "period": "2017", "flag": null},
+  {"value": 46815.230469, "period": "2018", "flag": null},
+  {"value": 49550.503906, "period": "2019", "flag": null},
+  {"value": 52557.46875, "period": "2020", "flag": null},
+  {"value": 54226.835938, "period": "2021", "flag": null},
+  {"value": 55502.933594, "period": "2022", "flag": null},
+  {"value": 60263, "period": "2023", "flag": null}],
+ "indicator": "median-income-66",
+ "frequency": "annual",
+ "country": "LU"}

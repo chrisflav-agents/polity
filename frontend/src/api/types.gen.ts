@@ -501,6 +501,11 @@ export interface CountryPensions {
   totalCost: number | null;
   /** Disposable income of people 66+ in % of the whole population's. */
   relativeIncome: Dated | null;
+  /**
+   * The median disposable income of people over 65 in % of the median of the whole population:
+   * where the middle of the old stands, unmoved by the richest.
+   */
+  medianIncome: Dated | null;
   /** Share of people 66+ below half the median income. */
   poverty: Dated | null;
   replacement: number | null;
@@ -525,6 +530,7 @@ export interface Medians {
   publicCost: number | null;
   totalCost: number | null;
   relativeIncome: number | null;
+  medianIncome: number | null;
   poverty: number | null;
   replacement: number | null;
   assets: number | null;
@@ -566,5 +572,8 @@ export interface PensionComparison {
   publicFrontier: Array<string>;
   /** The same, with private pension spending counted in the cost. */
   totalFrontier: Array<string>;
+  /** The frontiers against the median income of the old instead of the average. */
+  publicMedianFrontier: Array<string>;
+  totalMedianFrontier: Array<string>;
   sources: Array<IndicatorSource>;
 }

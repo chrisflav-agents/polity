@@ -348,6 +348,8 @@ def handlers (s : Suite) : IO Unit := do
     s.check "pensions: Germany's wage bill return" (p.returns.any (·.entry.id == "de-wage-bill"))
     s.check "pensions: Germany's accounts" (p.accounts.size == 3)
     s.check "pensions: frontiers drawn" (!p.publicFrontier.isEmpty && !p.totalFrontier.isEmpty)
+    s.check "pensions: median frontiers drawn"
+      (!p.publicMedianFrontier.isEmpty && !p.totalMedianFrontier.isEmpty)
   s.check "health" ((get ["health"]).status == 200)
   s.check "unknown country" ((get ["countries", "XX"]).status == 404)
   s.check "unknown route" ((get ["nope"]).status == 404)
@@ -438,7 +440,10 @@ def pensions (s : Suite) : IO Unit := do
      ("old-age-relative-income", annualSeries "i" [(2022, 80)]),
      ("gdp-current", annualSeries "g" [(2021, 125)]),
      -- The GNI of 2020 must not be set against the GDP of 2021.
-     ("gni-current", annualSeries "n" [(2020, 50), (2021, 100)])]
+     ("gni-current", annualSeries "n" [(2020, 50), (2021, 100)]),
+     -- 2023 has no median of everyone: the ratio is of 2022.
+     ("median-income-66", annualSeries "m" [(2022, 18), (2023, 30)]),
+     ("median-income-oecd", annualSeries "t" [(2021, 10), (2022, 20)])]
   let c : Country :=
     { code := "XX", iso3 := "XXX", name := "X", nativeName := "X", currency := "X" }
   let r := Pensions.countryPensions c (fun id => (series.find? (·.1 == id)).map (·.2)) #[]
@@ -450,6 +455,8 @@ def pensions (s : Suite) : IO Unit := do
     (fun id => if id == "gni-current" then none else (series.find? (·.1 == id)).map (·.2)) #[]
   s.check "no GNI, no cost" (noGni.publicCost.isNone && noGni.totalCost.isNone)
   s.check "no wage bill, no return" r.wageBillReturn.isNone
+  s.check "median income of the old, in a year both have"
+    (r.medianIncome.any fun d => d.year == 2022 && approx d.value 90)
 
 def catalogIntegrity (s : Suite) : IO Unit := do
   let ids := Catalog.indicators.map (·.id)

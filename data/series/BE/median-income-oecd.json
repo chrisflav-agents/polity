@@ -1,0 +1,18 @@
+{"provenance":
+ {"url":
+  "https://sdmx.oecd.org/public/rest/data/OECD.WISE.INE,DSD_WISE_IDD@DF_IDD/BEL.A.INC_DISP.MEDIAN.XDC_HH_EQ._T.METH2012.D_CUR._Z?format=csvfilewithlabels",
+  "updated": null,
+  "retrievedAt": "2026-12-13T14:46:04Z",
+  "provider": "OECD",
+  "label": "Income distribution database",
+  "dataset": "OECD.WISE.INE,DSD_WISE_IDD@DF_IDD"},
+ "observations":
+ [{"value": 27420.296875, "period": "2018", "flag": null},
+  {"value": 28436.412109, "period": "2019", "flag": null},
+  {"value": 28912.777344, "period": "2020", "flag": null},
+  {"value": 30726.730469, "period": "2021", "flag": null},
+  {"value": 32485.375, "period": "2022", "flag": null},
+  {"value": 34032.859375, "period": "2023", "flag": null}],
+ "indicator": "median-income-oecd",
+ "frequency": "annual",
+ "country": "BE"}

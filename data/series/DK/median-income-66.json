@@ -1,0 +1,24 @@
+{"provenance":
+ {"url":
+  "https://sdmx.oecd.org/public/rest/data/OECD.WISE.INE,DSD_WISE_IDD@DF_IDD/DNK.A.INC_DISP.MEDIAN.XDC_HH_EQ.Y_GT65.METH2012.D_CUR._Z?format=csvfilewithlabels",
+  "updated": null,
+  "retrievedAt": "2026-12-13T14:45:37Z",
+  "provider": "OECD",
+  "label": "Income distribution database",
+  "dataset": "OECD.WISE.INE,DSD_WISE_IDD@DF_IDD"},
+ "observations":
+ [{"value": 158602, "period": "2011", "flag": null},
+  {"value": 163758, "period": "2012", "flag": null},
+  {"value": 168143, "period": "2013", "flag": null},
+  {"value": 172415, "period": "2014", "flag": null},
+  {"value": 175565, "period": "2015", "flag": null},
+  {"value": 179624, "period": "2016", "flag": null},
+  {"value": 183364, "period": "2017", "flag": null},
+  {"value": 187190, "period": "2018", "flag": null},
+  {"value": 192948, "period": "2019", "flag": null},
+  {"value": 199159, "period": "2020", "flag": null},
+  {"value": 204282, "period": "2021", "flag": null},
+  {"value": 209181, "period": "2022", "flag": null}],
+ "indicator": "median-income-66",
+ "frequency": "annual",
+ "country": "DK"}

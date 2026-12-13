@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import { api } from "../api/client";
-import type { CountryOverview, CountryPensions, Financing, PensionComparison, ReturnView } from "../api/client";
+import type { CountryOverview, CountryPensions, Dated, Financing, PensionComparison, ReturnView } from "../api/client";
 import { BarChart } from "../components/BarChart";
 import type { Bar } from "../components/BarChart";
 import { LineChart } from "../components/LineChart";
@@ -57,6 +57,94 @@ function returnBar(r: ReturnView, focus: string): Bar {
   };
 }
 
+interface CostOutcomeProps {
+  title: string;
+  /** How the income is summed up: `average` or `median`. */
+  what: string;
+  rows: CountryPensions[];
+  focus: string;
+  focusName: string;
+  cost: (r: CountryPensions) => number | null | undefined;
+  outcome: (r: CountryPensions) => Dated | null | undefined;
+  frontier: string[];
+  xReference: number | null | undefined;
+  yReference: number | null | undefined;
+  yUnit: string;
+}
+
+/** Cost per old person against one measure of their income, with the frontier. */
+function CostOutcome({
+  title,
+  what,
+  rows,
+  focus,
+  focusName,
+  cost,
+  outcome,
+  frontier,
+  xReference,
+  yReference,
+  yUnit,
+}: CostOutcomeProps) {
+  const own = rows.find((r) => r.country === focus);
+  const ownCost = own ? cost(own) : null;
+  const ownIncome = own ? outcome(own)?.value : undefined;
+  // The cheapest country on the frontier where the old do at least as well as in the focus country.
+  const benchmark =
+    ownCost != null && ownIncome != null && !frontier.includes(focus)
+      ? frontier
+          .map((c) => rows.find((r) => r.country === c))
+          .find((r) => r != null && (outcome(r)?.value ?? -Infinity) >= ownIncome)
+      : undefined;
+  const benchmarkCost = benchmark ? cost(benchmark) : null;
+  const points = rows
+    .filter((r) => cost(r) != null && outcome(r) != null)
+    .map((r) => ({
+      id: r.country,
+      label: r.country,
+      name: r.name,
+      x: cost(r)!,
+      y: outcome(r)!.value,
+      emphasis: r.country === focus,
+      detail: [
+        `Income 66+: ${fmt(outcome(r)!.value)}% of the ${what} (${outcome(r)!.year})`,
+        `Public spending ${fmt(r.publicSpending?.value)}% of GDP (${r.publicSpending?.year ?? "–"}), ` +
+          `GDP ${fmt(r.gdpToGni, 2)} × GNI, ${fmt(r.dependency, 0)} people 65+ per 100 aged 15–64`,
+        `Poverty 66+ ${fmt(r.poverty?.value)}%, pension assets ${fmt(r.assets?.value, 0)}% of GDP`,
+      ],
+    }));
+  return (
+    <>
+      <h3>{title}</h3>
+      <p class="intro">
+        {ownCost != null && ownIncome != null && (
+          <>
+            The {what} income of the old in {focusName} is {fmt(ownIncome)}% of the {what} of all ages.
+          </>
+        )}
+        {ownCost != null && frontier.includes(focus) && <> {focusName} is on the frontier.</>}
+        {benchmark && benchmarkCost != null && ownCost != null && ownIncome != null && (
+          <>
+            {" "}
+            In {benchmark.name} it is {fmt(outcome(benchmark)!.value)}%, for a cost of {fmt(benchmarkCost)}% instead of{" "}
+            {fmt(ownCost)}%.
+          </>
+        )}
+      </p>
+      <ScatterChart
+        points={points}
+        xUnit="spending per person 65+, % of GNI per person 15–64"
+        yUnit={yUnit}
+        decimals={1}
+        xReference={xReference}
+        yReference={yReference}
+        frontier={frontier}
+        label={`Pension spending per old person against the ${what} income of the old, by country`}
+      />
+    </>
+  );
+}
+
 function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
   const [total, setTotal] = useState(false);
   const rows = p.countries;
@@ -73,34 +161,6 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
   const datasets = p.sources.filter(
     (s, i) => p.sources.findIndex((t) => t.provenance.dataset === s.provenance.dataset) === i,
   );
-
-  const frontier = total ? p.totalFrontier : p.publicFrontier;
-  const ownCost = own ? cost(own) : null;
-  const ownIncome = own?.relativeIncome?.value;
-  // The cheapest country on the frontier where the old do at least as well as in the focus country.
-  const benchmark =
-    ownCost != null && ownIncome != null && !frontier.includes(p.country)
-      ? frontier
-          .map((c) => rows.find((r) => r.country === c))
-          .find((r) => r?.relativeIncome != null && r.relativeIncome.value >= ownIncome)
-      : undefined;
-  const benchmarkCost = benchmark ? cost(benchmark) : null;
-
-  const scatter = rows
-    .filter((r) => cost(r) != null && r.relativeIncome != null)
-    .map((r) => ({
-      id: r.country,
-      label: r.country,
-      name: r.name,
-      x: cost(r)!,
-      y: r.relativeIncome!.value,
-      emphasis: r.country === p.country,
-      detail: [
-        `Public spending ${fmt(r.publicSpending?.value)}% of GDP (${r.publicSpending?.year ?? "–"}), ` +
-          `GDP ${fmt(r.gdpToGni, 2)} × GNI, ${fmt(r.dependency, 0)} people 65+ per 100 aged 15–64`,
-        `Poverty 66+ ${fmt(r.poverty?.value)}%, pension assets ${fmt(r.assets?.value, 0)}% of GDP`,
-      ],
-    }));
 
   const sourcesBars: Bar[] = rows
     .filter((r) => r.incomeSources[0] != null)
@@ -214,19 +274,12 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
           Left: the pension system costs less for each old person, measured against the national income of the
           working-age population. Up: the old live better relative to everyone else. The dashed lines are the medians.
           The solid line is the frontier: the countries no other country beats on both, so that along it more income for
-          the old costs more.
+          the old costs more. The average income of the old is pulled up by the richest among them; the median shows
+          where the middle stands.
           {own?.publicCost != null && (
             <>
               {" "}
               {focusName} ranks {rank(rows, p.country, cost)} on cost, lowest first.
-            </>
-          )}
-          {ownCost != null && frontier.includes(p.country) && <> {focusName} is on the frontier.</>}
-          {benchmark && benchmarkCost != null && ownCost != null && ownIncome != null && (
-            <>
-              {" "}
-              In {benchmark.name} the old have {fmt(benchmark.relativeIncome!.value)}% of the average income against{" "}
-              {fmt(ownIncome)}% in {focusName}, for {fmt(benchmarkCost)}% instead of {fmt(ownCost)}%.
             </>
           )}
         </p>
@@ -238,20 +291,37 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
             Public and private
           </button>
         </div>
-        <ScatterChart
-          points={scatter}
-          xUnit="spending per person 65+, % of GNI per person 15–64"
-          yUnit="income of people 66+, % of the population's"
-          decimals={1}
+        <CostOutcome
+          title="Average income"
+          what="average"
+          rows={rows}
+          focus={p.country}
+          focusName={focusName}
+          cost={cost}
+          outcome={(r) => r.relativeIncome}
+          frontier={total ? p.totalFrontier : p.publicFrontier}
           xReference={total ? m.totalCost : m.publicCost}
           yReference={m.relativeIncome}
-          frontier={frontier}
-          label="Pension spending per old person against the relative income of the old, by country"
+          yUnit="average income of people 66+, % of the average of all ages"
+        />
+        <CostOutcome
+          title="Median income"
+          what="median"
+          rows={rows}
+          focus={p.country}
+          focusName={focusName}
+          cost={cost}
+          outcome={(r) => r.medianIncome}
+          frontier={total ? p.totalMedianFrontier : p.publicMedianFrontier}
+          xReference={total ? m.totalCost : m.publicCost}
+          yReference={m.medianIncome}
+          yUnit="median income of people over 65, % of the median of all ages"
         />
         {spendingSource && (
           <p class="source">
             Source: {spendingSource.provider}, <a href={spendingSource.url}>{spendingSource.label}</a>; World Bank,
             old-age dependency ratio. Private benefits from the OECD's social expenditure database, where published.
+            Median incomes from the OECD's income distribution database.
           </p>
         )}
       </section>
@@ -491,6 +561,12 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
               same year, in the national currency. GNI leaves out income that leaves the country: the profits of
               foreign-owned firms, which make Ireland's GDP 40% larger than its GNI, and the wages of commuters from
               abroad, which do the same for Luxembourg. Measured against GDP, both would look cheaper than they are.
+            </li>
+            <li>
+              The income of the old is equivalised disposable income: after taxes and transfers, per person, a
+              household's income divided by the square root of its size. The average is the OECD's (Pensions at a
+              Glance, people of 66 and over); the median is from its income distribution database (people over 65), the
+              median of the old over the median of all ages in the same year.
             </li>
             <li>
               Public cost per point of income divides that by the income of people 66+ relative to everyone's: what the

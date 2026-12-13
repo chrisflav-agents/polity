@@ -151,6 +151,12 @@ private def hicp (id name description coicop : String) : Indicator :=
     polarity := .neutral,
     sources := #[es "prc_hicp_aind" [("coicop", coicop), ("unit", "INX_A_AVG")]] }
 
+/-- Median equivalised disposable income of an age group, from the OECD's income distribution
+database. -/
+private def idd (age : String) : SourceSpec :=
+  oecd "OECD.WISE.INE,DSD_WISE_IDD@DF_IDD"
+    s!"A.INC_DISP.MEDIAN.XDC_HH_EQ.{age}.METH2012.D_CUR._Z"
+
 /-- An indicator of OECD's Pensions at a Glance (`DSD_PAG@DF_PAG`): `key` is the measure, unit,
 sex, age and optionality after the frequency. -/
 private def pag (key : String) : SourceSpec := oecd "OECD.ELS.SPD,DSD_PAG@DF_PAG" s!"A.{key}"
@@ -635,6 +641,16 @@ def indicators : Array Indicator := #[
       of the whole population.",
     category := .socialProtection, unit := "% of the population's income", measure := .share,
     polarity := .higherIsBetter, sources := #[pag "EDIOP.PT_B6N_A._Z.Y_GE66._Z"] },
+  { id := "median-income-oecd", name := "Median disposable income (OECD)",
+    description := "Median equivalised disposable income of the whole population, in the \
+      national currency (current prices): half the people have more, half less.",
+    category := .income, unit := "national currency", measure := .level, decimals := 0,
+    polarity := .higherIsBetter, nominal := true, sources := #[idd "_T"] },
+  { id := "median-income-66", name := "Median disposable income of people 66+",
+    description := "Median equivalised disposable income of people over 65, in the national \
+      currency (current prices).",
+    category := .income, unit := "national currency", measure := .level, decimals := 0,
+    polarity := .higherIsBetter, nominal := true, sources := #[idd "Y_GT65"] },
   { id := "old-age-poverty", name := "Income poverty of people 66+",
     description := "People aged 66 and over with less than half the median equivalised \
       disposable income, as a share of that age group.",

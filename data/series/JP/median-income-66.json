@@ -1,0 +1,14 @@
+{"provenance":
+ {"url":
+  "https://sdmx.oecd.org/public/rest/data/OECD.WISE.INE,DSD_WISE_IDD@DF_IDD/JPN.A.INC_DISP.MEDIAN.XDC_HH_EQ.Y_GT65.METH2012.D_CUR._Z?format=csvfilewithlabels",
+  "updated": null,
+  "retrievedAt": "2026-12-13T14:45:37Z",
+  "provider": "OECD",
+  "label": "Income distribution database",
+  "dataset": "OECD.WISE.INE,DSD_WISE_IDD@DF_IDD"},
+ "observations":
+ [{"value": 2060000, "period": "2018", "flag": null},
+  {"value": 2090000, "period": "2021", "flag": null}],
+ "indicator": "median-income-66",
+ "frequency": "annual",
+ "country": "JP"}
