@@ -151,6 +151,19 @@ private def hicp (id name description coicop : String) : Indicator :=
     polarity := .neutral,
     sources := #[es "prc_hicp_aind" [("coicop", coicop), ("unit", "INX_A_AVG")]] }
 
+/-- An indicator of OECD's Pensions at a Glance (`DSD_PAG@DF_PAG`): `key` is the measure, unit,
+sex, age and optionality after the frequency. -/
+private def pag (key : String) : SourceSpec := oecd "OECD.ELS.SPD,DSD_PAG@DF_PAG" s!"A.{key}"
+
+/-- A source of income of people aged 66 and over, as a share of their gross income. -/
+private def oldAgeIncome (id what measureCode : String) : Indicator :=
+  { id, name := s!"Income of people 66+ from {what}",
+    description := s!"The share of the gross income of people aged 66 and over that comes from \
+      {what}.",
+    category := .socialProtection, unit := "% of gross income of people 66+",
+    measure := .share, bounded := true, polarity := .neutral,
+    sources := #[pag s!"{measureCode}.PT_B6G_A_POP_Y_GT65._Z.Y_GE66._Z"] }
+
 def indicators : Array Indicator := #[
   -- Economy
   { id := "gdp-per-capita", name := "GDP per capita",
@@ -599,7 +612,56 @@ def indicators : Array Indicator := #[
   { id := "investment-share", name := "Investment",
     description := "Gross fixed capital formation of the whole economy, as a share of GDP.",
     category := .economy, unit := "% of GDP", measure := .share, polarity := .higherIsBetter,
-    sources := #[es "nama_10_gdp" [("na_item", "P51G"), ("unit", "PC_GDP")]] }
+    sources := #[es "nama_10_gdp" [("na_item", "P51G"), ("unit", "PC_GDP")]] },
+  -- Pensions across countries
+  { id := "public-pension-spending", name := "Public spending on pensions",
+    description := "Public spending on old-age and survivor pensions in cash, as a share of GDP, \
+      as the OECD compiles it for all its members (civil-servant schemes included).",
+    category := .publicFinance, unit := "% of GDP", measure := .share, polarity := .neutral,
+    sources := #[pag "PEP.PT_B1GQ._Z._Z._Z"] },
+  { id := "private-pension-spending", name := "Private spending on old-age benefits",
+    description := "Old-age and survivor benefits paid by mandatory and voluntary private \
+      schemes (occupational and personal pensions), as a share of GDP.",
+    category := .socialProtection, unit := "% of GDP", measure := .share, polarity := .neutral,
+    sources := #[oecd "OECD.ELS.SPD,DSD_SOCX_AGG@DF_PUB_PRV" "A.SOCX.PT_B1GQ.ES20_30._T.TP01._Z"] },
+  { id := "pension-assets", name := "Pension assets",
+    description := "Assets earmarked for retirement (pension funds, insurance contracts, book \
+      reserves and other vehicles), as a share of GDP.",
+    category := .socialProtection, unit := "% of GDP", measure := .share, decimals := 0,
+    polarity := .neutral,
+    sources := #[oecd "OECD.DAF.CM,DSD_FP@DF_PA" "A.1000.PT_B1GQ._T._T._T"] },
+  { id := "old-age-relative-income", name := "Relative income of people 66+",
+    description := "Equivalised disposable income of people aged 66 and over, as a share of that \
+      of the whole population.",
+    category := .socialProtection, unit := "% of the population's income", measure := .share,
+    polarity := .higherIsBetter, sources := #[pag "EDIOP.PT_B6N_A._Z.Y_GE66._Z"] },
+  { id := "old-age-poverty", name := "Income poverty of people 66+",
+    description := "People aged 66 and over with less than half the median equivalised \
+      disposable income, as a share of that age group.",
+    category := .socialProtection, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter, sources := #[pag "OAIP.PT_POP_SEX_AGE._T.Y_GE66._Z"] },
+  { id := "pension-replacement-rate", name := "Net pension replacement rate (mandatory)",
+    description := "The net pension from mandatory schemes of a man entering work at 22 in 2024 \
+      at average earnings, as a share of his net earnings before retirement.",
+    category := .socialProtection, unit := "% of net earnings", measure := .share,
+    polarity := .higherIsBetter, sources := #[pag "NPRR100.PT_EARN_N_PRE_RET_INC.M._Z.M"] },
+  { id := "pension-replacement-rate-voluntary",
+    name := "Net pension replacement rate (with voluntary schemes)",
+    description := "As the mandatory rate, adding the voluntary occupational or personal schemes \
+      that are widespread in the country.",
+    category := .socialProtection, unit := "% of net earnings", measure := .share,
+    polarity := .higherIsBetter, sources := #[pag "NPRR100.PT_EARN_N_PRE_RET_INC.M._Z.MV"] },
+  { id := "compensation-of-employees", name := "Compensation of employees",
+    description := "Wages, salaries and employers' social contributions of the whole economy: the \
+      wage bill out of which pay-as-you-go pensions are paid, in millions of the national \
+      currency (current prices).",
+    category := .income, unit := "million, national currency", measure := .level, decimals := 0,
+    polarity := .higherIsBetter, nominal := true,
+    sources := #[es "nama_10_gdp" [("na_item", "D1"), ("unit", "CP_MNAC")]] },
+  oldAgeIncome "old-age-income-public" "public transfers" "PTOP",
+  oldAgeIncome "old-age-income-occupational" "occupational pensions" "OCOP",
+  oldAgeIncome "old-age-income-capital" "capital" "CIOP",
+  oldAgeIncome "old-age-income-work" "work" "EIOP"
 ]
 
 def indicator? (id : String) : Option Indicator := indicators.find? (·.id == id)

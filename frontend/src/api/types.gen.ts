@@ -387,3 +387,172 @@ export interface ReformDetail {
 export interface ApiError {
   error: string;
 }
+
+/** How a pension scheme is paid for. */
+export type Financing = "payAsYouGo" | "funded" | "reserveFund"
+
+/** Mandatory pension contributions in a country, in percent of the gross wage. */
+export interface ContributionRate {
+  country: string;
+  year: number;
+  /** To public schemes, mostly pay-as-you-go. */
+  publicRate: number;
+  /** To mandatory or quasi-mandatory private, funded schemes. */
+  privateRate: number;
+  /** The total at average earnings, after contribution ceilings. */
+  effective: number;
+  source: Link;
+}
+
+/** The average annual real return a pension scheme earned. */
+export interface RealReturn {
+  id: string;
+  country: string;
+  scheme: string;
+  financing: Financing;
+  /** Average annual return above inflation, in percent. */
+  value: number;
+  /** The years averaged over (`2005–2024`). */
+  period: string;
+  /** How it was measured, where that matters for comparing it. */
+  note: string | null;
+  source: Link;
+}
+
+/** The part of a public pension scheme paid from general taxes rather than contributions. */
+export interface TaxFinancing {
+  country: string;
+  /** The scheme the share is of: the shares differ in scope. */
+  scheme: string;
+  year: number;
+  /** In percent of the scheme's spending or revenue. */
+  share: number;
+  note: string;
+  source: Link;
+}
+
+/** One year of a statutory pension scheme's accounts, in billions of the national currency. */
+export interface PensionAccounts {
+  country: string;
+  year: number;
+  /** Money from the state budget: grants and the contributions the state pays for others. */
+  stateFunds: number;
+  /** Contributions, including those the state pays. */
+  contributions: number;
+  expenditure: number;
+  source: Link;
+}
+
+/**
+ * The stylised working life of the comparison: contributions every year of work, a pension of a
+ * fixed share of the final wage every year of retirement, indexed to wages.
+ */
+export interface LifeCycle {
+  workingYears: number;
+  retiredYears: number;
+  /** Real growth of wages per year, in percent. */
+  wageGrowth: number;
+  /** The pension in percent of the final wage. */
+  replacement: number;
+}
+
+/** One point of the contribution rate a pension needs, by real return. */
+export interface CurvePoint {
+  realReturn: number;
+  contributionRate: number;
+  pensionPerUnit: number;
+}
+
+/** A return with what it means over the working life. */
+export interface ReturnView {
+  entry: RealReturn;
+  /** The contribution rate the `LifeCycle` pension needs at this return. */
+  contributionRate: number;
+  pensionPerUnit: number;
+}
+
+/** A value with the year it is of. */
+export interface Dated {
+  year: number;
+  value: number;
+}
+
+/** One country's pension system, normalised. */
+export interface CountryPensions {
+  country: string;
+  name: string;
+  /**
+   * Public pension spending in % of GDP, in the latest year published: the year the costs are
+   * normalised in.
+   */
+  publicSpending: Dated | null;
+  /** Private old-age benefits in % of GDP, in the year of the public spending or near it. */
+  privateSpending: Dated | null;
+  /** People 65+ per 100 aged 15–64, in the year of the public spending. */
+  dependency: number | null;
+  /** Public pension spending per person 65+, in % of GDP per person aged 15–64. */
+  publicCost: number | null;
+  /** Public and private spending per person 65+, in % of GDP per person aged 15–64. */
+  totalCost: number | null;
+  /** Disposable income of people 66+ in % of the whole population's. */
+  relativeIncome: Dated | null;
+  /** Share of people 66+ below half the median income. */
+  poverty: Dated | null;
+  replacement: number | null;
+  replacementVoluntary: number | null;
+  /** Pension assets in % of GDP. */
+  assets: Dated | null;
+  /** Shares of the gross income of people 66+, in the order of `incomeSourceIds`. */
+  incomeSources: Array<number | null>;
+  /** Mandatory contribution rate at average earnings. */
+  contribution: ContributionRate | null;
+  /**
+   * Public cost for each point of relative income, times 100: what the state spends for a given
+   * standard of living in old age.
+   */
+  costPerIncomePoint: number | null;
+  /** The real growth of the wage bill over twenty years: the return of a pay-as-you-go scheme. */
+  wageBillReturn: RealReturn | null;
+}
+
+/** The median of each figure over the countries that have it. */
+export interface Medians {
+  publicCost: number | null;
+  totalCost: number | null;
+  relativeIncome: number | null;
+  poverty: number | null;
+  replacement: number | null;
+  assets: number | null;
+  contribution: number | null;
+  costPerIncomePoint: number | null;
+  wageBillReturn: number | null;
+}
+
+/** A year of a statutory scheme's accounts, with the state's share of the spending. */
+export interface AccountsView {
+  accounts: PensionAccounts;
+  /** State funds in percent of the expenditure. */
+  stateShare: number;
+}
+
+/** Where an indicator of the comparison comes from. */
+export interface IndicatorSource {
+  indicator: string;
+  provenance: Provenance;
+}
+
+/** The pension systems of all countries, read from one country's point of view. */
+export interface PensionComparison {
+  /** The country the comparison is read for. */
+  country: string;
+  lifeCycle: LifeCycle;
+  countries: Array<CountryPensions>;
+  medians: Medians;
+  /** Returns from publications and of the wage bills, with the contribution rate each needs. */
+  returns: Array<ReturnView>;
+  taxFinancing: Array<TaxFinancing>;
+  /** The accounts of the country's statutory scheme, if recorded. */
+  accounts: Array<AccountsView>;
+  curve: Array<CurvePoint>;
+  sources: Array<IndicatorSource>;
+}

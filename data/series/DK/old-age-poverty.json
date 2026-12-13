@@ -1,0 +1,17 @@
+{"provenance":
+ {"url":
+  "https://sdmx.oecd.org/public/rest/data/OECD.ELS.SPD,DSD_PAG@DF_PAG/DNK.A.OAIP.PT_POP_SEX_AGE._T.Y_GE66._Z?format=csvfilewithlabels",
+  "updated": null,
+  "retrievedAt": "2026-12-13T13:57:23Z",
+  "provider": "OECD",
+  "label": "Pensions at a glance",
+  "dataset": "OECD.ELS.SPD,DSD_PAG@DF_PAG"},
+ "observations":
+ [{"value": 3.2, "period": "2014", "flag": null},
+  {"value": 3, "period": "2016", "flag": null},
+  {"value": 3, "period": "2018", "flag": null},
+  {"value": 4.3, "period": "2020", "flag": null},
+  {"value": 5, "period": "2022", "flag": null}],
+ "indicator": "old-age-poverty",
+ "frequency": "annual",
+ "country": "DK"}

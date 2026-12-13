@@ -1,0 +1,28 @@
+{"provenance":
+ {"url":
+  "https://sdmx.oecd.org/public/rest/data/OECD.DAF.CM,DSD_FP@DF_PA/LTU.A.1000.PT_B1GQ._T._T._T?format=csvfilewithlabels",
+  "updated": null,
+  "retrievedAt": "2026-12-13T13:56:22Z",
+  "provider": "OECD",
+  "label": "Assets earmarked for retirement",
+  "dataset": "OECD.DAF.CM,DSD_FP@DF_PA"},
+ "observations":
+ [{"value": 4.1, "period": "2010", "flag": null},
+  {"value": 3.891, "period": "2011", "flag": null},
+  {"value": 4.302, "period": "2012", "flag": null},
+  {"value": 4.618, "period": "2013", "flag": null},
+  {"value": 5.27, "period": "2014", "flag": null},
+  {"value": 5.829, "period": "2015", "flag": null},
+  {"value": 6.631, "period": "2016", "flag": null},
+  {"value": 7.125, "period": "2017", "flag": null},
+  {"value": 7.107, "period": "2018", "flag": null},
+  {"value": 8.166, "period": "2019", "flag": null},
+  {"value": 9.278, "period": "2020", "flag": null},
+  {"value": 10.812, "period": "2021", "flag": null},
+  {"value": 8.709, "period": "2022", "flag": null},
+  {"value": 9.984, "period": "2023", "flag": null},
+  {"value": 12.066, "period": "2024", "flag": null},
+  {"value": 13.218, "period": "2025", "flag": null}],
+ "indicator": "pension-assets",
+ "frequency": "annual",
+ "country": "LT"}

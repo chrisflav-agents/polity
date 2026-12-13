@@ -198,6 +198,35 @@ def fetchSeries (country : Country) (indicator : Indicator) : IO Series := do
                            label := first.label, url := first.url, updated := first.updated,
                            retrievedAt := ← nowIso } }
 
+/-- Whether an indicator is fetched from the OECD alone, and so can be fetched for many countries
+in one request (`fetchOecdBatch`). -/
+def oecdOnly (indicator : Indicator) : Bool :=
+  indicator.sources.size == 1 && indicator.sources.all (·.provider == .oecd)
+
+/-- Fetch an indicator whose source is the OECD's for many countries in one request, since
+the OECD limits the requests of an address. Returns the series of the countries the answer has
+observations for; each cites the request for its country alone. -/
+def fetchOecdBatch (countries : Array Country) (indicator : Indicator) : IO (Array Series) := do
+  let some spec := indicator.sources[0]? | return #[]
+  unless spec.provider == .oecd && !countries.isEmpty do return #[]
+  let url := Oecd.url ("+".intercalate (countries.toList.map (·.iso3))) spec
+  let (label, areas) ← match Oecd.parseAreas (← getText url) with
+    | .ok a => pure a
+    | .error e => throw <| IO.userError s!"{url}: {e}"
+  -- An answer without a single country asked for is a failed request, not missing data.
+  unless countries.any fun c => areas.any (·.1 == c.iso3) do
+    throw <| IO.userError s!"{url}: no observations for any country"
+  let now ← nowIso
+  return countries.filterMap fun c => do
+    let (_, obs) ← areas.find? (·.1 == c.iso3)
+    let obs := obs.filter fun o => spec.fromYear.all (o.period.year ≥ ·)
+    let obs := obs.map fun o => { o with value := o.value * spec.scale }
+    if obs.isEmpty then none
+    some { country := c.code, indicator := indicator.id, frequency := frequencyOf obs,
+           observations := obs,
+           provenance := { provider := spec.provider.name, dataset := spec.dataset, label,
+                           url := Oecd.url c.iso3 spec, retrievedAt := now } }
+
 end Ingest
 
 end Polity

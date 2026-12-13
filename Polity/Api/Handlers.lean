@@ -15,6 +15,7 @@ GET /api/v1/countries/{c}                             CountryOverview
 GET /api/v1/countries/{c}/series/{indicator}          SeriesView        ?transform=real,index:2015
 GET /api/v1/countries/{c}/families/{family}           SeriesView[]      ?transform=real
 GET /api/v1/countries/{c}/compare                     YearComparison[]  ?from=1995&to=2024
+GET /api/v1/countries/{c}/pensions                    PensionComparison
 GET /api/v1/countries/{c}/reforms                     Reform[]
 GET /api/v1/countries/{c}/reforms/{id}                ReformDetail      ?window=8&model=…
 GET /api/v1/countries/{c}/reforms/{id}/evaluation     Evaluation
@@ -128,6 +129,11 @@ def compare (store : Store) (country : Country) (fromYear toYear : Nat) : Array 
     return { indicator := i.id, fromYear := fy, fromValue := fv, toYear := ty, toValue := tv,
              change, pctChange := pct, realPctChange := real }
 
+/-- The pension systems of every country, read for `country`. -/
+def pensions (store : Store) (country : Country) : Pensions.PensionComparison :=
+  Pensions.compare country.code Catalog.countries store.find? Catalog.contributionRates
+    Catalog.realReturns Catalog.taxFinancing Catalog.pensionAccounts
+
 /-- The transforms an evaluation applies by default: nominal series are deflated first. -/
 def defaultTransforms (i : Indicator) : String := if i.nominal then "real" else ""
 
@@ -219,6 +225,7 @@ where
         let fromYear ← natParam params "from" 1995
         let toYear ← natParam params "to" 2024
         return ok (compare store country fromYear toYear)
+      | ["pensions"] => return ok (pensions store country)
       | ["reforms"] => return ok (Catalog.reformsOf code)
       | "reforms" :: id :: rest =>
         let some reform := Catalog.reform? code id | throw (fail 404 s!"unknown reform {id}")

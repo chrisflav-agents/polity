@@ -67,7 +67,7 @@ interface Props {
 
 const margin = { top: 30, right: 20, bottom: 30, left: 60 };
 
-function useWidth<T extends HTMLElement>(): [preact.RefObject<T | null>, number] {
+export function useWidth<T extends HTMLElement>(): [preact.RefObject<T | null>, number] {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(640);
   useEffect(() => {

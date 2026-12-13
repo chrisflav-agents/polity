@@ -28,6 +28,9 @@ def flagValue (flag : String) (args : List String) : Option String := (flagValue
 
 def dataDir (args : List String) : System.FilePath := (flagValue "--data" args).getD "data"
 
+/-- The pause between two requests to the OECD, in milliseconds. -/
+def oecdPause : UInt32 := 30000
+
 def fetch (args : List String) : IO UInt32 := do
   let dir := dataDir args
   let countryCodes := flagValues "--country" args
@@ -40,17 +43,39 @@ def fetch (args : List String) : IO UInt32 := do
     if (Catalog.country? code).isNone then IO.eprintln s!"unknown country {code}"; return 2
   for id in indicatorIds do
     if (Catalog.indicator? id).isNone then IO.eprintln s!"unknown indicator {id}"; return 2
+  let report (s : Series) : IO Unit := do
+    let span := match s.observations[0]?, s.observations.back? with
+      | some a, some b => s!"{a.period}–{b.period}"
+      | _, _ => "empty"
+    IO.println s!"{s.country} {s.indicator}: {s.observations.size} observations, {span} \
+      ({s.provenance.provider} {s.provenance.dataset})"
   let mut failures := 0
+  -- The OECD limits the requests of an address: its indicators are fetched for all countries at
+  -- once, seconds apart. After a failed request an indicator is not tried country by country,
+  -- which would only spend more of the limit.
+  let mut batched : Array String := #[]
+  if countries.size > 1 then
+    for i in indicators.filter Ingest.oecdOnly do
+      unless batched.isEmpty do IO.sleep oecdPause
+      batched := batched.push i.id
+      try
+        let got ← Ingest.fetchOecdBatch countries i
+        for s in got do
+          Store.save dir s
+          report s
+        for c in countries do
+          unless got.any (·.country == c.code) do
+            IO.println s!"{c.code} {i.id}: not covered by the OECD"
+      catch e =>
+        failures := failures + 1
+        IO.eprintln s!"{i.id}: {e}"
   for c in countries do
     for i in indicators do
+      if batched.contains i.id then continue
       try
         let s ← Ingest.fetchSeries c i
         Store.save dir s
-        let span := match s.observations[0]?, s.observations.back? with
-          | some a, some b => s!"{a.period}–{b.period}"
-          | _, _ => "empty"
-        IO.println s!"{c.code} {i.id}: {s.observations.size} observations, {span} \
-          ({s.provenance.provider} {s.provenance.dataset})"
+        report s
       catch e =>
         failures := failures + 1
         IO.eprintln s!"{c.code} {i.id}: {e}"

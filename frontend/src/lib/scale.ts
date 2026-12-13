@@ -22,3 +22,9 @@ export function niceDomain(lo: number, hi: number, count: number): [number, numb
   const step = ticks.length > 1 ? ticks[1] - ticks[0] : (hi - lo) / count;
   return [Math.floor(lo / step) * step, Math.ceil(hi / step) * step];
 }
+
+/** The decimals that tell ticks apart: none for whole steps, one for steps of a half. */
+export function tickDecimals(ticks: number[]): number {
+  const step = ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : 1;
+  return step >= 1 ? 0 : Math.min(3, Math.ceil(-Math.log10(step) - 1e-9));
+}

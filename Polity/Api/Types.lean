@@ -83,6 +83,9 @@ def typeScript : String :=
     Filter, SourceSpec, Indicator, Family, Observation, Provenance, Series, ReformKind, Link,
     ReformStatus, Direction, Expectation, Comparison, Reform, Stats.LinearFit, WindowStats,
     TrendFit, EvalPoint, ProjectionPoint, Evaluation, CatalogResponse, CountryOverview, SeriesView,
-    YearComparison, ReformDetail, ApiError]
+    YearComparison, ReformDetail, ApiError, Financing, ContributionRate, RealReturn, TaxFinancing,
+    PensionAccounts, Pensions.LifeCycle, Pensions.CurvePoint, Pensions.ReturnView, Pensions.Dated,
+    Pensions.CountryPensions, Pensions.Medians, Pensions.AccountsView, Pensions.IndicatorSource,
+    Pensions.PensionComparison]
 
 end Polity.Api

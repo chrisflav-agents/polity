@@ -1,0 +1,20 @@
+{"provenance":
+ {"url":
+  "https://sdmx.oecd.org/public/rest/data/OECD.DAF.CM,DSD_FP@DF_PA/AUT.A.1000.PT_B1GQ._T._T._T?format=csvfilewithlabels",
+  "updated": null,
+  "retrievedAt": "2026-12-13T13:56:22Z",
+  "provider": "OECD",
+  "label": "Assets earmarked for retirement",
+  "dataset": "OECD.DAF.CM,DSD_FP@DF_PA"},
+ "observations":
+ [{"value": 5.052, "period": "2009", "flag": null},
+  {"value": 5.323, "period": "2010", "flag": null},
+  {"value": 4.952, "period": "2011", "flag": null},
+  {"value": 5.328, "period": "2012", "flag": null},
+  {"value": 5.868, "period": "2013", "flag": null},
+  {"value": 6.812, "period": "2023", "flag": null},
+  {"value": 7.048, "period": "2024", "flag": null},
+  {"value": 7.19, "period": "2025", "flag": null}],
+ "indicator": "pension-assets",
+ "frequency": "annual",
+ "country": "AT"}

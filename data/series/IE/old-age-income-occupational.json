@@ -1,0 +1,17 @@
+{"provenance":
+ {"url":
+  "https://sdmx.oecd.org/public/rest/data/OECD.ELS.SPD,DSD_PAG@DF_PAG/IRL.A.OCOP.PT_B6G_A_POP_Y_GT65._Z.Y_GE66._Z?format=csvfilewithlabels",
+  "updated": null,
+  "retrievedAt": "2026-12-13T14:17:45Z",
+  "provider": "OECD",
+  "label": "Pensions at a glance",
+  "dataset": "OECD.ELS.SPD,DSD_PAG@DF_PAG"},
+ "observations":
+ [{"value": 0, "period": "2014", "flag": null},
+  {"value": 0, "period": "2016", "flag": null},
+  {"value": 0, "period": "2018", "flag": null},
+  {"value": 0, "period": "2020", "flag": null},
+  {"value": 0, "period": "2022", "flag": null}],
+ "indicator": "old-age-income-occupational",
+ "frequency": "annual",
+ "country": "IE"}

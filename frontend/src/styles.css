@@ -997,3 +997,76 @@ thead th {
   margin: 32px 0 0;
   font-size: 1.3rem;
 }
+
+/* Pensions */
+
+.swatch-block {
+  width: 10px;
+  height: 10px;
+  border: 0;
+}
+
+.chart .reference {
+  stroke: var(--trend);
+  stroke-dasharray: 4 3;
+}
+
+.chart .dot circle {
+  fill: var(--marker);
+  stroke: var(--surface);
+}
+
+.chart .dot text,
+.chart .bar-label,
+.chart .bar-note {
+  font-size: 0.78rem;
+  fill: var(--ink-2);
+}
+
+.chart .dot-emphasis circle {
+  fill: var(--series);
+}
+
+.chart .dot-emphasis text,
+.chart .bar-emphasis .bar-label,
+.chart .bar-emphasis .bar-note {
+  fill: var(--ink);
+  font-weight: 700;
+}
+
+.panel h3 {
+  margin: 20px 0 6px;
+  font-size: 1rem;
+}
+
+.figures dd .muted {
+  font-weight: 400;
+  font-size: 0.85rem;
+}
+
+table.pensions th[scope="row"] {
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+table.pensions tr.focus th,
+table.pensions tr.focus td {
+  font-weight: 700;
+  background: var(--page);
+}
+
+table.pensions tr.median th,
+table.pensions tr.median td {
+  border-top: 1px solid var(--axis);
+  color: var(--ink-2);
+}
+
+.method {
+  margin-top: 16px;
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+
+.method ul {
+  padding-left: 18px;
+}

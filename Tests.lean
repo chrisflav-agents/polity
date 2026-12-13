@@ -288,6 +288,16 @@ def parsers (s : Suite) : IO Unit := do
     s.check "dawum updated" (updated == some "2026-11-01T15:34:27+01:00")
   s.check "csv quotes" (Ingest.csvRows "a,\"b, \"\"c\"\"\",d\n1,2,3" ==
     #[#["a", "b, \"c\"", "d"], #["1", "2", "3"]])
+  let twoAreas := oecdFixture ++
+    "DATAFLOW,OECD:DF_IA(1.0),Adequacy of minimum income benefits,FRA,France,S_C0,\
+    \"Single person, no children\",2024,,10000,,A,Normal value\r\n"
+  match Ingest.Oecd.parseAreas twoAreas with
+  | .error e => s.check "oecd areas parse" false e
+  | .ok (label, areas) =>
+    s.check "oecd areas label" (label == "Adequacy of minimum income benefits")
+    s.check "oecd areas split" (areas.map (·.1) == #["DEU", "FRA"])
+    s.check "oecd areas values"
+      (areas.map (·.2.map (·.value)) == #[#[11970, 12702], #[10000]])
   match Ingest.Oecd.parse oecdFixture with
   | .error e => s.check "oecd parse" false e
   | .ok (label, o) =>
@@ -322,10 +332,21 @@ def parsers (s : Suite) : IO Unit := do
 def handlers (s : Suite) : IO Unit := do
   let (store, problems) ← Store.load "data"
   s.check "store parses" problems.isEmpty s!"{problems}"
-  s.check "store has every catalog series for DE" (store.series.size == Catalog.indicators.size)
-    s!"{store.series.size} of {Catalog.indicators.size}"
+  let german := (store.ofCountry "DE").size
+  s.check "store has every catalog series for DE" (german == Catalog.indicators.size)
+    s!"{german} of {Catalog.indicators.size}"
   let get (path : List String) (params : List (String × String) := []) :=
     Api.handle store path fun k => (params.find? (·.1 == k)).map (·.2)
+  let pensions : Api.Reply := get ["countries", "DE", "pensions"]
+  s.check "pensions" (pensions.status == 200)
+  match fromJson? (α := Pensions.PensionComparison) pensions.body with
+  | .error e => s.check "pensions parse" false e
+  | .ok p =>
+    s.check "pensions cover every country" (p.countries.size == Catalog.countries.size)
+    s.check "pensions: Germany's cost is normalised"
+      ((p.countries.find? (·.country == "DE")).any (·.publicCost.isSome))
+    s.check "pensions: Germany's wage bill return" (p.returns.any (·.entry.id == "de-wage-bill"))
+    s.check "pensions: Germany's accounts" (p.accounts.size == 3)
   s.check "health" ((get ["health"]).status == 200)
   s.check "unknown country" ((get ["countries", "XX"]).status == 404)
   s.check "unknown route" ((get ["nope"]).status == 404)
@@ -383,6 +404,39 @@ def handlers (s : Suite) : IO Unit := do
     let wage := rows.find? (·.indicator == "net-earnings")
     s.check "compare nominal has a real change" (wage.any (·.realPctChange.isSome))
 
+def pensions (s : Suite) : IO Unit := do
+  let l : Pensions.LifeCycle := {}
+  s.check "no return gives back what was paid in" (approx (l.pensionPerUnit 0) 1)
+  s.check "contribution rate at 1%" (approx (l.contributionRate 1) 21.5 0.05)
+    s!"{l.contributionRate 1}"
+  s.check "a higher return needs less"
+    ((Pensions.curve l).toList.zip (Pensions.curve l).toList.tail |>.all fun (a, b) =>
+      b.contributionRate < a.contributionRate)
+  let doubled :=
+    annualSeries "w" ((List.range 21).map fun i => (2000 + i, Float.pow 2 (i.toFloat / 20)))
+  let flat := annualSeries "cpi" ((List.range 22).map fun i => (2000 + i, 100))
+  match Pensions.realGrowth doubled flat with
+  | some (a, b, g) =>
+    s.check "real growth period" (a == 2000 && b == 2020)
+    s.check "real growth rate" (approx g ((Float.pow 2 (1 / 20) - 1) * 100))
+  | none => s.check "real growth" false "none"
+  s.check "real growth needs the years" (Pensions.realGrowth doubled flat 30).isNone
+  s.check "median odd" (Pensions.median #[3, 1, 2] == some 2)
+  s.check "median even" (Pensions.median #[4, 1, 3, 2] == some 2.5)
+  s.check "median empty" (Pensions.median #[]).isNone
+  let series : List (String × Series) :=
+    [("public-pension-spending", annualSeries "p" [(2020, 9), (2021, 10)]),
+     ("old-age-dependency", annualSeries "d" [(2021, 40), (2022, 41)]),
+     ("private-pension-spending", annualSeries "q" [(2019, 2)]),
+     ("old-age-relative-income", annualSeries "i" [(2022, 80)])]
+  let c : Country :=
+    { code := "XX", iso3 := "XXX", name := "X", nativeName := "X", currency := "X" }
+  let r := Pensions.countryPensions c (fun id => (series.find? (·.1 == id)).map (·.2)) #[]
+  s.check "cost per old person" (r.publicCost.any (approx · 25))
+  s.check "private spending within two years" (r.totalCost.any (approx · 30))
+  s.check "cost per point of income" (r.costPerIncomePoint.any (approx · 31.25))
+  s.check "no wage bill, no return" r.wageBillReturn.isNone
+
 def catalogIntegrity (s : Suite) : IO Unit := do
   let ids := Catalog.indicators.map (·.id)
   s.check "indicator ids unique" (ids.toList.eraseDups.length == ids.size)
@@ -401,6 +455,13 @@ def catalogIntegrity (s : Suite) : IO Unit := do
     if let some a := r.announced then
       s.check s!"reform {r.id} is announced before it takes effect"
         ((fractionalYearOfDate? a).any fun a => (fractionalYearOfDate? r.date).any (a ≤ ·))
+  let returnIds := Catalog.realReturns.map (·.id)
+  s.check "return ids unique" (returnIds.toList.eraseDups.length == returnIds.size)
+  for c in Catalog.contributionRates.map (·.country) ++ Catalog.realReturns.map (·.country) ++
+      Catalog.taxFinancing.map (·.country) ++ Catalog.pensionAccounts.map (·.country) do
+    s.check s!"pension figure of a known country {c}" (Catalog.country? c).isSome
+  for i in Pensions.indicatorIds.push Pensions.cpiId do
+    s.check s!"pension indicator {i} is in the catalog" (Catalog.indicator? i).isSome
   for f in Catalog.families do
     let ids := f.members ++ f.total.toArray
     s.check s!"family {f.id} has its headline" (f.headline.all ids.contains)
@@ -427,6 +488,7 @@ def main : IO UInt32 := do
   evaluation s
   parsers s
   handlers s
+  pensions s
   catalogIntegrity s
   typeScript s
   let failed ← s.failed.get

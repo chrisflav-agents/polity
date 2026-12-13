@@ -1,0 +1,12 @@
+{"provenance":
+ {"url":
+  "https://sdmx.oecd.org/public/rest/data/OECD.ELS.SPD,DSD_PAG@DF_PAG/EST.A.NPRR100.PT_EARN_N_PRE_RET_INC.M._Z.MV?format=csvfilewithlabels",
+  "updated": null,
+  "retrievedAt": "2026-12-13T13:58:25Z",
+  "provider": "OECD",
+  "label": "Pensions at a glance",
+  "dataset": "OECD.ELS.SPD,DSD_PAG@DF_PAG"},
+ "observations": [{"value": 62.6, "period": "2024", "flag": null}],
+ "indicator": "pension-replacement-rate-voluntary",
+ "frequency": "annual",
+ "country": "EE"}

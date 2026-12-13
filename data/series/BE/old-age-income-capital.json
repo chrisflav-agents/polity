@@ -1,0 +1,17 @@
+{"provenance":
+ {"url":
+  "https://sdmx.oecd.org/public/rest/data/OECD.ELS.SPD,DSD_PAG@DF_PAG/BEL.A.CIOP.PT_B6G_A_POP_Y_GT65._Z.Y_GE66._Z?format=csvfilewithlabels",
+  "updated": null,
+  "retrievedAt": "2026-12-13T14:18:15Z",
+  "provider": "OECD",
+  "label": "Pensions at a glance",
+  "dataset": "OECD.ELS.SPD,DSD_PAG@DF_PAG"},
+ "observations":
+ [{"value": 6.5, "period": "2014", "flag": null},
+  {"value": 6, "period": "2016", "flag": null},
+  {"value": 4.8, "period": "2018", "flag": null},
+  {"value": 4.7, "period": "2020", "flag": null},
+  {"value": 3.9, "period": "2022", "flag": null}],
+ "indicator": "old-age-income-capital",
+ "frequency": "annual",
+ "country": "BE"}

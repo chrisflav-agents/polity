@@ -8,6 +8,7 @@ import { Compare } from "./pages/Compare";
 import { Explorer } from "./pages/Explorer";
 import { LivingStandards } from "./pages/LivingStandards";
 import { Overview } from "./pages/Overview";
+import { Pensions } from "./pages/Pensions";
 import { ReformPage } from "./pages/ReformPage";
 import { Reforms } from "./pages/Reforms";
 import { Society } from "./pages/Society";
@@ -27,6 +28,7 @@ function App() {
     { page: "explore", label: "Explore" },
     { page: "living", label: "Living standards" },
     { page: "society", label: "State and society" },
+    { page: "pensions", label: "Pensions" },
     { page: "reforms", label: "Reforms" },
     { page: "compare", label: "Then and now" },
   ];
@@ -60,6 +62,8 @@ function App() {
         <ReformPage data={d} indicators={indicators} reformId={arg} params={route.params} />
       ) : page === "reforms" ? (
         <Reforms data={d} indicators={indicators} />
+      ) : page === "pensions" ? (
+        <Pensions data={d} />
       ) : page === "compare" ? (
         <Compare data={d} indicators={indicators} params={route.params} />
       ) : (
