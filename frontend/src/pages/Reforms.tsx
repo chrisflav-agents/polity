@@ -15,17 +15,17 @@ export function Reforms({ data, indicators }: { data: CountryOverview; indicator
       <header class="page-head">
         <h1>Reforms and events</h1>
         <p class="lede">
-          The measures and events that most changed the series, in the order they took effect. Each one is compared with
+          The laws, policies and events that most changed the series, in the order they took effect. Each is set against
           the trend of the indicators it was meant to move.
         </p>
       </header>
       <ReformRail reforms={data.reforms} country={country} from={1985} to={thisYear + 2} />
       <h2 class="list-head">Under way and to come</h2>
       <p class="intro">
-        What is expected of these is on record, and their trends are frozen before the data can show them.
+        What these are expected to do is on record, and their trends are fixed before the data can show any effect.
       </p>
       <List reforms={data.reforms.filter(underWay)} country={country} names={names} />
-      <h2 class="list-head">In the record</h2>
+      <h2 class="list-head">Earlier</h2>
       <List reforms={data.reforms.filter((r) => !underWay(r))} country={country} names={names} />
     </>
   );

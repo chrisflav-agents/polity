@@ -19,14 +19,14 @@ def reforms : Array Reform := #[
   { id := "reunification-1990", country := "DE", title := "Reunification",
     nativeTitle := "Deutsche Wiedervereinigung", date := "1990-10-03", kind := .event,
     category := .economy,
-    summary := "The German Democratic Republic joined the Federal Republic. Every national \
-      series before 1991 covers either West Germany alone or a reconstruction of the whole.",
+    summary := "East Germany joined the Federal Republic. Before 1991 every national series \
+      covers either West Germany alone or an estimate for the whole.",
     indicators := #["gdp-per-capita", "population", "unemployment-rate"] },
   { id := "eeg-2000", country := "DE", title := "Renewable Energy Sources Act",
     nativeTitle := "Erneuerbare-Energien-Gesetz (EEG)", date := "2000-04-01", kind := .law,
     category := .environment,
-    summary := "Guaranteed feed-in tariffs for electricity from renewable sources for twenty \
-      years, financed by a levy on electricity prices.",
+    summary := "Guaranteed fixed prices for twenty years for renewable electricity fed into the \
+      grid, paid for by a surcharge on the price of electricity.",
     indicators := #["renewable-energy-share", "co2-per-capita"],
     links := #[gii "EEG (current version)" "eeg_2014/"] },
   { id := "income-tax-reform-2001", country := "DE", title := "Income tax reform 2000",
@@ -46,7 +46,7 @@ def reforms : Array Reform := #[
     date := "2005-01-01",
     kind := .law, category := .labour,
     summary := "Merged unemployment assistance and social assistance for those able to work into \
-      one means-tested benefit (Arbeitslosengeld II) with stricter obligations to accept work; \
+      one benefit for those in need (Arbeitslosengeld II), with stricter duties to accept work; \
       the last step of the Hartz reforms of the Agenda 2010.",
     indicators := #["unemployment-rate", "employment-rate", "youth-unemployment-rate",
       "poverty-risk-rate"],
@@ -59,28 +59,29 @@ def reforms : Array Reform := #[
     links := #[gii "UStG" "ustg_1980/"] },
   { id := "parental-allowance-2007", country := "DE", title := "Parental allowance",
     nativeTitle := "Elterngeld", date := "2007-01-01", kind := .law, category := .demography,
-    summary := "Replaced the flat child-rearing allowance with an earnings-related benefit of \
-      67% of previous net income for up to twelve months, fourteen if both parents take part.",
+    summary := "Replaced the fixed child-rearing allowance with a benefit of 67% of previous net \
+      income for up to twelve months, fourteen if both parents take part.",
     indicators := #["fertility-rate", "female-labour-participation"],
     links := #[gii "BEEG" "beeg/"] },
   { id := "debt-brake-2009", country := "DE", title := "Debt brake",
     nativeTitle := "Schuldenbremse", date := "2009-08-01", kind := .law,
     category := .publicFinance,
-    summary := "A constitutional limit on structural deficits: 0.35% of GDP for the federal \
-      government from 2016, none for the states from 2020, with a transition from 2011.",
+    summary := "A limit in the constitution on deficits, leaving aside the effect of booms and \
+      slumps: 0.35% of GDP for the federal government from 2016, none for the states from 2020, \
+      phased in from 2011.",
     indicators := #["government-debt", "government-balance"],
     links := #[gii "Basic Law, Article 115" "gg/art_115.html"] },
-  { id := "free-movement-2011", country := "DE", title := "Free movement for 2004 accession states",
+  { id := "free-movement-2011", country := "DE",
+    title := "Free movement for workers from the countries that joined the EU in 2004",
     nativeTitle := "Arbeitnehmerfreizügigkeit für die EU-8-Staaten", date := "2011-05-01",
     kind := .policy, category := .labour,
-    summary := "The transitional restrictions on workers from the member states that joined the \
-      EU in 2004 ended.",
+    summary := "The last limits on workers from the countries that joined the EU in 2004 ended.",
     indicators := #["net-migration", "employment-rate"] },
   { id := "nuclear-phase-out-2011", country := "DE", title := "Nuclear phase-out",
     nativeTitle := "Atomausstieg", date := "2011-08-06", kind := .law,
     category := .environment,
-    summary := "After Fukushima, eight reactors lost their licence at once and the others were \
-      given end dates; the last three were shut down in April 2023.",
+    summary := "After Fukushima, eight reactors lost their licence at once and the law set end \
+      dates for the rest; the last three shut down in April 2023.",
     indicators := #["renewable-energy-share", "co2-per-capita"],
     links := #[gii "AtG" "atg/"] },
   { id := "pension-at-67-2012", country := "DE", title := "Retirement age 67",
@@ -91,24 +92,25 @@ def reforms : Array Reform := #[
   { id := "childcare-entitlement-2013", country := "DE", title := "Right to childcare from age one",
     nativeTitle := "Rechtsanspruch auf einen Betreuungsplatz ab dem ersten Lebensjahr",
     date := "2013-08-01", kind := .law, category := .demography,
-    summary := "Every child from the age of one has a legal claim to a place in day care.",
+    summary := "Every child from the age of one has a legal right to a place in day care.",
     indicators := #["female-labour-participation", "fertility-rate", "employment-rate"],
     links := #[gii "SGB VIII § 24" "sgb_8/__24.html"] },
   { id := "pension-at-63-2014", country := "DE", title := "Retirement at 63 after 45 years",
     nativeTitle := "Rente mit 63", date := "2014-07-01", kind := .law, category := .labour,
-    summary := "Insured persons with 45 contribution years may retire at 63 without deductions.",
+    summary := "People with 45 years of contributions may retire at 63 with no cut in their \
+      pension.",
     indicators := #["employment-rate"] },
   { id := "minimum-wage-2015", country := "DE", title := "Statutory minimum wage",
     nativeTitle := "Mindestlohngesetz", date := "2015-01-01", kind := .law, category := .labour,
-    summary := "A general statutory minimum wage of €8.50 an hour, raised since on the \
-      recommendation of a commission of employers and unions.",
+    summary := "A minimum wage set by law for all sectors, €8.50 an hour, raised since on the \
+      advice of a commission of employers and unions.",
     indicators := #["minimum-wage", "unemployment-rate", "employment-rate", "poverty-risk-rate",
       "net-earnings"],
     links := #[gii "MiLoG" "milog/"] },
   { id := "rent-brake-2015", country := "DE", title := "Rent brake",
     nativeTitle := "Mietpreisbremse", date := "2015-06-01", kind := .law, category := .housing,
-    summary := "In tight housing markets designated by the states, the rent of a new tenancy may \
-      exceed the local comparative rent by at most 10%.",
+    summary := "Where a state declares the housing market tight, the rent of a new tenancy may \
+      exceed the usual local rent by at most 10%.",
     indicators := #["housing-cost-overburden", "house-prices"],
     links := #[gii "BGB § 556d" "bgb/__556d.html"] },
   { id := "refugee-arrivals-2015", country := "DE", title := "Refugee arrivals",
@@ -139,14 +141,13 @@ def reforms : Array Reform := #[
   { id := "minimum-wage-12-2022", country := "DE", title := "Minimum wage €12",
     nativeTitle := "Mindestlohnerhöhung auf 12 Euro", date := "2022-10-01", kind := .law,
     category := .labour,
-    summary := "Parliament raised the minimum wage to €12 an hour, outside the commission's \
-      procedure.",
+    summary := "Parliament raised the minimum wage to €12 an hour, bypassing the commission.",
     indicators := #["minimum-wage", "employment-rate", "unemployment-rate", "poverty-risk-rate"],
     links := #[gii "MiLoG" "milog/"] },
   { id := "citizens-income-2023", country := "DE", title := "Citizen's income",
     nativeTitle := "Bürgergeld", date := "2023-01-01", kind := .law, category := .labour,
-    summary := "Replaced Arbeitslosengeld II: higher standard rates, a grace period for wealth \
-      and housing costs, and priority for training over placement.",
+    summary := "Replaced Arbeitslosengeld II: higher standard rates, a grace period for savings \
+      and housing costs, and training put before job placement.",
     indicators := #["unemployment-rate", "employment-rate", "poverty-risk-rate"],
     links := #[gii "SGB II" "sgb_2/"] },
   { id := "deutschlandticket-2023", country := "DE", title := "Deutschlandticket",
@@ -158,7 +159,7 @@ def reforms : Array Reform := #[
   { id := "minimum-wage-2026-2027", country := "DE", title := "Minimum wage €13.90 and €14.60",
     nativeTitle := "Mindestlohnerhöhung 2026 und 2027", date := "2026-01-01",
     announced := some "2025-06-27", kind := .law, category := .labour,
-    summary := "On the Minimum Wage Commission's recommendation, the minimum wage rose from \
+    summary := "On the Minimum Wage Commission's advice, the minimum wage rose from \
       €12.82 to €13.90 an hour in January 2026 and rises to €14.60 in January 2027; the limit \
       for minijobs follows, to €633 a month.",
     indicators := #["minimum-wage", "earnings-p10", "low-wage-share", "employment-rate",
@@ -171,52 +172,52 @@ def reforms : Array Reform := #[
           a percentage of the median: a minimum wage raises the bottom, not the middle." },
       { id := "income-bottom-to-middle", treated := "income-p10", control := "median-income",
         label := "Net income at the 10th percentile, relative to the median",
-        description := "Equivalised disposable income at the 10th percentile as a percentage of \
-          the median." }],
+        description := "Income after tax and benefits, adjusted for household size, at the 10th \
+          percentile as a percentage of the median." }],
     expectations := #[
       { indicator := "earnings-bottom-to-middle", direction := .up, horizon := 1,
-        claim := "The purpose of the measure: the lowest wages rise faster than the middle." },
+        claim := "The aim: the lowest wages rise faster than the middle." },
       { indicator := "low-wage-share", direction := .down, horizon := 1,
         claim := "Follows if the bottom rises towards the middle; the 2026 earnings survey will \
           show it." },
       { indicator := "employment-rate", direction := .unclear, horizon := 2,
-        claim := "Disputed: employers warned of job losses, as they did before 2015, when none \
-          showed in the aggregate." }] },
+        claim := "Disputed: employers warned of job losses, as they did before 2015, when the \
+          overall figures showed none." }] },
   { id := "grundsicherungsgeld-2026", country := "DE", title := "Basic income support",
     nativeTitle := "Neue Grundsicherung (Grundsicherungsgeld)", date := "2026-07-01",
     announced := some "2026-03-05", kind := .law, category := .labour,
-    summary := "Replaced the citizen's income: the same standard rates, but stricter obligations \
-      to cooperate, benefit cuts of 30% for refusing work and the loss of the whole standard \
-      rate for repeated refusal, and a lower protected wealth.",
+    summary := "Replaced the citizen's income: the same standard rates, but stricter duties to \
+      cooperate, a 30% cut for refusing work, the loss of the whole standard rate for repeated \
+      refusal, and a lower limit on the savings claimants may keep.",
     indicators := #["unemployment-rate", "employment-rate", "poverty-risk-rate",
       "severe-deprivation-rate", "standard-rate"],
     links := #[gii "SGB II" "sgb_2/"],
     expectations := #[
       { indicator := "unemployment-rate", direction := .down, horizon := 2,
-        claim := "The coalition: stricter obligations bring more recipients into work.",
+        claim := "The coalition: stricter duties bring more claimants into work.",
         source := some { label := "Bundestag, 5 March 2026",
                          url := "https://www.bundestag.de/dokumente/textarchiv/2026/" ++
                            "kw10-de-grundsicherung-1150460" } },
       { indicator := "severe-deprivation-rate", direction := .unclear, horizon := 3,
-        claim := "Disputed: welfare associations expect sanctions to deepen deprivation; the \
+        claim := "Disputed: welfare charities expect the benefit cuts to deepen deprivation; the \
           government expects work to reduce it." }] },
   { id := "pension-package-2026", country := "DE", title := "Pension package and active pension",
     nativeTitle := "Rentenpaket 2025 und Aktivrente", date := "2026-01-01", kind := .law,
     category := .labour,
-    summary := "Holds the pension level at 48% of average earnings until 2031 and adds child \
-      rearing credits for children born before 1992 from 2027; since January 2026 up to €2,000 \
-      a month earned past the retirement age are free of income tax.",
+    summary := "Holds the pension level at 48% of average earnings until 2031 and, from 2027, \
+      gives more pension credit for raising children born before 1992; since January 2026 up to \
+      €2,000 a month earned past the retirement age is free of income tax.",
     indicators := #["employment-rate-65-69", "pension-expenditure", "poverty-rate-65plus"],
     comparisons := #[
       { id := "older-workers", treated := "employment-rate-65-69",
         control := "employment-rate-60-64",
         label := "Employment at 65–69, relative to 60–64",
         description := "The employment rate of 65 to 69-year-olds minus that of 60 to \
-          64-year-olds: the tax exemption applies past the retirement age only." }],
+          64-year-olds: the tax exemption applies only past the retirement age." }],
     expectations := #[
       { indicator := "older-workers", direction := .up, horizon := 2,
-        claim := "The purpose of the active pension: more people keep working past the \
-          retirement age." },
+        claim := "The aim of the active pension: more people keep working past the retirement \
+          age." },
       { indicator := "pension-expenditure", direction := .up, horizon := 5,
         claim := "Holding the pension level and the extra credits cost money that the old \
           formula would have saved." }] },
@@ -225,13 +226,13 @@ def reforms : Array Reform := #[
     announced := some "2026-07-10", kind := .law, category := .environment,
     summary := "Replaced the Buildings Energy Act: new heating systems no longer have to run on \
       65% renewable energy, and older gas and oil boilers need not be replaced; a quota for \
-      climate-neutral fuels is to follow. The CO₂ price on heating and fuel stays at €55–65 in \
+      climate-neutral fuels will follow. The CO₂ price on heating and fuel stays at €55–65 in \
       2027, and EU emissions trading for them starts only in 2028.",
     indicators := #["renewable-heating", "energy-prices", "co2-per-capita"],
     expectations := #[
       { indicator := "renewable-heating", direction := .down, horizon := 3,
         claim := "Critics: without the 65% rule fewer households switch from gas and oil; the \
-          coalition expects technology openness to do no worse." },
+          coalition expects leaving the choice of technology open to do no worse." },
       { indicator := "energy-prices", direction := .unclear, horizon := 2,
         claim := "A capped CO₂ price keeps heating costs down until 2028; then EU emissions \
           trading sets it." }] },
@@ -240,14 +241,14 @@ def reforms : Array Reform := #[
     nativeTitle := "GKV-Beitragssatzstabilisierungsgesetz", date := "2027-01-01",
     announced := some "2026-07-10", status := .enacted, kind := .law, category := .health,
     summary := "To keep contribution rates stable: co-payments for medicines and treatment rise \
-      once by about 50%, and the income ceiling for contributions rises by €300 a month beyond \
-      the usual adjustment.",
+      once by about 50%, and the income above which no contributions are due rises by €300 a \
+      month more than usual.",
     indicators := #["out-of-pocket-health", "health-expenditure"],
     links := #[gii "SGB V § 61" "sgb_5/__61.html"],
     expectations := #[
       { indicator := "out-of-pocket-health", direction := .up, horizon := 1,
         size := some "co-payments about 50% higher",
-        claim := "Follows from the law: more of the cost is paid at the counter." },
+        claim := "Follows from the law: patients pay more of the cost themselves." },
       { indicator := "health-expenditure", direction := .down, horizon := 2,
         claim := "The aim: spending grows more slowly than it would have." }] },
   { id := "income-tax-reform-2027", country := "DE", title := "Income tax reform 2027",
@@ -256,7 +257,7 @@ def reforms : Array Reform := #[
     category := .publicFinance,
     summary := "Raises the basic tax allowance to €12,564 in 2027 and €12,900 in 2028 and child \
       benefit from €259 to €267 and then €272 a month per child. In parliament since 8 October \
-      2026; the Bundesrat has to agree.",
+      2026; the Bundesrat must agree.",
     indicators := #["net-earnings", "net-earnings-family", "tax-revenue", "poverty-rate-families"],
     links := #[{ label := "Federal Ministry of Finance, 2 September 2026",
                  url := "https://www.bundesfinanzministerium.de/Content/DE/Pressemitteilungen/" ++
@@ -265,15 +266,15 @@ def reforms : Array Reform := #[
       { id := "families-to-childless", treated := "poverty-rate-families",
         control := "poverty-rate-childless",
         label := "Poverty risk of families, relative to households without children",
-        description := "The at-risk-of-poverty rate in households with children minus that in \
-          households without: higher child benefit should narrow it." }],
+        description := "The share at risk of poverty in households with children minus that in \
+          households without: higher child benefit should narrow the gap." }],
     expectations := #[
       { indicator := "net-earnings-family", direction := .up, horizon := 1,
         size := some "about €10 billion a year for all taxpayers",
         claim := "Federal Ministry of Finance: families with children gain most." },
       { indicator := "families-to-childless", direction := .down, horizon := 3,
-        claim := "Follows from higher child benefit, if it reaches poor families (it is offset \
-          against basic income support)." },
+        claim := "Follows from higher child benefit, if it reaches poor families (the state \
+          deducts it from basic income support)." },
       { indicator := "tax-revenue", direction := .down, horizon := 1,
         size := some "about €10 billion a year",
         claim := "Federal Ministry of Finance." }] }

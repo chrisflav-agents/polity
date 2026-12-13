@@ -100,13 +100,13 @@ function Polls({ country, byId }: { country: string; byId: Map<string, Indicator
   return (
     <ChartPanel
       title="Polls for the Bundestag"
-      intro="Each party's share in the published polls on the next Bundestag election, as the mean of all polls of a month. Polls measure intentions at the time, not results; institutes differ in method, and the mean of a month evens out what one institute adds."
+      intro="Each party's share in published polls for the next Bundestag election, averaged over all polls in a month. Polls show how people mean to vote at the time, not how they will vote; polling firms differ in method, and the monthly average smooths out the lean of any one firm."
       views={views}
       lines={lines}
       decimals={1}
       directLabels
     >
-      <p class="figures-head">Mean of the polls in {last}</p>
+      <p class="figures-head">Average of the polls in {last}</p>
       <dl class="figures">
         {ranked.map((v) => {
           const o = v.observations.find((x) => x.period === last);
@@ -138,7 +138,7 @@ const sections = [
   { id: "business", title: "Business" },
   { id: "education", title: "Education" },
   { id: "democracy", title: "Democracy and the press" },
-  { id: "polls", title: "Voting intention" },
+  { id: "polls", title: "Polls" },
   { id: "crime", title: "Crime" },
 ];
 
@@ -158,8 +158,8 @@ export function Society({ data, indicators }: { data: CountryOverview; indicator
       <header class="page-head">
         <h1>State and society</h1>
         <p class="lede">
-          How businesses start and last, how firms and households judge the economy, what schools achieve, how free the
-          country's democracy and press are, how people intend to vote, and what crime the police record.
+          How many businesses start and how long they last, how firms and households see the economy, what pupils learn,
+          how free elections and the press are, how people mean to vote, and what crime the police record.
         </p>
         <ul class="contents" aria-label="Sections">
           {sections.map((s) => (
@@ -181,10 +181,10 @@ export function Society({ data, indicators }: { data: CountryOverview; indicator
       {head("business")}
       <SeriesPanel
         country={country}
-        title="New enterprises and how long they last"
-        intro="Enterprises started each year as a share of all active ones, and the share of those started three and five years earlier that are still active. Eurostat changed its German source in 2021."
+        title="New businesses and how long they last"
+        intro="Businesses started each year as a share of all active ones, and the share of those started three and five years before that are still active. Eurostat changed its German source in 2021."
         series={[
-          { id: "business-birth-rate", name: "Birth rate" },
+          { id: "business-birth-rate", name: "New businesses" },
           { id: "business-survival-3y", name: "Still active after three years" },
           { id: "business-survival-5y", name: "Still active after five years" },
         ]}
@@ -192,7 +192,7 @@ export function Society({ data, indicators }: { data: CountryOverview; indicator
         figures={(views) => (
           <Latest
             views={views}
-            names={["Birth rate", "After three years", "After five years"]}
+            names={["New businesses", "After three years", "After five years"]}
             decimals={1}
             suffix="%"
           />
@@ -201,8 +201,8 @@ export function Society({ data, indicators }: { data: CountryOverview; indicator
       <Tiles data={data} indicators={indicators} ids={["business-births", "economic-sentiment"]} />
       <SeriesPanel
         country={country}
-        title="How firms and households judge the economy"
-        intro="Balances of positive over negative answers in the European Commission's monthly surveys, seasonally adjusted: above zero, more expect improvement than decline. In Germany the business surveys are carried out by the ifo Institute."
+        title="How firms and households see the economy"
+        intro="Positive answers minus negative ones in the European Commission's monthly surveys, adjusted for the time of year: above zero, more expect things to get better than worse. In Germany the ifo Institute runs the business surveys."
         series={[
           { id: "industry-confidence", name: "Industry" },
           { id: "services-confidence", name: "Services" },
@@ -217,7 +217,7 @@ export function Society({ data, indicators }: { data: CountryOverview; indicator
       <SeriesPanel
         country={country}
         title="What 15-year-olds can do: PISA"
-        intro="Mean scores of 15-year-olds in the OECD's PISA tests, every three years. Around 20 points is roughly what a school year adds."
+        intro="Average scores of 15-year-olds in the OECD's PISA tests, held every three years. A school year adds roughly 20 points."
         series={[
           { id: "pisa-maths", name: "Mathematics" },
           { id: "pisa-reading", name: "Reading" },
@@ -229,7 +229,7 @@ export function Society({ data, indicators }: { data: CountryOverview; indicator
       <SeriesPanel
         country={country}
         title="Who falls behind"
-        intro="Share of 15-year-olds below the baseline level in PISA: they cannot use what they learnt in simple everyday situations."
+        intro="Share of 15-year-olds below the basic level in PISA: they cannot use what they have learnt in simple everyday tasks."
         series={[
           { id: "pisa-low-maths", name: "Mathematics" },
           { id: "pisa-low-reading", name: "Reading" },
@@ -246,7 +246,7 @@ export function Society({ data, indicators }: { data: CountryOverview; indicator
       <SeriesPanel
         country={country}
         title="Democracy"
-        intro="V-Dem's indices from 0 to 1, from the assessments of country experts: electoral democracy is free and fair elections with free association and expression; liberal democracy adds civil liberties, the rule of law and checks on the executive. Before 1990, the Federal Republic."
+        intro="V-Dem's scores from 0 to 1, from the judgements of experts on each country. Electoral democracy means free and fair elections, with freedom to organise and to speak; liberal democracy adds civil liberties, the rule of law and limits on the government. Before 1990, West Germany."
         series={[
           { id: "electoral-democracy", name: "Electoral democracy" },
           { id: "liberal-democracy", name: "Liberal democracy" },
@@ -257,7 +257,7 @@ export function Society({ data, indicators }: { data: CountryOverview; indicator
       <SeriesPanel
         country={country}
         title="Press freedom and the safety of journalists"
-        intro="Reporters Without Borders' score from 0 to 100, higher is freer, and its indicator for the safety of journalists: attacks, threats, arrests and the protection the state gives. Comparable from 2022, when the method changed."
+        intro="Reporters Without Borders' score from 0 to 100, higher is freer, and its score for the safety of journalists: attacks, threats, arrests and how well the state protects them. Comparable from 2022, when the method changed."
         series={[
           { id: "press-freedom", name: "Press freedom" },
           { id: "journalist-safety", name: "Safety of journalists" },
@@ -274,7 +274,7 @@ export function Society({ data, indicators }: { data: CountryOverview; indicator
       <SeriesPanel
         country={country}
         title="Homicide"
-        intro="Victims of intentional homicide per 100,000 people, from the UN Office on Drugs and Crime: the most comparable measure of violent crime, because nearly every killing is recorded."
+        intro="Victims of intentional homicide per 100,000 people, from the UN Office on Drugs and Crime: the best measure of violent crime to compare, because the authorities record nearly every killing."
         series={[{ id: "homicide-rate", name: "Homicide rate" }]}
         decimals={2}
         figures={(views) => {
@@ -291,8 +291,8 @@ export function Society({ data, indicators }: { data: CountryOverview; indicator
         }}
       />
       <p class="intro">
-        Offences recorded by the police per 100,000 inhabitants. Recorded crime depends on what people report and how
-        the police count it, not only on what happens: a campaign or a new law can raise it without more crime.
+        Offences the police recorded per 100,000 people. Recorded crime depends on what people report and how the police
+        count it, not only on what happens: a campaign or a new law can raise it with no more crime.
       </p>
       <Tiles
         data={data}

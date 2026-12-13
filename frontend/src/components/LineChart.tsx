@@ -131,7 +131,7 @@ export function LineChart({
     setHoverT(anchorTs.length ? nearest(t) : null);
   };
 
-  if (all.length === 0) return <p class="empty">No observations in this range.</p>;
+  if (all.length === 0) return <p class="empty">No data in these years.</p>;
 
   const at = (l: Line, t: number) => l.points.find((p) => Math.abs(p.t - t) < 1e-6);
   const bandAt = (t: number) => band?.points.find((p) => Math.abs(p.t - t) < 1e-6);

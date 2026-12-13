@@ -29,8 +29,8 @@ export function Compare({
       <header class="page-head">
         <h1>Then and now</h1>
         <p class="lede">
-          Every indicator in two years side by side. Where a year has no observation, the nearest year within two is
-          used and shown. Amounts in euros also appear after inflation.
+          Every indicator in two years, side by side. Where a year has no figure, the table uses the nearest year within
+          two and shows which. Amounts in euros also appear after inflation.
         </p>
       </header>
       <div class="controls">

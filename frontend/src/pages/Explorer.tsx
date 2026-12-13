@@ -17,11 +17,11 @@ function viewsFor(i: Indicator): View[] {
   const views: View[] = [{ value: "", label: "As published" }];
   if (i.nominal) views.push({ value: "real", label: "In today's prices" });
   if (i.measure === "level" || i.measure === "index") {
-    views.push({ value: "pct", label: "Change on previous year, %" });
+    views.push({ value: "pct", label: "Change from the year before, %" });
     views.push({ value: "index:2015", label: "Index, 2015 = 100" });
-    if (i.nominal) views.push({ value: "real,index:2015", label: "Real index, 2015 = 100" });
+    if (i.nominal) views.push({ value: "real,index:2015", label: "Index after inflation, 2015 = 100" });
   } else {
-    views.push({ value: "diff", label: "Change on previous year, points" });
+    views.push({ value: "diff", label: "Change from the year before, points" });
   }
   return views;
 }

@@ -11,7 +11,7 @@ import { useAsync } from "../lib/useAsync";
 const bases = [2000, 2005, 2010, 2015, 2020];
 
 function PayAndPrices({ country, base }: { country: string; base: number }) {
-  const pay = { id: "net-earnings", name: "Net pay", color: "--cat-1" };
+  const pay = { id: "net-earnings", name: "Take-home pay", color: "--cat-1" };
   const prices = [
     { id: "cpi", name: "Consumer prices", color: "--cat-2", against: "all prices" },
     { id: "rent-prices", name: "Rents", color: "--cat-3", against: "rents" },
@@ -35,8 +35,8 @@ function PayAndPrices({ country, base }: { country: string; base: number }) {
       title="Pay and prices"
       intro={
         <>
-          Net pay of a single worker on the average wage, against the prices of what it is spent on, with {base} = 100.
-          Where pay rises faster than a price, the same work buys more of it.
+          Take-home pay of a single worker on the average wage, against the prices of what it buys, with {base} = 100.
+          Where pay rises faster than a price, the same work buys more.
         </>
       }
       views={[earnings, ...priceViews.slice(0, 3)]}
@@ -48,7 +48,7 @@ function PayAndPrices({ country, base }: { country: string; base: number }) {
         return (
           <>
             <p class="figures-head">
-              What a year's net pay bought in {end}, compared with {base}
+              What a year's take-home pay bought in {end}, compared with {base}
             </p>
             <dl class="figures">
               {prices.map((p, i) => {
@@ -114,7 +114,7 @@ function Distribution({
   return (
     <ChartPanel title={title} intro={intro} views={views} lines={lines} decimals={0}>
       <p class="figures-head">
-        Change in today's prices, {start} to {end}
+        Change after inflation, {start} to {end}
       </p>
       <dl class="figures">
         {views.map((v) => {
@@ -159,14 +159,14 @@ function GuaranteedMinimum({ country }: { country: string }) {
   return (
     <>
       <ChartPanel
-        title="The guaranteed minimum"
+        title="The minimum the state guarantees"
         intro={
           <>
-            What the state guarantees an adult without work, per month in today's prices. The basic benefit is meant to
-            cover food, clothing, household electricity, transport, communication and a little social life; rent and
-            heating are paid on top at their actual cost where the job centre considers them reasonable. The OECD models
-            a typical housing cost. Until 2004 the benefit was Sozialhilfe, from 2005 Arbeitslosengeld II, from 2023
-            Bürgergeld.
+            What the state guarantees an adult without work, per month in today's prices. The basic benefit should pay
+            for food, clothes, household electricity, transport, communication and a little social life; the job centre
+            pays rent and heating on top, at what they cost, where it thinks them reasonable. The OECD assumes a typical
+            housing cost. The benefit was called Sozialhilfe until 2004, Arbeitslosengeld II from 2005 and Bürgergeld
+            from 2023.
           </>
         }
         views={[rate, single, threshold]}
@@ -178,7 +178,7 @@ function GuaranteedMinimum({ country }: { country: string }) {
           <Figure label="Basic benefit">{euros(valueIn(rate, end))}</Figure>
           <Figure label="With housing">{euros(valueIn(single, end))}</Figure>
           <Figure label="Poverty threshold, single adult">{euros(valueIn(threshold, end))}</Figure>
-          <Figure label="Floor as a share of the threshold">
+          <Figure label="With housing, as a share of the threshold">
             {share(valueIn(single, end), valueIn(threshold, end))}
           </Figure>
           <Figure label={`Couple with two children, ${familyEnd}`}>
@@ -188,10 +188,10 @@ function GuaranteedMinimum({ country }: { country: string }) {
         </dl>
       </ChartPanel>
       <ChartPanel
-        title="The floor against the middle"
-        intro="The minimum income of a single adult without work, housing included, as a share of the median disposable household income."
+        title="The minimum against the median"
+        intro="The minimum income of a single adult without work, housing included, as a share of the median household income after tax and benefits."
         views={[adequacy]}
-        lines={[toLine(adequacy, "Minimum income relative to the median")]}
+        lines={[toLine(adequacy, "Share of the median")]}
         decimals={0}
       />
     </>
@@ -220,7 +220,7 @@ function Housing({ country, byId }: { country: string; byId: Map<string, Indicat
     <>
       <ChartPanel
         title="Housing costs as a share of income"
-        intro="Rent or mortgage interest, heating, water and other housing costs, after housing allowances, as a share of disposable household income."
+        intro="Rent or mortgage interest, heating, water and other housing costs, less housing benefit, as a share of household income after tax and benefits."
         views={share}
         lines={linesOf(share, "housing-cost-share", ["--seq-2", "--seq-5"])}
         decimals={1}
@@ -235,8 +235,8 @@ function Housing({ country, byId }: { country: string; byId: Map<string, Indicat
         </dl>
       </ChartPanel>
       <ChartPanel
-        title="Overburdened by housing costs, by income"
-        intro="Share of people in each fifth of the income distribution whose household spends more than 40% of its disposable income on housing."
+        title="Who spends over 40% of income on housing"
+        intro="Share of people in each fifth of incomes, from the poorest to the richest, whose household spends more than 40% of its income after tax and benefits on housing."
         views={overburden}
         lines={linesOf(overburden, "housing-cost-overburden", ["--seq-1", "--seq-2", "--seq-3", "--seq-4", "--seq-5"])}
         decimals={1}
@@ -263,8 +263,8 @@ export function LivingStandards({
       <header class="page-head">
         <h1>Living standards</h1>
         <p class="lede">
-          What work pays against what living costs, how incomes moved at the bottom, the middle and the top, the floor
-          the welfare state guarantees, and what housing takes.
+          What work pays against what living costs; how incomes changed at the bottom, the middle and the top; the
+          minimum the state guarantees; and what housing costs.
         </p>
       </header>
       <div class="controls">
@@ -286,8 +286,8 @@ export function LivingStandards({
       <Distribution
         country={country}
         family="income-distribution"
-        title="Incomes from the bottom to the top"
-        intro="Disposable income per adult equivalent, after taxes and benefits, in today's prices. Each line is the income below which a share of the population lives: a tenth below the 10th percentile, half below the median. The 95th and 99th percentiles are in the figures and the table."
+        title="Incomes, bottom to top"
+        intro="Income after tax and benefits, adjusted for household size, in today's prices. Each line marks an income that a given share of people fall below: a tenth below the 10th percentile, half below the median, the middle value. The figures and the table also show the 95th and 99th percentiles."
         charted={["income-p10", "income-p25", "median-income", "income-p75", "income-p90"]}
         byId={byId}
         base={base}
@@ -295,8 +295,8 @@ export function LivingStandards({
       <Distribution
         country={country}
         family="earnings-distribution"
-        title="Earnings from the bottom to the top"
-        intro="Gross monthly earnings of full-time employees in today's prices, from the Structure of Earnings Survey every four years."
+        title="Earnings, bottom to top"
+        intro="Monthly pay before tax of full-time employees, in today's prices, from the Structure of Earnings Survey, held every four years."
         charted={["earnings-p10", "earnings-p50", "earnings-p90"]}
         byId={byId}
         base={base}

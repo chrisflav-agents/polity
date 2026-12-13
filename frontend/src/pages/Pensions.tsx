@@ -12,16 +12,16 @@ import { useAsync } from "../lib/useAsync";
 const fmt = (v: number | null | undefined, decimals = 1) => (v == null ? "–" : formatNumber(v, decimals));
 
 const incomeSources = [
-  { name: "Public transfers", color: "--cat-1" },
-  { name: "Occupational pensions", color: "--cat-2" },
-  { name: "Capital", color: "--cat-3" },
+  { name: "State pensions and benefits", color: "--cat-1" },
+  { name: "Workplace pensions", color: "--cat-2" },
+  { name: "Savings and property", color: "--cat-3" },
   { name: "Work", color: "--cat-4" },
 ];
 
 const financingNames: Record<Financing, string> = {
-  payAsYouGo: "pay-as-you-go",
-  funded: "funded",
-  reserveFund: "public reserve fund",
+  payAsYouGo: "paid from current wages",
+  funded: "saved and invested",
+  reserveFund: "state reserve fund",
 };
 
 // Blue is kept for the country the page is read for.
@@ -49,8 +49,8 @@ function returnBar(r: ReturnView, focus: string): Bar {
     note: `${formatNumber(e.value, 1)}% → ${formatNumber(r.contributionRate, 0)}% of wage`,
     detail: [
       `${formatNumber(e.value, 2)}% a year above inflation, ${e.period} (${financingNames[e.financing]})`,
-      `A ${formatNumber(r.contributionRate, 1)}% contribution pays the model pension`,
-      `${formatNumber(r.pensionPerUnit, 2)} of pension per unit contributed`,
+      `A ${formatNumber(r.contributionRate, 1)}% contribution pays for the model pension`,
+      `${formatNumber(r.pensionPerUnit, 2)} paid out for each 1 paid in`,
       ...(e.note ? [e.note] : []),
       e.source.label,
     ],
@@ -107,10 +107,10 @@ function CostOutcome({
       y: outcome(r)!.value,
       emphasis: r.country === focus,
       detail: [
-        `Income 66+: ${fmt(outcome(r)!.value)}% of the ${what} (${outcome(r)!.year})`,
-        `Public spending ${fmt(r.publicSpending?.value)}% of GDP (${r.publicSpending?.year ?? "–"}), ` +
-          `GDP ${fmt(r.gdpToGni, 2)} × GNI, ${fmt(r.dependency, 0)} people 65+ per 100 aged 15–64`,
-        `Poverty 66+ ${fmt(r.poverty?.value)}%, pension assets ${fmt(r.assets?.value, 0)}% of GDP`,
+        `Income at 66+: ${fmt(outcome(r)!.value)}% of the ${what} for all ages (${outcome(r)!.year})`,
+        `State spending ${fmt(r.publicSpending?.value)}% of GDP (${r.publicSpending?.year ?? "–"}); ` +
+          `GDP ${fmt(r.gdpToGni, 2)} × national income; ${fmt(r.dependency, 0)} people 65+ per 100 aged 15–64`,
+        `In poverty at 66+: ${fmt(r.poverty?.value)}%; pension savings ${fmt(r.assets?.value, 0)}% of GDP`,
       ],
     }));
   return (
@@ -119,27 +119,27 @@ function CostOutcome({
       <p class="intro">
         {ownCost != null && ownIncome != null && (
           <>
-            The {what} income of the old in {focusName} is {fmt(ownIncome)}% of the {what} of all ages.
+            In {focusName} the {what} income of the old is {fmt(ownIncome)}% of the {what} for all ages.
           </>
         )}
         {ownCost != null && frontier.includes(focus) && <> {focusName} is on the frontier.</>}
         {benchmark && benchmarkCost != null && ownCost != null && ownIncome != null && (
           <>
             {" "}
-            In {benchmark.name} it is {fmt(outcome(benchmark)!.value)}%, for a cost of {fmt(benchmarkCost)}% instead of{" "}
+            In {benchmark.name} it is {fmt(outcome(benchmark)!.value)}%, at a cost of {fmt(benchmarkCost)}% instead of{" "}
             {fmt(ownCost)}%.
           </>
         )}
       </p>
       <ScatterChart
         points={points}
-        xUnit="spending per person 65+, % of GNI per person 15–64"
+        xUnit="spending per person 65+, % of national income per person 15–64"
         yUnit={yUnit}
         decimals={1}
         xReference={xReference}
         yReference={yReference}
         frontier={frontier}
-        label={`Pension spending per old person against the ${what} income of the old, by country`}
+        label={`Pension spending per old person and the ${what} income of the old, by country`}
       />
     </>
   );
@@ -214,7 +214,7 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
 
   const curve = {
     id: "curve",
-    name: "Contribution rate needed",
+    name: "Contribution needed",
     kind: "data" as const,
     points: p.curve.map((c) => ({
       t: c.realReturn,
@@ -230,16 +230,16 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
         {own?.publicCost != null && m.publicCost != null ? (
           <p class="lede">
             For each person of 65 and over, the state in {focusName} spends {fmt(own.publicCost, 0)}% of the national
-            income of a person of working age, against a median of {fmt(m.publicCost, 0)}% in the {rows.length}{" "}
-            countries compared.
+            income per person of working age. The median, or middle value, of the {rows.length} countries is{" "}
+            {fmt(m.publicCost, 0)}%.
             {own.totalCost != null && m.totalCost != null && (
               <>
                 {" "}
                 Counting private pensions too, it is {fmt(own.totalCost, 0)}% against {fmt(m.totalCost, 0)}%.
               </>
             )}{" "}
-            Dividing by the number of old people removes demography; dividing by national income removes income and
-            price levels.
+            Counting per old person takes out the age of the population; measuring against national income takes out
+            differences in wealth and prices.
           </p>
         ) : (
           <p class="lede">The OECD publishes no pension spending for {focusName}.</p>
@@ -248,20 +248,20 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
 
       {own && (
         <dl class="figures">
-          <Figure label={`Public cost per person 65+, ${own.publicSpending?.year ?? ""}`}>
+          <Figure label={`Cost to the state per person 65+, ${own.publicSpending?.year ?? ""}`}>
             {fmt(own.publicCost)}% <span class="muted">median {fmt(m.publicCost)}%</span>
           </Figure>
           <Figure label={`Income of people 66+, ${own.relativeIncome?.year ?? ""}`}>
             {fmt(own.relativeIncome?.value)}% <span class="muted">median {fmt(m.relativeIncome)}%</span>
           </Figure>
-          <Figure label={`Pension assets, ${own.assets?.year ?? ""}`}>
+          <Figure label={`Pension savings, ${own.assets?.year ?? ""}`}>
             {fmt(own.assets?.value, 0)}% of GDP <span class="muted">median {fmt(m.assets, 0)}%</span>
           </Figure>
           <Figure label="Mandatory contributions, 2024">
             {fmt(own.contribution?.effective)}% <span class="muted">median {fmt(m.contribution)}%</span>
           </Figure>
           {accounts && (
-            <Figure label={`State funds in the statutory scheme, ${accounts.accounts.year}`}>
+            <Figure label={`State money in the statutory pension, ${accounts.accounts.year}`}>
               {fmt(accounts.stateShare)}% <span class="muted">of its spending</span>
             </Figure>
           )}
@@ -271,11 +271,11 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
       <section class="panel">
         <h2>Cost and outcome</h2>
         <p class="intro">
-          Left: the pension system costs less for each old person, measured against the national income of the
-          working-age population. Up: the old live better relative to everyone else. The dashed lines are the medians.
-          The solid line is the frontier: the countries no other country beats on both, so that along it more income for
-          the old costs more. The average income of the old is pulled up by the richest among them; the median shows
-          where the middle stands.
+          Further left, pensions cost less for each old person, measured against the national income of people of
+          working age. Higher up, the old have more income compared with all ages (income after tax and benefits,
+          adjusted for household size). Dashed lines mark the medians. The solid line is the frontier: it joins the
+          countries that no other country beats on both cost and income, so along it more income for the old costs more.
+          The richest of the old pull up their average income; the median shows where the middle stands.
           {own?.publicCost != null && (
             <>
               {" "}
@@ -285,10 +285,10 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
         </p>
         <div class="segmented" role="radiogroup" aria-label="Cost counted">
           <button role="radio" aria-checked={!total} onClick={() => setTotal(false)}>
-            Public spending
+            State pensions
           </button>
           <button role="radio" aria-checked={total} onClick={() => setTotal(true)}>
-            Public and private
+            State and private pensions
           </button>
         </div>
         <CostOutcome
@@ -302,7 +302,7 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
           frontier={total ? p.totalFrontier : p.publicFrontier}
           xReference={total ? m.totalCost : m.publicCost}
           yReference={m.relativeIncome}
-          yUnit="average income of people 66+, % of the average of all ages"
+          yUnit="average income of people 66+, % of the average for all ages"
         />
         <CostOutcome
           title="Median income"
@@ -315,13 +315,13 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
           frontier={total ? p.totalMedianFrontier : p.publicMedianFrontier}
           xReference={total ? m.totalCost : m.publicCost}
           yReference={m.medianIncome}
-          yUnit="median income of people over 65, % of the median of all ages"
+          yUnit="median income of people over 65, % of the median for all ages"
         />
         {spendingSource && (
           <p class="source">
             Source: {spendingSource.provider}, <a href={spendingSource.url}>{spendingSource.label}</a>; World Bank,
-            old-age dependency ratio. Private benefits from the OECD's social expenditure database, where published.
-            Median incomes from the OECD's income distribution database.
+            people 65+ per 100 aged 15–64. Private pensions: OECD social expenditure database, where published. Median
+            incomes: OECD income distribution database.
           </p>
         )}
       </section>
@@ -329,8 +329,8 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
       <section class="panel">
         <h2>Where the income of the old comes from</h2>
         <p class="intro">
-          Where occupational pensions and capital pay a large part of old-age income, the state pays less for the same
-          standard of living: part of every pension is the return on savings.
+          Where workplace pensions and savings provide much of the income of the old, the state pays less for the same
+          standard of living: part of each pension is what savings earned.
         </p>
         <ul class="legend" aria-label="Legend">
           {incomeSources.map((s) => (
@@ -341,7 +341,7 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
         </ul>
         <BarChart
           bars={sourcesBars}
-          unit="% of gross income of people 66+"
+          unit="% of income before tax of people 66+"
           decimals={0}
           max={100}
           label="Sources of the income of people aged 66 and over, by country"
@@ -350,27 +350,30 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
 
       <section class="panel">
         <h2>Pension savings</h2>
-        <p class="intro">Assets earmarked for retirement: pension funds, insurance contracts, book reserves.</p>
+        <p class="intro">
+          Money set aside for old age: pension funds, insurance policies, and firms' reserves for the pensions they owe.
+        </p>
         <BarChart
           bars={assetBars}
           unit="% of GDP"
           decimals={0}
           reference={m.assets}
-          label="Pension assets as a share of GDP, by country"
+          label="Pension savings as a share of GDP, by country"
         />
       </section>
 
       <section class="panel">
         <h2>What a contribution earns</h2>
         <p class="intro">
-          A pay-as-you-go scheme earns what the wage bill grows; a funded one what the capital market pays. Over a
-          working life of {lc.workingYears} years and a retirement of {lc.retiredYears}, with real wages growing{" "}
-          {fmt(lc.wageGrowth)}% a year, a pension of {fmt(lc.replacement, 0)}% of the final wage needs this share of
-          every wage.
+          A pension paid from current wages, where today's workers pay today's pensioners, earns as much as total wages
+          grow: all wages paid in the country, with employers' contributions. A pension saved and invested earns what
+          markets pay. Take a working life of {lc.workingYears} years and a retirement of {lc.retiredYears}, with wages
+          rising {fmt(lc.wageGrowth)}% a year above inflation: a pension of {fmt(lc.replacement, 0)}% of the last wage
+          needs this share of every wage.
           {ownReturn && cpp && (
             <>
               {" "}
-              At the real growth of {focusName}'s wage bill, {fmt(ownReturn.entry.value)}% a year in{" "}
+              At the growth of total wages in {focusName}, {fmt(ownReturn.entry.value)}% a year above inflation in{" "}
               {ownReturn.entry.period}, that is {fmt(ownReturn.contributionRate, 0)}%; at the return of Canada's pension
               fund, {fmt(cpp.contributionRate, 0)}%.
             </>
@@ -382,10 +385,10 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
           unit="contribution, % of wage"
           height={280}
           xDomain={[0, 6]}
-          label="Contribution rate needed for the model pension, by real annual return"
+          label="Contribution needed for the model pension, by yearly return above inflation"
         />
-        <p class="source">Horizontal axis: real return per year, in percent.</p>
-        <h3>Realised real returns</h3>
+        <p class="source">Horizontal axis: yearly return above inflation, in percent.</p>
+        <h3>Past returns above inflation</h3>
         <ul class="legend" aria-label="Legend">
           {(Object.keys(financingNames) as Financing[]).map((f) => (
             <li key={f}>
@@ -401,22 +404,22 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
           bars={returnBars}
           unit="% a year above inflation"
           decimals={1}
-          label="Real returns of pension schemes"
+          label="Past returns of pension schemes, above inflation"
         />
         <p class="source">
-          Funded schemes and reserve funds: OECD, Pension Markets in Focus 2025, and the funds' reports; past returns
-          carry market risk. Pay-as-you-go: real growth of the compensation of employees (Eurostat), deflated by
-          consumer prices.
+          Saved and invested schemes and state reserve funds: OECD, Pension Markets in Focus 2025, and the funds'
+          reports; markets can fall, so past returns promise nothing. Paid from current wages: growth of total wages
+          (Eurostat), after consumer price inflation.
         </p>
         {wageBillBars.length > 0 && (
           <>
-            <h3>The return of pay-as-you-go, country by country</h3>
+            <h3>What paying from current wages earns, country by country</h3>
             <BarChart
               bars={wageBillBars}
-              unit="real growth of the wage bill, % a year"
+              unit="growth of total wages above inflation, % a year"
               decimals={1}
               reference={m.wageBillReturn}
-              label="Real growth of the wage bill over twenty years, by country"
+              label="Growth of total wages above inflation over twenty years, by country"
             />
           </>
         )}
@@ -425,14 +428,14 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
       <section class="panel">
         <h2>Paid from taxes</h2>
         <p class="intro">
-          The share of a public scheme's spending that general taxes pay. The schemes differ in what they cover, which
-          the notes say.
+          How much of a state scheme's spending general taxes pay. The schemes cover different things; the notes say
+          what.
         </p>
         <BarChart
           bars={taxBars}
           unit="% paid from general taxes"
           decimals={1}
-          label="Tax-financed share of public pension schemes"
+          label="Share of state pension schemes paid from taxes"
         />
         {p.accounts.length > 0 && (
           <div class="table-wrap">
@@ -483,7 +486,7 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
               <tr>
                 <th scope="col">Country</th>
                 <th scope="col" class="num">
-                  Public cost per person 65+
+                  Cost to the state per person 65+
                 </th>
                 <th scope="col" class="num">
                   With private
@@ -495,7 +498,7 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
                   Poverty 66+
                 </th>
                 <th scope="col" class="num">
-                  Replacement, mandatory
+                  Pension, % of last wage, mandatory
                 </th>
                 <th scope="col" class="num">
                   With voluntary
@@ -504,13 +507,13 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
                   Contribution
                 </th>
                 <th scope="col" class="num">
-                  Assets, % GDP
+                  Savings, % GDP
                 </th>
                 <th scope="col" class="num">
-                  Wage-bill return
+                  Growth of total wages
                 </th>
                 <th scope="col" class="num">
-                  Public cost per point of income
+                  Cost to the state per point of income
                 </th>
               </tr>
             </thead>
@@ -552,34 +555,36 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
           <h3>How the figures are made</h3>
           <ul>
             <li>
-              Public cost per person 65+ is public pension spending in % of gross national income divided by the people
-              of 65 and over per person of 15–64, in the same year. It is the spending on each old person in % of the
-              national income of each person of working age.
+              Cost to the state per person 65+ is state pension spending as a share of national income, divided by the
+              number of people of 65 and over per person aged 15 to 64, in the same year. It is what the state spends on
+              each old person, as a share of the national income per person of working age.
             </li>
             <li>
-              The OECD gives spending in % of GDP; it is turned into % of GNI with the World Bank's GDP and GNI of the
-              same year, in the national currency. GNI leaves out income that leaves the country: the profits of
-              foreign-owned firms, which make Ireland's GDP 40% larger than its GNI, and the wages of commuters from
-              abroad, which do the same for Luxembourg. Measured against GDP, both would look cheaper than they are.
+              The OECD gives spending as a share of GDP; the World Bank's GDP and national income for the same year, in
+              the national currency, turn it into a share of national income. National income (gross national income) is
+              GDP without the income that leaves the country: the profits of foreign-owned firms, which make Ireland's
+              GDP 40% larger than its national income, and the wages of commuters from abroad, which do the same for
+              Luxembourg. Against GDP, both would look cheaper than they are.
             </li>
             <li>
-              The income of the old is equivalised disposable income: after taxes and transfers, per person, a
+              Income here means income after tax and benefits, adjusted for household size: each person is given the
               household's income divided by the square root of its size. The average is the OECD's (Pensions at a
-              Glance, people of 66 and over); the median is from its income distribution database (people over 65), the
-              median of the old over the median of all ages in the same year.
+              Glance, people of 66 and over); the median is from its income distribution database (people over 65): the
+              median of the old divided by the median of all ages in the same year.
             </li>
             <li>
-              Public cost per point of income divides that by the income of people 66+ relative to everyone's: what the
-              state spends for a given standard of living in old age.
+              Cost to the state per point of income divides that cost by the income of people 66+ as a share of
+              everyone's: what the state spends for a given standard of living in old age.
             </li>
             <li>
-              The working life is a model, not a forecast. The return of pay-as-you-go is that of the past twenty years;
-              it shrinks as the workforce shrinks. Funded returns carry market risk, and moving from one system to the
-              other makes one generation pay twice: for its parents' pensions and for its own.
+              The working life is a model, not a forecast. The return shown for pensions paid from current wages is the
+              growth of total wages over the past twenty years; it shrinks as the workforce shrinks. Savings earn what
+              markets pay, and markets can fall. Moving from one system to the other makes one generation pay twice: for
+              its parents' pensions and for its own.
             </li>
             <li>
-              Pension per unit contributed adds up real amounts without discounting, which flatters high returns; the
-              contribution rate is the fairer comparison.
+              Pension paid out for each 1 paid in adds up sums after inflation as if money later were worth as much as
+              money now, which flatters high returns; the contribution needed is the fairer comparison.
             </li>
           </ul>
           <p class="source">

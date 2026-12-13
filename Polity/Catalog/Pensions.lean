@@ -36,7 +36,7 @@ private def pmf2025 : Link :=
 private def pmf (id country scheme : String) (financing : Financing) (value : Float) :
     RealReturn :=
   { id, country, scheme, financing, value, period := "2005–2024", source := pmf2025,
-    note := some "Mostly net of investment costs." }
+    note := some "Mostly after investment costs." }
 
 /-- Average real returns of funded schemes and public reserve funds, and of two pay-as-you-go
 schemes measured otherwise than by the wage bill. -/
@@ -52,23 +52,24 @@ def realReturns : Array RealReturn := #[
   pmf "no-gpfn" "NO" "Government Pension Fund Norway" .reserveFund 4.95,
   pmf "ca-cpp" "CA" "CPP Investments" .reserveFund 5.93,
   { id := "se-ap", country := "SE", scheme := "AP1–AP4 buffer funds", financing := .reserveFund,
-    value := 4.5, period := "2001–2024", note := some "Mean of the four funds, after costs.",
+    value := 4.5, period := "2001–2024", note := some "Average of the four funds, after costs.",
     source := { label := "Regeringen, Skr. 2024/25:130, Tables 6.2–6.14",
                 url := "https://www.regeringen.se" } },
   { id := "cl-afp-c", country := "CL", scheme := "AFP fund C", financing := .funded,
     value := 4.01, period := "2002–2024",
-    note := some "Deflated by the UF, net of investment costs.",
+    note := some "After investment costs, and after inflation as measured by the UF.",
     source := { label := "Superintendencia de Pensiones, rentabilidad real",
                 url := "https://www.spensiones.cl" } },
-  { id := "se-ndc", country := "SE", scheme := "Income pension (notional accounts)",
+  { id := "se-ndc", country := "SE",
+    scheme := "Income pension (personal accounts, paid from current wages)",
     financing := .payAsYouGo, value := 1.49, period := "2001–2023",
-    note := some "The income index the accounts are credited with, deflated by the price base \
-      amount.",
+    note := some "The income index credited to the accounts, after inflation measured by the \
+      price base amount.",
     source := { label := "Pensionsmyndigheten, inkomstindex 2001–2023",
                 url := "https://www.pensionsmyndigheten.se" } },
   { id := "de-cohort-1945", country := "DE", scheme := "Statutory pension, men born 1945",
     financing := .payAsYouGo, value := 1.2, period := "lifetime",
-    note := some "Internal rate of return of the contributions of a birth cohort.",
+    note := some "The yearly return on a lifetime of contributions by men born that year.",
     source := { label := "DIW Wochenbericht 37/2015",
                 url := "https://www.diw.de" } }
 ]
@@ -76,42 +77,45 @@ def realReturns : Array RealReturn := #[
 /-- The share of public pension schemes paid from general taxes. -/
 def taxFinancing : Array TaxFinancing := #[
   { country := "DE", scheme := "Statutory pension insurance", year := 2025, share := 27.4,
-    note := "Federal funds of €117.0bn, of €426.5bn spending; 22.9% without the contributions the \
-      state pays for child-rearing periods.",
+    note := "The federal budget pays €117.0bn of €426.5bn; 22.9% without the contributions the \
+      state pays for years spent raising children.",
     source := { label := "Rentenversicherungsbericht 2026, BT-Drs. 21/9300",
                 url := "https://dserver.bundestag.de/btd/21/093/2109300.pdf" } },
   { country := "AT", scheme := "Statutory pension insurance", year := 2024, share := 25.4,
-    note := "Federal grants of €15.8bn against contributions of €45.7bn.",
+    note := "€15.8bn from the federal budget, against €45.7bn in contributions.",
     source := { label := "Parlament, Budgetdienst, UG 22 analysis 2025/26",
                 url := "https://www.parlament.gv.at/dokument/budgetdienst/untergliederungsanalysen/\
                   BD-UG-22-Pensionsversicherung-Budgets-2025-und-2026.pdf" } },
   { country := "JP", scheme := "Public pensions", year := 2024, share := 21.7,
-    note := "Subsidies of ¥12.1tn of ¥55.7tn revenue other than investment; the Treasury pays \
-      half of the basic pension.",
+    note := "Subsidies of ¥12.1tn of ¥55.7tn income, not counting investment returns; the \
+      Treasury pays half of the basic pension.",
     source := { label := "MHLW, Annual Actuarial Report FY2024",
                 url := "https://www.mhlw.go.jp/content/12501000/001764955.pdf" } },
   { country := "FR", scheme := "All pension schemes", year := 2025, share := 17.1,
-    note := "Earmarked taxes including the CSG (15.3%) and balancing subsidies (1.8%); 29% \
-      counting the state's contribution as employer of civil servants.",
+    note := "Taxes set aside for pensions (15.3%, the CSG included) and grants to cover \
+      deficits (1.8%); 29% counting what the state pays as employer of civil servants.",
     source := { label := "COR, Rapport annuel 2026, Tableau 2.2",
                 url := "https://www.cor-retraites.fr/sites/default/files/2026-06/\
                   RA_Part2_Chap2.pdf" } },
   { country := "NL", scheme := "AOW (flat-rate state pension)", year := 2024, share := 54.9,
-    note := "€28.5bn of €51.9bn from general funds; occupational pensions are fully funded.",
+    note := "€28.5bn of €51.9bn from the general budget; workplace pensions are wholly saved and \
+      invested.",
     source := { label := "CBS, AOW voor het eerst meer dan de helft bekostigd uit belastinggeld",
                 url := "https://www.cbs.nl/nl-nl/nieuws/2025/29/\
                   aow-voor-het-eerst-meer-dan-de-helft-bekostigd-uit-belastinggeld" } },
   { country := "US", scheme := "Social Security (OASDI)", year := 2024, share := 3.9,
-    note := "Only the income tax on benefits; the 12.4% payroll tax pays the rest.",
+    note := "Only the income tax on benefits; a 12.4% tax on wages pays the rest.",
     source := { label := "SSA, 2025 Trustees Report",
                 url := "https://www.ssa.gov/oact/TR/2025/" } },
-  { country := "SE", scheme := "Income pension (notional accounts)", year := 2025, share := 0,
-    note := "Balances itself; the guarantee pension is paid separately from the state budget.",
+  { country := "SE", scheme := "Income pension (personal accounts, paid from current wages)",
+    year := 2025, share := 0,
+    note := "Keeps itself in balance; the state budget pays the guarantee pension separately.",
     source := { label := "Pensionsmyndigheten, Orange rapport 2025",
                 url := "https://www.pensionsmyndigheten.se/statistik/publikationer/\
                   orange-rapport-2025/orange-rapport-2025.pdf" } },
   { country := "CA", scheme := "Canada Pension Plan", year := 2025, share := 0,
-    note := "Contributions and investment returns; the tax-financed Old Age Security is separate.",
+    note := "Paid by contributions and investment returns; Old Age Security, paid from taxes, is \
+      separate.",
     source := { label := "CPP Investments, F2025 results",
                 url := "https://www.cppinvestments.com/wp-content/uploads/attachments/\
                   CPP-Investments-F25-news-release-English.pdf" } }

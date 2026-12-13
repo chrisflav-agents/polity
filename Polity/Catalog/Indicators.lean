@@ -36,8 +36,9 @@ private def minimumIncome (key : String) : SourceSpec :=
 /-- A percentile of equivalised disposable income: the top of a quantile in `ilc_di01`. -/
 private def incomePercentile (id group quantile : String) : Indicator :=
   { id, name := s!"Net income, {group}",
-    description := s!"The equivalised disposable income per year below which the poorer part of \
-      the population lives, here the {group}, in euros (current prices).",
+    description := s!"Yearly income after tax and benefits, adjusted for household size, at the \
+      {group}: the income that this percentage of people fall below, such as a tenth at the \
+      10th percentile. In euros (current prices).",
     category := .income, unit := "EUR per year", decimals := 0, polarity := .higherIsBetter,
     nominal := true, family := some "income-distribution", group := some group,
     sources := #[es "ilc_di01" [("quant_inc", quantile), ("statinfo", "TC"), ("unit", "EUR")]] }
@@ -49,9 +50,9 @@ private def earningsPercentile (id group quantile : String) : Indicator :=
   let wave (dataset dim : String) := es dataset [(dim, quantile), ("worktime", "FT"),
     ("unit", "EUR")]
   { id, name := s!"Gross monthly earnings, {group}",
-    description := s!"Gross monthly earnings of full-time employees, {group}, in euros (current \
-      prices). From the Structure of Earnings Survey every four years; until 2018 it covered \
-      enterprises with ten employees or more, from 2022 all.",
+    description := s!"Gross monthly earnings of full-time employees at the {group}, in euros \
+      (current prices). From the Structure of Earnings Survey, held every four years; until 2018 \
+      it covered firms with ten or more employees, from 2022 all firms.",
     category := .income, unit := "EUR per month", decimals := 0, polarity := .higherIsBetter,
     nominal := true, merge := true, family := some "earnings-distribution",
     group := some group,
@@ -61,9 +62,9 @@ private def earningsPercentile (id group quantile : String) : Indicator :=
 
 /-- The housing cost overburden rate of an income quintile. -/
 private def overburden (id group quintile : String) : Indicator :=
-  { id, name := s!"Housing cost overburden, {group}",
-    description := s!"Share of persons in the {group} of incomes living in a household that \
-      spends more than 40% of its disposable income on housing.",
+  { id, name := s!"Housing costs above 40% of income, {group}",
+    description := s!"Share of people in the {group} of incomes whose household spends more than \
+      40% of its income after tax and benefits on housing.",
     category := .housing, unit := "%", measure := .share, bounded := true,
     polarity := .lowerIsBetter, family := some "housing-overburden", group := some group,
     sources := #[es "ilc_lvho07b" [("quant_inc", quintile), ("unit", "PC")]] }
@@ -71,9 +72,9 @@ private def overburden (id group quintile : String) : Indicator :=
 /-- The mean share of housing costs in disposable household income of a group. -/
 private def housingShare (id group threshold : String) : Indicator :=
   { id, name := s!"Housing costs as a share of income, {group}",
-    description := s!"Housing costs, heating and utilities included and housing allowances \
-      deducted, as a share of disposable household income, for {group}.",
-    category := .housing, unit := "% of disposable income", measure := .share, bounded := true,
+    description := s!"Housing costs, with heating and utilities and less housing allowances, as \
+      a share of household income after tax and benefits, for {group}.",
+    category := .housing, unit := "% of household income", measure := .share, bounded := true,
     polarity := .lowerIsBetter, family := some "housing-cost-share", group := some group,
     sources := #[es "ilc_mded01" [("hhcomp", "TOTAL"), ("rskpovth", threshold),
       ("unit", "PC")]] }
@@ -103,9 +104,9 @@ private def confidence (id name description indic unit : String) : Indicator :=
 /-- PISA: the mean score of 15-year-olds in one subject. -/
 private def pisa (id subject column : String) : Indicator :=
   { id, name := s!"PISA {subject}",
-    description := s!"Mean score of 15-year-olds in {subject} in the OECD's PISA study, every \
-      three years (2022 after a year's delay). The scale was set to a mean of 500 across OECD \
-      countries.",
+    description := s!"Average score of 15-year-olds in {subject} in the OECD's PISA tests, held \
+      every three years (2022 a year late). The OECD set the scale so that its members averaged \
+      500.",
     category := .education, unit := "PISA points", measure := .share, decimals := 0,
     polarity := .higherIsBetter,
     sources := #[owid "academic-performance" column [("sex", "both"),
@@ -123,8 +124,8 @@ private def lowAchievers (id subject field : String) : Indicator :=
 /-- A party's share in the polls for the Bundestag, as the mean of the polls of each month. -/
 private def poll (id party partyId : String) : Indicator :=
   { id, name := s!"Polls: {party}",
-    description := s!"Share of {party} in the published polls on the next Bundestag election, as \
-      the mean of all polls of each month (DAWUM).",
+    description := s!"Share of {party} in published polls for the next Bundestag election, \
+      averaged over each month's polls (DAWUM).",
     category := .politics, unit := "% of voting intentions", measure := .share, bounded := true,
     polarity := .neutral, family := some "polls-bundestag", group := some party,
     sources := #[{ provider := .dawum, dataset := "polls",
@@ -134,8 +135,8 @@ private def poll (id party partyId : String) : Indicator :=
 /-- Offences of a category recorded by the police, per 100,000 inhabitants. -/
 private def recorded (id name iccs : String) : Indicator :=
   { id, name := s!"Recorded {name}",
-    description := s!"Offences of {name} recorded by the police per 100,000 inhabitants. Recorded \
-      crime depends on what is reported and how the police record it, not only on what happens.",
+    description := s!"Cases of {name} the police recorded, per 100,000 inhabitants. The count \
+      depends on what people report and how the police record it, not only on what happens.",
     category := .safety, unit := "per 100,000 inhabitants", decimals := 1,
     polarity := .lowerIsBetter,
     sources := #[es "crim_off_cat" [("iccs", iccs), ("unit", "P_HTHAB")]] }
@@ -164,154 +165,157 @@ private def pag (key : String) : SourceSpec := oecd "OECD.ELS.SPD,DSD_PAG@DF_PAG
 /-- A source of income of people aged 66 and over, as a share of their gross income. -/
 private def oldAgeIncome (id what measureCode : String) : Indicator :=
   { id, name := s!"Income of people 66+ from {what}",
-    description := s!"The share of the gross income of people aged 66 and over that comes from \
-      {what}.",
-    category := .socialProtection, unit := "% of gross income of people 66+",
+    description := s!"Share of the income before tax of people aged 66 and over that comes \
+      from {what}.",
+    category := .socialProtection, unit := "% of the income before tax of people 66+",
     measure := .share, bounded := true, polarity := .neutral,
     sources := #[pag s!"{measureCode}.PT_B6G_A_POP_Y_GT65._Z.Y_GE66._Z"] }
 
 def indicators : Array Indicator := #[
   -- Economy
-  { id := "gdp-per-capita", name := "GDP per capita",
-    description := "Gross domestic product per person in constant 2015 US dollars.",
+  { id := "gdp-per-capita", name := "GDP per person",
+    description := "Gross domestic product per person, in US dollars at 2015 prices.",
     category := .economy, unit := "USD (2015 prices)", decimals := 0,
     polarity := .higherIsBetter, sources := #[wb "NY.GDP.PCAP.KD"] },
-  { id := "gdp-per-capita-ppp", name := "GDP per capita (PPP)",
-    description := "Gross domestic product per person at purchasing power parity, in constant \
-      2021 international dollars: comparable across countries.",
+  { id := "gdp-per-capita-ppp", name := "GDP per person, adjusted for prices",
+    description := "Gross domestic product per person, adjusted for prices so that countries can \
+      be compared, in international dollars at 2021 prices.",
     category := .economy, unit := "international $ (2021)", decimals := 0,
     polarity := .higherIsBetter, sources := #[wb "NY.GDP.PCAP.PP.KD"] },
   { id := "gdp-growth", name := "GDP growth",
-    description := "Annual change of real gross domestic product.",
+    description := "Yearly change of gross domestic product, after inflation.",
     category := .economy, unit := "%", measure := .growth, polarity := .higherIsBetter,
     sources := #[wb "NY.GDP.MKTP.KD.ZG"] },
-  { id := "consumption-per-capita", name := "Household consumption per capita",
-    description := "Final consumption expenditure of households and non-profits serving them, \
-      per person, in constant 2015 US dollars: the closest single measure of material living \
-      standards.",
+  { id := "consumption-per-capita", name := "Household consumption per person",
+    description := "What households, and the non-profit bodies that serve them, spend on goods \
+      and services, per person, in US dollars at 2015 prices: the nearest single measure of the \
+      material standard of living.",
     category := .economy, unit := "USD (2015 prices)", decimals := 0,
     polarity := .higherIsBetter, sources := #[wb "NE.CON.PRVT.PC.KD"] },
   -- Prices
   { id := "cpi", name := "Consumer price index",
-    description := "Consumer prices, 2010 = 100. The deflator of every real-terms transform.",
+    description := "Consumer prices, 2010 = 100. Polity divides by it to show other series after \
+      inflation.",
     category := .prices, unit := "index, 2010 = 100", measure := .index, polarity := .neutral,
     sources := #[wb "FP.CPI.TOTL"] },
   { id := "inflation", name := "Inflation",
-    description := "Annual change of consumer prices.",
+    description := "Yearly change of consumer prices.",
     category := .prices, unit := "%", measure := .growth, polarity := .neutral,
     sources := #[wb "FP.CPI.TOTL.ZG"] },
   { id := "hicp", name := "Harmonised consumer price index",
-    description := "Eurostat's harmonised index of consumer prices, 2015 = 100, comparable \
-      across the EU.",
+    description := "Consumer prices measured the same way in every EU country (Eurostat), \
+      2015 = 100.",
     category := .prices, unit := "index, 2015 = 100", measure := .index, polarity := .neutral,
     sources := #[es "prc_hicp_aind" [("coicop", "CP00"), ("unit", "INX_A_AVG")]] },
   { id := "house-prices", name := "House price index",
-    description := "Prices of all residential dwellings bought by households, 2015 = 100.",
+    description := "Prices of all homes bought by households, 2015 = 100.",
     category := .housing, unit := "index, 2015 = 100", measure := .index, polarity := .neutral,
     sources := #[es "prc_hpi_a" [("purchase", "TOTAL"), ("unit", "I15_A_AVG")]] },
   hicp "rent-prices" "Rents" "Consumer prices of rented housing, without heating and other \
     services." "CP041",
-  hicp "food-prices" "Food prices" "Consumer prices of food and non-alcoholic beverages." "CP01",
+  hicp "food-prices" "Food prices" "Consumer prices of food and non-alcoholic drinks." "CP01",
   hicp "energy-prices" "Household energy prices" "Consumer prices of electricity, gas and other \
     fuels for the home." "CP045",
   -- Business
-  { id := "business-births", name := "New enterprises",
-    description := "Enterprise births in industry, construction and market services: businesses \
-      newly started, not created by a merger or a change of legal form.",
-    category := .economy, unit := "enterprises", decimals := 0, polarity := .higherIsBetter,
+  { id := "business-births", name := "New businesses",
+    description := "Businesses started in the year in industry, construction and market \
+      services, not counting those formed by a merger or a change of legal form.",
+    category := .economy, unit := "businesses", decimals := 0, polarity := .higherIsBetter,
     merge := true, sources := business "ENT_BRTH_NR" "TOTAL" "V11920" },
-  { id := "business-birth-rate", name := "Enterprise birth rate",
-    description := "Enterprise births as a share of the active enterprises of the year.",
-    category := .economy, unit := "% of active enterprises", measure := .share, bounded := true,
+  { id := "business-birth-rate", name := "Share of new businesses",
+    description := "New businesses as a share of all businesses active in the year.",
+    category := .economy, unit := "% of active businesses", measure := .share, bounded := true,
     polarity := .higherIsBetter, merge := true,
     sources := business "ENT_BRTHR_PC" "TOTAL" "V97020" },
-  { id := "business-survival-3y", name := "Three-year survival of new enterprises",
-    description := "Share of the enterprises born three years earlier that are still active.",
-    category := .economy, unit := "% of enterprises born three years before", measure := .share,
+  { id := "business-survival-3y", name := "New businesses still active after three years",
+    description := "Share of the businesses started three years earlier that are still active.",
+    category := .economy, unit := "% of businesses started three years before", measure := .share,
     bounded := true, polarity := .higherIsBetter, merge := true,
     sources := business "ENT_SRVLR_BRTH_PC" "Y3" "V97043" },
-  { id := "business-survival-5y", name := "Five-year survival of new enterprises",
-    description := "Share of the enterprises born five years earlier that are still active. Not \
-      yet published for Germany since the change of source in 2021.",
-    category := .economy, unit := "% of enterprises born five years before", measure := .share,
+  { id := "business-survival-5y", name := "New businesses still active after five years",
+    description := "Share of the businesses started five years earlier that are still active. Not \
+      yet published for Germany since its source changed in 2021.",
+    category := .economy, unit := "% of businesses started five years before", measure := .share,
     bounded := true, polarity := .higherIsBetter,
     sources := #[es "bd_9bd_sz_cl_r2" [("indic_sb", "V97045"), ("sizeclas", "TOTAL"),
       ("nace_r2", "B-S_X_K642")]] },
   -- Business and consumer surveys
   confidence "economic-sentiment" "Economic sentiment"
-    "The European Commission's composite of confidence in industry, services, retail, \
-    construction and among consumers, monthly; 100 is the long-term average. In Germany the \
-    business surveys are carried out by the ifo Institute." "BS-ESI-I"
+    "The European Commission's monthly index combining the confidence of industry, services, \
+    retail, construction and consumers; 100 is the long-term average. In Germany the ifo \
+    Institute runs the business surveys." "BS-ESI-I"
     "index, long-term average = 100",
   confidence "industry-confidence" "Industrial confidence"
-    "Balance of manufacturers' answers on order books, stocks and expected production, monthly."
-    "BS-ICI-BAL" "balance of answers, points",
+    "Monthly balance of manufacturers' answers on orders, stocks and expected output: positive \
+    answers minus negative ones." "BS-ICI-BAL" "balance of answers, points",
   confidence "services-confidence" "Services confidence"
-    "Balance of service providers' answers on the business situation and past and expected \
-    demand, monthly." "BS-SCI-BAL" "balance of answers, points",
+    "Monthly balance of service firms' answers on business and on past and expected demand."
+    "BS-SCI-BAL" "balance of answers, points",
   confidence "consumer-confidence" "Consumer confidence"
-    "Balance of households' answers on their financial situation, the general economic situation \
-    and major purchases, past and expected, monthly." "BS-CSMCI-BAL"
+    "Monthly balance of households' answers on their finances, the economy in general and major \
+    purchases, past and expected." "BS-CSMCI-BAL"
     "balance of answers, points",
   -- Labour
   { id := "unemployment-rate", name := "Unemployment rate",
-    description := "Unemployed persons as a share of the labour force (ILO definition, \
-      modelled estimate).",
+    description := "Unemployed people as a share of all people working or seeking work, as the \
+      ILO defines and estimates it.",
     category := .labour, unit := "%", measure := .share,
     bounded := true, polarity := .lowerIsBetter,
     sources := #[wb "SL.UEM.TOTL.ZS"] },
   { id := "youth-unemployment-rate", name := "Youth unemployment rate",
-    description := "Unemployed persons aged 15–24 as a share of the labour force of that age.",
+    description := "Unemployed people aged 15–24 as a share of all people that age working or \
+      seeking work.",
     category := .labour, unit := "%", measure := .share,
     bounded := true, polarity := .lowerIsBetter,
     sources := #[wb "SL.UEM.1524.ZS"] },
   { id := "employment-rate", name := "Employment rate (20–64)",
-    description := "Employed persons aged 20–64 as a share of the population of that age.",
+    description := "People aged 20–64 in work, as a share of all people that age.",
     category := .labour, unit := "%", measure := .share,
     bounded := true, polarity := .higherIsBetter,
     sources := #[es "lfsa_ergan" [("age", "Y20-64"), ("sex", "T"), ("citizen", "TOTAL"),
       ("unit", "PC")], wb "SL.EMP.TOTL.SP.ZS"] },
-  { id := "female-labour-participation", name := "Female labour force participation",
-    description := "Women aged 15 and over in the labour force, as a share of all women of \
-      that age.",
+  { id := "female-labour-participation", name := "Women in the labour force",
+    description := "Women aged 15 and over who work or seek work, as a share of all women that \
+      age.",
     category := .labour, unit := "%", measure := .share,
     bounded := true, polarity := .higherIsBetter,
     sources := #[wb "SL.TLF.CACT.FE.ZS"] },
-  { id := "minimum-wage", name := "Statutory minimum wage",
-    description := "Monthly statutory minimum wage in euros (current prices), as published \
+  { id := "minimum-wage", name := "Minimum wage",
+    description := "The minimum wage set by law, per month, in euros (current prices); published \
       twice a year.",
     category := .labour, unit := "EUR per month", decimals := 0, polarity := .higherIsBetter,
     nominal := true, sources := #[es "earn_mw_cur" [("currency", "EUR")]] },
-  { id := "net-earnings", name := "Net earnings of an average worker",
-    description := "Annual net earnings of a single person without children earning the \
-      average wage, in euros (current prices).",
+  { id := "net-earnings", name := "Take-home pay on the average wage",
+    description := "Yearly take-home pay of a single person without children on the average \
+      wage, in euros (current prices).",
     category := .income, unit := "EUR per year", decimals := 0, polarity := .higherIsBetter,
     nominal := true, sources := #[es "earn_nt_net" [("currency", "EUR"), ("estruct", "NET"),
       ("ecase", "P1_NCH_AW100")]] },
   -- Income and inequality
-  { id := "median-income", name := "Median equivalised net income",
-    description := "Median disposable income per adult equivalent, in euros (current prices).",
+  { id := "median-income", name := "Median income",
+    description := "Median yearly income after tax and benefits, adjusted for household size, in \
+      euros (current prices).",
     category := .income, unit := "EUR per year", decimals := 0, polarity := .higherIsBetter,
     nominal := true, family := some "income-distribution", group := some "median",
     sources := #[es "ilc_di03" [("age", "TOTAL"), ("sex", "T"),
       ("statinfo", "MED_EI"), ("unit", "EUR")]] },
-  { id := "poverty-risk-rate", name := "At-risk-of-poverty rate",
-    description := "Share of persons with an equivalised disposable income below 60% of the \
-      national median.",
+  { id := "poverty-risk-rate", name := "At risk of poverty",
+    description := "Share of people whose income after tax and benefits, adjusted for household \
+      size, is below 60% of the national median.",
     category := .income, unit := "%", measure := .share,
     bounded := true, polarity := .lowerIsBetter,
     sources := #[es "ilc_li02" [("age", "TOTAL"), ("sex", "T"), ("unit", "PC"),
       ("statinfo", "MED_EI"), ("rskpovth", "B_60")]] },
   { id := "poverty-or-exclusion-rate", name := "At risk of poverty or social exclusion",
-    description := "Share of persons at risk of poverty, severely materially and socially \
-      deprived, or living in a household with very low work intensity (EU 2030 target \
-      definition).",
+    description := "Share of people who are at risk of poverty, who cannot afford seven or more \
+      of thirteen basic things, or who live in a household where the adults work very little \
+      (as the EU defines it for its 2030 target).",
     category := .income, unit := "%", measure := .share,
     bounded := true, polarity := .lowerIsBetter,
     sources := #[es "ilc_peps01n" [("age", "TOTAL"), ("sex", "T"), ("unit", "PC")]] },
   { id := "severe-deprivation-rate", name := "Severe material and social deprivation",
-    description := "Share of persons who cannot afford at least seven of thirteen items \
-      considered necessary for an adequate life.",
+    description := "Share of people who cannot afford at least seven of thirteen things the EU \
+      counts as needed for an adequate life.",
     category := .income, unit := "%", measure := .share,
     bounded := true, polarity := .lowerIsBetter,
     sources := #[es "ilc_mdsd11" [("age", "TOTAL"), ("sex", "T"), ("unit", "PC")]] },
@@ -331,8 +335,9 @@ def indicators : Array Indicator := #[
   earningsPercentile "earnings-p50" "median" "MED",
   earningsPercentile "earnings-p90" "90th percentile" "P90",
   { id := "poverty-threshold", name := "Poverty threshold, single adult",
-    description := "60% of the median equivalised disposable income: a single adult with less \
-      is counted as at risk of poverty. Per month, in euros (current prices).",
+    description := "60% of the median income after tax and benefits, adjusted for household \
+      size: the statistics count a single adult with less as at risk of poverty. Per month, in \
+      euros (current prices).",
     category := .income, unit := "EUR per month", decimals := 0, polarity := .neutral,
     nominal := true,
     sources := #[{ es "ilc_li01" [("hhcomp", "A1"), ("statinfo", "MED_EI"),
@@ -346,35 +351,36 @@ def indicators : Array Indicator := #[
       ("rskpovth", "B_60"), ("unit", "EUR")] with scale := 1 / 12 }] },
   -- Social protection
   { id := "standard-rate", name := "Basic benefit, single adult",
-    description := "The guaranteed minimum income of a single adult without work and without \
-      housing costs: Sozialhilfe until 2004, Arbeitslosengeld II from 2005, Bürgergeld from \
-      2023. Rent and heating are paid on top. Per month, in euros (current prices), from the \
-      OECD's tax-benefit model.",
+    description := "The minimum income the state guarantees a single adult without work, \
+      housing aside: Sozialhilfe until 2004, Arbeitslosengeld II from 2005, Bürgergeld from \
+      2023. The state pays rent and heating on top. Per month, in euros (current prices), from \
+      the OECD's model of taxes and benefits.",
     category := .socialProtection, unit := "EUR per month", decimals := 0,
     polarity := .higherIsBetter, nominal := true,
     sources := #[minimumIncome "XDC.S_C0.Y4_6._Z.NO"] },
   { id := "minimum-income-single", name := "Minimum income with housing, single adult",
-    description := "The basic benefit of a single adult without work together with the housing \
-      costs it covers, as modelled by the OECD. Per month, in euros (current prices).",
+    description := "The basic benefit of a single adult without work, with the housing costs it \
+      pays, as the OECD models it. Per month, in euros (current prices).",
     category := .socialProtection, unit := "EUR per month", decimals := 0,
     polarity := .higherIsBetter, nominal := true,
     sources := #[minimumIncome "XDC.S_C0.Y4_6._Z.YES"] },
   { id := "minimum-income-family", name := "Minimum income with housing, couple with two children",
     description := "The minimum income of a couple without work with two children aged four and \
-      six, including child benefits and housing costs, as modelled by the OECD. Per month, in \
-      euros (current prices).",
+      six, with child benefits and housing costs, as the OECD models it. Per month, in euros \
+      (current prices).",
     category := .socialProtection, unit := "EUR per month", decimals := 0,
     polarity := .higherIsBetter, nominal := true,
     sources := #[minimumIncome "XDC.C_C2.Y4_6._Z.YES"] },
   { id := "minimum-income-adequacy", name := "Minimum income relative to the median",
     description := "The minimum income of a single adult without work, housing included, as a \
-      share of the median disposable household income: how far the floor is below the middle.",
+      share of the median household income after tax and benefits: how far the minimum lies \
+      below the middle.",
     category := .socialProtection, unit := "% of median income", measure := .share,
     bounded := true, polarity := .higherIsBetter,
     sources := #[{ minimumIncome "PT_INC_DISP_HH_MEDIAN.S_C0.Y4_6._Z.YES" with scale := 1 }] },
-  { id := "housing-cost-overburden", name := "Housing cost overburden rate",
-    description := "Share of persons living in a household that spends more than 40% of its \
-      disposable income on housing.",
+  { id := "housing-cost-overburden", name := "Housing costs above 40% of income",
+    description := "Share of people whose household spends more than 40% of its income after \
+      tax and benefits on housing.",
     category := .housing, unit := "%", measure := .share,
     bounded := true, polarity := .lowerIsBetter,
     family := some "housing-overburden", group := some "everyone",
@@ -390,41 +396,42 @@ def indicators : Array Indicator := #[
   housingShare "housing-cost-share-others" "people above the poverty threshold" "A_60",
   -- Public finance
   { id := "government-debt", name := "Government debt",
-    description := "Consolidated gross debt of general government (Maastricht definition), \
-      as a share of GDP.",
+    description := "Gross debt of all levels of government, leaving out what they owe each \
+      other (Maastricht definition), as a share of GDP.",
     category := .publicFinance, unit := "% of GDP", measure := .share,
     polarity := .lowerIsBetter,
     sources := #[es "gov_10dd_edpt1" [("na_item", "GD"), ("sector", "S13"),
       ("unit", "PC_GDP")]] },
   { id := "government-balance", name := "Government budget balance",
-    description := "Net lending (+) or borrowing (−) of general government, as a share of GDP.",
+    description := "Surplus (+) or deficit (−) of all levels of government, as a share of GDP.",
     category := .publicFinance, unit := "% of GDP", measure := .share,
     polarity := .higherIsBetter, trend := some .level,
     sources := #[es "gov_10a_main" [("na_item", "B9"), ("sector", "S13"),
       ("unit", "PC_GDP")]] },
-  { id := "government-expenditure", name := "Government expenditure",
-    description := "Total expenditure of general government, as a share of GDP.",
+  { id := "government-expenditure", name := "Government spending",
+    description := "Total spending of all levels of government, as a share of GDP.",
     category := .publicFinance, unit := "% of GDP", measure := .share, polarity := .neutral,
     sources := #[es "gov_10a_main" [("na_item", "TE"), ("sector", "S13"),
       ("unit", "PC_GDP")]] },
   { id := "tax-revenue", name := "Tax revenue",
-    description := "Compulsory transfers to central government for public purposes, as a \
-      share of GDP (excludes social contributions).",
+    description := "Taxes paid to central government, as a share of GDP, without social \
+      contributions.",
     category := .publicFinance, unit := "% of GDP", measure := .share, polarity := .neutral,
     sources := #[wb "GC.TAX.TOTL.GD.ZS"] },
   -- Demography
   { id := "population", name := "Population",
-    description := "Residents, mid-year estimate. The divisor of every per-capita transform.",
+    description := "People living in the country, estimated at mid-year. Polity divides by it to \
+      show other series per person.",
     category := .demography, unit := "persons", decimals := 0, polarity := .neutral,
     sources := #[wb "SP.POP.TOTL"] },
   { id := "fertility-rate", name := "Fertility rate",
-    description := "Births per woman, if she lived through her childbearing years at the \
-      current age-specific rates.",
+    description := "Children a woman would have if, at each age of her childbearing years, she \
+      had them at this year's rate for that age.",
     category := .demography, unit := "births per woman", decimals := 2, polarity := .neutral,
     sources := #[wb "SP.DYN.TFRT.IN"] },
-  { id := "old-age-dependency", name := "Old-age dependency ratio",
-    description := "People aged 65 and over per 100 people aged 15–64.",
-    category := .demography, unit := "per 100 of working age", measure := .share,
+  { id := "old-age-dependency", name := "People 65+ per 100 of working age",
+    description := "People of 65 and over per 100 aged 15 to 64.",
+    category := .demography, unit := "per 100 aged 15 to 64", measure := .share,
     polarity := .neutral,
     sources := #[wb "SP.POP.DPND.OL"] },
   { id := "net-migration", name := "Net migration",
@@ -433,20 +440,21 @@ def indicators : Array Indicator := #[
     polarity := .neutral, sources := #[wb "SM.POP.NETM"] },
   -- Health
   { id := "life-expectancy", name := "Life expectancy at birth",
-    description := "Years a newborn would live at the current age-specific mortality rates.",
+    description := "Years a newborn would live if this year's death rate at each age held \
+      throughout its life.",
     category := .health, unit := "years", polarity := .higherIsBetter,
     sources := #[wb "SP.DYN.LE00.IN"] },
   { id := "infant-mortality", name := "Infant mortality",
     description := "Deaths before the age of one per 1,000 live births.",
     category := .health, unit := "per 1,000 live births", polarity := .lowerIsBetter,
     sources := #[wb "SP.DYN.IMRT.IN"] },
-  { id := "health-expenditure", name := "Health expenditure",
-    description := "Current health expenditure, public and private, as a share of GDP.",
+  { id := "health-expenditure", name := "Health spending",
+    description := "Current spending on health, public and private, as a share of GDP.",
     category := .health, unit := "% of GDP", measure := .share, polarity := .neutral,
     sources := #[wb "SH.XPD.CHEX.GD.ZS"] },
   -- Education
-  { id := "education-expenditure", name := "Public education expenditure",
-    description := "Government expenditure on education, as a share of GDP.",
+  { id := "education-expenditure", name := "Public spending on education",
+    description := "Government spending on education, as a share of GDP.",
     category := .education, unit := "% of GDP", measure := .share, polarity := .neutral,
     sources := #[wb "SE.XPD.TOTL.GD.ZS"] },
   { id := "internet-users", name := "Internet users",
@@ -455,12 +463,12 @@ def indicators : Array Indicator := #[
     bounded := true, polarity := .higherIsBetter,
     sources := #[wb "IT.NET.USER.ZS"] },
   -- Environment
-  { id := "co2-per-capita", name := "CO₂ emissions per capita",
-    description := "Carbon dioxide emissions excluding land use, per person.",
+  { id := "co2-per-capita", name := "CO₂ emissions per person",
+    description := "Carbon dioxide emitted per person, not counting land use.",
     category := .environment, unit := "t CO₂ per person", decimals := 2,
     polarity := .lowerIsBetter, sources := #[wb "EN.GHG.CO2.PC.CE.AR5"] },
-  { id := "renewable-energy-share", name := "Renewable energy share",
-    description := "Renewable energy as a share of total final energy consumption.",
+  { id := "renewable-energy-share", name := "Share of renewable energy",
+    description := "Renewable energy as a share of all the energy that end users consume.",
     category := .environment, unit := "%", measure := .share,
     bounded := true, polarity := .higherIsBetter,
     sources := #[wb "EG.FEC.RNEW.ZS"] },
@@ -472,21 +480,20 @@ def indicators : Array Indicator := #[
   lowAchievers "pisa-low-reading" "reading" "READ",
   lowAchievers "pisa-low-science" "science" "SCI",
   { id := "early-leavers", name := "Early leavers from education",
-    description := "Share of 18 to 24-year-olds with at most lower secondary education who are \
-      not in education or training.",
+    description := "Share of 18 to 24-year-olds who have at most lower secondary schooling and \
+      are not in education or training.",
     category := .education, unit := "%", measure := .share, bounded := true,
     polarity := .lowerIsBetter,
     sources := #[es "edat_lfse_14" [("sex", "T"), ("age", "Y18-24"), ("wstatus", "POP"),
       ("unit", "PC")]] },
   { id := "neet-rate", name := "Young people not in work or education",
-    description := "Share of 15 to 29-year-olds neither in employment nor in education or \
-      training (NEET).",
+    description := "Share of 15 to 29-year-olds neither in work nor in education or training.",
     category := .education, unit := "%", measure := .share, bounded := true,
     polarity := .lowerIsBetter,
     sources := #[es "edat_lfse_20" [("sex", "T"), ("age", "Y15-29"), ("wstatus", "NEMP"),
       ("unit", "PC")]] },
-  { id := "tertiary-attainment", name := "Tertiary education, 25 to 34-year-olds",
-    description := "Share of 25 to 34-year-olds with a tertiary qualification: a university \
+  { id := "tertiary-attainment", name := "Higher education, 25 to 34-year-olds",
+    description := "Share of 25 to 34-year-olds with higher education: a university \
       degree, a master craftsman's or technician's certificate, or equivalent (ISCED 5–8).",
     category := .education, unit := "%", measure := .share, bounded := true,
     polarity := .higherIsBetter,
@@ -496,30 +503,31 @@ def indicators : Array Indicator := #[
   { id := "liberal-democracy", name := "Liberal democracy index",
     description := "V-Dem's index of free and fair elections, freedom of association and \
       expression, civil liberties, the rule of law and checks on the executive, from 0 to 1, \
-      based on country experts' assessments.",
+      from the judgement of experts on each country.",
     category := .politics, unit := "index, 0–1", measure := .share, decimals := 2,
     polarity := .higherIsBetter,
     sources := #[owid "liberal-democracy-index" "libdem_vdem__estimate_best"] },
   { id := "electoral-democracy", name := "Electoral democracy index",
-    description := "V-Dem's index of how far rulers are chosen in free and fair elections with \
-      universal suffrage, freedom of association and expression, from 0 to 1.",
+    description := "V-Dem's index of how far citizens choose their rulers in free and fair \
+      elections in which all adults may vote, with freedom of association and expression, from \
+      0 to 1.",
     category := .politics, unit := "index, 0–1", measure := .share, decimals := 2,
     polarity := .higherIsBetter,
     sources := #[owid "electoral-democracy-index" "electdem_vdem__estimate_best"] },
   { id := "corruption-perceptions", name := "Corruption Perceptions Index",
-    description := "Transparency International's score of how corrupt the public sector is \
-      perceived to be, from 0 (highly corrupt) to 100 (very clean); comparable from 2012.",
+    description := "Transparency International's score of how corrupt the public sector seems, \
+      from 0 (highly corrupt) to 100 (very clean); comparable from 2012.",
     category := .politics, unit := "score, 0–100", measure := .share, decimals := 0,
     bounded := true, polarity := .higherIsBetter,
     sources := #[owid "ti-corruption-perception-index" "cpi_score"] },
   { id := "press-freedom", name := "Press freedom score",
-    description := "The score of Reporters Without Borders' World Press Freedom Index, from 0 to \
-      100 (higher is freer), from five indicators: the political, economic, legal and social \
-      context and the safety of journalists. Comparable from 2022, when the method changed.",
+    description := "Reporters Without Borders' World Press Freedom Index, from 0 to 100 (higher \
+      is freer), combining five scores: the political, economic, legal and social context and \
+      the safety of journalists. Comparable from 2022, when the method changed.",
     category := .politics, unit := "score, 0–100", measure := .share, bounded := true,
     polarity := .higherIsBetter, sources := #[rsf "Score"] },
   { id := "journalist-safety", name := "Safety of journalists",
-    description := "The safety indicator of RSF's World Press Freedom Index, from 0 to 100: \
+    description := "The safety score of RSF's World Press Freedom Index, from 0 to 100: \
       physical attacks, arrests, threats and harassment of journalists, and the protection the \
       state gives them.",
     category := .politics, unit := "score, 0–100", measure := .share, bounded := true,
@@ -553,124 +561,129 @@ def indicators : Array Indicator := #[
   -- For the reforms to come
   { id := "low-wage-share", name := "Low-wage earners",
     description := "Share of employees earning less than two thirds of the national median \
-      gross hourly wage, from the Structure of Earnings Survey every four years.",
+      gross hourly wage, from the Structure of Earnings Survey, held every four years.",
     category := .labour, unit := "% of employees", measure := .share, bounded := true,
     polarity := .lowerIsBetter, sources := #[es "earn_ses_pub1s" [("sex", "T")]] },
-  { id := "net-earnings-family", name := "Net earnings of a family on the average wage",
-    description := "Annual net earnings, child benefit included, of a one-earner couple with two \
-      children earning the average wage, in euros (current prices).",
+  { id := "net-earnings-family", name := "Take-home pay of a family on the average wage",
+    description := "Yearly take-home pay, child benefit included, of a couple with two children \
+      and one earner on the average wage, in euros (current prices).",
     category := .income, unit := "EUR per year", decimals := 0, polarity := .higherIsBetter,
     nominal := true, sources := #[es "earn_nt_net" [("currency", "EUR"), ("estruct", "NET"),
       ("ecase", "CPL_CH2_AW100")]] },
   { id := "poverty-rate-families", name := "Poverty risk of households with children",
-    description := "At-risk-of-poverty rate of persons in households with dependent children.",
+    description := "Share of people in households with dependent children who are at risk of \
+      poverty.",
     category := .income, unit := "%", measure := .share, bounded := true,
     polarity := .lowerIsBetter,
     sources := #[es "ilc_li03" [("hhcomp", "DCH"), ("statinfo", "MED_EI"), ("rskpovth", "B_60"),
       ("unit", "PC")]] },
   { id := "poverty-rate-childless", name := "Poverty risk of households without children",
-    description := "At-risk-of-poverty rate of persons in households without dependent children.",
+    description := "Share of people in households without dependent children who are at risk of \
+      poverty.",
     category := .income, unit := "%", measure := .share, bounded := true,
     polarity := .lowerIsBetter,
     sources := #[es "ilc_li03" [("hhcomp", "NDCH"), ("statinfo", "MED_EI"), ("rskpovth", "B_60"),
       ("unit", "PC")]] },
   { id := "poverty-rate-65plus", name := "Poverty risk at 65 and over",
-    description := "At-risk-of-poverty rate of persons aged 65 and over.",
+    description := "Share of people aged 65 and over who are at risk of poverty.",
     category := .income, unit := "%", measure := .share, bounded := true,
     polarity := .lowerIsBetter,
     sources := #[es "ilc_li02" [("age", "Y_GE65"), ("sex", "T"), ("unit", "PC"),
       ("statinfo", "MED_EI"), ("rskpovth", "B_60")]] },
   { id := "employment-rate-60-64", name := "Employment rate (60–64)",
-    description := "Employed persons aged 60–64 as a share of the population of that age.",
+    description := "People aged 60–64 in work, as a share of all people that age.",
     category := .labour, unit := "%", measure := .share, bounded := true,
     polarity := .higherIsBetter,
     sources := #[es "lfsa_ergan" [("age", "Y60-64"), ("sex", "T"), ("citizen", "TOTAL"),
       ("unit", "PC")]] },
   { id := "employment-rate-65-69", name := "Employment rate (65–69)",
-    description := "Employed persons aged 65–69 as a share of the population of that age.",
+    description := "People aged 65–69 in work, as a share of all people that age.",
     category := .labour, unit := "%", measure := .share, bounded := true,
     polarity := .higherIsBetter,
     sources := #[es "lfsa_ergan" [("age", "Y65-69"), ("sex", "T"), ("citizen", "TOTAL"),
       ("unit", "PC")]] },
   { id := "pension-expenditure", name := "Public spending on old-age pensions",
-    description := "General government expenditure on old age (COFOG 10.2), as a share of GDP.",
+    description := "Spending of all levels of government on old age (COFOG 10.2), as a share of \
+      GDP.",
     category := .publicFinance, unit := "% of GDP", measure := .share, polarity := .neutral,
     sources := #[es "gov_10a_exp" [("cofog99", "GF1002"), ("na_item", "TE"), ("sector", "S13"),
       ("unit", "PC_GDP")]] },
   { id := "out-of-pocket-health", name := "Out-of-pocket health spending",
-    description := "Health spending paid directly by households, as a share of current health \
-      expenditure.",
-    category := .health, unit := "% of health expenditure", measure := .share, bounded := true,
+    description := "Health spending that households pay themselves, as a share of current \
+      health spending.",
+    category := .health, unit := "% of health spending", measure := .share, bounded := true,
     polarity := .lowerIsBetter, sources := #[wb "SH.XPD.OOPC.CH.ZS"] },
-  { id := "renewable-heating", name := "Renewable share in heating and cooling",
+  { id := "renewable-heating", name := "Renewable energy in heating and cooling",
     description := "Renewable energy as a share of the energy used for heating and cooling.",
     category := .environment, unit := "%", measure := .share, bounded := true,
     polarity := .higherIsBetter,
     sources := #[es "nrg_ind_ren" [("nrg_bal", "REN_HEAT_CL"), ("unit", "PC")]] },
-  { id := "overburden-tenants", name := "Housing cost overburden of tenants",
+  { id := "overburden-tenants", name := "Tenants spending over 40% of income on housing",
     description := "Share of tenants paying a market rent whose household spends more than 40% \
-      of its disposable income on housing.",
+      of its income after tax and benefits on housing.",
     category := .housing, unit := "%", measure := .share, bounded := true,
     polarity := .lowerIsBetter,
     sources := #[es "ilc_lvho07c" [("tenure", "RENT_MKT"), ("unit", "PC")]] },
   hicp "electricity-prices" "Electricity prices" "Consumer prices of electricity for the home."
     "CP0451",
   { id := "investment-share", name := "Investment",
-    description := "Gross fixed capital formation of the whole economy, as a share of GDP.",
+    description := "Investment of the whole economy in buildings, machines and other assets \
+      used for more than a year, as a share of GDP.",
     category := .economy, unit := "% of GDP", measure := .share, polarity := .higherIsBetter,
     sources := #[es "nama_10_gdp" [("na_item", "P51G"), ("unit", "PC_GDP")]] },
   -- Pensions across countries
   { id := "public-pension-spending", name := "Public spending on pensions",
-    description := "Public spending on old-age and survivor pensions in cash, as a share of GDP, \
-      as the OECD compiles it for all its members (civil-servant schemes included).",
+    description := "Public spending on cash pensions for the old and for survivors, as a share of \
+      GDP, as the OECD counts it for all its members (civil servants' pensions included).",
     category := .publicFinance, unit := "% of GDP", measure := .share, polarity := .neutral,
     sources := #[pag "PEP.PT_B1GQ._Z._Z._Z"] },
   { id := "private-pension-spending", name := "Private spending on old-age benefits",
-    description := "Old-age and survivor benefits paid by mandatory and voluntary private \
-      schemes (occupational and personal pensions), as a share of GDP.",
+    description := "Benefits for the old and for survivors from private schemes, compulsory and \
+      voluntary (occupational and personal pensions), as a share of GDP.",
     category := .socialProtection, unit := "% of GDP", measure := .share, polarity := .neutral,
     sources := #[oecd "OECD.ELS.SPD,DSD_SOCX_AGG@DF_PUB_PRV" "A.SOCX.PT_B1GQ.ES20_30._T.TP01._Z"] },
   { id := "pension-assets", name := "Pension assets",
-    description := "Assets earmarked for retirement (pension funds, insurance contracts, book \
-      reserves and other vehicles), as a share of GDP.",
+    description := "Wealth set aside for retirement, in pension funds, insurance contracts, \
+      firms' book reserves and other forms, as a share of GDP.",
     category := .socialProtection, unit := "% of GDP", measure := .share, decimals := 0,
     polarity := .neutral,
     sources := #[oecd "OECD.DAF.CM,DSD_FP@DF_PA" "A.1000.PT_B1GQ._T._T._T"] },
   { id := "old-age-relative-income", name := "Relative income of people 66+",
-    description := "Equivalised disposable income of people aged 66 and over, as a share of that \
-      of the whole population.",
+    description := "Income after tax and benefits, adjusted for household size, of people aged \
+      66 and over, as a share of that of the whole population.",
     category := .socialProtection, unit := "% of the population's income", measure := .share,
     polarity := .higherIsBetter, sources := #[pag "EDIOP.PT_B6N_A._Z.Y_GE66._Z"] },
-  { id := "median-income-oecd", name := "Median disposable income (OECD)",
-    description := "Median equivalised disposable income of the whole population, in the \
-      national currency (current prices): half the people have more, half less.",
+  { id := "median-income-oecd", name := "Median income (OECD)",
+    description := "Median income after tax and benefits, adjusted for household size, of the \
+      whole population, in the national currency (current prices): half the people have more, \
+      half less.",
     category := .income, unit := "national currency", measure := .level, decimals := 0,
     polarity := .higherIsBetter, nominal := true, sources := #[idd "_T"] },
-  { id := "median-income-66", name := "Median disposable income of people 66+",
-    description := "Median equivalised disposable income of people over 65, in the national \
-      currency (current prices).",
+  { id := "median-income-66", name := "Median income of people 66+",
+    description := "Median income after tax and benefits, adjusted for household size, of people \
+      over 65, in the national currency (current prices).",
     category := .income, unit := "national currency", measure := .level, decimals := 0,
     polarity := .higherIsBetter, nominal := true, sources := #[idd "Y_GT65"] },
-  { id := "old-age-poverty", name := "Income poverty of people 66+",
-    description := "People aged 66 and over with less than half the median equivalised \
-      disposable income, as a share of that age group.",
+  { id := "old-age-poverty", name := "Poverty of people 66+",
+    description := "Share of people aged 66 and over with less than half the median income after \
+      tax and benefits, adjusted for household size.",
     category := .socialProtection, unit := "%", measure := .share, bounded := true,
     polarity := .lowerIsBetter, sources := #[pag "OAIP.PT_POP_SEX_AGE._T.Y_GE66._Z"] },
-  { id := "pension-replacement-rate", name := "Net pension replacement rate (mandatory)",
-    description := "The net pension from mandatory schemes of a man entering work at 22 in 2024 \
-      at average earnings, as a share of his net earnings before retirement.",
+  { id := "pension-replacement-rate", name := "Pension as a share of pay (compulsory schemes)",
+    description := "The net pension from compulsory schemes of a man who starts work at 22 in \
+      2024 on average earnings, as a share of his net earnings before retirement.",
     category := .socialProtection, unit := "% of net earnings", measure := .share,
     polarity := .higherIsBetter, sources := #[pag "NPRR100.PT_EARN_N_PRE_RET_INC.M._Z.M"] },
   { id := "pension-replacement-rate-voluntary",
-    name := "Net pension replacement rate (with voluntary schemes)",
-    description := "As the mandatory rate, adding the voluntary occupational or personal schemes \
-      that are widespread in the country.",
+    name := "Pension as a share of pay (with voluntary schemes)",
+    description := "As for compulsory schemes, but adding the voluntary occupational or personal \
+      schemes common in the country.",
     category := .socialProtection, unit := "% of net earnings", measure := .share,
     polarity := .higherIsBetter, sources := #[pag "NPRR100.PT_EARN_N_PRE_RET_INC.M._Z.MV"] },
-  { id := "compensation-of-employees", name := "Compensation of employees",
-    description := "Wages, salaries and employers' social contributions of the whole economy: the \
-      wage bill out of which pay-as-you-go pensions are paid, in millions of the national \
-      currency (current prices).",
+  { id := "compensation-of-employees", name := "Total wages",
+    description := "All wages and salaries in the economy, with employers' social contributions, \
+      in millions of the national currency (current prices). Pensions paid from current wages \
+      come out of this sum.",
     category := .income, unit := "million, national currency", measure := .level, decimals := 0,
     polarity := .higherIsBetter, nominal := true,
     sources := #[es "nama_10_gdp" [("na_item", "D1"), ("unit", "CP_MNAC")]] },
@@ -681,13 +694,13 @@ def indicators : Array Indicator := #[
     polarity := .higherIsBetter, nominal := true, sources := #[wb "NY.GDP.MKTP.CN"] },
   { id := "gni-current", name := "Gross national income, current prices",
     description := "Gross national income in the national currency, current prices: GDP less \
-      the income sent abroad, such as the profits of foreign-owned firms and the wages of \
-      commuters, plus the income received from abroad.",
+      the income that goes abroad, such as the profits of foreign-owned firms and the wages of \
+      commuters, plus the income that comes in from abroad.",
     category := .income, unit := "national currency", measure := .level, decimals := 0,
     polarity := .higherIsBetter, nominal := true, sources := #[wb "NY.GNP.MKTP.CN"] },
-  oldAgeIncome "old-age-income-public" "public transfers" "PTOP",
-  oldAgeIncome "old-age-income-occupational" "occupational pensions" "OCOP",
-  oldAgeIncome "old-age-income-capital" "capital" "CIOP",
+  oldAgeIncome "old-age-income-public" "state pensions and benefits" "PTOP",
+  oldAgeIncome "old-age-income-occupational" "workplace pensions" "OCOP",
+  oldAgeIncome "old-age-income-capital" "savings and property" "CIOP",
   oldAgeIncome "old-age-income-work" "work" "EIOP"
 ]
 
@@ -695,9 +708,9 @@ def indicator? (id : String) : Option Indicator := indicators.find? (·.id == id
 
 def families : Array Family := #[
   { id := "income-distribution", name := "Income distribution",
-    description := "Equivalised disposable income per year at points of the distribution, from \
-      the poorest tenth to the richest hundredth. EU-SILC asks about the income of the year \
-      before the survey year; until 2004 the survey was the ECHP.",
+    description := "Yearly income after tax and benefits, adjusted for household size, at points \
+      from the poorest tenth to the richest hundredth. The EU survey (EU-SILC) asks about the \
+      income of the year before; until 2004 the survey was the ECHP.",
     members := #["income-p10", "income-p25", "median-income", "income-p75", "income-p90",
       "income-p95", "income-p99"],
     headline := some "median-income" },
@@ -705,20 +718,20 @@ def families : Array Family := #[
     description := "Gross monthly earnings of full-time employees at the 10th percentile, the \
       median and the 90th percentile, every four years.",
     members := #["earnings-p10", "earnings-p50", "earnings-p90"], headline := some "earnings-p50" },
-  { id := "housing-overburden", name := "Housing cost overburden by income",
-    description := "Share of persons spending more than 40% of their household's disposable \
-      income on housing, by fifth of the income distribution.",
+  { id := "housing-overburden", name := "Housing costs above 40% of income, by income",
+    description := "Share of people whose household spends more than 40% of its income after tax \
+      and benefits on housing, by fifth of the income distribution.",
     members := #["housing-overburden-q1", "housing-overburden-q2", "housing-overburden-q3",
       "housing-overburden-q4", "housing-overburden-q5"],
     total := some "housing-cost-overburden", headline := some "housing-cost-overburden" },
   { id := "housing-cost-share", name := "Housing costs as a share of income",
-    description := "Housing costs as a share of disposable household income, below and above \
-      the poverty threshold.",
+    description := "Housing costs as a share of household income after tax and benefits, for \
+      people below and above the poverty threshold.",
     members := #["housing-cost-share-poor", "housing-cost-share-others"],
     total := some "housing-cost-share", headline := some "housing-cost-share" },
   { id := "polls-bundestag", name := "Polls for the Bundestag",
-    description := "Each party's share in the published polls on the next federal election, as \
-      the mean of the polls of each month, from 2017 (DAWUM).",
+    description := "Each party's share in published polls for the next federal election, \
+      averaged over each month's polls, from 2017 (DAWUM).",
     members := #["poll-cdu-csu", "poll-afd", "poll-spd", "poll-greens", "poll-left", "poll-bsw",
       "poll-fdp", "poll-others"] }
 ]

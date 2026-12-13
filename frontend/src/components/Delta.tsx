@@ -15,7 +15,7 @@ export function Delta({
 }) {
   const v = verdict(polarity, change);
   const arrow = change > 0 ? "▲" : change < 0 ? "▼" : "■";
-  const words = v === "better" ? "improvement" : v === "worse" ? "deterioration" : "";
+  const words = v === "better" || v === "worse" ? v : "";
   return (
     <span class={`delta delta-${v}`} title={words || undefined}>
       <span aria-hidden="true">{arrow}</span> {formatSigned(change, decimals, suffix)}

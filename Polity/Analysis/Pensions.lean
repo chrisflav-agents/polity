@@ -312,10 +312,10 @@ def countryPensions (c : Country) (find : String → Option Series)
     let comp ← find wageBillId
     let (first, last, value) ← realGrowth comp (← find cpiId)
     return { id := s!"{c.code.toLower}-wage-bill", country := c.code,
-             scheme := "Pay-as-you-go (wage bill)", financing := .payAsYouGo, value,
+             scheme := "Growth of total wages", financing := .payAsYouGo, value,
              period := s!"{first}–{last}",
-             note := some "Real growth of the compensation of employees, deflated by consumer \
-               prices.",
+             note := some "All wages paid in the country, with employers' contributions, after \
+               consumer price inflation.",
              source := { label := comp.provenance.label, url := comp.provenance.url } }
   return { country := c.code, name := c.name, publicSpending := pub, privateSpending := priv,
            dependency := dep, gdpToGni, publicCost, totalCost, relativeIncome := income,

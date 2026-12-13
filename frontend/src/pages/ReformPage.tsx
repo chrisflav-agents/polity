@@ -22,9 +22,9 @@ const models: TrendModel[] = ["linear", "exponential", "level"];
 
 /** What the dashed line is, in the legend. */
 const trendLegend: Record<TrendModel, string> = {
-  linear: "Straight-line trend before, extended",
-  exponential: "Growth trend before, extended",
-  level: "Mean before the reform",
+  linear: "Straight-line trend before the reform, carried forward",
+  exponential: "Growth trend before the reform, carried forward",
+  level: "Average before the reform",
 };
 
 function headline(e: Evaluation, i: Indicator): string {
@@ -36,13 +36,13 @@ function headline(e: Evaluation, i: Indicator): string {
   const n = e.pre?.n ?? 0;
   const reference =
     e.model === "level"
-      ? `the mean of the ${n} observations before it`
+      ? `the average of the ${n} observations before it`
       : `the ${e.model === "linear" ? "straight-line" : "growth"} trend of the ${n} observations before it`;
   return (
     `After the reform, ${i.name.toLowerCase()} was on average ${formatNumber(Math.abs(gap), changeDecimals(i))}` +
     `${unitSuffix} ${dir} ${reference}. ` +
-    `${e.outsideBand} of ${e.postCount} observations after it lie outside the range ` +
-    `${e.model === "level" ? "that mean" : "that trend"} makes likely.`
+    `${e.outsideBand} of ${e.postCount} observations since then fall outside the range ` +
+    `${e.model === "level" ? "that average" : "that trend"} makes likely.`
   );
 }
 
@@ -51,8 +51,8 @@ function rates(e: Evaluation, i: Indicator): [string, string][] {
   if (e.model === "level") {
     const mean = (v: number | undefined) => (v !== undefined ? formatNumber(v, i.decimals) : "–");
     return [
-      ["Mean before", mean(e.pre?.mean)],
-      ["Mean after", mean(e.post?.mean)],
+      ["Average before", mean(e.pre?.mean)],
+      ["Average after", mean(e.post?.mean)],
     ];
   }
   const rate = (v: number | undefined) =>
@@ -97,10 +97,12 @@ function soFar(x: { direction: Direction }, e: Evaluation | undefined): string {
   const last = e.points[e.points.length - 1]?.period;
   if (e.postCount === 0) return `Waiting for data after the reform; the latest is from ${last ?? "–"}.`;
   const outside = `${e.outsideBand} of ${e.postCount} observations outside the range of the trend`;
-  if (e.outsideBand === 0 || e.meanGap === null) return `No clear departure from the trend yet (${outside}).`;
+  if (e.outsideBand === 0 || e.meanGap === null) return `Not clearly off the trend yet (${outside}).`;
   const moved = e.meanGap > 0 ? "up" : "down";
-  if (x.direction === "unclear") return `Moved ${moved} against the trend (${outside}).`;
-  return x.direction === moved ? `As expected so far (${outside}).` : `Against the expectation so far (${outside}).`;
+  if (x.direction === "unclear") return `Moved ${moved} from the trend (${outside}).`;
+  return x.direction === moved
+    ? `As expected so far (${outside}).`
+    : `The opposite of what was expected, so far (${outside}).`;
 }
 
 function Expectations({
@@ -118,8 +120,8 @@ function Expectations({
     <section class="panel">
       <h2>What is expected</h2>
       <p class="intro">
-        Written down before the data can show it, with who expects it. Each is checked against the trend as the data
-        arrive.
+        Each was written down, with who expects it, before the data could show it, and is checked against the trend as
+        new data come in.
       </p>
       <div class="table-wrap">
         <table class="expectations">
@@ -180,7 +182,7 @@ function EvaluationView({ e, indicator, data }: { e: Evaluation; indicator: Indi
   if (trend.length) {
     lines.push({
       id: "trend",
-      name: e.model === "level" ? "Mean before" : "Earlier trend",
+      name: e.model === "level" ? "Average before" : "Trend before the reform",
       points: trend,
       kind: "trend",
     });
@@ -215,7 +217,7 @@ function EvaluationView({ e, indicator, data }: { e: Evaluation; indicator: Indi
         )}
         {bandPoints.length > 0 && (
           <li>
-            <i class="swatch swatch-band" /> 95% range {e.model === "level" ? "around the mean" : "of the trend"}
+            <i class="swatch swatch-band" /> 95% range {e.model === "level" ? "around the average" : "of the trend"}
           </li>
         )}
       </ul>
@@ -251,16 +253,16 @@ function EvaluationView({ e, indicator, data }: { e: Evaluation; indicator: Indi
         unit={e.unit}
         height={300}
         xDomain={[Math.floor(e.fittedBefore - e.window), Math.ceil(e.effectiveAt + e.window)]}
-        label={`${indicator.name} around ${reform.title}: observed values and the earlier trend`}
+        label={`${indicator.name} around ${reform.title}: observed values and the trend before the reform`}
       />
       <dl class="figures">
         <div>
-          <dt>{e.model === "level" ? "Gap to the mean before" : "Mean gap to trend"}</dt>
+          <dt>{e.model === "level" ? "Gap to the average before" : "Average gap to the trend"}</dt>
           <dd>{e.meanGap !== null ? formatSigned(e.meanGap, changeDecimals(indicator)) : "–"}</dd>
         </div>
         {e.model !== "level" && (
           <div>
-            <dt>Relative to trend</dt>
+            <dt>Gap as a share of the trend</dt>
             <dd>{e.meanGapPct !== null ? formatSigned(e.meanGapPct, 1, "%") : "–"}</dd>
           </div>
         )}
@@ -272,7 +274,7 @@ function EvaluationView({ e, indicator, data }: { e: Evaluation; indicator: Indi
         ))}
         {e.model !== "level" && (
           <div>
-            <dt>Fit before (R²)</dt>
+            <dt>Fit of the trend before (R²)</dt>
             <dd>{e.preTrend ? formatNumber(e.preTrend.fit.r2, 2) : "–"}</dd>
           </div>
         )}
@@ -284,7 +286,7 @@ function EvaluationView({ e, indicator, data }: { e: Evaluation; indicator: Indi
           ))}
           {others.length > 0 && (
             <li>
-              Also in the window and aimed at this indicator:{" "}
+              Other reforms in these years aimed at this indicator:{" "}
               {others.map((r, k) => (
                 <span key={r.id}>
                   {k > 0 && ", "}
@@ -388,13 +390,12 @@ export function ReformPage({
         </label>
       </div>
       <p class="caveat">
-        Each chart extends the trend of the years before the reform and compares it with what was observed. Amounts and
-        prices are extended at their earlier rate of growth, shares along a straight line, and rates and balances are
-        compared with their earlier mean. Choose another trend to see whether a finding depends on that choice. A gap
-        shows that the series changed course, not why: recessions, other reforms and changes in how the data are
-        collected can all produce one. Amounts in euros are compared in today's prices. For a reform that has not shown
-        in the data yet, the trend was frozen in advance and is carried on unchanged, so that what comes can be read
-        against a comparison nobody could fit to it.
+        Each chart carries the trend of the years before the reform forward and sets it beside what happened. Amounts
+        and prices follow their earlier growth rate, shares a straight line, and rates and balances their earlier
+        average. Choose another trend to see whether a finding depends on that choice. A gap shows that the series
+        changed course, not why: recessions, other reforms and changes in how the data are collected can all cause one.
+        Amounts in euros are in today's prices. For a reform that has not yet shown in the data, the trend was fixed in
+        advance and is carried forward unchanged, so the data to come are read against a line nobody could fit to them.
       </p>
       {reform.expectations.length > 0 && (
         <Expectations reform={reform} evaluations={[...evaluations, ...comparisons]} byId={byId} />
@@ -405,10 +406,10 @@ export function ReformPage({
       })}
       {comparisons.length > 0 && (
         <>
-          <h2 class="list-head">The targeted group against the rest</h2>
+          <h2 class="list-head">The group the reform aims at, against a similar one</h2>
           <p class="intro">
-            A reform aimed at one group is read against a similar group it leaves alone: what moves both alike, such as
-            a recession or prices, cancels out.
+            A reform aimed at one group is set against a similar group it leaves alone, so what moves both alike, such
+            as a recession or prices, cancels out.
           </p>
           {comparisons.map((e) => {
             const c = reform.comparisons.find((x) => x.id === e.indicator);

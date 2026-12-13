@@ -105,8 +105,8 @@ export function formatDate(date: string): string {
 /** The trend models, as named in the interface. */
 export const trendNames: Record<TrendModel, string> = {
   linear: "Straight line",
-  exponential: "Constant growth",
-  level: "Constant level",
+  exponential: "Steady growth",
+  level: "Flat line",
 };
 
 /** Decimals for a change in the indicator's own unit: at least one, except for a balance of counts. */

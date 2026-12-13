@@ -82,8 +82,8 @@ export function Overview({
           {data.country.name} <span class="native">{data.country.nativeName}</span>
         </h1>
         <p class="lede">
-          {data.series.length} indicators of the state, the economy and everyday life, from the World Bank, Eurostat and
-          the OECD, read against {data.reforms.length} reforms and events. Choose an indicator for its full history.
+          {data.series.length} measures of the state, the economy and everyday life, from the World Bank, Eurostat and
+          the OECD, set beside {data.reforms.length} reforms and events. Choose one to see its full history.
         </p>
       </header>
       <ReformRail reforms={data.reforms} country={country} from={1960} to={thisYear + 1} />

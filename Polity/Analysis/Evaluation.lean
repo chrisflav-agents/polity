@@ -260,14 +260,14 @@ def evaluate (reform : Reform) (indicator transforms : String) (window : Nat)
     | some b => b.trend.model
     | none => usableModel asked inRange
   if baseline.isNone && model != asked then
-    notes := notes.push "The series has values of zero or below, which constant growth cannot \
-      describe: the trend is a straight line."
+    notes := notes.push "The series has values at or below zero, which steady growth cannot \
+      describe, so the trend is a straight line."
   if let some b := baseline then
-    notes := notes.push s!"The trend was frozen on {b.frozenAt}, fitted to the data until \
-      {b.dataUntil}, and is extended unchanged: later data and revisions do not move it."
+    notes := notes.push s!"The trend was fixed on {b.frozenAt}, from the data up to \
+      {b.dataUntil}, and is carried forward unchanged: later data and revisions do not move it."
   else if known < eff then
-    notes := notes.push "The trend is fitted to the years before the reform was announced: \
-      people could adjust from then on."
+    notes := notes.push "The trend uses only the years before the reform was announced, \
+      since people could adjust from then on."
   let pairs (os : Array Observation) := os.map fun o => (o.period.midpoint, o.value)
   let preTrend := match baseline with
     | some b => some b.trend
@@ -309,7 +309,7 @@ def evaluate (reform : Reform) (indicator transforms : String) (window : Nat)
     | _, _ => false) |>.size
   if baseline.isSome then pure ()
   else if preObs.size < TrendFit.minPoints model then
-    notes := notes.push s!"Only {preObs.size} observations before the reform: no trend is fitted."
+    notes := notes.push s!"Only {preObs.size} observations before the reform: too few for a trend."
   else if preObs.size < 5 then
     notes := notes.push
       s!"Only {preObs.size} observations before the reform: the trend is uncertain."
@@ -318,14 +318,14 @@ def evaluate (reform : Reform) (indicator transforms : String) (window : Nat)
   let breaks := inRange.filter fun o => o.flag.any (·.contains 'b')
   unless breaks.isEmpty do
     let ps := ", ".intercalate (breaks.toList.map (toString ·.period))
-    notes := notes.push s!"The provider marks a break in the series in {ps}: a change of method \
-      or definition there can look like an effect."
+    notes := notes.push s!"The provider marks a break in the series in {ps}: a change in how it \
+      is measured or defined can look like an effect of the reform."
   if let some f := preTrend then
     let fitted := if baseline.isSome then f.fit.n else preObs.size
     if f.model != .level && f.fit.r2 < 0.5 && (fitted ≥ 5 || baseline.isSome) then
       notes := notes.push
-        "The series did not follow the trend before the reform (R² below 0.5): the extrapolation \
-        says little. A constant level may describe it better."
+        "The series did not follow the trend before the reform (R² below 0.5), so carrying \
+        it forward says little. A flat line at the average may fit better."
   return { reform := reform.id, indicator, unit := series.unit, transforms, effectiveAt := eff,
            fittedBefore := known, frozenAt := baseline.map (·.frozenAt),
            dataUntil := baseline.map (·.dataUntil), window, model, suggested,

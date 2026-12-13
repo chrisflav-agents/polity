@@ -38,7 +38,7 @@ function App() {
     const message = catalog.state === "error" ? catalog.message : data.state === "error" ? data.message : "";
     body = (
       <p class="status status-error">
-        {message} Is the API running? Start it with <code>lake exe polity serve</code>.
+        {message} Is the server running? Start it with <code>lake exe polity serve</code>.
       </p>
     );
   } else if (catalog.state === "loading" || data.state === "loading") {
@@ -110,7 +110,7 @@ function App() {
       <main id="main">{body}</main>
       <footer class="colophon">
         Data from the World Bank, Eurostat, the OECD, Our World in Data, Reporters Without Borders and DAWUM, refreshed
-        with <code>lake exe polity fetch</code>. Changes around a reform describe what happened, not what caused it.
+        with <code>lake exe polity fetch</code>. Changes around a reform show what happened, not what caused it.
       </footer>
     </>
   );
