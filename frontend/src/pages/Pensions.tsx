@@ -74,6 +74,18 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
     (s, i) => p.sources.findIndex((t) => t.provenance.dataset === s.provenance.dataset) === i,
   );
 
+  const frontier = total ? p.totalFrontier : p.publicFrontier;
+  const ownCost = own ? cost(own) : null;
+  const ownIncome = own?.relativeIncome?.value;
+  // The cheapest country on the frontier where the old do at least as well as in the focus country.
+  const benchmark =
+    ownCost != null && ownIncome != null && !frontier.includes(p.country)
+      ? frontier
+          .map((c) => rows.find((r) => r.country === c))
+          .find((r) => r?.relativeIncome != null && r.relativeIncome.value >= ownIncome)
+      : undefined;
+  const benchmarkCost = benchmark ? cost(benchmark) : null;
+
   const scatter = rows
     .filter((r) => cost(r) != null && r.relativeIncome != null)
     .map((r) => ({
@@ -199,11 +211,21 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
         <h2>Cost and outcome</h2>
         <p class="intro">
           Left: the pension system costs less for each old person, measured against what the working-age population
-          produces. Up: the old live better relative to everyone else. The dashed lines are the medians.
+          produces. Up: the old live better relative to everyone else. The dashed lines are the medians. The solid line
+          is the frontier: the countries no other country beats on both, so that along it more income for the old costs
+          more.
           {own?.publicCost != null && (
             <>
               {" "}
               {focusName} ranks {rank(rows, p.country, cost)} on cost, lowest first.
+            </>
+          )}
+          {ownCost != null && frontier.includes(p.country) && <> {focusName} is on the frontier.</>}
+          {benchmark && benchmarkCost != null && ownCost != null && ownIncome != null && (
+            <>
+              {" "}
+              In {benchmark.name} the old have {fmt(benchmark.relativeIncome!.value)}% of the average income against{" "}
+              {fmt(ownIncome)}% in {focusName}, for {fmt(benchmarkCost)}% instead of {fmt(ownCost)}%.
             </>
           )}
         </p>
@@ -222,6 +244,7 @@ function Body({ p, focusName }: { p: PensionComparison; focusName: string }) {
           decimals={1}
           xReference={total ? m.totalCost : m.publicCost}
           yReference={m.relativeIncome}
+          frontier={frontier}
           label="Pension spending per old person against the relative income of the old, by country"
         />
         {spendingSource && (

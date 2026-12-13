@@ -25,6 +25,11 @@ interface Props {
   /** Reference values drawn as dashed lines, such as the medians. */
   xReference?: number | null;
   yReference?: number | null;
+  /**
+   * The ids of the points no other point beats on both measures, ordered by x. Drawn as a step
+   * line: at each x, the best y reached at that x or less.
+   */
+  frontier?: string[];
   height?: number;
   /** A short description for screen readers. */
   label: string;
@@ -33,7 +38,17 @@ interface Props {
 const margin = { top: 30, right: 24, bottom: 44, left: 56 };
 
 /** Countries as dots on two measures, with a label beside each. */
-export function ScatterChart({ points, xUnit, yUnit, decimals, xReference, yReference, height = 380, label }: Props) {
+export function ScatterChart({
+  points,
+  xUnit,
+  yUnit,
+  decimals,
+  xReference,
+  yReference,
+  frontier = [],
+  height = 380,
+  label,
+}: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<ScatterPoint | null>(null);
   if (points.length === 0) return <p class="empty">No country has both figures.</p>;
@@ -51,6 +66,14 @@ export function ScatterChart({ points, xUnit, yUnit, decimals, xReference, yRefe
   // The emphasised point is drawn last, on top of the others.
   const ordered = [...points].sort((a, b) => Number(!!a.emphasis) - Number(!!b.emphasis));
   const flip = hover ? x(hover.x) > width * 0.6 : false;
+  const onFrontier = new Set(frontier);
+  const steps = frontier.flatMap((id) => points.filter((p) => p.id === id));
+  const last = steps[steps.length - 1];
+  const stepPath =
+    steps.length === 0
+      ? ""
+      : steps.map((p, i) => (i === 0 ? `M${x(p.x)},${y(p.y)}` : `H${x(p.x)}V${y(p.y)}`)).join("") +
+        `H${margin.left + innerW}`;
 
   return (
     <div class="chart" ref={ref}>
@@ -87,18 +110,33 @@ export function ScatterChart({ points, xUnit, yUnit, decimals, xReference, yRefe
         {yReference != null && (
           <line class="reference" x1={margin.left} x2={margin.left + innerW} y1={y(yReference)} y2={y(yReference)} />
         )}
+        {stepPath && (
+          <>
+            <path class="frontier" d={stepPath} />
+            <text class="frontier-label" x={margin.left + innerW} y={y(last.y) - 6} text-anchor="end">
+              frontier
+            </text>
+          </>
+        )}
         {ordered.map((p) => (
           <g
             key={p.id}
-            class={`dot${p.emphasis ? " dot-emphasis" : ""}`}
+            class={`dot${onFrontier.has(p.id) ? " dot-frontier" : ""}${p.emphasis ? " dot-emphasis" : ""}`}
             transform={`translate(${x(p.x).toFixed(1)},${y(p.y).toFixed(1)})`}
             onPointerEnter={() => setHover(p)}
             onPointerLeave={() => setHover(null)}
           >
             <circle r={p.emphasis ? 6 : 4.5} />
-            <text x={8} y={4}>
-              {p.label}
-            </text>
+            {/* The frontier leaves its points to the right: their labels sit above left, clear of it. */}
+            {onFrontier.has(p.id) ? (
+              <text x={-6} y={-8} text-anchor="end">
+                {p.label}
+              </text>
+            ) : (
+              <text x={8} y={4}>
+                {p.label}
+              </text>
+            )}
           </g>
         ))}
       </svg>

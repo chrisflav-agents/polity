@@ -1023,6 +1023,25 @@ thead th {
   fill: var(--ink-2);
 }
 
+.chart .frontier {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 1.5;
+}
+
+.chart .frontier-label {
+  font-size: 0.75rem;
+  fill: var(--ink-2);
+}
+
+.chart .dot-frontier circle {
+  fill: var(--ink);
+}
+
+.chart .dot-frontier text {
+  fill: var(--ink);
+}
+
 .chart .dot-emphasis circle {
   fill: var(--series);
 }

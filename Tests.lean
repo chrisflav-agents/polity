@@ -347,6 +347,7 @@ def handlers (s : Suite) : IO Unit := do
       ((p.countries.find? (·.country == "DE")).any (·.publicCost.isSome))
     s.check "pensions: Germany's wage bill return" (p.returns.any (·.entry.id == "de-wage-bill"))
     s.check "pensions: Germany's accounts" (p.accounts.size == 3)
+    s.check "pensions: frontiers drawn" (!p.publicFrontier.isEmpty && !p.totalFrontier.isEmpty)
   s.check "health" ((get ["health"]).status == 200)
   s.check "unknown country" ((get ["countries", "XX"]).status == 404)
   s.check "unknown route" ((get ["nope"]).status == 404)
@@ -405,6 +406,12 @@ def handlers (s : Suite) : IO Unit := do
     s.check "compare nominal has a real change" (wage.any (·.realPctChange.isSome))
 
 def pensions (s : Suite) : IO Unit := do
+  -- B costs more than A for less; D ties C on cost with less; E ties A exactly.
+  let pts := #[("A", 10, 80), ("B", 20, 70), ("C", 30, 95), ("D", 30, 90), ("E", 10, 80),
+    ("F", 5, 60)]
+  s.check "frontier keeps the undominated, cheapest first"
+    (Pensions.frontier pts == #["F", "A", "E", "C"])
+  s.check "frontier of nothing" (Pensions.frontier #[] == #[])
   let l : Pensions.LifeCycle := {}
   s.check "no return gives back what was paid in" (approx (l.pensionPerUnit 0) 1)
   s.check "contribution rate at 1%" (approx (l.contributionRate 1) 21.5 0.05)

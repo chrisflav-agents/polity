@@ -554,5 +554,12 @@ export interface PensionComparison {
   /** The accounts of the country's statutory scheme, if recorded. */
   accounts: Array<AccountsView>;
   curve: Array<CurvePoint>;
+  /**
+   * The countries no other country beats on both public cost and the income of the old,
+   * cheapest first.
+   */
+  publicFrontier: Array<string>;
+  /** The same, with private pension spending counted in the cost. */
+  totalFrontier: Array<string>;
   sources: Array<IndicatorSource>;
 }

@@ -223,6 +223,11 @@ structure PensionComparison where
   /-- The accounts of the country's statutory scheme, if recorded. -/
   accounts : Array AccountsView
   curve : Array CurvePoint
+  /-- The countries no other country beats on both public cost and the income of the old,
+  cheapest first. -/
+  publicFrontier : Array String
+  /-- The same, with private pension spending counted in the cost. -/
+  totalFrontier : Array String
   sources : Array IndicatorSource
   deriving Repr, Inhabited, ToJson, FromJson
 
@@ -231,6 +236,23 @@ def median (xs : Array Float) : Option Float :=
   if s.isEmpty then none
   else if s.size % 2 == 1 then s[s.size / 2]?
   else some ((s[s.size / 2 - 1]! + s[s.size / 2]!) / 2)
+
+/-- The points that no other point dominates: none costs as little or less with an outcome as good
+or better, one of the two strictly. Each point is `(id, cost, outcome)`; the result is ordered by
+cost, so along it the outcome rises. -/
+def frontier (points : Array (String × Float × Float)) : Array String :=
+  let dominates (a b : String × Float × Float) : Bool :=
+    a.2.1 ≤ b.2.1 && a.2.2 ≥ b.2.2 && (a.2.1 < b.2.1 || a.2.2 > b.2.2)
+  let kept := points.filter fun p => !points.any (dominates · p)
+  (kept.qsort fun a b => a.2.1 < b.2.1 || (a.2.1 == b.2.1 && a.1 < b.1)).map (·.1)
+
+/-- The frontier of cost against the relative income of the old, for one measure of cost. -/
+def costFrontier (rows : Array CountryPensions) (cost : CountryPensions → Option Float) :
+    Array String :=
+  frontier <| rows.filterMap fun r => do
+    let c ← cost r
+    let i ← r.relativeIncome
+    return (r.country, c, i.value)
 
 /-- The figures of one country. `find` looks up a series by indicator. -/
 def countryPensions (c : Country) (find : String → Option Series)
@@ -296,6 +318,7 @@ def compare (focus : String) (countries : Array Country)
     accounts := (accounts.filter (·.country == focus)).map fun a =>
       { accounts := a,
         stateShare := if a.expenditure > 0 then a.stateFunds / a.expenditure * 100 else 0 },
-    curve := curve l, sources }
+    curve := curve l, publicFrontier := costFrontier rows (·.publicCost),
+    totalFrontier := costFrontier rows (·.totalCost), sources }
 
 end Polity.Pensions
