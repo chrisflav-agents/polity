@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { formatNumber } from "../lib/format";
 import { linear, niceDomain, niceTicks, tickDecimals } from "../lib/scale";
+import { wrapText } from "../lib/text";
 import { useWidth } from "./LineChart";
 
 export interface ScatterPoint {
@@ -35,7 +36,10 @@ interface Props {
   label: string;
 }
 
-const margin = { top: 30, right: 24, bottom: 44, left: 56 };
+const base = { top: 30, right: 24, bottom: 44, left: 56 };
+/** The size of the unit captions, and the height of each of their lines. */
+const unitPx = 12;
+const lineHeight = 15;
 
 /** Countries as dots on two measures, with a label beside each. */
 export function ScatterChart({
@@ -53,6 +57,15 @@ export function ScatterChart({
   const [hover, setHover] = useState<ScatterPoint | null>(null);
   if (points.length === 0) return <p class="empty">No country has both figures.</p>;
 
+  // Captions too long for the chart are broken into lines; the margins make room for them.
+  const yLines = wrapText(yUnit, width - base.left - 4, unitPx);
+  const xLines = wrapText(xUnit, width - 8, unitPx);
+  const margin = {
+    ...base,
+    top: base.top + (yLines.length - 1) * lineHeight,
+    bottom: base.bottom + (xLines.length - 1) * lineHeight,
+  };
+  height += (yLines.length - 1 + xLines.length - 1) * lineHeight;
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
   const [x0, x1] = niceDomain(Math.min(0, ...xs), Math.max(...xs), 6);
@@ -106,11 +119,19 @@ export function ScatterChart({
             {formatNumber(v, tickDecimals(xTicks))}
           </text>
         ))}
-        <text class="unit" x={margin.left} y={14}>
-          {yUnit}
+        <text class="unit">
+          {yLines.map((l, k) => (
+            <tspan key={k} x={margin.left} y={14 + k * lineHeight}>
+              {l}
+            </tspan>
+          ))}
         </text>
-        <text class="unit" x={margin.left + innerW} y={height - 6} text-anchor="end">
-          {xUnit}
+        <text class="unit" text-anchor="end">
+          {xLines.map((l, k) => (
+            <tspan key={k} x={width - 4} y={height - 6 - (xLines.length - 1 - k) * lineHeight}>
+              {l}
+            </tspan>
+          ))}
         </text>
         {xReference != null && (
           <line class="reference" x1={x(xReference)} x2={x(xReference)} y1={margin.top} y2={margin.top + innerH} />

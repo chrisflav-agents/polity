@@ -10,7 +10,8 @@ export function Sparkline({
   width?: number;
   height?: number;
 }) {
-  if (values.length < 2) return <svg width={width} height={height} aria-hidden="true" />;
+  // Nothing to draw, but the tile keeps its shape; the width follows the tile like the line's.
+  if (values.length < 2) return <svg class="sparkline" width="100%" height={height} aria-hidden="true" />;
   const ts = values.map((p) => p.t);
   const vs = values.map((p) => p.v);
   const x = linear(Math.min(...ts), Math.max(...ts), 2, width - 6);

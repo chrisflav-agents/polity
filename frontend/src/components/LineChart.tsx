@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { formatNumber } from "../lib/format";
 import { linear, niceDomain, niceTicks } from "../lib/scale";
+import { textWidth } from "../lib/text";
 
 export interface Point {
   /** Position in fractional years. */
@@ -70,12 +71,22 @@ const margin = { top: 30, right: 20, bottom: 30, left: 60 };
 export function useWidth<T extends HTMLElement>(): [preact.RefObject<T | null>, number] {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(640);
+  const observed = useRef<{ el: T; ro: ResizeObserver } | null>(null);
+  // The element can appear after the first render, once data has come: watch whichever is current.
   useEffect(() => {
-    if (!ref.current) return;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.max(280, Math.floor(e.contentRect.width))));
-    ro.observe(ref.current);
-    return () => ro.disconnect();
-  }, []);
+    const el = ref.current;
+    if (observed.current?.el === el) return;
+    observed.current?.ro.disconnect();
+    observed.current = null;
+    if (!el) return;
+    const fit = (w: number) => setWidth(Math.max(280, Math.floor(w)));
+    // Read the width at once, so the first drawing fits; the observer follows later changes.
+    fit(el.getBoundingClientRect().width);
+    const ro = new ResizeObserver(([e]) => fit(e.contentRect.width));
+    ro.observe(el);
+    observed.current = { el, ro };
+  });
+  useEffect(() => () => observed.current?.ro.disconnect(), []);
   return [ref, width];
 }
 
@@ -182,10 +193,10 @@ export function LineChart({
             <line x1={x(m.t)} x2={x(m.t)} y1={margin.top - 6} y2={margin.top + innerH} />
             <circle cx={x(m.t)} cy={margin.top - 6} r={m.emphasis ? 5 : 4} />
             {m.emphasis && (
+              // Right of the marker; moved left as far as it must to fit, but not over the axis.
               <text
-                x={x(m.t) + (x(m.t) > width * 0.7 ? -9 : 9)}
+                x={Math.max(margin.left, Math.min(x(m.t) + 9, width - textWidth(m.title, 12, 600)))}
                 y={margin.top - 2}
-                text-anchor={x(m.t) > width * 0.7 ? "end" : "start"}
               >
                 {m.title}
               </text>

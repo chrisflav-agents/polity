@@ -519,8 +519,16 @@ p.native {
 .controls label {
   display: grid;
   gap: 4px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
   font-size: 0.85rem;
   color: var(--ink-2);
+}
+
+/* A select is as wide as its longest option: on a phone, no wider than the page. */
+.controls select {
+  max-width: 100%;
 }
 
 .controls label.check {
@@ -596,6 +604,9 @@ select {
 .chart {
   position: relative;
   width: 100%;
+  /* The width comes from the page, never from the chart drawn inside: else a chart first drawn
+     wider than a phone's screen holds the page at that width. */
+  contain: inline-size;
 }
 
 .chart svg {

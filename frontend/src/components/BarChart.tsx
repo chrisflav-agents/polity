@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { formatNumber } from "../lib/format";
 import { linear, niceDomain, niceTicks, tickDecimals } from "../lib/scale";
+import { rem, textWidth, wrapText } from "../lib/text";
 import { useWidth } from "./LineChart";
 
 export interface Segment {
@@ -34,6 +35,9 @@ interface Props {
 }
 
 const rowHeight = 22;
+/** The height of one line of a label above its bar, and of the unit below the axis. */
+const lineHeight = 15;
+const unitPx = 12;
 
 /** Horizontal bars, one row per item, labelled at the left and valued at the right. */
 export function BarChart({ bars, unit, decimals, max, reference, label }: Props) {
@@ -41,18 +45,26 @@ export function BarChart({ bars, unit, decimals, max, reference, label }: Props)
   const [hover, setHover] = useState<Bar | null>(null);
   if (bars.length === 0) return <p class="empty">No data.</p>;
 
-  const narrow = width < 560;
-  const longest = Math.max(...bars.map((b) => b.label.length));
+  const totals = bars.map((b) => b.segments.reduce((s, x) => s + x.value, 0));
+  const notes = bars.map((b, i) => b.note ?? formatNumber(totals[i], decimals));
+  // Labels are measured bold: emphasised rows are.
+  const labelPx = rem(0.78);
+  const longest = Math.max(...bars.map((b) => textWidth(b.label, labelPx, 700)));
+  // Labels too long for a column at the left go on lines of their own above each bar.
+  const stacked = longest + 12 > width * 0.4;
+  const labelLines = bars.map((b) => (stacked ? wrapText(b.label, width - 8, labelPx, 700) : [b.label]));
+  const rowHeights = labelLines.map((l) => (stacked ? l.length * lineHeight + rowHeight : rowHeight));
+  const tops = rowHeights.map((_, i) => rowHeights.slice(0, i).reduce((s, h) => s + h, 0));
+  const unitLines = wrapText(unit, width - 8, unitPx);
   const margin = {
     top: 8,
-    right: narrow ? 56 : 150,
-    bottom: 28,
-    left: Math.min(narrow ? 130 : 260, 12 + longest * 6.6),
+    right: Math.max(...notes.map((n) => textWidth(n, labelPx, 700))) + 12,
+    bottom: 28 + unitLines.length * lineHeight,
+    left: stacked ? 4 : longest + 12,
   };
-  const totals = bars.map((b) => b.segments.reduce((s, x) => s + x.value, 0));
   const [, end] = niceDomain(0, max ?? Math.max(...totals, reference ?? 0), 5);
   const innerW = width - margin.left - margin.right;
-  const height = margin.top + margin.bottom + bars.length * rowHeight;
+  const height = margin.top + margin.bottom + rowHeights.reduce((s, h) => s + h, 0);
   const x = linear(0, end, margin.left, margin.left + innerW);
   const ticks = niceTicks(0, end, Math.max(2, Math.floor(innerW / 80)));
   const fill = (b: Bar, s: Segment) => (s.color ? `var(${s.color})` : b.emphasis ? "var(--series)" : "var(--marker)");
@@ -69,14 +81,20 @@ export function BarChart({ bars, unit, decimals, max, reference, label }: Props)
             </text>
           </g>
         ))}
-        <text class="unit" x={margin.left + innerW} y={height - 2} text-anchor="end">
-          {unit}
+        <text class="unit" text-anchor="end">
+          {unitLines.map((l, k) => (
+            <tspan key={k} x={width - 4} y={height - margin.bottom + 28 + (k + 1) * lineHeight - 4}>
+              {l}
+            </tspan>
+          ))}
         </text>
         {reference != null && (
           <line class="reference" x1={x(reference)} x2={x(reference)} y1={margin.top} y2={height - margin.bottom} />
         )}
         {bars.map((b, i) => {
-          const top = margin.top + i * rowHeight;
+          const top = margin.top + tops[i];
+          // The bar's band: the lower part of a stacked row, the whole of a plain one.
+          const band = top + rowHeights[i] - rowHeight;
           let acc = 0;
           return (
             <g
@@ -85,15 +103,17 @@ export function BarChart({ bars, unit, decimals, max, reference, label }: Props)
               onPointerEnter={() => setHover(b)}
               onPointerLeave={() => setHover(null)}
             >
-              <rect class="hit" x={0} y={top} width={width} height={rowHeight} />
-              <text
-                class="bar-label"
-                x={margin.left - 8}
-                y={top + rowHeight / 2}
-                text-anchor="end"
-                dominant-baseline="middle"
-              >
-                {b.label}
+              <rect class="hit" x={0} y={top} width={width} height={rowHeights[i]} />
+              <text class="bar-label" text-anchor={stacked ? "start" : "end"} dominant-baseline="middle">
+                {labelLines[i].map((l, k) => (
+                  <tspan
+                    key={k}
+                    x={stacked ? margin.left : margin.left - 8}
+                    y={stacked ? top + 9 + k * lineHeight : top + rowHeight / 2}
+                  >
+                    {l}
+                  </tspan>
+                ))}
               </text>
               {b.segments.map((s, k) => {
                 const from = acc;
@@ -102,15 +122,15 @@ export function BarChart({ bars, unit, decimals, max, reference, label }: Props)
                   <rect
                     key={k}
                     x={x(from)}
-                    y={top + 4}
+                    y={band + 4}
                     width={Math.max(s.value > 0 ? 1 : 0, x(acc) - x(from))}
                     height={rowHeight - 8}
                     style={{ fill: fill(b, s) }}
                   />
                 );
               })}
-              <text class="bar-note" x={x(acc) + 6} y={top + rowHeight / 2} dominant-baseline="middle">
-                {b.note ?? formatNumber(totals[i], decimals)}
+              <text class="bar-note" x={x(acc) + 6} y={band + rowHeight / 2} dominant-baseline="middle">
+                {notes[i]}
               </text>
             </g>
           );
@@ -119,7 +139,7 @@ export function BarChart({ bars, unit, decimals, max, reference, label }: Props)
       {hover && hover.detail && (
         <div
           class="tooltip"
-          style={{ left: `${margin.left + 12}px`, top: `${margin.top + (hoverIndex + 1) * rowHeight}px` }}
+          style={{ left: `${margin.left + 12}px`, top: `${margin.top + tops[hoverIndex] + rowHeights[hoverIndex]}px` }}
         >
           <strong>{hover.label}</strong>
           {hover.detail.map((d) => (
