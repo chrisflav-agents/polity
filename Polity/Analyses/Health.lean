@@ -909,6 +909,444 @@ def centresMedian : Calc Quantity := itemValue "Ambulatory centres" false (provi
 def homeServicesFocus : Calc Quantity := itemValue "Home care services" true (provider := true)
 def homeServicesMedian : Calc Quantity := itemValue "Home care services" false (provider := true)
 
+/-! ## More measures of performance -/
+
+/-- Whether lower values of an indicator are better. -/
+def lowerIsBetter (id : String) : Bool :=
+  ((Catalog.indicator? id).map (·.polarity == .lowerIsBetter)).getD false
+
+/-- Each country's latest value of a series, leaving out, with a note, values more than three
+years older than the newest. -/
+def latestAll (id : String) : Calc (Array (String × Nat × Float)) := do
+  let vals ← countries.filterMapM fun c => do
+    return (← latest c id).map fun (y, v) => (c, y, v)
+  Calc.step s!"Took each country's latest {indicatorName id}."
+  let newest := vals.foldl (fun a (_, y, _) => max a y) 0
+  let stale := vals.filter (·.2.1 + 3 < newest)
+  unless stale.isEmpty do
+    Calc.note s!"Left out of the {indicatorName id}, as more than three years older than the \
+      newest figure: {andList (stale.map fun (c, y, _) => s!"{nameOf c} ({y})")}."
+  return vals.filter (·.2.1 + 3 ≥ newest)
+
+/-- Germany on one measure: its latest value and year, the median, its rank from the best and the
+count of countries, and how far it lies from the line of the measure against spending, in PPS and
+in wages, signed so that positive is better than spending predicts. -/
+structure MetricRow where
+  id : String
+  value : Float
+  year : Nat
+  median : Float
+  rank : Nat
+  count : Nat
+  residualPps : Option Float
+  residualWages : Option Float
+  deriving Inhabited
+
+/-- Germany's distance from the line, signed so that positive is better than spending predicts. -/
+def betterThanLine (id : String) (lens : Lens) : Calc (Option Float) := do
+  let pts ← lensPoints lens id
+  let some f := fit? pts | return none
+  let some p := pts.find? (·.country == focus) | return none
+  let sign := if lowerIsBetter id then -1.0 else 1.0
+  Calc.uses Models.healthRegression s!"Took Germany's {indicatorName id} less the value of the \
+    line at its spending, {if lens == .pps then "in PPS" else "in wages"}, with the sign turned so \
+    that a positive distance is better than spending predicts."
+    (some "distance = ± (outcome − (a + b · ln(spending)))")
+  return some (sign * residual f p)
+
+def metricRow (id : String) : Calc MetricRow := do
+  let vals ← latestAll id
+  let (_, year, value) ← Calc.need s!"{id} for {focus}" (vals.find? (·.1 == focus))
+  Calc.uses Models.median s!"Took the median of the {indicatorName id} over the countries."
+  let median ← Calc.need "median" (median? (vals.map (·.2.2)))
+  let sign := if lowerIsBetter id then -1.0 else 1.0
+  Calc.step s!"Ranked the countries from the best {indicatorName id}."
+    (some "rank = 1 + countries better than Germany")
+  let rank ← Calc.need "rank" (rank? (vals.map fun (c, _, v) => (c, sign * v)) focus)
+  return { id, value, year, median, rank, count := vals.size,
+           residualPps := ← betterThanLine id .pps, residualWages := ← betterThanLine id .wages }
+
+/-- The measures of performance compared, in order. -/
+def metrics : Array String := #[treatableId, "preventable-mortality", lifeId,
+  "healthy-life-years", "healthy-life-years-65", "activity-limitation", "good-health",
+  "unmet-medical-needs", "unmet-medical-cost", "unmet-medical-waiting", "sick-leave"]
+
+/-- A short name of a measure, for prose. -/
+def metricLabel (id : String) : String := match id with
+  | "unmet-medical-needs" => "unmet need for care"
+  | "unmet-medical-cost" => "unmet need for its cost"
+  | "unmet-medical-waiting" => "unmet need for the wait"
+  | "good-health" => "health as people rate it"
+  | "activity-limitation" => "limitation in everyday activities"
+  | "life-expectancy" => "life expectancy"
+  | id => indicatorName id
+
+/-- Whether Germany does better than the median on a measure. -/
+def MetricRow.better (r : MetricRow) : Bool :=
+  if lowerIsBetter r.id then r.value < r.median else r.value > r.median
+
+/-- Germany on every measure: its value, the median, its rank from the best, and how far it lies
+from what its spending predicts. -/
+def scorecard : Calc Figure := do
+  let rows ← metrics.filterMapM fun id => do
+    if (Catalog.indicator? id).isNone then return none
+    return some (← metricRow id)
+  let line (v : Option Float) (d : Nat) : Cell := match v with
+    | some v => { text := s!"{if v > 0 then "+" else ""}{formatNumber v d}", value := some v }
+    | none => { text := "–" }
+  return {
+    title := "Germany on each measure", kind := .table,
+    columns := #["", "Germany", "Median", "Germany's rank from the best",
+      "Against spending in PPS", "Against spending in wages"],
+    cells := rows.map fun r =>
+      let ind := (Catalog.indicator? r.id).get!
+      #[{ text := s!"{ind.name} ({ind.unit})" },
+        { text := s!"{formatNumber r.value ind.decimals} ({r.year})", value := some r.value },
+        { text := formatNumber r.median ind.decimals, value := some r.median },
+        { text := s!"{r.rank} of {r.count}", value := some r.rank.toFloat },
+        line r.residualPps ind.decimals, line r.residualWages ind.decimals] }
+
+/-- Germany's value on a measure. -/
+def metricValue (id : String) (unit := "") : Calc Quantity := do
+  let r ← metricRow id
+  let d := ((Catalog.indicator? id).map (·.decimals)).getD 1
+  return { value := r.value, decimals := d, unit }
+
+/-- The median of a measure. -/
+def metricMedian (id : String) (unit := "") : Calc Quantity := do
+  let r ← metricRow id
+  let d := ((Catalog.indicator? id).map (·.decimals)).getD 1
+  return { value := r.median, decimals := d, unit }
+
+/-- Germany's rank on a measure from the best, as "17th of 25". -/
+def metricRank (id : String) : Calc Quantity := do
+  let r ← metricRow id
+  return { value := r.rank.toFloat, text := s!"{ordinal r.rank} of {r.count}" }
+
+/-- The measures on which Germany does better, or worse, than the median, as prose. -/
+def metricsWhere (better : Bool) : Calc Quantity := do
+  let rows ← metrics.filterMapM fun id => do
+    if (Catalog.indicator? id).isNone then return none
+    return some (← metricRow id)
+  Calc.step s!"Took the measures on which Germany does {if better then "better" else "worse"} \
+    than the median."
+  let sel := rows.filter (·.better == better)
+  return { value := sel.size.toFloat, text := andList (sel.map (metricLabel ·.id)) }
+
+/-- How many measures Germany beats the line of in a lens, and on how many it can be placed. -/
+def metricsAboveLine (lens : Lens) : Calc Quantity := do
+  let rows ← metrics.filterMapM fun id => do
+    if (Catalog.indicator? id).isNone then return none
+    return some (← metricRow id)
+  let ds : Array Float := rows.filterMap fun r =>
+    if lens == Lens.pps then r.residualPps else r.residualWages
+  Calc.step "Counted the measures on which Germany does better than its spending predicts."
+    (some "count of distance > 0")
+  return { value := (ds.filter (· > 0)).size.toFloat,
+           text := s!"{(ds.filter (· > 0)).size} of {ds.size}" }
+
+def costHealthyYears : Calc Figure :=
+  costOutcome "Spending and healthy life years at 65" "healthy-life-years-65" false
+
+def costHealthyYearsWages : Calc Figure :=
+  costOutcome "Spending in wages and healthy life years at 65" "healthy-life-years-65" false .wages
+
+def costLimitation : Calc Figure :=
+  costOutcome "Spending and limitation in everyday activities" "activity-limitation" true
+
+def costPreventable : Calc Figure :=
+  costOutcome "Spending and preventable mortality" "preventable-mortality" true
+
+def costSickLeave : Calc Figure :=
+  costOutcome "Spending and sick leave" "sick-leave" true
+
+def healthyYearsRanking : Calc Figure :=
+  ranking "Healthy life years at 65" "healthy-life-years-65"
+
+def limitationRanking : Calc Figure :=
+  ranking "Limited in everyday activities by health" "activity-limitation"
+
+def sickLeaveRanking : Calc Figure := ranking "Sick leave per full-time employee" "sick-leave"
+
+def sickLeaveOverTime : Calc Figure := overTime "Sick leave since 2010" "sick-leave" 2010
+
+/-- The reasons people go without an examination, stacked, for every country. -/
+def unmetReasons : Calc Figure := do
+  let parts := #[("unmet-medical-cost", "Too expensive", "--cat-4"),
+    ("unmet-medical-waiting", "Waiting list", "--cat-2"),
+    ("unmet-medical-distance", "Too far", "--cat-5")]
+  let rows ← countries.filterMapM fun c => do
+    let vals ← parts.mapM fun (id, _, _) => latest c id
+    if vals.any Option.isNone then return none
+    return some (c, vals.map fun v => (v.map (·.2)).getD 0, (vals[0]!.map (·.1)).getD 0)
+  Calc.step "Took each country's latest share of people who went without an examination they \
+    needed, by the reason they gave."
+  Calc.note "The survey asks for the main reason only, so the three shares add up to the share \
+    with unmet need for any of them."
+  let rows := rows.qsort fun a b => a.2.1.foldl (· + ·) 0 > b.2.1.foldl (· + ·) 0
+  return {
+    title := "Why people go without an examination", kind := .bars, decimals := 1,
+    xUnit := "% of people of 16 and over",
+    segments := parts.map fun (_, n, col) => ({ name := n, color := col } : Segment),
+    rows := rows.map fun (c, vals, y) =>
+      { id := c, label := nameOf c, values := vals, emphasis := c == focus,
+        note := some s!"{formatNumber (vals.foldl (· + ·) 0) 1} ({y})" } }
+
+def hly65Focus : Calc Quantity := metricValue "healthy-life-years-65" " years"
+def hly65Median : Calc Quantity := metricMedian "healthy-life-years-65" " years"
+def hly65Rank : Calc Quantity := metricRank "healthy-life-years-65"
+def hlyFocus : Calc Quantity := metricValue "healthy-life-years" " years"
+def hlyMedian : Calc Quantity := metricMedian "healthy-life-years" " years"
+def hlyRank : Calc Quantity := metricRank "healthy-life-years"
+def preventableRank : Calc Quantity := metricRank "preventable-mortality"
+def preventableMedian : Calc Quantity := metricMedian "preventable-mortality"
+def treatableRank : Calc Quantity := metricRank treatableId
+def lifeFocus : Calc Quantity := metricValue lifeId " years"
+def lifeMedian : Calc Quantity := metricMedian lifeId " years"
+def lifeRank : Calc Quantity := metricRank lifeId
+def limitationFocus : Calc Quantity := metricValue "activity-limitation" "%"
+def limitationMedian : Calc Quantity := metricMedian "activity-limitation" "%"
+def limitationRank : Calc Quantity := metricRank "activity-limitation"
+def goodHealthFocus : Calc Quantity := metricValue "good-health" "%"
+def goodHealthMedian : Calc Quantity := metricMedian "good-health" "%"
+def goodHealthRank : Calc Quantity := metricRank "good-health"
+def unmetRank : Calc Quantity := metricRank "unmet-medical-needs"
+def unmetCostFocus : Calc Quantity := metricValue "unmet-medical-cost" "%"
+def unmetCostMedian : Calc Quantity := metricMedian "unmet-medical-cost" "%"
+def unmetWaitingFocus : Calc Quantity := metricValue "unmet-medical-waiting" "%"
+def unmetWaitingMedian : Calc Quantity := metricMedian "unmet-medical-waiting" "%"
+def unmetWaitingRank : Calc Quantity := metricRank "unmet-medical-waiting"
+def sickLeaveFocus : Calc Quantity := metricValue "sick-leave" " weeks"
+def sickLeaveMedian : Calc Quantity := metricMedian "sick-leave" " weeks"
+def sickLeaveRank : Calc Quantity := metricRank "sick-leave"
+
+/-- Germany's sick leave in working days: five a week. -/
+def sickLeaveDays : Calc Quantity := do
+  let r ← metricRow "sick-leave"
+  Calc.step "Counted a week of sick leave as five working days." (some "days = weeks × 5")
+  return { value := r.value * 5, decimals := 0, unit := " working days" }
+
+def metricsBetter : Calc Quantity := metricsWhere true
+def metricsWorse : Calc Quantity := metricsWhere false
+def metricsAboveLinePps : Calc Quantity := metricsAboveLine .pps
+def metricsAboveLineWages : Calc Quantity := metricsAboveLine .wages
+
+/-! ## Psychotherapy within other practitioners -/
+
+def otherNacId : String := "health-other-practitioners-nac"
+def otherPpsId : String := "health-other-practitioners-pps"
+def psychotherapyId : String := "psychotherapy-public"
+def remediesId : String := "remedies-public"
+
+/-- The share of the fees for psychotherapy that Germany's statutory insurance pays to
+psychological and child psychotherapists, rather than to doctors, in 2018. -/
+def nonPhysicianShare : Float := 2.08 / (2.08 + 0.45)
+
+def nonPhysicianSource : Link :=
+  { label := "Deutsche PsychotherapeutenVereinigung, Report Psychotherapie 2021, p. 48, from the \
+      KBV's fee report: 2.08 billion euros to psychological and child psychotherapists, 0.45 \
+      billion to doctors, 2018",
+    url := "https://www.dptv.de/fileadmin/Redaktion/Bilder_und_Dokumente/Wissensdatenbank_oeffentlich/Report_Psychotherapie/DPtV_Report_Psychotherapie_2021.pdf" }
+
+/-- A country's psychotherapy paid by public insurance against its spending on other
+practitioners, in the latest year with both: the year, the share in percent, and the spending
+per person in PPS it amounts to. -/
+def psychotherapyShare (c : String) : Calc (Option (Nat × Float × Float)) := do
+  let some psy ← Calc.series? c psychotherapyId | return none
+  let some other ← Calc.series? c otherNacId | return none
+  let some (y, p, o) := latestCommon psy other | return none
+  let some pps := (← Calc.series? c otherPpsId).bind (·.annualValue? y) | return none
+  Calc.step "Divided what public insurance pays for psychotherapy by all spending on the \
+    practices of other health practitioners, both in millions of the national currency, in the \
+    latest year with both; and multiplied the share by the spending on other practitioners per \
+    person in PPS." (some "share = psychotherapy ÷ other practitioners × 100; \
+      PPS per person = share ÷ 100 × other practitioners per person in PPS")
+  return some (y, p / o * 100, p / o * pps)
+
+/-- The countries with figures for psychotherapy. -/
+def psychotherapyCountries : Array String := #[focus, "CH", "AT"]
+
+def psychotherapyScope (c : String) : String := match c with
+  | "DE" => "Statutory insurance; psychological and child psychotherapists and doctors"
+  | "CH" => "Compulsory insurance; psychologists on a doctor's order, practices and hospitals"
+  | "AT" => "Social insurance; in kind and subsidies"
+  | _ => ""
+
+/-- Psychotherapy against other practitioners, country by country. -/
+def psychotherapyTable : Calc Figure := do
+  let rows ← psychotherapyCountries.filterMapM fun c => do
+    return (← psychotherapyShare c).map (c, ·)
+  Calc.note "The figures count different things: who is paid (psychologists, doctors or both), \
+    where (practices or also hospitals), and by whom (only public insurance; what patients and \
+    private insurers pay is left out). Other practitioners include all payers."
+  return {
+    title := "Psychotherapy and other practitioners", kind := .table,
+    columns := #["", "Year", "Psychotherapy, PPS per person", "Share of other practitioners",
+      "What is counted"],
+    cells := rows.map fun (c, y, share, pps) =>
+      #[{ text := nameOf c }, { text := toString y, value := some y.toFloat },
+        { text := formatNumber pps 0, value := some pps },
+        { text := s!"{formatNumber share 0}%", value := some share },
+        { text := psychotherapyScope c }] }
+
+/-- Germany's spending on other practitioners split, year by year, into psychotherapy and remedies
+paid by statutory insurance and the rest, as shares. -/
+def psychotherapySplit : Calc Figure := do
+  let some other ← Calc.series? focus otherNacId | throw "no spending on other practitioners"
+  let psy ← Calc.series focus psychotherapyId
+  let rem ← Calc.series focus remediesId
+  let rows := other.observations.filterMap fun o => do
+    let y := o.period.year
+    let p ← psy.annualValue? y
+    let r ← rem.annualValue? y
+    return (y, o.value, p / o.value * 100, r / o.value * 100)
+  Calc.step "Divided what statutory insurance pays for psychotherapy and for remedies by Germany's \
+    spending on the practices of other health practitioners, year by year; the rest is what \
+    other payers spend there and what statutory insurance pays midwives and others."
+    (some "rest = 100 − psychotherapy − remedies")
+  return {
+    title := "What Germany's other practitioners are paid for", kind := .bars, decimals := 0,
+    xUnit := "% of spending on other health practitioners",
+    segments := #[{ name := "Psychotherapy, statutory insurance", color := "--cat-5" },
+      { name := "Physiotherapy and other remedies, statutory insurance", color := "--cat-2" },
+      { name := "Other payers and practitioners", color := "--marker" }],
+    rows := rows.reverse.map fun (y, total, p, r) =>
+      { id := toString y, label := toString y, values := #[p, r, max 0 (100 - p - r)],
+        emphasis := y == (rows.back?.map (·.1)).getD 0,
+        note := some s!"{formatNumber total 0} million euros" } }
+
+def psychotherapyOverTime : Calc Figure := do
+  let some s ← Calc.series? focus psychotherapyId | throw "no psychotherapy"
+  let some r ← Calc.series? focus remediesId | throw "no remedies"
+  Calc.step "Drew what Germany's statutory insurance pays for psychotherapy and for remedies."
+  let lines := #[Line.ofSeries s "Psychotherapy" (id := "psychotherapy") (color := some "--cat-5"),
+    Line.ofSeries r "Physiotherapy and other remedies" (id := "remedies") (color := some "--cat-2")]
+  return { title := "What statutory insurance pays for psychotherapy and remedies", kind := .line,
+           decimals := 0, yUnit := "million euros", lines }
+
+def psyShareOf (c : String) : Calc (Nat × Float × Float) := do
+  Calc.need s!"psychotherapy in {c}" (← psychotherapyShare c)
+
+def psyFocusShare : Calc Quantity := do
+  let (_, share, _) ← psyShareOf focus
+  return { value := share, decimals := 0, unit := "%" }
+
+def psyFocusPps : Calc Quantity := do
+  let (_, _, pps) ← psyShareOf focus
+  return { value := pps, decimals := 0, unit := " PPS" }
+
+def psyFocusYear : Calc Quantity := do
+  let (y, _, _) ← psyShareOf focus
+  return { value := y.toFloat, text := toString y }
+
+/-- Germany's share, counting only what psychological and child psychotherapists are paid. -/
+def psyFocusShareNonPhysician : Calc Quantity := do
+  let (_, share, _) ← psyShareOf focus
+  Calc.cite nonPhysicianSource
+  Calc.step "Kept the part of the fees for psychotherapy that goes to psychological and child \
+    psychotherapists, as in 2018: the doctors' practices are counted with the doctors."
+    (some "share × 2.08 ÷ (2.08 + 0.45)")
+  return { value := share * nonPhysicianShare, decimals := 0, unit := "%" }
+
+def nonPhysicianPercent : Calc Quantity := do
+  Calc.cite nonPhysicianSource
+  Calc.step "Divided the fees of psychological and child psychotherapists by all fees for \
+    psychotherapy, 2018." (some "2.08 ÷ (2.08 + 0.45) × 100")
+  return { value := nonPhysicianShare * 100, decimals := 0, unit := "%" }
+
+def psyShareIn (c : String) : Calc Quantity := do
+  let (_, share, _) ← psyShareOf c
+  return { value := share, decimals := 0, unit := "%" }
+
+def psyPpsIn (c : String) : Calc Quantity := do
+  let (_, _, pps) ← psyShareOf c
+  return { value := pps, decimals := 0, unit := " PPS" }
+
+def psySwissShare : Calc Quantity := psyShareIn "CH"
+def psySwissPps : Calc Quantity := psyPpsIn "CH"
+def psyAustriaShare : Calc Quantity := psyShareIn "AT"
+def psyAustriaPps : Calc Quantity := psyPpsIn "AT"
+
+/-- Germany's remedies as a share of other practitioners, in the year of psychotherapy. -/
+def remediesShare : Calc Quantity := do
+  let (y, _, _) ← psyShareOf focus
+  let r ← Calc.need "remedies" ((← Calc.series focus remediesId).annualValue? y)
+  let o ← Calc.need "other practitioners" ((← Calc.series focus otherNacId).annualValue? y)
+  Calc.step "Divided what statutory insurance pays for remedies by the spending on other \
+    practitioners." (some "remedies ÷ other practitioners × 100")
+  return { value := r / o * 100, decimals := 0, unit := "%" }
+
+/-- How many times what Germany's statutory insurance pays for psychotherapy grew from the first
+year to the last. -/
+def psyGrowth : Calc Quantity := do
+  let s ← Calc.series focus psychotherapyId
+  let a ← Calc.need "first year" s.observations[0]?
+  let b ← Calc.need "last year" s.observations.back?
+  Calc.step s!"Divided the amount of {b.period.year} by that of {a.period.year}."
+    (some "growth = last ÷ first")
+  return { value := b.value / a.value, decimals := 1,
+           text := s!"{formatNumber a.value 0} million euros in {a.period.year} to \
+             {formatNumber b.value 0} million in {b.period.year}" }
+
+/-! ## Functioning: the GAF -/
+
+/-- One group of patients in a study that rated their functioning on the GAF (Global Assessment of
+Functioning, 1 to 100) at the start and at the end of outpatient psychotherapy, with the share
+able to work at both. -/
+structure GafGroup where
+  name : String
+  patients : Nat
+  before : Float
+  after : Float
+  ableBefore : Float
+  ableAfter : Float
+
+/-- The Techniker Krankenkasse's study of outpatient psychotherapy in Germany, 2005–2009: the
+patients whose therapists rated them both at the start and at the end. -/
+def gafSource : Link :=
+  { label := "Techniker Krankenkasse, Qualitätsmonitoring in der ambulanten Psychotherapie, \
+      Abschlussbericht 2011, tables 87 and 88 (p. 95)",
+    url := "https://api.bptk.de/uploads/TK_Abschlussbericht_Qualitaetsmonitoring_in_der_ambulanten_Psychotherapie_474b2bbc7e.pdf" }
+
+def gafGroups : Array GafGroup := #[
+  { name := "Therapists given feedback", patients := 504, before := 56.2, after := 73.5,
+    ableBefore := 0.76, ableAfter := 0.78 },
+  { name := "Therapists without feedback", patients := 332, before := 56.8, after := 76.1,
+    ableBefore := 0.78, ableAfter := 0.83 }]
+
+/-- The GAF before and after psychotherapy, group by group. -/
+def gafTable : Calc Figure := do
+  Calc.cite gafSource
+  Calc.step "Took the mean GAF at the start and at the end of therapy, and the share of patients \
+    able to work, as the study reports them for the patients rated at both."
+  Calc.step "Took the end less the start." (some "change = GAF at the end − GAF at the start")
+  let num (v : Float) (d : Nat) (u := "") : Cell := { text := s!"{formatNumber v d}{u}", value := some v }
+  return {
+    title := "Functioning before and after outpatient psychotherapy", kind := .table,
+    columns := #["", "Patients", "GAF at the start", "GAF at the end", "Change",
+      "Able to work at the start", "at the end"],
+    cells := gafGroups.map fun g =>
+      #[{ text := g.name }, num g.patients.toFloat 0, num g.before 1, num g.after 1,
+        num (g.after - g.before) 1, num (g.ableBefore * 100) 0 "%", num (g.ableAfter * 100) 0 "%"] }
+
+/-- The mean over the patients of both groups, weighted by their number. -/
+def gafMean (f : GafGroup → Float) (what : String) (decimals : Nat := 1) (unit := "") :
+    Calc Quantity := do
+  Calc.cite gafSource
+  let n := gafGroups.foldl (· + ·.patients.toFloat) 0
+  Calc.step s!"Took the mean {what} over the patients of both groups." (some "Σ (patients × value) ÷ Σ patients")
+  return { value := gafGroups.foldl (fun a g => a + g.patients.toFloat * f g) 0 / n, decimals, unit }
+
+def gafPatients : Calc Quantity := do
+  Calc.cite gafSource
+  Calc.step "Added up the patients of both groups."
+  return { value := gafGroups.foldl (· + ·.patients.toFloat) 0, decimals := 0 }
+
+def gafBefore : Calc Quantity := gafMean (·.before) "GAF at the start"
+def gafAfter : Calc Quantity := gafMean (·.after) "GAF at the end"
+def gafChange : Calc Quantity := gafMean (fun g => g.after - g.before) "change of the GAF" 1 " points"
+def ableBefore : Calc Quantity := gafMean (·.ableBefore * 100) "share able to work at the start" 0 "%"
+def ableAfter : Calc Quantity := gafMean (·.ableAfter * 100) "share able to work at the end" 0 "%"
 
 end Polity.Analyses.Health
 
@@ -918,7 +1356,7 @@ def Polity.Analyses.Health.doc : Verso.Doc.VersoDoc Analysis := #doc (Analysis) 
 %%%
 slug := "health"
 date := "2026-12-25"
-summary := "What Europe's health systems cost, in purchasing power and in wages, and what they achieve; where Germany's money goes, in hospital and outside it, and what the countries that do well for less do differently."
+summary := "What Europe's health systems cost, in purchasing power and in wages, and what they achieve, by mortality, healthy years, access and sick leave; where Germany's money goes, in hospital and outside it, how much of it is psychotherapy, and what the countries that do well for less do differently."
 tags := #["health", "Germany", "Europe"]
 %%%
 
@@ -1050,6 +1488,26 @@ The same care split by who receives the money: practices, ambulatory centres, ho
 Each provider for Germany, its median and Germany's rank, and the country whose providers of the kind receive most.
 :::
 
+# Psychotherapy among the other practitioners
+
+The health accounts count the practices of psychotherapists, physiotherapists, midwives and other practitioners who are not doctors as one provider, and the outpatient care they give as one function: no country's accounts say how much of it is psychotherapy. National sources fill part of the gap, Germany's best. Its statutory health insurance pays psychotherapy from an account of its own, outside the doctors' budgets, and the amount grew from {value psyGrowth}[]. In {value psyFocusYear}[] it came to {value psyFocusShare}[] of all that Germany spent at the practices of other practitioners, or {value psyFocusPps}[] per person.
+
+The account also pays doctors who give psychotherapy, and their practices are counted with the doctors. In 2018 {value nonPhysicianPercent}[] of the fees went to psychological and child psychotherapists, so psychotherapy is nearer {value psyFocusShareNonPhysician}[] of the spending at other practitioners. Physiotherapy, occupational and speech therapy and the other remedies that doctors prescribe and statutory insurance pays take {value remediesShare}[]. The rest is paid by private insurers and by patients, at these practices and at those of midwives and other practitioners. Psychiatrists are doctors: their care, and the psychotherapy they give, is counted with the medical practices.
+
+:::figure psychotherapySplit
+Germany's spending at the practices of other health practitioners, from the health accounts, and what statutory health insurance pays out of it for psychotherapy (its account 04003) and for physiotherapy and other remedies, year by year. Destatis, which compiles Germany's accounts, has counted psychological psychotherapists as other practitioners, and no longer with the doctors, since its revision of 2020, back to 2010.
+:::
+
+:::figure psychotherapyOverTime
+What Germany's statutory health insurance pays for outpatient psychotherapy and for remedies, in millions of euros, from its final accounts (KJ1).
+:::
+
+Other countries publish less, and what they publish counts different things. In Switzerland psychologists have billed compulsory health insurance themselves, on a doctor's order, since 2022, and no longer as employees of a doctor; the change was complete in 2023, when the Swiss spending at other practitioners jumped. Psychotherapy made up {value psySwissShare}[] of it in 2024, {value psySwissPps}[] per person, though the amount for 2024 is estimated and includes the psychotherapy of hospitals' outpatient departments, which the accounts count with the hospitals. Austria's social insurers spent {value psyAustriaShare}[] of what Austria spent at other practitioners on psychotherapy in 2022, {value psyAustriaPps}[] per person; Austrians pay much of their psychotherapy themselves, with a subsidy from their insurer. For the others no comparable series exists. In the Netherlands the basic mental health care of psychologists ceased to be counted apart in 2022, when the way care is paid for changed; France's scheme of reimbursed sessions with psychologists reports only its totals since 2022; England's talking therapies are services of the National Health Service, not practices; and the Nordic countries publish no such figures. The table is therefore a rough guide, not a ranking.
+
+:::figure psychotherapyTable
+Psychotherapy paid by public insurance, as a share of each country's spending at the practices of other health practitioners and in PPS per person, in the latest year with both. Only public insurance is counted, while spending at other practitioners includes every payer.
+:::
+
 # Who pays, and who goes without
 
 What Germany gets for its money is easy access. Only {value focusUnmet}[] of Germans went without an examination they needed, against {value performerUnmet}[] in the high performers, and households pay {value focusOutOfPocket}[] of the cost themselves, against {value performerOutOfPocket}[]. Part of what the high performers save, their patients pay at the counter or in waiting.
@@ -1061,6 +1519,82 @@ The share of health spending households pay themselves, at the point of care.
 :::figure unmet
 People of 16 and over who needed an examination but did not get one.
 :::
+
+:::figure unmetReasons
+The share of people who needed an examination but did not get one, by the main reason they gave, in each country's latest year.
+:::
+
+Germans rarely go without for either reason: {value unmetCostFocus}[] for the cost, against a median of {value unmetCostMedian}[], and {value unmetWaitingFocus}[] for the wait, against {value unmetWaitingMedian}[] ({value unmetWaitingRank}[] from the best). The survey counts only the need that people felt and did not meet; it says nothing about the quality of the care they got.
+
+# Beyond treatable mortality
+
+Treatable mortality measures one thing a health system does. Other measures look at how long people live in good health, at how many are limited by their health, and at how much work illness costs. Each comes from a source of its own and has weaknesses of its own, and none is a verdict alone.
+
+:::figure scorecard
+Germany's latest value of each measure, the median of the countries compared, and its rank from the best. The last two columns give how far Germany lies from the least-squares line of the measure against spending per person, in PPS and in wages, with the sign turned so that a positive number is better than spending predicts.
+:::
+
+Germans live {value lifeFocus}[] at birth, against a median of {value lifeMedian}[] ({value lifeRank}[]). Of those years, {value hlyFocus}[] are spent without being limited in everyday activities, against {value hlyMedian}[] ({value hlyRank}[]); at 65 they can expect {value hly65Focus}[] more years in good health, against {value hly65Median}[] ({value hly65Rank}[]). Healthy life years combine the death rates with the answers to the survey question on limitation below, and inherit its weaknesses. Preventable mortality, the deaths that public health and prevention could have avoided, puts Germany {value preventableRank}[] from the best; treatable mortality puts it {value treatableRank}[].
+
+:::figure costHealthyYears
+Each country's spending per person and the years a person of 65 can expect to live without limitation, with the least-squares line, the medians and the frontier.
+:::
+
+:::figure costHealthyYearsWages
+The same, with spending counted as a share of the average wage.
+:::
+
+:::figure healthyYearsRanking
+Healthy life years at 65, in each country's latest year.
+:::
+
+:::figure costPreventable
+Spending and preventable mortality: deaths that prevention and public health could have avoided.
+:::
+
+# Limitation and health as people see it
+
+EU-SILC asks everyone of 16 and over whether a health problem has limited them, for at least six months, in the activities people usually do. {value limitationFocus}[] of Germans say so, against a median of {value limitationMedian}[] ({value limitationRank}[] from the best). {value goodHealthFocus}[] call their health good or very good, against {value goodHealthMedian}[] ({value goodHealthRank}[]). Both are answers to a question, not diagnoses. The words of the question differ between languages, and so does what people count as limited: Finland, Norway, the Netherlands and Switzerland report many limitations, yet their people live long. How the survey is held matters too. In Germany it has been part of the Mikrozensus since 2020, answered mostly on paper or online, and Eurostat marks breaks in the German series in 2020 and 2022.
+
+:::figure limitationRanking
+People of 16 and over limited somewhat or severely in everyday activities by a health problem for at least six months.
+:::
+
+:::figure costLimitation
+Spending and limitation in everyday activities.
+:::
+
+# Sick leave
+
+The OECD counts the weeks of sick leave per full-time employee, mostly from the records of the sickness insurers and employers who pay for it. German employees took {value sickLeaveFocus}[] a year, about {value sickLeaveDays}[], against a median of {value sickLeaveMedian}[]: {value sickLeaveRank}[] from the fewest.
+
+Sick leave measures the rules of the labour market and its customs as much as health. In Germany employers pay full wages for the first six weeks of an illness, from the first day, and a doctor's certificate is needed from the fourth day; since 2023 doctors send it to the insurer electronically, and the recorded absences rose that year. Where sick pay starts only after waiting days, short absences go unrecorded or unpaid, and in some countries the figures come from surveys instead of records. A low figure is not better in itself: people who work while ill are not healthier for it.
+
+:::figure sickLeaveRanking
+Weeks of sick leave per full-time employee and year.
+:::
+
+:::figure sickLeaveOverTime
+Sick leave in Germany and the high performers since 2010. Germany reports no figure for 2020.
+:::
+
+:::figure costSickLeave
+Spending and sick leave. The line says little here: sick leave follows the rules of sick pay more than health.
+:::
+
+# Functioning
+
+A score of functioning from 0 to 100, on which 100 means able to work and to live among others without trouble, exists: the Global Assessment of Functioning (GAF), axis V of the fourth edition of the American manual of mental disorders, DSM-IV, still used in German psychiatry, psychosomatic medicine and rehabilitation. Its successor in DSM-5 is the WHO's disability schedule, WHODAS 2.0. The Barthel index also runs from 0 to 100, but measures only independence in daily living; the degree of disability (GdB) of German law runs from 20 to 100 the other way round. The GAF is rated by a clinician on patients, so there are no figures for whole populations and none to compare countries by; the closest measure for populations is the share limited in everyday activities, above.
+
+What exists are studies of patients. The largest German one with the GAF followed outpatient psychotherapy paid by the Techniker Krankenkasse from 2005 to 2009. For the {value gafPatients}[] patients whose therapists rated them at the start and at the end, the GAF rose from {value gafBefore}[] to {value gafAfter}[], by {value gafChange}[]; the share able to work rose from {value ableBefore}[] to {value ableAfter}[]. That is a before and after, not a comparison with patients left untreated, and the therapists rated their own patients. The evaluations of the reform of psychotherapy in 2017, paid by the Innovation Fund of the Federal Joint Committee, do not report the GAF.
+
+:::figure gafTable
+Functioning before and after outpatient psychotherapy, rated by the therapists on the GAF from 1 to 100, and the share of patients able to work, for the patients rated at both times. In one group the therapists received feedback on their patients' progress during the study.
+:::
+
+# Does the money buy results?
+
+Of the measures compared, Germany does better than the median on {value metricsBetter}[], and worse on {value metricsWorse}[]. Set against what its spending predicts, it does better on {value metricsAboveLinePps}[] counted in PPS and {value metricsAboveLineWages}[] counted in wages. Germany's money buys access: few go without the care they need, for cost or for a wait. It does not buy lives that are longer or healthier than elsewhere: deaths that care or prevention could have avoided are more common than in most of the countries compared, and so are years of limitation.
 
 # What this shows, and what it does not
 
