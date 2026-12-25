@@ -351,8 +351,13 @@ def handlers (s : Suite) : IO Unit := do
   let (store, problems) ← Store.load "data"
   s.check "store parses" problems.isEmpty s!"{problems}"
   let german := (store.ofCountry "DE").size
-  s.check "store has every catalog series for DE" (german == Catalog.indicators.size)
-    s!"{german} of {Catalog.indicators.size}"
+  -- An indicator extracted from files covers only the countries that have its file.
+  let coversGermany (i : Indicator) : IO Bool := i.sources.anyM fun spec =>
+    if spec.provider == .file then
+      System.FilePath.pathExists (spec.dataset.replace "{country}" "DE")
+    else pure true
+  let expected := (← Catalog.indicators.filterM coversGermany).size
+  s.check "store has every catalog series for DE" (german == expected) s!"{german} of {expected}"
   let get (path : List String) (params : List (String × String) := []) :=
     Api.handle store path fun k => (params.find? (·.1 == k)).map (·.2)
   let pensions : Api.Reply := get ["countries", "DE", "pensions"]
@@ -612,6 +617,84 @@ def site (s : Suite) : IO Unit := do
     s.check s!"model {m.id} has a summary and code" (!m.summary.isEmpty && !m.source.isEmpty)
   s.check "model ids distinct" ((Models.all.map (·.id)).toList.eraseDups.length == Models.all.size)
 
+/-- The model of AI and the labour market: the port reproduces the study's own results (its
+`ai-society run` on the same scenario files, to the six decimals it writes), every scenario is
+valid, and the accounting identities the study proves hold along every path, to the 1e-12 of the
+study's own tests. -/
+def aiLabour (s : Suite) : IO Unit := do
+  for sc in AiLabour.scenarios do
+    s.check s!"scenario {sc.id} is valid" sc.params.validate.isEmpty
+      (toString sc.params.validate)
+  let last (p : AiLabour.Params) := (AiLabour.simulate p).records.back!
+  -- `labor share, unemployment, GDP per adult` in the last year, as written by the study's
+  -- `ai-society run scenarios/<id>.json` (and `scenarios/backtest/<id>.json`) at
+  -- chrisflav/ai-and-society 3a6ebc58a2627d61cb2c5c897b266057184ee6eb. The study does not commit
+  -- these results (its `results/` is ignored by git): rerun that commit to check them.
+  let published : List (String × AiLabour.Params × Float × Float × Float) := [
+    ("baseline", AiLabour.baseline, 0.539462, 0.040047, 4.272153),
+    ("fast-ai", AiLabour.fastAi, 0.555718, 0.046865, 48.092989),
+    ("slow-adoption", AiLabour.slowAdoption, 0.560145, 0.040867, 3.451436),
+    ("new-tasks", AiLabour.newTasks, 0.55297, 0.04412, 3.735906),
+    ("fast-ai-retraining", AiLabour.fastAiRetraining, 0.555801, 0.038229, 50.091913),
+    ("fast-ai-ai-tax-ubi", AiLabour.fastAiTaxUbi, 0.553546, 0.046863, 48.250092),
+    ("fast-ai-working-time", AiLabour.fastAiWorkingTime, 0.555736, 0.046865, 43.307797),
+    ("computerisation", AiLabour.computerisation, 0.616783, 0.079795, 1.916019),
+    ("computerisation-sbtc", AiLabour.computerisationSkillBias, 0.61969, 0.080042, 3.551486)]
+  for (id, p, ls, u, y) in published do
+    let r := last p
+    s.check s!"{id} reproduces the study"
+      (approx r.laborShare ls 1e-6 && approx r.unemploymentRate u 1e-6 &&
+        approx (r.gdpPerAdult / y) 1 1e-6)
+      s!"{r.laborShare} {r.unemploymentRate} {r.gdpPerAdult}"
+  let paths := AiLabour.scenarios.map (fun sc => (sc.id, sc.params)) ++
+    #[("computerisation", AiLabour.computerisation),
+      ("computerisation-sbtc", AiLabour.computerisationSkillBias)]
+  for (id, p) in paths do
+    let run := AiLabour.simulate p
+    let worst (f : AiLabour.Flows → Float) : Float :=
+      run.periods.foldl (fun m x => max m (f x).abs) 0
+    let shares := worst fun x =>
+      let a := x.accounts
+      a.laborShare + a.capitalShare + a.aiShare + a.rentShare - 1
+    let resource := worst fun x =>
+      let a := x.accounts
+      (a.output - (a.consumption + a.saving + a.govConsumption + a.vacancyCost + a.retraining)) /
+        a.output
+    let budget := worst fun x =>
+      let a := x.accounts
+      (a.taxRevenue - (a.govConsumption + a.benefits + a.ubi + a.retraining + a.lumpSum)) /
+        a.output
+    s.check s!"{id}: income shares add up to one" (shares < 1e-12) s!"max error {shares}"
+    s.check s!"{id}: consumption, investment and spending exhaust output" (resource < 1e-12)
+      s!"max relative error {resource}"
+    s.check s!"{id}: the state's budget balances" (budget < 1e-12)
+      s!"max relative error {budget}"
+    s.check s!"{id}: automation stays within what AI can do"
+      (run.records.all fun x => (x.automation.zip x.feasibleAutomation).all fun (a, f) =>
+        0 ≤ a && a ≤ f + 1e-12 && f ≤ 1)
+    s.check s!"{id}: structural unemployment is non-negative and at most all unemployment"
+      (run.records.all fun x =>
+        0 ≤ x.structuralUnemploymentRate &&
+          x.structuralUnemploymentRate ≤ x.unemploymentRate + 1e-12)
+  -- From `ai-society value-chain scenarios/value-chain/central.json` at the same commit.
+  let vc := AiLabour.ValueChain.simulate AiLabour.fastAi AiLabour.ValueChain.central
+  s.check "value chain reproduces the study"
+    (approx vc.summary.workersShare 0.557769 1e-5 && approx vc.summary.consumersShare 0.273211 1e-5)
+    s!"{vc.summary.workersShare} {vc.summary.consumersShare}"
+  for v in AiLabour.ValueChain.scenarios do
+    match AiLabour.scenario? v.economy with
+    | none => s.check s!"value-chain scenario {v.id} runs on a known economy" false v.economy
+    | some eco =>
+      s.check s!"value-chain scenario {v.id} is valid" v.params.validate.isEmpty
+      let run := AiLabour.ValueChain.simulate eco.params v.params
+      let worst := run.years.foldl (fun m y =>
+        let p := y.split
+        let parts := #[p.workers, p.compute, p.providers, p.intermediaries, p.owners, p.consumers]
+        let scale := max 1e-9 (parts.foldl (fun a x => max a x.abs) p.surplus.abs)
+        max m ((parts.foldl (· + ·) 0 - p.surplus).abs / scale)) 0
+      s.check s!"value-chain scenario {v.id}: the six parts add up to the surplus"
+        (worst < 1e-12) s!"max relative error {worst}"
+
 /-- A series of one country with yearly values. -/
 def countrySeries (country indicator : String) (pts : List (Nat × Float)) : Series :=
   { annualSeries indicator pts with country }
@@ -699,6 +782,8 @@ def main : IO UInt32 := do
   pensions s
   catalogIntegrity s
   crises s
+  aiLabour s
+
   health s
   site s
   typeScript s
