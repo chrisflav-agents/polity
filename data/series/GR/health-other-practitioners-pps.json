@@ -1,0 +1,28 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_sha11_hp?geo=EL&icha11_hp=HP33&unit=PPS_HAB&format=JSON&lang=EN",
+  "updated": "2026-11-04T23:00:00+0100",
+  "retrievedAt": "2026-12-25T18:35:20Z",
+  "provider": "Eurostat",
+  "label": "Health care expenditure by provider",
+  "dataset": "hlth_sha11_hp"},
+ "observations":
+ [{"value": 27.63, "period": "2009", "flag": null},
+  {"value": 30.45, "period": "2010", "flag": null},
+  {"value": 27.49, "period": "2011", "flag": null},
+  {"value": 23.45, "period": "2012", "flag": null},
+  {"value": 20.04, "period": "2013", "flag": null},
+  {"value": 33.13, "period": "2014", "flag": null},
+  {"value": 17.9, "period": "2015", "flag": null},
+  {"value": 16.18, "period": "2016", "flag": null},
+  {"value": 20.24, "period": "2017", "flag": null},
+  {"value": 24.44, "period": "2018", "flag": null},
+  {"value": 18.99, "period": "2019", "flag": null},
+  {"value": 18.17, "period": "2020", "flag": null},
+  {"value": 18.21, "period": "2021", "flag": null},
+  {"value": 18.27, "period": "2022", "flag": null},
+  {"value": 22.3, "period": "2023", "flag": null},
+  {"value": 23.26, "period": "2024", "flag": null}],
+ "indicator": "health-other-practitioners-pps",
+ "frequency": "annual",
+ "country": "GR"}
