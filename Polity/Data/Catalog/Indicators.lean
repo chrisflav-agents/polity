@@ -662,6 +662,46 @@ def indicators : Array Indicator := #[
       other practitioners who are not doctors.",
     category := .health, unit := "PPS per person", decimals := 0, polarity := .neutral,
     sources := #[sha "hlth_sha11_hp" "icha11_hp" "HP33"] },
+  { id := "health-other-practitioners-nac", name := "Other health practitioners, in all",
+    description := "Spending on the practices of physiotherapists, psychotherapists, midwives and \
+      other practitioners who are not doctors, in millions of the national currency (current \
+      prices).",
+    category := .health, unit := "million national currency", decimals := 0,
+    polarity := .neutral, nominal := true,
+    sources := #[es "hlth_sha11_hp" [("icha11_hp", "HP33"), ("unit", "MIO_NAC")]] },
+  { id := "psychotherapy-public", name := "Psychotherapy paid by public insurance",
+    description := "What statutory or social health insurance pays for outpatient psychotherapy, \
+      in millions of the national currency (current prices), from national sources that each \
+      count something different. Germany: the statutory health insurance's account of \
+      psychotherapy outside the doctors' budgets, which pays psychological and child \
+      psychotherapists and also doctors who give psychotherapy. Switzerland: psychological \
+      psychotherapy that compulsory health insurance pays on a doctor's order since 2022, in \
+      practices and in hospitals' outpatient departments. Austria: what the social insurers spent \
+      on psychotherapy, in kind and as subsidies to what patients pay themselves.",
+    category := .health, unit := "million national currency", decimals := 0,
+    polarity := .neutral, nominal := true,
+    sources := #[
+      file "psychotherapy-gkv" "Bundesministerium für Gesundheit"
+        "Gesetzliche Krankenversicherung, Endgültige Rechnungsergebnisse (KJ1), Konto 04003 \
+          Extrabudgetäre psychotherapeutische Leistungen, alle Kassen"
+        "https://www.bundesgesundheitsministerium.de/themen/krankenversicherung/zahlen-und-fakten-zur-krankenversicherung/finanzergebnisse",
+      file "psychotherapy-okp" "Obsan"
+        "Monitoring der psychologischen Psychotherapie, Obsan Bericht 07/2025, Tabelle T 7.3 \
+          (2024 hochgerechnet)"
+        "https://www.obsan.admin.ch/sites/default/files/2025-08/obsan_07_2025_bericht.pdf",
+      file "psychotherapy-social-insurance" "ÖBVP"
+        "Factsheet Versorgung mit Psychotherapie, 2026"
+        "https://www.psychotherapie.at/sites/default/files/downloads/OEBVP-Factsheet-Versorgung-2026-02-26.pdf"] },
+  { id := "remedies-public", name := "Remedies paid by statutory health insurance",
+    description := "What Germany's statutory health insurance pays for physiotherapy, occupational \
+      and speech therapy, podiatry and nutritional therapy prescribed by doctors (Heilmittel), in \
+      millions of euros (current prices).",
+    category := .health, unit := "million national currency", decimals := 0,
+    polarity := .neutral, nominal := true,
+    sources := #[file "remedies-gkv" "Bundesministerium für Gesundheit"
+      "Gesetzliche Krankenversicherung, Endgültige Rechnungsergebnisse (KJ1), Summe Heilmittel, \
+        alle Kassen"
+      "https://www.bundesgesundheitsministerium.de/themen/krankenversicherung/zahlen-und-fakten-zur-krankenversicherung/finanzergebnisse"] },
   { id := "health-ambulatory-centres-pps", name := "Ambulatory health centres",
     description := "Spending on centres in which several kinds of practitioners treat outpatients \
       together, such as polyclinics and dialysis centres.",
