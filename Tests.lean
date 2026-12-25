@@ -569,6 +569,49 @@ def crises (s : Suite) : IO Unit := do
       s.check s!"crisis {r.id} ends after it begins"
         (c.lastYear.all fun l => (Crises.yearOf? r.date).any (· ≤ l))
 
+def site (s : Suite) : IO Unit := do
+  s.check "format thousands" (formatNumber 12345.678 1 == "12 345.7")
+  s.check "format a negative" (formatNumber (-2.25) 1 == "−2.3" || formatNumber (-2.25) 1 == "−2.2")
+  s.check "format no minus for zero" (formatNumber (-0.04) 1 == "0.0")
+  s.check "format carries" (formatNumber 999.96 1 == "1 000.0")
+  s.check "format without decimals" (formatNumber 7 0 == "7")
+  s.check "view files"
+    (Site.viewFile "" == "published" && Site.viewFile "real,index:2015" == "real+index-2015")
+  s.check "anchors" (Doc.anchorOf none "Cost and outcome" == "cost-and-outcome")
+  -- A computation records what it reads, once each, and fails on what is missing.
+  let obs : Array Observation :=
+    #[{ period := .annual 2020, value := 1 }, { period := .annual 2021, value := 2 }]
+  let provenance : Provenance :=
+    { provider := "test", dataset := "t", label := "t", url := "u", retrievedAt := "" }
+  let series : Series :=
+    { country := "DE", indicator := "cpi", frequency := .annual, provenance, observations := obs }
+  let store : Store := { series := ({} : Std.HashMap _ _).insert ("DE", "cpi") series }
+  let counting : Calc Nat := do
+    let a ← Calc.series "DE" "cpi"
+    let _ ← Calc.series "DE" "cpi"
+    Calc.step "counted" (some "n")
+    return a.observations.size
+  match counting.run store with
+  | .ok (n, t) =>
+    s.check "calc result" (n == 2)
+    s.check "calc records a series once" (t.sources.size == 1 && t.series.size == 1)
+    s.check "calc records steps" (t.steps.size == 1 && t.steps[0]!.formula == some "n")
+  | .error e => s.check "calc runs" false e
+  s.check "calc fails on a missing series" ((Calc.series "DE" "gdp" |>.run store) matches .error _)
+  -- The whole site, from the stored data: every figure and number computes, every reference
+  -- resolves, and the slugs are distinct.
+  let (data, _) ← Store.load "data"
+  match Site.build data Analyses.all Models.all with
+  | .error es => s.check "site builds" false (es.toList.take 5 |> toString)
+  | .ok files =>
+    s.check "site builds" true
+    s.check "site lists analyses" (files.any (·.1 == "analyses.json"))
+    s.check "site has a page per analysis"
+      ((files.filter fun f => f.1.toString.startsWith "analyses/").size == Analyses.all.size)
+  for m in Models.all do
+    s.check s!"model {m.id} has a summary and code" (!m.summary.isEmpty && !m.source.isEmpty)
+  s.check "model ids distinct" ((Models.all.map (·.id)).toList.eraseDups.length == Models.all.size)
+
 def typeScript (s : Suite) : IO Unit := do
   let path : System.FilePath := "frontend/src/api/types.gen.ts"
   let current ← if ← path.pathExists then IO.FS.readFile path else pure ""
@@ -586,6 +629,7 @@ def main : IO UInt32 := do
   pensions s
   catalogIntegrity s
   crises s
+  site s
   typeScript s
   let failed ← s.failed.get
   for f in failed do IO.eprintln s!"FAIL {f}"
