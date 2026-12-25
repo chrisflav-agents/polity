@@ -87,6 +87,16 @@ private def owid (chart column : String) (params : List (String × String) := []
 /-- A score of RSF's World Press Freedom Index (`Score`, `Safety`). -/
 private def rsf (score : String) : SourceSpec := { provider := .rsf, dataset := score }
 
+/-- A `year,value` extract in `data/sources/<country>/`, taken from a publication without an API. -/
+private def file (name publisher label url : String) : SourceSpec :=
+  { provider := .file, dataset := s!"data/sources/\{country}/{name}.csv",
+    filters := #[{ key := "publisher", value := publisher }, { key := "label", value := label },
+      { key := "url", value := url }] }
+
+/-- Destatis' long series, for the 1950s that the World Bank does not cover: West Germany. -/
+private def destatis (name label url : String) : SourceSpec :=
+  file name "Destatis" label url
+
 /-- Business demography of industry, construction and market services: the current dataset from
 2021, and the historical one (other codes, the same definitions) until 2020. -/
 private def business (current : String) (age : String) (historical : String) : Array SourceSpec :=
@@ -183,9 +193,14 @@ def indicators : Array Indicator := #[
     category := .economy, unit := "international $ (2021)", decimals := 0,
     polarity := .higherIsBetter, sources := #[wb "NY.GDP.PCAP.PP.KD"] },
   { id := "gdp-growth", name := "GDP growth",
-    description := "Yearly change of gross domestic product, after inflation.",
+    description := "Yearly change of gross domestic product, after inflation. Before 1961 from \
+      Destatis' long series for West Germany, at 1991 prices.",
     category := .economy, unit := "%", measure := .growth, polarity := .higherIsBetter,
-    sources := #[wb "NY.GDP.MKTP.KD.ZG"] },
+    merge := true,
+    sources := #[wb "NY.GDP.MKTP.KD.ZG",
+      destatis "gdp-growth-destatis" "Bruttoinlandsprodukt, preisbereinigt, ab 1950"
+        "https://www.destatis.de/DE/Themen/Wirtschaft/\
+          Volkswirtschaftliche-Gesamtrechnungen-Inlandsprodukt/BIP-Langfristig.html"] },
   { id := "consumption-per-capita", name := "Household consumption per person",
     description := "What households, and the non-profit bodies that serve them, spend on goods \
       and services, per person, in US dollars at 2015 prices: the nearest single measure of the \
@@ -199,9 +214,14 @@ def indicators : Array Indicator := #[
     category := .prices, unit := "index, 2010 = 100", measure := .index, polarity := .neutral,
     sources := #[wb "FP.CPI.TOTL"] },
   { id := "inflation", name := "Inflation",
-    description := "Yearly change of consumer prices.",
-    category := .prices, unit := "%", measure := .growth, polarity := .neutral,
-    sources := #[wb "FP.CPI.TOTL.ZG"] },
+    description := "Yearly change of consumer prices. Before 1960 from Destatis' long series for \
+      West Germany: the prices paid by households of four with an employee, the only index \
+      before 1962.",
+    category := .prices, unit := "%", measure := .growth, polarity := .neutral, merge := true,
+    sources := #[wb "FP.CPI.TOTL.ZG",
+      destatis "inflation-destatis" "Verbraucherpreisindex, lange Reihen ab 1948"
+        "https://www.destatis.de/DE/Themen/Wirtschaft/Preise/Verbraucherpreisindex/Publikationen/\
+          Downloads-Verbraucherpreise/verbraucherpreisindex-lange-reihen-xlsx-5611103.html"] },
   { id := "hicp", name := "Harmonised consumer price index",
     description := "Consumer prices measured the same way in every EU country (Eurostat), \
       2015 = 100.",
@@ -268,6 +288,22 @@ def indicators : Array Indicator := #[
     category := .labour, unit := "%", measure := .share,
     bounded := true, polarity := .lowerIsBetter,
     sources := #[wb "SL.UEM.1524.ZS"] },
+  { id := "unemployment-rate-long", name := "Registered unemployment rate",
+    description := "Registered unemployed as a share of dependent civilian labour force \
+      (Bundesagentur für Arbeit): West Germany until 1990, without the Saarland until 1958; \
+      Germany from 1991. Higher than the ILO rate, which counts by a survey.",
+    category := .labour, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[file "unemployment-ba" "Bundesagentur für Arbeit"
+      "Arbeitslosigkeit im Zeitverlauf, Tabellen 1.1 and 2.1.1"
+      "https://statistik.arbeitsagentur.de/Statistikdaten/Detail/Aktuell/iiia4/\
+        alo-zeitreihe-dwo/alo-zeitreihe-dwo-b-0-xlsx.xlsx?__blob=publicationFile"] },
+  { id := "youth-unemployment-long", name := "Youth unemployment rate (OECD)",
+    description := "Unemployed persons aged 15–24 as a share of the labour force of that age, \
+      from the labour force survey (OECD), from 1970: West Germany before 1991.",
+    category := .labour, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[oecd "OECD.ELS.SAE,DSD_LFS@DF_LFS_INDIC,1.1" "UNE_RATE.PT_LF_SUB._T.Y15T24.UNE"] },
   { id := "employment-rate", name := "Employment rate (20–64)",
     description := "People aged 20–64 in work, as a share of all people that age.",
     category := .labour, unit := "%", measure := .share,
@@ -395,6 +431,11 @@ def indicators : Array Indicator := #[
   housingShare "housing-cost-share-poor" "people at risk of poverty" "B_60",
   housingShare "housing-cost-share-others" "people above the poverty threshold" "A_60",
   -- Public finance
+  { id := "military-expenditure", name := "Military expenditure",
+    description := "Military expenditure as a share of GDP (SIPRI): what the state spends on its \
+      armed forces, a measure of how threatened it felt.",
+    category := .publicFinance, unit := "% of GDP", measure := .share, bounded := true,
+    polarity := .neutral, sources := #[wb "MS.MIL.XPND.GD.ZS"] },
   { id := "government-debt", name := "Government debt",
     description := "Gross debt of all levels of government, leaving out what they owe each \
       other (Maastricht definition), as a share of GDP.",
@@ -547,6 +588,33 @@ def indicators : Array Indicator := #[
   poll "poll-fdp" "FDP" "3",
   poll "poll-others" "others" "0",
   -- Crime and safety
+  { id := "youth-confidence", name := "Young people confident about society's future (15–24, West)",
+    description := "Share of 15- to 24-year-olds in West Germany who see the future of society \
+      with confidence rather than gloomily, in the Shell youth studies 1981–2010 (those \
+      undecided left out). From a time series of the 2010 study as reproduced by the \
+      LVR-Landesjugendamt Rheinland.",
+    category := .politics, unit := "% of 15–24-year-olds", measure := .share, decimals := 0,
+    bounded := true, polarity := .higherIsBetter,
+    sources := #[file "shell-society-15-24-west" "Shell Jugendstudie"
+      "Zeitreihenvergleich, 16. Shell Jugendstudie 2010 (TNS Infratest)"
+      "https://www.wiehl.de/dateien/2012/shell-studie.pdf"] },
+  { id := "youth-confidence-12-25", name := "Young people confident about society's future (12–25)",
+    description := "Share of 12- to 25-year-olds in Germany who see the future of society with \
+      confidence, from the summaries of the Shell youth studies 2006, 2015, 2019 and 2024. Not \
+      comparable with the 15–24 series of the West.",
+    category := .politics, unit := "% of 12–25-year-olds", measure := .share, decimals := 0,
+    bounded := true, polarity := .higherIsBetter,
+    sources := #[file "shell-society-12-25" "Shell Jugendstudie"
+      "Zusammenfassungen der Shell Jugendstudien 2006, 2015, 2019 und 2024"
+      "https://www.shell.de/about-us/initiatives/shell-youth-study-2024.html"] },
+  { id := "youth-suicide-rate", name := "Suicide rate, 15–24",
+    description := "Suicides of people aged 15–24 per 100,000 of that age, from the WHO \
+      Mortality Database: West Germany until 1990 (without West Berlin until 1961), Germany from \
+      1991. The classification of causes changed in 1968, 1979 and 1998.",
+    category := .health, unit := "per 100,000 aged 15–24", decimals := 1,
+    polarity := .lowerIsBetter,
+    sources := #[file "suicide-15-24-who" "WHO" "WHO Mortality Database, raw data files"
+      "https://www.who.int/data/data-collection-tools/who-mortality-database"] },
   { id := "homicide-rate", name := "Homicide rate",
     description := "Victims of intentional homicide per 100,000 people (UNODC).",
     category := .safety, unit := "per 100,000 people", decimals := 2, polarity := .lowerIsBetter,
@@ -743,5 +811,10 @@ def deflatorId : String := "cpi"
 
 /-- The indicator whose series divides `Transform.perCapita`. -/
 def populationId : String := "population"
+
+/-- The indicators economic crises are found in (`Polity.Analysis.Crises`). -/
+def gdpGrowthId : String := "gdp-growth"
+
+def inflationId : String := "inflation"
 
 end Polity.Catalog

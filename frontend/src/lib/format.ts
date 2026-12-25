@@ -1,4 +1,13 @@
-import type { Category, Indicator, Observation, Polarity, Reform, ReformStatus, TrendModel } from "../api/client";
+import type {
+  Category,
+  CrisisDomain,
+  Indicator,
+  Observation,
+  Polarity,
+  Reform,
+  ReformStatus,
+  TrendModel,
+} from "../api/client";
 
 export const categoryNames: Record<Category, string> = {
   economy: "Economy",
@@ -30,6 +39,16 @@ export const categoryOrder: Category[] = [
   "politics",
   "safety",
   "environment",
+];
+
+/** The domains of crises in their fixed order, each with its name and its categorical colour. */
+export const crisisDomains: { domain: CrisisDomain; name: string; color: string }[] = [
+  { domain: "war", name: "War and military threat", color: "--cat-1" },
+  { domain: "economy", name: "Economic crisis", color: "--cat-2" },
+  { domain: "pandemic", name: "Pandemic", color: "--cat-3" },
+  { domain: "disaster", name: "Disaster", color: "--cat-4" },
+  { domain: "terror", name: "Terrorism", color: "--cat-5" },
+  { domain: "refugees", name: "Refugee movement", color: "--cat-6" },
 ];
 
 export function formatNumber(v: number, decimals: number): string {

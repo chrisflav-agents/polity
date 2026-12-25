@@ -4,6 +4,7 @@ import { LineChart } from "../components/LineChart";
 import type { Line } from "../components/LineChart";
 import { ReformRail } from "../components/ReformRail";
 import {
+  crisisDomains,
   formatDate,
   formatNumber,
   formatSigned,
@@ -341,6 +342,15 @@ export function ReformPage({
         </p>
         {upcoming(reform) && <p class="status-line">{statusNames[reform.status]}</p>}
         <p class="lede">{reform.summary}</p>
+        {reform.crisis && (
+          <p class="status-line">
+            Counted as a crisis:{" "}
+            <a href={href([country, "crises"])}>
+              {crisisDomains.find((c) => c.domain === reform.crisis!.domain)?.name.toLowerCase()}
+            </a>
+            . {reform.crisis.basis}
+          </p>
+        )}
         {reform.links.length > 0 && (
           <p class="links">
             {reform.links.map((l, k) => (
@@ -352,7 +362,13 @@ export function ReformPage({
           </p>
         )}
       </header>
-      <ReformRail reforms={data.reforms} country={country} from={1985} to={thisYear + 1} current={reform.id} />
+      <ReformRail
+        reforms={data.reforms}
+        country={country}
+        from={Math.min(1985, Math.floor(Number(reform.date.slice(0, 4)) / 10) * 10)}
+        to={thisYear + 1}
+        current={reform.id}
+      />
       <div class="controls">
         <span class="control-label" id="window-label">
           Years on each side

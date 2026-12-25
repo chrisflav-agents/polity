@@ -23,6 +23,8 @@
   --cat-2: #eb6834;
   --cat-3: #1baf7a;
   --cat-4: #eda100;
+  --cat-5: #e87ba4;
+  --cat-6: #008300;
   --seq-1: #86b6ef;
   --seq-2: #5598e7;
   --seq-3: #2a78d6;
@@ -61,6 +63,8 @@
     --cat-2: #d95926;
     --cat-3: #199e70;
     --cat-4: #c98500;
+    --cat-5: #d55181;
+    --cat-6: #0ca30c;
     --seq-1: #184f95;
     --seq-2: #256abf;
     --seq-3: #3987e5;
@@ -99,6 +103,8 @@
   --cat-2: #d95926;
   --cat-3: #199e70;
   --cat-4: #c98500;
+  --cat-5: #d55181;
+  --cat-6: #0ca30c;
   --seq-1: #184f95;
   --seq-2: #256abf;
   --seq-3: #3987e5;
@@ -706,6 +712,64 @@ select {
   fill: var(--trend);
 }
 
+.chart .span {
+  fill: var(--band);
+}
+
+.chart .bar-segment {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.chart .bar-total {
+  fill: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart .row-label {
+  fill: var(--ink-2);
+  font-size: 12px;
+}
+
+.chart .episode {
+  cursor: pointer;
+}
+
+.chart .concurrent {
+  fill: var(--ink-2);
+}
+
+.chart .dimmed {
+  opacity: 0.35;
+}
+
+.tooltip-wrap {
+  max-width: 280px;
+  white-space: normal;
+}
+
+.criteria {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.criteria h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.criteria p {
+  margin: 0 0 4px;
+}
+
 .chart .hit {
   fill: transparent;
 }
@@ -751,6 +815,10 @@ select {
   width: 14px;
   height: 0;
   border-top: 2px solid var(--series);
+}
+
+.swatch-block {
+  border-top-width: 10px;
 }
 
 .swatch-trend {

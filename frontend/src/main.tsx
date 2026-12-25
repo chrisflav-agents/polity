@@ -5,6 +5,7 @@ import "./styles.css";
 import { render } from "preact";
 import { api } from "./api/client";
 import { Compare } from "./pages/Compare";
+import { Crises } from "./pages/Crises";
 import { Explorer } from "./pages/Explorer";
 import { LivingStandards } from "./pages/LivingStandards";
 import { Overview } from "./pages/Overview";
@@ -31,6 +32,7 @@ function App() {
     { page: "pensions", label: "Pensions" },
     { page: "reforms", label: "Reforms" },
     { page: "compare", label: "Then and now" },
+    { page: "crises", label: "Crises" },
   ];
 
   let body;
@@ -64,6 +66,8 @@ function App() {
         <Reforms data={d} indicators={indicators} />
       ) : page === "pensions" ? (
         <Pensions data={d} />
+      ) : page === "crises" ? (
+        <Crises data={d} indicators={indicators} />
       ) : page === "compare" ? (
         <Compare data={d} indicators={indicators} params={route.params} />
       ) : (

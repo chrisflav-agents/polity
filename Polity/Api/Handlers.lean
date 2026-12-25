@@ -20,6 +20,7 @@ GET /api/v1/countries/{c}/reforms                     Reform[]
 GET /api/v1/countries/{c}/reforms/{id}                ReformDetail      ?window=8&model=…
 GET /api/v1/countries/{c}/reforms/{id}/evaluation     Evaluation
     ?indicator=…&window=…&transform=…&model=linear|exponential|level
+GET /api/v1/countries/{c}/crises                      CrisisOverview    ?to=2026
 ```
 
 Errors are `ApiError` with status 400 or 404.
@@ -200,6 +201,35 @@ def baselinesToFreeze (store : Store) (country : Country) (reform : Reform) (tod
       out := out.push b
   return out
 
+/-- The crises of a country from `Catalog.crisisFrom` to `to`, by default to the last year with
+data or a crisis on record. -/
+def crises (store : Store) (country : Country) (to : Option Nat) : CrisisOverview :=
+  let reforms := Catalog.reformsOf country.code
+  let growth := store.find? country.code Catalog.gdpGrowthId
+  let inflation := store.find? country.code Catalog.inflationId
+  let lastOf (s : Option Series) := s.bind fun s => s.observations.back?.map (·.period.year)
+  let firstOf (s : Option Series) := s.bind fun s => s.observations[0]?.map (·.period.year)
+  let dataTo := max ((lastOf growth).getD 0) ((lastOf inflation).getD 0)
+  let eventsTo := reforms.foldl (init := 0) fun m r =>
+    match r.crisis, Crises.yearOf? r.date with
+    | some c, some y => max m (max y (c.lastYear.getD y))
+    | _, _ => m
+  let through := to.getD (max dataTo eventsTo)
+  let economyFrom := match firstOf growth, firstOf inflation with
+    | some a, some b => some (max a b)
+    | _, _ => none
+  let episodes := (Crises.catalogued reforms through ++
+      Crises.economic growth inflation Catalog.inflationThreshold reforms)
+    |>.filter (fun e => Catalog.crisisFrom ≤ e.firstYear && e.firstYear ≤ through)
+  let episodes := (episodes.toList.mergeSort fun a b => a.firstYear ≤ b.firstYear).toArray
+  let episodes := episodes.map fun e => { e with lastYear := min e.lastYear through }
+  let years := Crises.byYear episodes Catalog.crisisFrom through
+  let countedFrom : CrisisDomain → Nat
+    | .economy => economyFrom.getD (through + 1)
+    | _ => Catalog.crisisFrom
+  { criteria := Catalog.crisisCriteria, episodes, years, economyFrom, throughYear := through,
+    decades := Crises.byDecade episodes years Catalog.crisisFrom through countedFrom }
+
 /-- Answer a `GET` for the path segments after `/api/v1`. -/
 def handle (store : Store) (segments : List String) (params : Params) : Reply :=
   match go with
@@ -227,6 +257,13 @@ where
         return ok (compare store country fromYear toYear)
       | ["pensions"] => return ok (pensions store country)
       | ["reforms"] => return ok (Catalog.reformsOf code)
+      | ["crises"] =>
+        let to ← match params "to" with
+          | none | some "" => pure none
+          | some _ => some <$> natParam params "to" 0
+        if to.any (· < Catalog.crisisFrom) then
+          throw (fail 400 s!"to must be {Catalog.crisisFrom} or later")
+        return ok (crises store country to)
       | "reforms" :: id :: rest =>
         let some reform := Catalog.reform? code id | throw (fail 404 s!"unknown reform {id}")
         let window ← natParam params "window" defaultWindow

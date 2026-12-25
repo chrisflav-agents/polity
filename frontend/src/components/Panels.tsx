@@ -3,7 +3,7 @@ import type { ComponentChildren } from "preact";
 import type { SeriesView } from "../api/client";
 import { DataTable } from "./DataTable";
 import { LineChart, lineColor } from "./LineChart";
-import type { Line } from "./LineChart";
+import type { Line, Span } from "./LineChart";
 import { annual, formatNumber, midpoint } from "../lib/format";
 
 export const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -80,6 +80,7 @@ export function ChartPanel({
   decimals,
   children,
   directLabels,
+  spans,
 }: {
   title: string;
   intro: ComponentChildren;
@@ -89,6 +90,8 @@ export function ChartPanel({
   children?: ComponentChildren;
   /** Label every line at its end, even more than five. */
   directLabels?: boolean;
+  /** Stretches of time to shade behind the lines. */
+  spans?: Span[];
 }) {
   const [showTable, setShowTable] = useState(false);
   const unit = views[0]?.unit ?? "";
@@ -108,6 +111,7 @@ export function ChartPanel({
         height={320}
         label={`${title}, ${unit}`}
         directLabels={directLabels}
+        spans={spans}
       />
       <p class="source">
         Source:{" "}

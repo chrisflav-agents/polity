@@ -33,7 +33,7 @@ export type Measure = "level" | "share" | "growth" | "index" | "balance"
 export type TrendModel = "linear" | "exponential" | "level"
 
 /** A statistical provider with an adapter in `Polity.Ingest`. */
-export type Provider = "worldBank" | "eurostat" | "oecd" | "owid" | "rsf" | "dawum"
+export type Provider = "worldBank" | "eurostat" | "oecd" | "owid" | "rsf" | "dawum" | "file"
 
 /** One fixed dimension of a multi-dimensional dataset. */
 export interface Filter {
@@ -150,11 +150,6 @@ export interface Series {
 
 export type ReformKind = "law" | "policy" | "event"
 
-export interface Link {
-  label: string;
-  url: string;
-}
-
 /** How far a measure has come. */
 export type ReformStatus = "proposed" | "inParliament" | "enacted" | "inForce"
 
@@ -190,6 +185,37 @@ export interface Comparison {
   description: string;
 }
 
+/** The kinds of crisis that are counted, each with its own rule. */
+export type CrisisDomain = "war" | "economy" | "pandemic" | "disaster" | "terror" | "refugees"
+
+/** A labelled reference: a statute, a dataset, a report. */
+export interface Link {
+  label: string;
+  url: string;
+}
+
+/** The rule by which events of a domain are counted as crises. */
+export interface CrisisCriterion {
+  domain: CrisisDomain;
+  name: string;
+  /** The rule, with its threshold. */
+  rule: string;
+  /** What the rule leaves out on purpose, and why. */
+  excludes: string;
+  sources: Array<Link>;
+}
+
+/** What makes an event a crisis. */
+export interface Crisis {
+  domain: CrisisDomain;
+  /** The last year of the crisis, if it lasted beyond the year it began. */
+  lastYear: number | null;
+  /** Whether it has not ended: it lasts until today, past `lastYear`. */
+  ongoing: boolean;
+  /** How the event meets the rule of its domain: the number the rule asks for, from where. */
+  basis: string;
+}
+
 export interface Reform {
   /** Stable identifier, unique within the country (`minimum-wage-2015`). */
   id: string;
@@ -214,6 +240,8 @@ export interface Reform {
   links: Array<Link>;
   expectations: Array<Expectation>;
   comparisons: Array<Comparison>;
+  /** What makes an event a crisis, if it is one by the rule of its domain. */
+  crisis: Crisis | null;
 }
 
 /** A fitted line `y = intercept + slope * t`, or a constant `y = intercept`. */
@@ -381,6 +409,67 @@ export interface ReformDetail {
   comparisons: Array<Evaluation>;
   /** Indicators the reform names that have no series for the country. */
   missing: Array<string>;
+}
+
+/** A crisis as counted: a catalogued event, or a run of years the economic series show. */
+export interface CrisisEpisode {
+  /** The catalogued event's id, or `economy-<first year>` for a crisis found in the series. */
+  id: string;
+  domain: CrisisDomain;
+  title: string;
+  firstYear: number;
+  lastYear: number;
+  /** Whether it has not ended. */
+  ongoing: boolean;
+  /** How it meets the rule of its domain. */
+  basis: string;
+  /** The catalogued events it is, or for an economic crisis the events that name it. */
+  events: Array<string>;
+}
+
+/** The domains in crisis in one year. */
+export interface CrisisYear {
+  year: number;
+  domains: Array<CrisisDomain>;
+}
+
+export interface DomainCount {
+  domain: CrisisDomain;
+  count: number;
+}
+
+/** The crises of one decade. */
+export interface CrisisDecade {
+  /** The first year of the decade (`1970`). */
+  decade: number;
+  /**
+   * The last year of the decade that is counted: the decade's last, or the last year counted
+   * at all for the current decade.
+   */
+  throughYear: number;
+  /** Crises that began in the decade, by domain, in the order of `CrisisDomain.all`. */
+  counts: Array<DomainCount>;
+  total: number;
+  /** Years of the decade in which at least one crisis was going on. */
+  yearsInCrisis: number;
+  /** The most domains in crisis in one year of the decade. */
+  mostConcurrent: number;
+  /** Domains that could not be counted in every year of the decade, for lack of data. */
+  incomplete: Array<CrisisDomain>;
+}
+
+/** The crises of a country, counted by the rule of their domain, and how often they came. */
+export interface CrisisOverview {
+  criteria: Array<CrisisCriterion>;
+  /** Every crisis counted, by the year it began. */
+  episodes: Array<CrisisEpisode>;
+  /** The domains in crisis in each year from the first counted to `throughYear`. */
+  years: Array<CrisisYear>;
+  decades: Array<CrisisDecade>;
+  /** The first year economic crises can be found in: from when both series have data. */
+  economyFrom: number | null;
+  /** The last year counted. */
+  throughYear: number;
 }
 
 /** The body of every error response. */

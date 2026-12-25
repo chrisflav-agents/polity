@@ -109,7 +109,28 @@ def _root_.Polity.Provider.name : Provider → String
   | .owid => "Our World in Data"
   | .rsf => "Reporters Without Borders"
   | .dawum => "DAWUM"
+  | .file => "File"
 
+/-- The value of a source's filter `key`. -/
+def filterValue (spec : SourceSpec) (key : String) : Option String :=
+  (spec.filters.find? (·.key == key)).map (·.value)
+
+/-- The name of the source's provider: for a file, the publisher it was taken from. -/
+def providerName (spec : SourceSpec) : String :=
+  if spec.provider == .file then (filterValue spec "publisher").getD "File" else spec.provider.name
+
+/-- The observations of a `year,value` CSV. -/
+def parseYearValues (text : String) : Except String (Array Observation) := do
+  let rows := csvRows text
+  let some header := rows[0]? | throw "empty file"
+  let some y := column? header "year" | throw "no column year"
+  let some v := column? header "value" | throw "no column value"
+  let obs ← (rows.extract 1 rows.size).filterMapM fun r => do
+    unless r.size == header.size do return none
+    let some year := r[y]!.toNat? | throw s!"bad year {r[y]!}"
+    let some value := parseNumber? r[v]! | throw s!"not a number: {r[v]!}"
+    return some { period := .annual year, value }
+  return normaliseObservations obs
 /-- The press freedom score `spec.dataset` (`Score`, `Safety`) of every year RSF has published
 since the current method. A year that fails after the last that answered is one not published
 yet. -/
@@ -157,6 +178,13 @@ def fetchSource (country : Country) (spec : SourceSpec) : IO (Option Fetched) :=
       let (label, updated) := Owid.parseMetadata (← getJson (Owid.metadataUrl spec)) col
       pure { label, updated, observations := obs, url }
     | .rsf => fetchRsf country spec
+    | .file =>
+      let path : System.FilePath := spec.dataset.replace "{country}" country.code
+      unless ← path.pathExists do return none
+      let obs ← lift path.toString (parseYearValues (← IO.FS.readFile path))
+      pure { label := (filterValue spec "label").getD spec.dataset,
+             updated := filterValue spec "updated", observations := obs,
+             url := (filterValue spec "url").getD spec.dataset }
     | .dawum =>
       if country.code != "DE" then return none
       let filter (k : String) := (spec.filters.find? (·.key == k)).map (·.value) |>.getD ""
@@ -194,7 +222,7 @@ def fetchSeries (country : Country) (indicator : Indicator) : IO Series := do
   let datasets := ", ".intercalate (parts.toList.map (·.1.dataset))
   return { country := country.code, indicator := indicator.id, frequency := frequencyOf obs,
            observations := obs,
-           provenance := { provider := spec.provider.name, dataset := datasets,
+           provenance := { provider := providerName spec, dataset := datasets,
                            label := first.label, url := first.url, updated := first.updated,
                            retrievedAt := ← nowIso } }
 

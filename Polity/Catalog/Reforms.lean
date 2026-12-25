@@ -1,3 +1,4 @@
+import Polity.Catalog.Crises.DE
 import Polity.Catalog.Reforms.DE
 
 /-!
@@ -8,7 +9,9 @@ namespace Polity.Catalog
 
 open Polity
 
-def reforms : Array Reform := DE.reforms
+/-- Every reform and event, by the date it took effect. -/
+def reforms : Array Reform :=
+  ((DE.reforms ++ DE.crises).toList.mergeSort fun a b => a.date ≤ b.date).toArray
 
 def reformsOf (country : String) : Array Reform := reforms.filter (·.country == country)
 

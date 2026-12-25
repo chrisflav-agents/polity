@@ -101,6 +101,10 @@ inductive Provider where
   | rsf
   /-- DAWUM's collection of German election polls. -/
   | dawum
+  /-- A `year,value` CSV in the repository, extracted from a publication without an API (a
+  spreadsheet, a report). `dataset` is its path, with `{country}` for the country code; filters
+  `publisher`, `label` and `url` name the publication it was taken from. -/
+  | file
   deriving Repr, BEq, DecidableEq, Inhabited, ToJson, FromJson
 
 /-- One fixed dimension of a multi-dimensional dataset. -/

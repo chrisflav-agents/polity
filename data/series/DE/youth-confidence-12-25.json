@@ -1,0 +1,16 @@
+{"provenance":
+ {"url": "https://www.shell.de/about-us/initiatives/shell-youth-study-2024.html",
+  "updated": null,
+  "retrievedAt": "2026-11-21T22:19:32Z",
+  "provider": "Shell Jugendstudie",
+  "label": "Zusammenfassungen der Shell Jugendstudien 2006, 2015, 2019 und 2024",
+  "dataset": "data/sources/{country}/shell-society-12-25.csv"},
+ "observations":
+ [{"value": 48, "period": "2002", "flag": null},
+  {"value": 44, "period": "2006", "flag": null},
+  {"value": 52, "period": "2015", "flag": null},
+  {"value": 52, "period": "2019", "flag": null},
+  {"value": 56, "period": "2024", "flag": null}],
+ "indicator": "youth-confidence-12-25",
+ "frequency": "annual",
+ "country": "DE"}

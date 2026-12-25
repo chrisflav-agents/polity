@@ -1,3 +1,4 @@
+import Polity.Model.Crisis
 import Polity.Model.Indicator
 
 /-!
@@ -26,11 +27,6 @@ inductive ReformKind where
   /-- Something that happened to the state rather than something it decided. -/
   | event
   deriving Repr, BEq, DecidableEq, Inhabited, ToJson, FromJson
-
-structure Link where
-  label : String
-  url : String
-  deriving Repr, Inhabited, ToJson, FromJson
 
 /-- How far a measure has come. -/
 inductive ReformStatus where
@@ -101,6 +97,8 @@ structure Reform where
   links : Array Link := #[]
   expectations : Array Expectation := #[]
   comparisons : Array Comparison := #[]
+  /-- What makes an event a crisis, if it is one by the rule of its domain. -/
+  crisis : Option Crisis := none
   deriving Repr, Inhabited, ToJson, FromJson
 
 end Polity

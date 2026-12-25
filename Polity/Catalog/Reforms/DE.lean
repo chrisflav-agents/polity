@@ -118,7 +118,10 @@ def reforms : Array Reform := #[
     category := .demography,
     summary := "Germany admitted the refugees stranded in Hungary; about 890,000 asylum seekers \
       arrived in 2015.",
-    indicators := #["net-migration", "population"] },
+    indicators := #["net-migration", "population"],
+    crisis := some
+      { domain := .refugees, lastYear := some 2016,
+        basis := "441,899 first applications for asylum in 2015 and 722,370 in 2016 (BAMF)." } },
   { id := "skilled-immigration-2020", country := "DE", title := "Skilled Immigration Act",
     nativeTitle := "Fachkräfteeinwanderungsgesetz", date := "2020-03-01", kind := .law,
     category := .labour,
@@ -131,13 +134,19 @@ def reforms : Array Reform := #[
     summary := "The first nationwide restrictions on contact; short-time work and aid programmes \
       followed.",
     indicators := #["gdp-growth", "unemployment-rate", "government-balance", "government-debt",
-      "life-expectancy"] },
+      "life-expectancy"],
+    crisis := some
+      { domain := .pandemic, lastYear := some 2023,
+        basis := "The WHO declared a pandemic on 11 March 2020 and ended the emergency on 5 May \
+          2023." } },
   { id := "energy-price-shock-2022", country := "DE", title := "Energy price shock",
     nativeTitle := "Energiepreiskrise", date := "2022-02-24", kind := .event,
     category := .prices,
     summary := "Russia's invasion of Ukraine and the end of Russian gas deliveries drove up \
       energy and then consumer prices.",
-    indicators := #["inflation", "cpi", "hicp", "gdp-growth"] },
+    indicators := #["inflation", "cpi", "hicp", "gdp-growth"],
+    crisis := some
+      { domain := .economy, basis := "Names the economic crisis the series show around it." } },
   { id := "minimum-wage-12-2022", country := "DE", title := "Minimum wage €12",
     nativeTitle := "Mindestlohnerhöhung auf 12 Euro", date := "2022-10-01", kind := .law,
     category := .labour,

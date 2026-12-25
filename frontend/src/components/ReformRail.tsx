@@ -33,6 +33,7 @@ export function ReformRail({
         ))}
         {reforms.map((r) => {
           const t = fractionalYear(r.date);
+          if (t < from || t > to) return null;
           return (
             <a
               key={r.id}

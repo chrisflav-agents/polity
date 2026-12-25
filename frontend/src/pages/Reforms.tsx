@@ -19,7 +19,7 @@ export function Reforms({ data, indicators }: { data: CountryOverview; indicator
           the trend of the indicators it was meant to move.
         </p>
       </header>
-      <ReformRail reforms={data.reforms} country={country} from={1985} to={thisYear + 2} />
+      <ReformRail reforms={data.reforms} country={country} from={1950} to={thisYear + 2} />
       <h2 class="list-head">Under way and to come</h2>
       <p class="intro">
         What these are expected to do is on record, and their trends are fixed before the data can show any effect.

@@ -1,6 +1,7 @@
 import type {
   CatalogResponse,
   CountryOverview,
+  CrisisOverview,
   Evaluation,
   PensionComparison,
   ReformDetail,
@@ -42,6 +43,7 @@ export const api = {
     get<SeriesView[]>(`countries/${enc(c)}/families/${enc(family)}`, { transform }),
   compare: (c: string, from: number, to: number) => get<YearComparison[]>(`countries/${enc(c)}/compare`, { from, to }),
   pensions: (c: string) => get<PensionComparison>(`countries/${enc(c)}/pensions`),
+  crises: (c: string) => get<CrisisOverview>(`countries/${enc(c)}/crises`),
   reform: (c: string, id: string, window?: number, model?: TrendModel) =>
     get<ReformDetail>(`countries/${enc(c)}/reforms/${enc(id)}`, { window, model }),
   evaluation: (c: string, id: string, indicator: string, window?: number, transform?: string, model?: TrendModel) =>

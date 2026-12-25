@@ -495,6 +495,62 @@ def catalogIntegrity (s : Suite) : IO Unit := do
       s.check s!"indicator {i.id} is in its family"
         ((Catalog.family? f).any fun f => (f.members ++ f.total.toArray).contains i.id)
 
+def crises (s : Suite) : IO Unit := do
+  let growth := annualSeries "gdp-growth" [(2000, 1), (2001, -1), (2002, -2), (2003, 1),
+    (2004, 1), (2005, 2), (2006, 1)]
+  let inflation := annualSeries "inflation" [(2000, 2), (2001, 2), (2002, 3), (2003, 6),
+    (2004, 2), (2005, 2), (2006, 7)]
+  let named : Reform :=
+    { id := "shock", country := "DE", title := "Shock", nativeTitle := "", date := "2000-06-01",
+      kind := .event, category := .economy, summary := "", indicators := #[],
+      crisis := some { domain := .economy, basis := "" } }
+  let eps := Crises.economic (some growth) (some inflation) 5 #[named]
+  s.check "economic crises are runs of years"
+    (eps.map (fun e => (e.firstYear, e.lastYear)) == #[(2001, 2003), (2006, 2006)])
+  s.check "an economic crisis is named by an event the year before it"
+    (eps.map (·.title) == #["Shock", "Inflation 2006"])
+  s.check "an economic crisis says why" (eps[0]?.any (·.basis.startsWith "2001: GDP −1.0%"))
+  let war : Reform := { named with
+    id := "war", date := "2002-03-01", category := .politics,
+    crisis := some { domain := .war, lastYear := some 2004, basis := "" } }
+  let open_ : Reform := { named with
+    id := "open", date := "2005-01-01",
+    crisis := some { domain := .terror, ongoing := true, basis := "" } }
+  let all := Crises.catalogued #[named, war, open_] 2008 ++ eps
+  s.check "catalogued crises leave the economy to the series"
+    ((Crises.catalogued #[named] 2008).isEmpty)
+  s.check "an ongoing crisis lasts until the last year counted"
+    ((Crises.catalogued #[open_] 2008).any (·.lastYear == 2008))
+  let years := Crises.byYear all 2000 2009
+  s.check "domains in crisis per year"
+    ((years.find? (·.year == 2002)).map (·.domains) == some #[.war, .economy])
+  let decades := Crises.byDecade all years 2000 2009 fun d => if d == .economy then 2001 else 2000
+  match decades[0]? with
+  | none => s.check "a decade" false
+  | some d =>
+    s.check "crises counted in the decade they began" (d.total == 4)
+    s.check "years in crisis" (d.yearsInCrisis == 8) s!"{d.yearsInCrisis}"
+    s.check "most domains at once" (d.mostConcurrent == 2)
+    s.check "a domain counted late is incomplete" (d.incomplete == #[.economy])
+  let (store, _) ← Store.load "data"
+  let reply := Api.handle store ["countries", "DE", "crises"] fun _ => none
+  match fromJson? (α := Api.CrisisOverview) reply.body with
+  | .error e => s.check "crises decode" false e
+  | .ok c =>
+    s.check "crises from 1950" (c.decades[0]?.any (·.decade == 1950))
+    s.check "every domain has a rule"
+      (CrisisDomain.all.all fun d => c.criteria.any (·.domain == d))
+    s.check "crises sorted by year"
+      (c.episodes.toList.zip c.episodes.toList.tail |>.all fun (a, b) => a.firstYear ≤ b.firstYear)
+  s.check "crises before 1950 rejected"
+    ((Api.handle store ["countries", "DE", "crises"] fun k =>
+      if k == "to" then some "1900" else none).status == 400)
+  for r in Catalog.reforms do
+    if let some c := r.crisis then
+      s.check s!"crisis {r.id} is an event" (r.kind == .event)
+      s.check s!"crisis {r.id} ends after it begins"
+        (c.lastYear.all fun l => (Crises.yearOf? r.date).any (· ≤ l))
+
 def typeScript (s : Suite) : IO Unit := do
   let path : System.FilePath := "frontend/src/api/types.gen.ts"
   let current ← if ← path.pathExists then IO.FS.readFile path else pure ""
@@ -511,6 +567,7 @@ def main : IO UInt32 := do
   handlers s
   pensions s
   catalogIntegrity s
+  crises s
   typeScript s
   let failed ← s.failed.get
   for f in failed do IO.eprintln s!"FAIL {f}"

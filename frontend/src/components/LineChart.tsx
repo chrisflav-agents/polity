@@ -52,9 +52,19 @@ export interface Marker {
   emphasis?: boolean;
 }
 
+/** A stretch of time shaded behind the lines: a crisis. */
+export interface Span {
+  id: string;
+  title: string;
+  /** Start and end in fractional years. */
+  from: number;
+  to: number;
+}
+
 interface Props {
   lines: Line[];
   band?: Band;
+  spans?: Span[];
   markers?: Marker[];
   decimals: number;
   unit: string;
@@ -97,6 +107,7 @@ function pathOf(points: { x: number; y: number }[]): string {
 export function LineChart({
   lines,
   band,
+  spans = [],
   markers = [],
   decimals,
   unit,
@@ -176,6 +187,21 @@ export function LineChart({
         <text class="unit" x={margin.left} y={14}>
           {unit}
         </text>
+
+        {spans
+          .filter((s) => s.to > t0 && s.from < t1)
+          .map((s) => (
+            <rect
+              key={s.id}
+              class="span"
+              x={x(Math.max(s.from, t0))}
+              y={margin.top}
+              width={x(Math.min(s.to, t1)) - x(Math.max(s.from, t0))}
+              height={innerH}
+            >
+              <title>{s.title}</title>
+            </rect>
+          ))}
 
         {bandShown && bandShown.points.length > 1 && (
           <path
