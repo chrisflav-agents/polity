@@ -1162,12 +1162,12 @@ def breakText (id : String) : Calc Quantity := do
     into the Mikrozensus, and its latest value; and of the years since that Eurostat marks as \
     breaks, the one with the largest change from the year before." (some "jump = value in the year of the break − \
       value the year before")
-  let sign (x : Float) := if x > 0 then "+" else ""
+  let jumpUnit := if unit == "%" then " points" else unit
   return { value := b - a,
            text := s!"{formatNumber v0 d}{unit} in {beforeMikrozensus} to \
-             {formatNumber last.value d}{unit} in {last.period.year}; at the break of {y} alone \
-             it went from {formatNumber a d} to {formatNumber b d}, \
-             {sign (b - a)}{formatNumber (b - a) d}" }
+             {formatNumber last.value d}{unit} in {last.period.year}, and \
+             {if b > a then "rose" else "fell"} by {formatNumber (b - a).abs d}{jumpUnit} at the \
+             break of {y} alone, from {formatNumber a d} to {formatNumber b d}" }
 
 /-- Germany's rank had its value of 2019 stood in for its latest one, as prose. -/
 def preBreakText (id : String) : Calc Quantity := do
@@ -1423,7 +1423,7 @@ def psychotherapyShare (c : String) : Calc (Option (Nat × Float × Float)) := d
 def psychotherapyCountries : Array String := #[focus, "CH", "AT"]
 
 def psychotherapyScope (c : String) : String := match c with
-  | "DE" => "Statutory insurance; psychological and child psychotherapists and doctors"
+  | "DE" => "Statutory insurance, outside the doctors' budgets; psychological and child psychotherapists and doctors"
   | "CH" => "Compulsory insurance, the amount billed with the patients' cost-sharing; \
       psychologists on a doctor's order, in practices and hospitals"
   | "AT" => "Social insurance; in kind and subsidies, scope unclear (*)"
@@ -1434,8 +1434,9 @@ def psychotherapyTable : Calc Figure := do
   let rows ← psychotherapyCountries.filterMapM fun c => do
     return (← psychotherapyShare c).map (c, ·)
   Calc.note "The figures count different things: who is paid (psychologists, doctors or both), \
-    where (practices or also hospitals), and by whom (only public insurance; what patients and \
-    private insurers pay is left out). Other practitioners include all payers."
+    where (practices or also hospitals), and by whom (only public insurance; what private \
+    insurers pay is left out, and so is what patients pay, but for their cost-sharing in \
+    Switzerland). Other practitioners include all payers."
   if rows.any (·.1 == "AT") then
     Calc.note "(*) Austria: a single figure, of what the social insurers 'provided' for \
       psychotherapy in 2022, from the psychotherapists' association, not from the insurers' \
@@ -1796,7 +1797,7 @@ Each provider for Germany, its median and Germany's rank, and the country whose 
 
 The health accounts count the practices of psychotherapists, physiotherapists, midwives and other practitioners who are not doctors as one provider, and the outpatient care they give as one function: no country's accounts say how much of it is psychotherapy. National sources fill part of the gap, Germany's best. Its statutory health insurance pays psychotherapy from an account of its own, outside the doctors' budgets, and the amount grew from {value psyGrowth}[]. In {value psyFocusYear}[] it came to {value psyFocusShare}[] of all that Germany spent at the practices of other practitioners, or {value psyFocusPps}[] per person.
 
-The account also pays doctors who give psychotherapy, and their practices are counted with the doctors. In 2018 {value nonPhysicianPercent}[] of the fees went to psychological and child psychotherapists, so psychotherapy is nearer {value psyFocusShareNonPhysician}[] of the spending at other practitioners. Physiotherapy, occupational and speech therapy and the other remedies that doctors prescribe and statutory insurance pays take {value remediesShare}[]. The rest is what statutory insurance pays midwives and the other practitioners, and what private insurers, patients and other payers spend at all of these practices. The account counts only the psychotherapy paid outside the doctors' budgets; what is paid within them is missing. The share is therefore too high in one respect, because the statutory account includes doctors and is set against what all payers spend, and too low in another. Psychiatrists are doctors: their care, and the psychotherapy they give, is counted with the medical practices.
+The account also pays doctors who give psychotherapy, and their practices are counted with the doctors. In 2018 {value nonPhysicianPercent}[] of the fees went to psychological and child psychotherapists, so psychotherapy is nearer {value psyFocusShareNonPhysician}[] of the spending at other practitioners. Physiotherapy, occupational and speech therapy and the other remedies that doctors prescribe and statutory insurance pays take {value remediesShare}[]. The rest is what statutory insurance pays midwives and the other practitioners, and what private insurers, patients and other payers spend at all of these practices. The account counts only the psychotherapy paid outside the doctors' budgets; what is paid within them is missing. The share is therefore too high in that the account includes doctors, whose practices are not among the other practitioners, and too low in that it leaves out what private insurers and patients pay for psychotherapy and what is paid within the doctors' budgets. Psychiatrists are doctors: their care, and the psychotherapy they give, is counted with the medical practices.
 
 :::figure psychotherapySplit
 Germany's spending at the practices of other health practitioners, from the health accounts, and what statutory health insurance pays out of it for psychotherapy (its account 04003) and for physiotherapy and other remedies, year by year. Destatis, which compiles Germany's accounts, splits the account 04003 by who gives the care since the revision of its accounts with the reporting year 2018: the psychotherapy of psychological psychotherapists is counted with the other practitioners, that of doctors with the medical practices (its description of methods, 2020).
@@ -1838,9 +1839,9 @@ Treatable mortality measures one thing a health system does. Other measures look
 Germany's latest value of each measure, the median of the countries compared, and its rank from the best. The next two columns give how far Germany lies from the least-squares line of the measure against spending per person, in PPS and in wages, with the sign turned so that a positive number is better than spending predicts. The last column says whether the measure can be compared for Germany. It cannot where Germany's own series breaks within three years before its latest value; the rank Germany would have with its value of 2019, before the move into the Mikrozensus, is given as a check. Sick leave is shown for context only.
 :::
 
-Germans live {value lifeFocus}[] at birth, against a median of {value lifeMedian}[] ({value lifeRank}[]). Preventable mortality, the deaths that public health and prevention could have avoided, puts Germany {value preventableRank}[] from the best; treatable mortality puts it {value treatableRank}[]. These three come from the registers of deaths, which every country keeps in the same way.
+Germans live {value lifeFocus}[] at birth, against a median of {value lifeMedian}[] ({value lifeRank}[]). Preventable mortality, the deaths that public health and prevention could have avoided, puts Germany {value preventableRank}[] from the best; treatable mortality puts it {value treatableRank}[]. These three are computed from the registers of deaths, by the same rules in every country.
 
-Healthy life years do not. They combine the death rates with the answers to the survey question on limitation below, and inherit its weaknesses, in Germany above all the move of the survey into the Mikrozensus. Germany's latest figures are {value hlyFocus}[] at birth, against a median of {value hlyMedian}[] ({value hlyRank}[]), and {value hly65Focus}[] at 65, against {value hly65Median}[] ({value hly65Rank}[]). But its own series went from {value hlyBreak}[] years at birth, and from {value hly65Break}[] years at 65. A change of that size in one year, in a year that Eurostat marks as a break, says more about the survey than about health. With its values of 2019, Germany would rank {value hlyPreBreak}[] at birth and {value hly65PreBreak}[] at 65. Neither its latest rank nor the one of 2019 can be taken at face value, and the comparison below counts neither.
+Healthy life years do not. They combine the death rates with the answers to the survey question on limitation below, and inherit its weaknesses, in Germany above all the move of the survey into the Mikrozensus. Germany's latest figures are {value hlyFocus}[] at birth, against a median of {value hlyMedian}[] ({value hlyRank}[]), and {value hly65Focus}[] at 65, against {value hly65Median}[] ({value hly65Rank}[]). But its own series at birth went from {value hlyBreak}[]; at 65, from {value hly65Break}[]. A change of that size in one year, in a year that Eurostat marks as a break, says more about the survey than about health. With its values of 2019, Germany would rank {value hlyPreBreak}[] at birth and {value hly65PreBreak}[] at 65. Neither its latest rank nor the one of 2019 can be taken at face value, and the comparison below counts neither.
 
 :::figure costHealthyYears
 Each country's spending per person and the years a person of 65 can expect to live without limitation, with the least-squares line, the medians and the frontier. Germany's value is not comparable with the others because of the breaks in its series.
@@ -1860,7 +1861,7 @@ Spending and preventable mortality: deaths that prevention and public health cou
 
 # Limitation and health as people see it
 
-EU-SILC asks everyone of 16 and over whether a health problem has limited them, for at least six months, in the activities people usually do. {value limitationFocus}[] of Germans say so, against a median of {value limitationMedian}[] ({value limitationRank}[] from the best). Germany's share went from {value limitationBreak}[] points; with its value of 2019 it would rank {value limitationPreBreak}[]. {value goodHealthFocus}[] call their health good or very good, against {value goodHealthMedian}[] ({value goodHealthRank}[]); that series has no break near its latest value. Both are answers to a question, not diagnoses. The words of the question differ between languages, and so does what people count as limited: Finland, Norway, the Netherlands and Switzerland report many limitations, yet Norwegians and the Swiss live among the longest. How the survey is held matters too. In Germany it has been part of the Mikrozensus since 2020, answered mostly on paper or online, and Eurostat marks breaks in the German series.
+EU-SILC asks everyone of 16 and over whether a health problem has limited them, for at least six months, in the activities people usually do. {value limitationFocus}[] of Germans say so, against a median of {value limitationMedian}[] ({value limitationRank}[] from the best). Germany's share went from {value limitationBreak}[]; with its value of 2019 it would rank {value limitationPreBreak}[]. {value goodHealthFocus}[] call their health good or very good, against {value goodHealthMedian}[] ({value goodHealthRank}[]). Both are answers to a question, not diagnoses. The words of the question differ between languages, and so does what people count as limited: Finland, Norway, the Netherlands and Switzerland report many limitations, yet Norwegians and the Swiss live among the longest. How the survey is held matters too. In Germany it has been part of the Mikrozensus since 2020, answered mostly on paper or online, and Eurostat marks breaks in the German series.
 
 :::figure limitationRanking
 People of 16 and over limited somewhat or severely in everyday activities by a health problem for at least six months. Germany's value is not comparable with the others because of the breaks in its series.
@@ -1906,4 +1907,4 @@ Germany pays more for health than any country compared but Switzerland, and its 
 
 The comparison does not show that cutting hospitals would save lives. Treatable mortality depends on more than care: on how early people seek it, and on the health they bring. Preventable mortality, the deaths that prevention and public health could have avoided, is {value focusPreventable}[] per 100,000 in Germany against {value performerPreventable}[] in the high performers. That gap points to how people live, not only to how they are treated. What the comparison does show is that the countries that do better spend less, and spend it differently.
 
-The further measures leave this picture as it was. Of those that can be compared for Germany, it does worse than the median on {value metricsWorse}[]. Whether Germans also spend more years limited by their health cannot be told while Germany's series of the survey breaks; and sick leave says more about the rules of sick pay than about health. It does better on {value metricsBetter}[], by a small margin. How much of the spending outside hospital goes to psychotherapy the health accounts do not say; in Germany it is about {value psyFocusShareNonPhysician}[] of what is spent at the practices of other practitioners. The one German study of functioning found patients better at the end of therapy than at its start, without a comparison that would say how much of that the therapy did.
+The further measures leave this picture as it was. Of those that can be compared for Germany, it does worse than the median on {value metricsWorse}[]. Whether Germans also spend more years limited by their health cannot be told while Germany's series of the survey breaks; and sick leave says more about the rules of sick pay than about health. Germany does better on {value metricsBetter}[], by a small margin. How much of the spending outside hospital goes to psychotherapy the health accounts do not say; in Germany it is about {value psyFocusShareNonPhysician}[] of what is spent at the practices of other practitioners. The one German study of functioning found patients better at the end of therapy than at its start, without a comparison that would say how much of that the therapy did.
