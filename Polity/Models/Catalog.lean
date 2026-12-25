@@ -42,7 +42,14 @@ def costPerOldPerson : Model where
     "The dependency ratio and GDP are taken from the same year as the spending, or up to two \
     years away if that year is missing.",
     "Private pension spending, where counted, is the OECD's mandatory and voluntary private \
-    spending; it is not published for every country."]
+    spending; it is not published for every country.",
+    "Spending is gross, before the taxes pensioners pay on their pensions. Where pensions are \
+    taxed heavily, part of the spending flows back to the state, and the cost looks higher than \
+    it is net.",
+    "The cost is a ratio, not money paid to each old person: the spending includes survivors' \
+    pensions and pensions paid before 65, and pensions paid to people living abroad, while the \
+    count is of the people 65 and over living in the country.",
+    "It takes no account of when people retire or of how much the old still work."]
   implementation := "Polity.Pensions.countryPensions"
   source := source% Polity.Pensions.countryPensions
 
@@ -87,11 +94,20 @@ def lifeCycle : Model where
     "contribution rate = replacement × P(r) ÷ C(r)"]
   assumptions := #[
     "The working life, the retirement and the growth of wages are the same for everyone and fixed.",
-    "Returns are steady: no year of losses, no fees, no taxes.",
+    "Returns are steady and certain: no year of losses, no fees, no taxes, no cost of turning \
+    savings into a pension for life. A market return carries risk that the growth of total \
+    wages does not carry in the same way, so the two rates are what each return would buy if \
+    it were earned for certain.",
     "Moving from one system to the other makes one generation pay twice, for its parents' \
-    pensions and for its own; the model leaves that out."]
-  parameters := #[("Working years", "45"), ("Years of retirement", "20"),
-    ("Real growth of wages", "1% a year"), ("Pension", "48% of the last wage")]
+    pensions and for its own; the model leaves that out.",
+    "Every parameter is assumed, not measured. The analysis shows the result also for 25 years \
+    of retirement."]
+  parameters := #[("Working years", "45, assumed: work from 20 to 65"),
+    ("Years of retirement", "20, assumed: about the life expectancy at 65"),
+    ("Real growth of wages", "1% a year, assumed"),
+    ("Pension", "48% of the last wage, assumed. Germany's legal floor of 48% (Sicherungsniveau \
+      vor Steuern) is of a different measure: a standard pension against the average wage, not \
+      against one's own last wage")]
   references := #[
     "Samuelson, P. A. (1958), An Exact Consumption-Loan Model of Interest, Journal of Political \
     Economy 66(6).",
@@ -111,11 +127,16 @@ def wageBillReturn : Model where
     from: the number of workers times their wages. That growth is the return of the system.",
     "Total wages here are the compensation of employees in the national accounts, employers' \
     contributions included, deflated by the consumer price index. The return is the average \
-    yearly growth between the first and last of twenty years."]
+    yearly growth over twenty years: from the level of 2004 to that of 2024, the same twenty \
+    years 2005–2024 the OECD averages the returns of pension funds over.",
+    "Total wages grow because more people work or because each earns more. Dividing by the \
+    growth of the average wage per full-time job splits the two."]
   formulas := #["return = ((W_last ÷ P_last) ÷ (W_first ÷ P_first))^(1 ÷ years) − 1"]
   assumptions := #[
-    "The past twenty years say something about the next forty. As the workforce shrinks, the \
-    return shrinks with it."]
+    "The past twenty years say something about the next forty. They include rising employment \
+    in many countries, Germany among them; a shrinking workforce lowers the return unless wages \
+    grow faster.",
+    "National accounts of the latest years are provisional and may be revised."]
   implementation := "Polity.Pensions.realGrowth"
   source := source% Polity.Pensions.realGrowth
 
