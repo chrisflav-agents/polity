@@ -129,6 +129,16 @@ private def business (current : String) (age : String) (historical : String) : A
     es "bd_9bd_sz_cl_r2" [("indic_sb", historical), ("sizeclas", "TOTAL"),
       ("nace_r2", "B-S_X_K642")]]
 
+/-- Unmet need for a medical examination for one reason, from EU-SILC. -/
+private def unmetFor (id reason clause code : String) : Indicator :=
+  { id, name := s!"Unmet need for medical care, {reason}",
+    description := s!"Share of people of 16 and over who needed a medical examination in the past \
+      year but did not get one because {clause}.",
+    category := .health, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[es "hlth_silc_08" [("quant_inc", "TOTAL"), ("reason", code),
+      ("age", "Y_GE16"), ("sex", "T"), ("unit", "PC")]] }
+
 /-- A confidence indicator of the European Commission's business and consumer surveys. -/
 private def confidence (id name description indic unit : String) : Indicator :=
   { id, name, description, category := .economy, unit, measure := .balance, trend := some .level,
@@ -751,6 +761,9 @@ def indicators : Array Indicator := #[
     polarity := .lowerIsBetter,
     sources := #[es "hlth_silc_08" [("quant_inc", "QU1"), ("reason", "TXP_TFAR_WLIST"),
       ("age", "Y_GE16"), ("sex", "T"), ("unit", "PC")]] },
+  unmetFor "unmet-medical-cost" "cost" "it was too expensive" "TXP",
+  unmetFor "unmet-medical-waiting" "waiting" "the waiting list was too long" "WLIST",
+  unmetFor "unmet-medical-distance" "distance" "it was too far to travel" "TFAR",
   { id := "physicians", name := "Practising doctors",
     description := "Doctors who treat patients, per 100,000 people.",
     category := .health, unit := "per 100,000", decimals := 0, polarity := .neutral,
