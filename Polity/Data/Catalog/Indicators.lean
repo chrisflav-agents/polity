@@ -819,12 +819,14 @@ def indicators : Array Indicator := #[
     sources := #[es "hlth_silc_01" [("levels", "VG_G"), ("wstatus", "POP"),
       ("age", "Y_GE16"), ("sex", "T"), ("unit", "PC")]] },
   { id := "sick-leave", name := "Sick leave",
-    description := "Weeks of sick leave per full-time employee and year, as the OECD collects \
-      them from national sources: in most countries the days of absence that sickness insurance or \
-      the employer compensates, in some the absences people report in labour force surveys. \
-      Waiting days without pay, how long the employer pays before the insurer, and whether short \
-      absences need a certificate differ between countries, so the figures count different things.",
-    category := .health, unit := "weeks per year", polarity := .lowerIsBetter,
+    description := "Weeks of sick leave per full-time employee and year, from labour force \
+      surveys: what dependent employees who usually work full-time say about their absence for \
+      illness in the survey's reference week, full and part weeks together, as the OECD compiles \
+      it. It is not taken from the records of insurers or employers. Neither more nor less is \
+      better in itself: sick pay and its rules differ between countries, and people who work \
+      while ill are not healthier for it. Germany's survey moved into the Mikrozensus in 2020, \
+      which leaves a gap and a break in its series.",
+    category := .health, unit := "weeks per year", polarity := .neutral,
     sources := #[oecd "OECD.ELS.HD,DSD_HEALTH_STAT@DF_AWDI,1.1"
       "A.WKAB.WK_Y_PS._T._T._Z._Z._Z._Z._Z._Z._Z"] },
   unmetFor "unmet-medical-cost" "cost" "it was too expensive" "TXP",

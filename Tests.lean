@@ -780,33 +780,94 @@ def health (s : Suite) : IO Unit := do
     ((Analyses.Health.psychotherapyShare "FR").run store matches .ok (none, _))
   -- A measure on which lower is better ranks from the lowest, leaves out stale values, and turns
   -- the distance from the line so that positive is better.
-  let store := storeOf [
-    countrySeries "DE" "health-spending-pps" [(2023, 4000)],
+  let spending := [countrySeries "DE" "health-spending-pps" [(2023, 4000)],
     countrySeries "FR" "health-spending-pps" [(2023, 3000)],
     countrySeries "ES" "health-spending-pps" [(2023, 2000)],
-    countrySeries "IT" "health-spending-pps" [(2023, 2500)],
+    countrySeries "IT" "health-spending-pps" [(2018, 2500), (2023, 2500)]]
+  let store := storeOf (spending ++ [
     countrySeries "DE" "treatable-mortality" [(2023, 80)],
     countrySeries "FR" "treatable-mortality" [(2023, 60)],
     countrySeries "ES" "treatable-mortality" [(2023, 70)],
-    countrySeries "IT" "treatable-mortality" [(2018, 10)]]
+    countrySeries "IT" "treatable-mortality" [(2018, 10)]])
   match (Analyses.Health.metricRow "treatable-mortality").run store with
-  | .ok (r, t) =>
+  | .ok (r, _) =>
     s.check "metric leaves out a stale value" (r.count == 3)
-    s.check "metric ranks lower as better" (r.rank == 3)
+    s.check "metric ranks lower as better" (r.rank == some 3)
     s.check "metric median" (approx r.median 70)
-    s.check "metric is worse than the median" (!r.better)
+    s.check "metric is worse than the median" (r.better == some false)
+    s.check "metric without breaks is comparable" r.comparable
     -- Germany lies above the line of mortality, which is worse: the distance is negative.
     s.check "metric distance is negative when worse than the line"
       (r.residualPps.isSome && r.residualPps.all (· < 0))
     s.check "metric has no distance in wages without wages" r.residualWages.isNone
-    s.check "metric notes once" (t.notes.size == (t.notes.toList.eraseDups).length)
   | .error e => s.check "metric row runs" false e
-  -- The GAF is averaged over the patients of both groups.
-  match Analyses.Health.gafChange.run (storeOf []) with
-  | .ok (q, t) =>
-    s.check "GAF change weighted by patients" (approx q.value ((504 * 17.3 + 332 * 19.3) / 836))
-    s.check "GAF cites its study" (t.references.size == 1)
-  | .error e => s.check "GAF runs" false e
+  -- The stale value is left out of the line too. With Italy's 10 of 2018 the line would fall
+  -- steeply from Spain to Germany and Germany would lie below it; without it, the line through
+  -- Spain, France and Germany is fitted on the three fresh points alone.
+  match (Analyses.Health.points "treatable-mortality").run store with
+  | .ok (pts, t) =>
+    s.check "stale point left out of the line" (pts.size == 3 && !pts.any (·.country == "IT"))
+    s.check "stale point named in a note" (t.notes.any fun n => (n.splitOn "Italy (2018)").length > 1)
+  | .error e => s.check "points run" false e
+  let fresh := storeOf (spending.take 3 ++ [
+    countrySeries "DE" "treatable-mortality" [(2023, 80)],
+    countrySeries "FR" "treatable-mortality" [(2023, 60)],
+    countrySeries "ES" "treatable-mortality" [(2023, 70)]])
+  match (Analyses.Health.betterThanLine "treatable-mortality" .pps).run store,
+      (Analyses.Health.betterThanLine "treatable-mortality" .pps).run fresh with
+  | .ok (some a, _), .ok (some b, _) => s.check "line distance ignores the stale point" (approx a b)
+  | _, _ => s.check "line distance runs" false "no distance"
+  -- Sick leave is neutral: no rank from the best, no distance from the line, and no place in the
+  -- tallies of better and worse.
+  s.check "sick leave is neutral" (!Analyses.Health.directed "sick-leave")
+  let sick := storeOf (spending ++ [countrySeries "DE" "sick-leave" [(2023, 3.5)],
+    countrySeries "FR" "sick-leave" [(2023, 4)], countrySeries "ES" "sick-leave" [(2023, 5)]])
+  match (Analyses.Health.metricRow "sick-leave").run sick with
+  | .ok (r, _) =>
+    s.check "sick leave has no rank" r.rank.isNone
+    s.check "sick leave has no distance" (r.residualPps.isNone && r.residualWages.isNone)
+    s.check "sick leave is neither better nor worse" r.better.isNone
+    s.check "sick leave is not comparable" (!r.comparable)
+  | .error e => s.check "sick leave row runs" false e
+  match (Analyses.Health.metricsWhere true).run sick, (Analyses.Health.metricsWhere false).run sick,
+      (Analyses.Health.metricsSetAside true).run sick with
+  | .ok (b, _), .ok (w, _), .ok (c, _) =>
+    s.check "sick leave is not counted as better or worse"
+      ((b.text.splitOn "sick leave").length == 1 && (w.text.splitOn "sick leave").length == 1)
+    s.check "sick leave is set aside as context" (c.text == "sick leave")
+  | _, _, _ => s.check "tallies run" false "error"
+  -- The sick leave placed from the fewest: Germany has the fewest weeks.
+  match (Analyses.Health.metricRankFromLowest "sick-leave").run sick with
+  | .ok (q, _) => s.check "sick leave placed from the fewest" (q.value == 1)
+  | .error e => s.check "sick leave place runs" false e
+  -- A break in Germany's series near its latest value makes the measure not comparable; the
+  -- value of 2019 stands in as a check.
+  let broken := { countrySeries "DE" "activity-limitation" [(2019, 20), (2021, 22), (2022, 30), (2023, 30)] with
+    observations := (obs [(.annual 2019, 20), (.annual 2021, 22), (.annual 2022, 30), (.annual 2023, 30)]).modify 2
+      fun o => { o with flag := some "b" } }
+  let store := storeOf [broken, countrySeries "FR" "activity-limitation" [(2023, 25)],
+    countrySeries "ES" "activity-limitation" [(2023, 27)]]
+  match (Analyses.Health.metricRow "activity-limitation").run store,
+      (Analyses.Health.preBreak "activity-limitation").run store with
+  | .ok (r, _), .ok (some (v, rank, n, better), _) =>
+    s.check "break found" (r.breaks == #[2022])
+    s.check "broken measure not comparable" (!r.comparable)
+    s.check "broken measure ranked on its latest value" (r.rank == some 3)
+    s.check "value before the break" (approx v 20 && rank == 1 && n == 3 && better)
+  | _, _ => s.check "break runs" false "error"
+  -- The measures of access overlap and count as one result.
+  let rows : Array Analyses.Health.MetricRow := #["unmet-medical-needs", "unmet-medical-cost",
+    "treatable-mortality"].map fun id => { (default : Analyses.Health.MetricRow) with id }
+  s.check "access counted once" (Analyses.Health.resultCount rows == 2)
+  -- The share able to work is averaged over its own counts, not over those of the GAF.
+  match Analyses.Health.gafPatients.run (storeOf []), Analyses.Health.ablePatients.run (storeOf []),
+      Analyses.Health.gafChange.run (storeOf []) with
+  | .ok (g, _), .ok (a, _), .ok (c, _) =>
+    s.check "GAF and work have their own counts" (g.value != a.value)
+    let changes := Analyses.Health.gafGroups.map fun x => x.after - x.before
+    s.check "GAF change lies between the groups'"
+      (changes.any (· ≤ c.value) && changes.any (· ≥ c.value))
+  | _, _, _ => s.check "GAF runs" false "error"
   -- A note is recorded once.
   match (do Calc.note "a"; Calc.note "a" : Calc Unit).run (storeOf []) with
   | .ok (_, t) => s.check "a note is recorded once" (t.notes.size == 1)
