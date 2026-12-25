@@ -716,7 +716,7 @@ Unemployment, frictional and structural, in the baseline.
 Unemployment rises from {value unemploymentStart}[] to a peak of {value baselinePeak}[] in {value baselinePeakYear}[], {value baselineStructuralAtPeak}[] of it structural: displaced workers who have not yet retrained.
 
 :::figure wagesBaseline
-Wages per worker grow with output; the wage of workers without a degree grows faster, because the unemployed among them keep moving into the better-paid group.
+Wages per worker grow about as fast as output; the wage of workers without a degree grows faster than that of graduates, because the unemployed among them keep moving into the better-paid group.
 :::
 
 The labour share falls from {value baselineLabourShare2025}[] to a low of {value baselineLabourShareTrough}[] and ends at {value baselineLabourShare2075}[]. Output per adult grows {value baselineGrowth}[] a year and is {value baselineMultiple}[] times its level of 2025 in 2075. Without new AI, the same economy grows {value growthWithoutAi}[] a year, the trend the calibration matches: the assumption about AI adds the rest.
@@ -823,7 +823,7 @@ The shares of the present value of the gain from AI, discounted at 3% a year, in
 
 In the central case on the fast-AI economy, workers get {value centralWorkers}[] of the gain and the chain {value centralChain}[]; on the full-automation economy the chain gets {value automationChain}[] and consumers {value automationConsumers}[]. Concentration moves rents between the layers: concentrated providers without open-weight competition raise the providers' share from {value centralProviders}[] to {value concentratedProviders}[], and a monopoly provider under full automation reaches {value monopolyProvider}[]. Monopolies at every layer take {value concentratedChainShare}[] of a surplus they make much smaller. Between consumers and owners, pass-through decides: with competitive adopters consumers get {value strongConsumers}[], with concentrated ones the owners keep {value weakOwners}[].
 
-These results depend on the shape of demand for AI services, which no evidence fixes. With constant-elasticity demand most of the surplus comes from uses worth far more than their cost, and a monopolist cannot price them all: it can keep at most about a third of the potential gain. With linear demand the same monopoly provider keeps {value monopolyProviderLinear}[]. The workers' share does not respond to the chain at all, by construction: their gain is taken from the economy without markups, and a model in which higher AI prices slow automation could move it either way.
+These results depend on the shape of demand for AI services, which no evidence fixes. With constant-elasticity demand most of the surplus comes from uses worth far more than their cost, and a monopolist cannot price them all: it can keep less than 37% (one over e) of the potential gain. With linear demand the same monopoly provider keeps {value monopolyProviderLinear}[]. The workers' share does not respond to the chain at all, by construction: their gain is taken from the economy without markups, and a model in which higher AI prices slow automation could move it either way.
 
 :::figure valueChainOverTime
 The central value chain on fast AI, year by year: the chain's share is highest early, while compute is scarce, and falls as capacity is built and open-weight models close the gap.

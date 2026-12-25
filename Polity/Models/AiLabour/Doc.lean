@@ -181,7 +181,7 @@ def aiValueChain : Model where
     not calibrated.",
     "Workers' gain is the competitive economy's, scaled by the deadweight loss: it does not \
     respond to the chain, by construction.",
-    "With constant-elasticity demand a monopolist can keep at most a third of the potential \
+    "With constant-elasticity demand a monopolist can keep less than 1/e (37%) of the potential \
     surplus; with linear demand it keeps a half. No evidence decides between the two.",
     "Market structure and pass-through are paths, not outcomes of entry or regulation."]
   parameters := #[
