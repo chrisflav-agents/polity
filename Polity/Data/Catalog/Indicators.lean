@@ -972,7 +972,7 @@ def indicators : Array Indicator := #[
   { id := "gross-investment-share", name := "Gross domestic investment",
     description := "Gross domestic investment, private and public, as a share of GDP (BEA \
       NIPA, W170RC / A191RC).",
-    category := .economy, unit := "% of GDP", measure := .share,
+    category := .economy, unit := "% of GDP", measure := .share, polarity := .higherIsBetter,
     sources := #[bea "investment-share-bea" "Gross domestic investment"
       "https://apps.bea.gov/national/Release/TXT/NipaDataA.txt" (scale := 100)] },
   { id := "ict-capital", name := "ICT capital",
@@ -1018,12 +1018,16 @@ def indicators : Array Indicator := #[
   { id := "job-finding-rate", name := "Job-finding rate",
     description := "The rate at which the unemployed find work, per year, from unemployment by \
       duration by the method of Shimer (2012); short-term unemployment after the 1994 redesign \
-      of the survey is scaled by 1.1.",
+      of the survey is scaled by 1.1. The annual rate is the mean of the twelve monthly ones; \
+      2020 is missing: in the jump of unemployment that spring, the method gives no rate for \
+      at least one month.",
     category := .labour, unit := "per year", decimals := 2, polarity := .higherIsBetter,
     sources := #[bls "job-finding-rate-cps" "Job-finding hazard (Shimer method)"] },
   { id := "separation-rate", name := "Job separation rate",
     description := "The rate at which workers lose or leave their jobs into unemployment, per \
-      year, by the method of Shimer (2012).",
+      year, by the method of Shimer (2012). The annual rate is the mean of the twelve monthly \
+      ones; 2020 is missing: in the jump of unemployment that spring, the method gives no rate \
+      for at least one month.",
     category := .labour, unit := "per year", decimals := 2, polarity := .lowerIsBetter,
     sources := #[bls "separation-rate-cps" "Separation hazard (Shimer method)"] },
   { id := "earnings-degree", name := "Mean earnings, with a degree",
@@ -1046,8 +1050,8 @@ def indicators : Array Indicator := #[
     sources := #[census "college-premium-census" "Ratio of mean earnings, bachelor's degree and \
       higher to less than a bachelor's degree"] },
   { id := "degree-share-earners", name := "Earners with a degree",
-    description := "The share of workers with earnings who hold a bachelor's degree or higher \
-      (Census CPS Table A-3).",
+    description := "The share of workers of 18 and over with earnings who hold a bachelor's \
+      degree or higher (Census CPS Table A-3).",
     category := .education, unit := "%", measure := .share, bounded := true,
     sources := #[census "degree-share-earners-census" "Workers with earnings, bachelor's degree \
       and higher" (scale := 100)] }

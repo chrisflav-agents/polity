@@ -149,7 +149,7 @@ def calibrationTable : Calc Figure := do
   Calc.uses Models.aiLabourCalibration "Took the mean of each series over the years the \
     calibration uses, and the same statistic of the model in its first year; growth from the \
     run without new AI over 2025–2035."
-    (some "growth = (y(2035) ÷ y(2025))^(1/10) − 1")
+    (some "growth = (y(2035) ÷ y(2025))^(1/10) − 1,  change = Ω(2035) − Ω(2025)")
   Calc.cite calibrationReport
   let g0 ← Calc.need "GDP per person in 2000" (gdp.yearValue? 2000)
   let g1 ← Calc.need "GDP per person in 2024" (gdp.yearValue? 2024)
@@ -166,10 +166,15 @@ def calibrationTable : Calc Figure := do
     ("Unemployment without a degree (%)", "2015–19, 2022–24", ← meanOver uNo calm,
       first.unemploymentRateByGroup[0]! * 100, 1),
     ("Unemployment with a degree (%)", "2015–19, 2022–24", ← meanOver uDeg calm,
-      first.unemploymentRateByGroup[1]! * 100, 2)]
+      first.unemploymentRateByGroup[1]! * 100, 2),
+    ("Change of wealth ÷ output over ten years", "no change", 0,
+      s2035.wealthToOutput - cf.first.wealthToOutput, 2)]
   Calc.note "The model's growth is that of output per adult in a run without new AI, since the \
     years of the data had no AI beyond ICT. Mean earnings by education are for earners of 18 and \
     over, unemployment by education for people of 25 and over."
+  Calc.note "Wealth over output is targeted to stay the same, also in the run without new AI: \
+    the capital stock of 2025 should be close to its level on a path of balanced growth. In the \
+    Penn World Table it is 3.3 times GDP in 2015–2023, and 3.3 to 3.6 times since 1990."
   return { title := "What the baseline is calibrated to", kind := .table,
            columns := #["Statistic", "Years of the data", "Data", "Model, 2025"],
            cells := rows.map fun (n, y, d, m, dec) =>
@@ -375,6 +380,11 @@ def backtestIct : Calc Figure := do
            lines := #[Line.ofSeries s "Data (BEA)" (since := 1980) (color := some "--series"),
              path "model" "Model" r (·.aiCapitalToOutput * 100) (some "--cat-1") .trend] }
 
+/-- The mean unemployment rate of a run over 1990–2015, in percent. -/
+def meanUnemployment1990 (r : Run) : Float :=
+  let xs := r.records.filter fun x => x.year ≥ 1990 && x.year ≤ 2015
+  xs.foldl (· + ·.unemploymentRate) 0 / xs.size.toFloat * 100
+
 /-- The back-test, 1980 to 2015, against the data. -/
 def backtestTable : Calc Figure := do
   let r ← backtest
@@ -389,22 +399,20 @@ def backtestTable : Calc Figure := do
   let m1 ← r.at 2015
   let n0 ← r'.at 1980
   let n1 ← r'.at 2015
-  let meanModel (r : Run) : Float :=
-    let xs := r.records.filter fun x => x.year ≥ 1990 && x.year ≤ 2015
-    xs.foldl (· + ·.unemploymentRate) 0 / xs.size.toFloat * 100
   Calc.step "Compared the change from 1980 to 2015 in the data and in the two runs; wages as log \
     changes." (some "log change = ln(value(2015) ÷ value(1980))")
   let rows : Array (String × Float × Float × Float × Nat) := #[
     ("Labour share, change in points", (← v ls 2015) - (← v ls 1980),
       (m1.laborShare - m0.laborShare) * 100, (n1.laborShare - n0.laborShare) * 100, 1),
-    ("College premium in 2015 (1980: 1.85)", ← v prem 2015, premium m1, premium n1, 2),
+    (s!"College premium in 2015 (1980: {formatNumber (← v prem 1980) 2})", ← v prem 2015,
+      premium m1, premium n1, 2),
     ("Real wage without a degree, log change", Float.log ((← v no 2015) / (← v no 1980)),
       Float.log (wageRoutine m1 / wageRoutine m0), Float.log (wageRoutine n1 / wageRoutine n0), 2),
     ("Real wage with a degree, log change", Float.log ((← v deg 2015) / (← v deg 1980)),
       Float.log (wageNonroutine m1 / wageNonroutine m0),
       Float.log (wageNonroutine n1 / wageNonroutine n0), 2),
-    ("Unemployment, mean 1990–2015 (%)", ← meanOver u (range 1990 2015), meanModel r,
-      meanModel r', 1)]
+    ("Unemployment, mean 1990–2015 (%)", ← meanOver u (range 1990 2015), meanUnemployment1990 r,
+      meanUnemployment1990 r', 1)]
   return { title := "The back-test against the data, 1980 to 2015", kind := .table,
            columns := #["", "Data", "Model", "Model with a college trend"],
            cells := rows.map fun (n, d, m, m', dec) =>
@@ -444,8 +452,9 @@ def valueChainShares : Calc Figure := do
   let rows ← vcShown.mapM fun id => do
     let (vs, r) ← vcRun id
     return (vs, r.summary)
-  Calc.step "Took the present value of each part over the horizon, discounted at 3% a year, as \
-    a share of the present value of the whole surplus." (some "share = PV(part) ÷ PV(S)")
+  Calc.step s!"Took the present value of each part over the horizon, discounted at \
+    {formatNumber (ValueChain.central.discountRate * 100) 0}% a year, as a share of the present \
+    value of the whole surplus." (some "share = PV(part) ÷ PV(S)")
   if rows.any fun (_, s) => parts.any fun (_, _, f) => f s < 0 then
     Calc.note "A negative share, where providers' margins do not cover their fixed costs, is \
       drawn as zero; the table of the figure gives it."
@@ -656,6 +665,115 @@ def concentratedChainShare : Calc Quantity := vcShare "automation-concentrated-c
 def strongConsumers : Calc Quantity := vcShare "strong-pass-through" (·.consumersShare)
 def weakOwners : Calc Quantity := vcShare "weak-pass-through" (·.ownersShare)
 
+/-! ## Parameters in the text -/
+
+/-- A parameter of a scenario, as a number of the text. -/
+def param (name : String) (p : Params) (what : String) (f : Params → Float) (decimals : Nat := 0)
+    (unit := "") (scale := 1.0) : Calc Quantity := do
+  Calc.step s!"Took {what} from the parameters of the scenario “{name}”."
+  Calc.cite scenarioFiles
+  return { value := f p * scale, decimals, unit }
+
+def scenarioParam (id what : String) (f : Params → Float) (decimals : Nat := 0) (unit := "")
+    (scale := 1.0) : Calc Quantity := do
+  let sc ← Calc.need s!"scenario {id}" (scenario? id)
+  param sc.name sc.params what f decimals unit scale
+
+/-- A parameter that is a share or a rate, in percent. -/
+def shareParam (id what : String) (f : Params → Float) (decimals : Nat := 0) : Calc Quantity :=
+  scenarioParam id what f decimals "%" 100
+
+/-- A parameter that is a year. -/
+def yearParam (id what : String) (f : Params → Float) : Calc Quantity := do
+  let q ← scenarioParam id what f
+  return { q with text := toString q.value.round.toUInt64.toNat }
+
+def routine (p : Params) : Group := p.groups[0]!
+def nonroutine (p : Params) : Group := p.groups[1]!
+
+def startYear : Calc Quantity :=
+  yearParam "baseline" "the first year" (·.simulation.startYear.toFloat)
+def horizon : Calc Quantity :=
+  scenarioParam "baseline" "the number of years run" (·.simulation.years.toFloat)
+
+def taskElasticity : Calc Quantity :=
+  scenarioParam "baseline" "the elasticity of substitution between AI and human work, σ"
+    (·.production.taskElasticity) 1
+def skillElasticity : Calc Quantity :=
+  scenarioParam "baseline" "the elasticity of substitution between the two groups, σ_L"
+    (·.production.skillElasticity) 1
+
+def baselineMidpoint : Calc Quantity :=
+  yearParam "baseline" "the year capability is half way to its ceiling" (·.capability.midpointYear)
+def baselineCeilingRoutine : Calc Quantity :=
+  shareParam "baseline" "the share of the tasks without a degree AI can eventually do"
+    (routine · |>.maxAutomation)
+def baselineCeilingNonroutine : Calc Quantity :=
+  shareParam "baseline" "the share of the tasks with a degree AI can eventually do"
+    (nonroutine · |>.maxAutomation)
+
+def fastMidpoint : Calc Quantity :=
+  yearParam "fast-ai" "the year capability is half way to its ceiling" (·.capability.midpointYear)
+def fastCeilingRoutine : Calc Quantity :=
+  shareParam "fast-ai" "the share of the tasks without a degree AI can eventually do"
+    (routine · |>.maxAutomation)
+def fastCeilingNonroutine : Calc Quantity :=
+  shareParam "fast-ai" "the share of the tasks with a degree AI can eventually do"
+    (nonroutine · |>.maxAutomation)
+def fastPriceDecline : Calc Quantity :=
+  shareParam "fast-ai" "the yearly decline of the price of AI capital" (·.aiCapital.priceDecline)
+
+def fastAdoptionMultiple : Calc Quantity := do
+  Calc.step "Divided the adoption speed of fast AI by that of the baseline." (some "κ_fast ÷ κ")
+  Calc.cite scenarioFiles
+  return { value := fastAi.adoption.speed / baseline.adoption.speed, decimals := 1 }
+
+def newTaskRateBoth : Calc Quantity :=
+  shareParam "new-tasks" "the yearly rate of new tasks" (routine · |>.newTaskRate) 1
+def baselineNewTaskRoutine : Calc Quantity :=
+  shareParam "baseline" "the yearly rate of new tasks without a degree" (routine · |>.newTaskRate) 1
+def baselineNewTaskNonroutine : Calc Quantity :=
+  shareParam "baseline" "the yearly rate of new tasks with a degree"
+    (nonroutine · |>.newTaskRate) 1
+
+def maxSaving : Calc Quantity :=
+  shareParam "baseline" "the highest saving rate" (·.savings.maxRate)
+
+def policyStart : Calc Quantity :=
+  yearParam "fast-ai-retraining" "the year the policies start" (·.policy.startYear)
+def retrainingBoost : Calc Quantity :=
+  scenarioParam "fast-ai-retraining" "how many times faster retraining is"
+    (·.policy.retrainingBoost)
+def aiTaxRate : Calc Quantity :=
+  shareParam "fast-ai-ai-tax-ubi" "the tax on the net income of AI capital" (·.policy.aiTax)
+def ubiShare : Calc Quantity :=
+  shareParam "fast-ai-ai-tax-ubi" "the basic income as a share of output per adult"
+    (·.policy.ubiShare)
+def hoursReduction : Calc Quantity :=
+  shareParam "fast-ai-working-time" "the cut in hours" (·.policy.hoursReduction)
+
+def collegeTrend : Calc Quantity :=
+  param "back-test with a college trend" computerisationSkillBias
+    "the productivity growth of workers with a degree" (nonroutine · |>.productivityGrowth) 1 "%"
+    100
+def noCollegeTrend : Calc Quantity :=
+  param "back-test with a college trend" computerisationSkillBias
+    "the productivity growth of workers without a degree" (routine · |>.productivityGrowth) 1 "%"
+    100
+
+def discountRate : Calc Quantity := do
+  Calc.step "Took the discount rate of the central value chain."
+  Calc.cite valueChainScenarios
+  return pct ValueChain.central.discountRate 0
+
+/-- How far the back-test's unemployment is above the data, on average over 1990–2015. -/
+def backtestUnemploymentGap : Calc Quantity := do
+  let u ← Calc.series us "unemployment-rate-cps"
+  let r ← backtest
+  Calc.step "Took the mean unemployment rate over 1990–2015 in the back-test and in the data, \
+    and their difference." (some "mean(u_model) − mean(u_data)")
+  return { value := meanUnemployment1990 r - (← meanOver u (range 1990 2015)), decimals := 1 }
+
 end Polity.Analyses.AiLabour
 
 open Polity Polity.Doc Polity.Analyses.AiLabour
@@ -668,7 +786,7 @@ summary := "What AI may do to jobs, wages and prosperity in a calibrated model o
 tags := #["work", "AI", "wages", "United States"]
 %%%
 
-What will AI do to work? This analysis presents a model that asks the question in numbers. AI takes over tasks from people; firms adopt it at the speed past technologies spread; workers who lose their tasks lose their jobs, retrain and look again; new tasks keep appearing; the gains are saved, taxed and spent. The model is calibrated to the United States in 2015–2024, the only economy with the flow data it needs, and runs fifty years from 2025.
+What will AI do to work? This analysis presents a model that asks the question in numbers. AI takes over tasks from people; firms adopt it at the speed past technologies spread; workers who lose their tasks lose their jobs, retrain and look again; new tasks keep appearing; the gains are saved, taxed and spent. The model is calibrated to the United States in 2015–2024, the only economy with the flow data it needs, and runs {value horizon}[] years from {value startYear}[].
 
 Its results are quantified mechanisms under stated assumptions, not forecasts. What AI will be able to do, and when, is not in any data: it is a choice of scenario. The data fix how the economy of today works, and the model then says what follows from each choice. A test of the model on the last great wave of automation, computers since 1980, shows where it can be trusted and where it cannot.
 
@@ -685,7 +803,7 @@ The economy makes one good from ordinary capital and a range of tasks. Each task
 
 Each group has its own labour market, in which firms post vacancies, wages are bargained and people lose and find jobs. A worker whose tasks are automated may lose the job and must then retrain before looking for another: the model calls the people still retraining structurally unemployed, and the rest frictionally. The unemployed drift towards the better-paid group. The state taxes labour, capital and, in some scenarios, AI, and pays benefits, retraining and a basic income.
 
-Two numbers shape everything. Between AI and human work the elasticity of substitution is 0.7, below one: the less work only people can do, the more it is worth. Between the two groups of workers it is 1.4, above one, as estimates of the college wage premium have found since Katz and Murphy (1992).
+Two numbers shape everything. Between AI and human work the elasticity of substitution is {value taskElasticity}[], below one: the less work only people can do, the more it is worth. Between the two groups of workers it is {value skillElasticity}[], above one, as estimates of the college wage premium have found since Katz and Murphy (1992).
 
 # What is measured, and what is assumed
 
@@ -697,13 +815,13 @@ The share of GDP paid to labour in five economies, as the Penn World Table measu
 What workers with a degree earn, on average, for each dollar of those without one. The share of earners with a degree almost doubled from 1980 to 2015, and the premium still rose.
 :::
 
-The parameters that have a direct counterpart in the data are set from it: how fast ICT capital wears out and gets cheaper, from the BEA's fixed-asset accounts; how fast the unemployed find work, from the {series "US" "job-finding-rate"}[flows of the household survey]; how fast new technologies spread, from 31 household technologies since 1900. Seven parameters without a counterpart are {model "ai-labour-calibration"}[estimated] so that the model's first years match eight statistics of the data.
+The parameters that have a direct counterpart in the data are set from it: how fast ICT capital wears out and gets cheaper, from the BEA's fixed-asset accounts; how fast the unemployed find work, from the {series "US" "job-finding-rate"}[flows of the household survey]; how fast new technologies spread, from 31 household technologies since 1900. Seven parameters without a counterpart are {model "ai-labour-calibration"}[estimated] so that the model's first years match the eight statistics of the data in the table.
 
 :::figure calibrationTable
 The statistics the baseline is calibrated to, computed here from the data, beside the same statistics of the model. Growth is matched in a run without new AI, since the years of the data had none.
 :::
 
-The model matches every statistic. That is what it was built to do, and it does not show that the model is right. Three kinds of assumption are not measured at all. What AI will be able to do and when is a scenario: in the baseline, capability is half way to its ceiling in 2040, and AI can eventually do 45% of the tasks of workers without a degree and 40% of those with one, within the range of studies of exposure to language models (Eloundou and others, 2024). How many displaced workers lose their jobs, and how long retraining takes, have no counterpart in the data used: they set the height of the unemployment peak. And the elasticity between AI and human work, the number that matters most, fits today's data equally well anywhere between 0.5 and 0.9.
+The model matches every statistic. That is what it was built to do, and it does not show that the model is right. Three kinds of assumption are not measured at all. What AI will be able to do and when is a scenario: in the baseline, capability is half way to its ceiling in {value baselineMidpoint}[], and AI can eventually do {value baselineCeilingRoutine}[] of the tasks of workers without a degree and {value baselineCeilingNonroutine}[] of those with one, within the range of studies of exposure to language models (Eloundou and others, 2024). How many displaced workers lose their jobs, and how long retraining takes, have no counterpart in the data used: they set the height of the unemployment peak. And the elasticity between AI and human work, the number that matters most, fits today's data equally well anywhere between 0.5 and 0.9, in the study's [sensitivity runs](https://github.com/chrisflav/ai-and-society/blob/main/docs/calibration.md#3-baseline-calibration-united-states-2025).
 
 # The baseline
 
@@ -723,7 +841,7 @@ The labour share falls from {value baselineLabourShare2025}[] to a low of {value
 
 # Faster AI, slower adoption, more new tasks
 
-The scenario of fast AI puts capability half way to its ceiling in 2031, lets AI do most tasks of both groups in the end, has firms adopt three times as fast, and makes AI capital 10% cheaper each year. Slow adoption keeps the capability of the baseline but has firms adopt it over decades. The scenario of many new tasks creates them three times as fast as the baseline.
+The scenario of fast AI puts capability half way to its ceiling in {value fastMidpoint}[], lets AI do in the end {value fastCeilingRoutine}[] of the tasks of workers without a degree and {value fastCeilingNonroutine}[] of those with one, has firms adopt {value fastAdoptionMultiple}[] times as fast, and makes AI capital {value fastPriceDecline}[] cheaper each year. Slow adoption keeps the capability of the baseline but has firms adopt it over decades. The scenario of many new tasks creates them at {value newTaskRateBoth}[] of the tasks a year in both groups, against {value baselineNewTaskRoutine}[] and {value baselineNewTaskNonroutine}[] in the baseline.
 
 :::figure automationScenarios
 The automated share of the tasks of workers without a degree.
@@ -741,7 +859,7 @@ The share of output paid as wages, by scenario.
 
 With fast AI the labour share falls to {value fastLabourShareTrough}[] in {value fastLabourShareTroughYear}[] and then recovers, to {value fastLabourShare2075}[] in 2075. Once AI capital is abundant, the tasks only people do become the scarce factor, and new tasks keep diluting the automated share. Real wages fall behind output during the change, but they never fall below their level of 2025: the lowest wage of workers without a degree is {value fastRoutineWageLow}[] times that of 2025. Many new tasks keep the labour share higher, at {value newTasksLabourShare2075}[] in 2075, but lower output by {value newTasksOutputLoss}[], because the model treats new tasks as needing labour, not as being more productive.
 
-The college premium, {value premium2025}[] in 2025, narrows to {value fastPremium2075}[] with fast AI although the tasks of workers without a degree are automated faster: the unemployed keep moving to the better-paid group, and with an elasticity of 1.4 between the groups that shift in supply outweighs the shift in demand.
+The college premium, {value premium2025}[] in 2025, narrows to {value fastPremium2075}[] with fast AI although the tasks of workers without a degree are automated faster: the unemployed keep moving to the better-paid group, and with an elasticity of {value skillElasticity}[] between the groups that shift in supply outweighs the shift in demand.
 
 :::figure gdpScenarios
 Output per adult, against a run without new AI. Fast AI is left out: it ends at {value fastMultiple}[] times the level of 2025.
@@ -753,7 +871,7 @@ Consumption per adult.
 
 # Growth that should not be believed
 
-The fast-AI numbers come with growth far outside anything in history: output per adult grows {value fastGrowth}[] a year and is {value fastMultiple}[] times its level of 2025 by 2075. The net return on capital rises from {value startReturn}[] to {value fastPeakReturn}[] (baseline: {value baselinePeakReturn}[]). Both follow mechanically from the model: cheap AI capital makes the automated tasks nearly free, the remaining tasks and ordinary capital become scarce, and saving cannot rise above 40% of income to compete the return away. A model with forward-looking saving, costs of adjustment, or a limited supply of energy, land or data would cap these paths. They show what the assumptions on AI prices and capability imply; the labour share and unemployment should be read with that in mind.
+The fast-AI numbers come with growth far outside anything in history: output per adult grows {value fastGrowth}[] a year and is {value fastMultiple}[] times its level of 2025 by 2075. The net return on capital rises from {value startReturn}[] to {value fastPeakReturn}[] (baseline: {value baselinePeakReturn}[]). Both follow mechanically from the model: cheap AI capital makes the automated tasks nearly free, the remaining tasks and ordinary capital become scarce, and saving cannot rise above {value maxSaving}[] of income to compete the return away. A model with forward-looking saving, costs of adjustment, or a limited supply of energy, land or data would cap these paths. They show what the assumptions on AI prices and capability imply; the labour share and unemployment should be read with that in mind.
 
 :::figure scenarioTable
 The main results of each scenario. "Wage without degree, ×" is the wage of 2075 against that of 2025.
@@ -761,7 +879,7 @@ The main results of each scenario. "Wage without degree, ×" is the wage of 2075
 
 # Policy
 
-Three policies are run against fast AI from 2027: retraining that moves the displaced and the unemployed three times as fast; a 30% tax on the net income of AI capital that pays a basic income of 10% of output per adult; and 10% shorter hours.
+Three policies are run against fast AI from {value policyStart}[]: retraining that moves the displaced and the unemployed {value retrainingBoost}[] times as fast; a {value aiTaxRate}[] tax on the net income of AI capital that pays a basic income of {value ubiShare}[] of output per adult; and {value hoursReduction}[] shorter hours.
 
 :::figure policyUnemployment
 Unemployment with fast AI and each policy.
@@ -807,9 +925,9 @@ Unemployment, in the data and in the model. The model has no business cycle.
 The changes from 1980 to 2015.
 :::
 
-The model gets the targeted paths right and the others wrong. The college premium falls where it rose: the share of workers with a degree almost doubled, and in the model this rise in supply dominates, because the measured stock of ICT capital allows only a little automation. It is the classic finding of Katz and Murphy (1992) and of Acemoglu and Autor (2011): the premium rose because demand for graduates grew faster than their supply, and here the automation tied to ICT capital explains little of that demand. Wages of workers without a degree then grow far too fast. The labour share falls by a quarter of what it did: the parts of the decline that studies attribute to market power, housing or trade are not in the model. Unemployment is three to four points too high from the mid-1980s.
+The model gets the targeted paths right and the others wrong. The college premium falls where it rose: the share of workers with a degree almost doubled, and in the model this rise in supply dominates, because the measured stock of ICT capital allows only a little automation. It is the classic finding of Katz and Murphy (1992) and of Acemoglu and Autor (2011): the premium rose because demand for graduates grew faster than their supply, and here the automation tied to ICT capital explains little of that demand. Wages of workers without a degree then grow far too fast. The labour share falls by a quarter of what it did: the parts of the decline that studies attribute to market power, housing or trade are not in the model. Unemployment is too high, by {value backtestUnemploymentGap}[] points on average over 1990–2015 and more in calm years: the model has no business cycle.
 
-A productivity trend of its own for workers with a degree fixes the premium, but only with an implausible split: 4.5% a year for graduates and −1.0% for the rest, and wages of both groups that grow far faster than in the data. In the study's sensitivity runs, with an elasticity between the groups at the upper end of the estimates, 2.9, a trend of 1.6% a year matches the premium without losing the fit, but the labour share still hardly moves.
+A productivity trend of its own for workers with a degree fixes the premium, but only with an implausible split: {value collegeTrend}[] a year for graduates and {value noCollegeTrend}[] for the rest, and wages of both groups that grow far faster than in the data. In the study's [sensitivity runs](https://github.com/chrisflav/ai-and-society/blob/main/docs/calibration.md#5-back-test-computerisation-in-the-united-states-19802024), with an elasticity between the groups at the upper end of the estimates, 2.9, a trend of 1.6% a year matches the premium without losing the fit, but the labour share still hardly moves.
 
 The lessons for the scenarios are three. The automation channel, as calibrated from the value of ICT capital, is weak: the labour-market effects of the AI scenarios come from their assumption of a much larger frontier, not from anything the past has validated. The scenarios keep the education of new workers fixed, which removes the force that dominated 1980–2015. And the labour share in the model is the part of its movement that comes from automating tasks; other forces as large are not in it.
 
@@ -818,7 +936,7 @@ The lessons for the scenarios are three. The automation channel, as calibrated f
 AI reaches the firms that use it through a chain: compute and energy, the providers of models, and intermediaries that sell applications. Each can add a markup. The {model "ai-value-chain"}[value chain] runs an economy with and without AI progress, prices the difference through the chain, and splits the gain between workers, the three layers of the chain, the owners of the firms using AI, and their customers through lower prices. Its parameters are provisional: set from evidence on margins, prices and market shares, not calibrated.
 
 :::figure valueChainShares
-The shares of the present value of the gain from AI, discounted at 3% a year, in each scenario of the value chain. "Full automation" scenarios run on the limiting case, in which workers gain nothing.
+The shares of the present value of the gain from AI, discounted at {value discountRate}[] a year, in each scenario of the value chain. "Full automation" scenarios run on the limiting case, in which workers gain nothing.
 :::
 
 In the central case on the fast-AI economy, workers get {value centralWorkers}[] of the gain and the chain {value centralChain}[]; on the full-automation economy the chain gets {value automationChain}[] and consumers {value automationConsumers}[]. Concentration moves rents between the layers: concentrated providers without open-weight competition raise the providers' share from {value centralProviders}[] to {value concentratedProviders}[], and a monopoly provider under full automation reaches {value monopolyProvider}[]. Monopolies at every layer take {value concentratedChainShare}[] of a surplus they make much smaller. Between consumers and owners, pass-through decides: with competitive adopters consumers get {value strongConsumers}[], with concentrated ones the owners keep {value weakOwners}[].
@@ -833,6 +951,6 @@ The central value chain on fast AI, year by year: the chain's share is highest e
 
 Under its assumptions, the model says that how fast AI arrives matters more for unemployment than how far it goes: a fast arrival brings a peak of displaced workers who need years to retrain, a slow one hardly any. It says that the labour share falls while automation runs ahead and recovers once the work only people do becomes scarce, if AI and human work are poor substitutes. It says that retraining shortens the worst, that a tax on AI paying a basic income narrows inequality at little cost, and that shorter hours do not create jobs. And it says that, with the demand curve it assumes, the companies supplying AI capture a small part of the gain.
 
-It does not say what AI will be able to do. It has one good, two groups of workers, a closed economy and saving by rule. Its growth under fast AI is far beyond anything observed. Its central elasticity cannot be pinned down by the data: in the study's sensitivity runs, each re-calibrated to today's data, moving it from 0.5 to 0.9 moves the fast-AI labour share in 2075 from 61% to 36%. And on the computerisation of 1980–2015 it got wages by education and the labour share wrong. The study's [calibration report](https://github.com/chrisflav/ai-and-society/blob/main/docs/calibration.md) gives the uncertainty of every estimate and the sensitivity of every result.
+It does not say what AI will be able to do. It has one good, two groups of workers, a closed economy and saving by rule. Its growth under fast AI is far beyond anything observed. Its central elasticity cannot be pinned down by the data: in the study's [sensitivity runs](https://github.com/chrisflav/ai-and-society/blob/main/docs/calibration.md#3-baseline-calibration-united-states-2025), each re-calibrated to today's data, moving it from 0.5 to 0.9 moves the fast-AI labour share in 2075 from 61% to 36%. And on the computerisation of 1980–2015 it got wages by education and the labour share wrong. The study's [calibration report](https://github.com/chrisflav/ai-and-society/blob/main/docs/calibration.md) gives the uncertainty of every estimate and the sensitivity of every result.
 
 The equations of the model's accounts are proved in the study, in Lean, for every ordered field: the income shares add up to one, the state's budget balances, consumption, investment and government spending exhaust output, and the automated share of tasks never leaves the range AI can do. The same definitions run here. The [scenario explorer](https://chrisflav.github.io/ai-and-society/) runs them in the browser, for any assumptions a reader cares to try.

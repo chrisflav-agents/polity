@@ -430,7 +430,7 @@ def record (p : Params) (cal : Calibration) (s : State) (per : Flows) : YearReco
     ubiPerAdult := acc.ubi / N / u,
     lumpSumPerAdult := acc.lumpSum / N / u }
 
-/-- Full simulation output: the calibration, all annual records, and the periods of all steps
+/-- Full simulation output: the calibration, all annual records, and the flows of all steps
 (for tests). -/
 structure Run where
   calibration : Calibration

@@ -132,8 +132,8 @@ def computerisationSkillBias : Params where
       maxAutomation := 0.078862, newTaskRate := 0.006, relativeWealth := 1.0 }]
 
 /-- Fast AI: capability reaches half its ceiling in 2031 and rises steeply, AI can eventually
-do most tasks of both groups (75% of routine, 70% of non-routine), firms adopt three times as
-fast as the median past technology, and AI capital gets 10% cheaper a year instead of the 4%
+do most tasks of both groups (75% of routine, 70% of non-routine), firms adopt 3.2 times as
+fast as the median past technology (0.30 against 0.094), and AI capital gets 10% cheaper a year instead of the 4%
 measured for ICT in 2010–2024. -/
 def fastAi : Params :=
   let p := { baseline with
@@ -147,8 +147,8 @@ where AI is clearly cheaper than labour. -/
 def slowAdoption : Params :=
   { baseline with adoption := { speed := 0.04, costSensitivity := 0.15 } }
 
-/-- The baseline with new labour-intensive tasks three times as fast: 1.5% of the tasks a year
-in both groups. -/
+/-- The baseline with more new labour-intensive tasks: 1.5% of the tasks a year in both groups,
+against 0.4% (routine) and 0.6% (non-routine). -/
 def newTasks : Params :=
   baseline.mapGroups fun _ g => { g with newTaskRate := 0.015 }
 
@@ -185,11 +185,12 @@ def scenarios : Array Scenario := #[
       decades, no new policy." },
   { id := "fast-ai", name := "Fast AI", params := fastAi,
     description := "Capability half way in 2031, most tasks eventually automatable, adoption \
-      three times as fast, AI capital 10% cheaper each year." },
+      3.2 times as fast, AI capital 10% cheaper each year." },
   { id := "slow-adoption", name := "Slow adoption", params := slowAdoption,
     description := "The baseline capability, adopted slowly and only where clearly cheaper." },
   { id := "new-tasks", name := "Many new tasks", params := newTasks,
-    description := "The baseline with new labour-intensive tasks three times as fast." },
+    description := "The baseline with new labour-intensive tasks at 1.5% of the tasks a \
+      year, against 0.4% and 0.6%." },
   { id := "fast-ai-retraining", name := "Fast AI, retraining", params := fastAiRetraining,
     description := "Fast AI with retraining and moves between groups three times as fast." },
   { id := "fast-ai-ai-tax-ubi", name := "Fast AI, AI tax and basic income",
