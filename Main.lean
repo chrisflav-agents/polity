@@ -8,6 +8,7 @@ polity fetch [--data dir] [--country CODE]... [--indicator ID]...   refresh the 
 polity serve [--data dir] [--port N] [--host H] [--static dir]      serve the API (and frontend)
 polity freeze [--data dir] [--reform ID]... [--refreeze]            fix reform trends in advance
 polity gen-ts [path]                                                write the TypeScript types
+polity build-site [--data dir] [--out dir]                          write the static site's data
 ```
 -/
 
@@ -17,7 +18,8 @@ def usage : String :=
   "usage: polity fetch [--data dir] [--country CODE]... [--indicator ID]...\n\
   \x20      polity serve [--data dir] [--port N] [--host H] [--static dir]\n\
   \x20      polity freeze [--data dir] [--reform ID]... [--refreeze]\n\
-  \x20      polity gen-ts [path]"
+  \x20      polity gen-ts [path]\n\
+  \x20      polity build-site [--data dir] [--out dir]"
 
 /-- The values of every `--flag value` occurrence. -/
 def flagValues (flag : String) : List String → List String
@@ -129,10 +131,29 @@ def genTs (args : List String) : IO UInt32 := do
   IO.println s!"wrote {path}"
   return 0
 
+/-- Where `build-site` writes unless told otherwise: the frontend serves it as `/site`. -/
+def siteDir : System.FilePath := "frontend/public/site"
+
+def buildSite (args : List String) : IO UInt32 := do
+  let dir := dataDir args
+  let out := (flagValue "--out" args).map System.FilePath.mk |>.getD siteDir
+  let (store, problems) ← Store.load dir
+  for p in problems do IO.eprintln s!"polity: {p}"
+  match Site.build store Analyses.all Models.all with
+  | .error es =>
+    for e in es do IO.eprintln s!"polity: {e}"
+    IO.eprintln s!"polity: the site was not built: {es.size} problems"
+    return 1
+  | .ok files =>
+    Site.write out files
+    IO.println s!"polity: wrote {files.size} files to {out}"
+    return 0
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | "fetch" :: rest => fetch rest
   | "serve" :: rest => serve rest
   | "freeze" :: rest => freezeCmd rest
   | "gen-ts" :: rest => genTs rest
+  | "build-site" :: rest => buildSite rest
   | _ => IO.eprintln usage; return 2

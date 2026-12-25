@@ -1,5 +1,8 @@
 import type {
   CatalogResponse,
+  ModelPage,
+  Page,
+  Summary,
   CountryOverview,
   CrisisOverview,
   Evaluation,
@@ -48,4 +51,26 @@ export const api = {
     get<ReformDetail>(`countries/${enc(c)}/reforms/${enc(id)}`, { window, model }),
   evaluation: (c: string, id: string, indicator: string, window?: number, transform?: string, model?: TrendModel) =>
     get<Evaluation>(`countries/${enc(c)}/reforms/${enc(id)}/evaluation`, { indicator, window, transform, model }),
+};
+
+/** A file of the static site, written by `polity build-site` below `public/site`. */
+async function file<T>(path: string): Promise<T> {
+  const res = await fetch(`${import.meta.env.BASE_URL}site/${path}`);
+  if (!res.ok) throw new ApiFailure(res.status, `No ${path} on the site (${res.status}).`);
+  return (await res.json()) as T;
+}
+
+/** The file name of a view of a series, as `Polity.Site.viewFile` writes it. */
+export function viewFile(transform: string): string {
+  return transform === "" ? "published" : transform.replaceAll(":", "-").replaceAll(",", "+");
+}
+
+export const site = {
+  analyses: () => file<Summary[]>("analyses.json"),
+  analysis: (slug: string) => file<Page>(`analyses/${enc(slug)}.json`),
+  models: () => file<ModelPage[]>("models.json"),
+  catalog: () => file<CatalogResponse>("catalog.json"),
+  country: (c: string) => file<CountryOverview>(`countries/${enc(c)}.json`),
+  series: (c: string, indicator: string, transform = "") =>
+    file<SeriesView>(`series/${enc(c)}/${enc(indicator)}/${viewFile(transform)}.json`),
 };

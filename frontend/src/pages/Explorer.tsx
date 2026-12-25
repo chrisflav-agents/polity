@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { api } from "../api/client";
+import { site } from "../api/client";
 import type { CountryOverview, Indicator } from "../api/client";
 import { DataTable } from "../components/DataTable";
 import { LineChart } from "../components/LineChart";
@@ -52,13 +52,13 @@ export function Explorer({
   const range = params.get("range") ?? "";
   const allReforms = params.get("reforms") === "all";
   const [showTable, setShowTable] = useState(false);
-  const series = useAsync(() => api.series(country, indicator.id, transform), [country, indicator.id, transform]);
+  const series = useAsync(() => site.series(country, indicator.id, transform), [country, indicator.id, transform]);
 
   const go = (id: string, p: Record<string, string>) => {
-    window.location.hash = href([country, "explore", id], { transform, range, reforms: allReforms ? "all" : "", ...p });
+    window.location.hash = href(["data", country, id], { transform, range, reforms: allReforms ? "all" : "", ...p });
   };
   const set = (p: Record<string, string>) =>
-    setParams([country, "explore", indicator.id], { transform, range, reforms: allReforms ? "all" : "", ...p });
+    setParams(["data", country, indicator.id], { transform, range, reforms: allReforms ? "all" : "", ...p });
 
   return (
     <>
@@ -125,7 +125,7 @@ export function Explorer({
             id: r.id,
             t: fractionalYear(r.date),
             title: `${r.title}, ${r.date.slice(0, 4)}`,
-            href: href([country, "reforms", r.id]),
+            href: href(["analyses", "reforms"], { at: r.id }),
           }));
           const decimals = transform && transform !== "real" ? 1 : indicator.decimals;
           return (

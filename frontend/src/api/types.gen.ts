@@ -666,3 +666,300 @@ export interface PensionComparison {
   totalMedianFrontier: Array<string>;
   sources: Array<IndicatorSource>;
 }
+
+/** A model: a method used to turn data into a figure or a number, documented on its own page. */
+export interface Model {
+  id: string;
+  name: string;
+  /** One sentence on what it does. */
+  summary: string;
+  /** How it works, one paragraph each. */
+  description: Array<string>;
+  /** Its formulas, one per line. */
+  formulas: Array<string>;
+  /** What it takes for granted, which a reader should weigh. */
+  assumptions: Array<string>;
+  /** Its fixed numbers: name and value with unit. */
+  parameters: Array<[string, string]>;
+  /** Published work it follows. */
+  references: Array<string>;
+  /** The Lean declaration that implements it. */
+  implementation: string;
+  /** The file and line of the implementation (`source%`). */
+  source: string;
+}
+
+/** One series a computation read. */
+export interface SeriesUse {
+  country: string;
+  indicator: string;
+  /** The indicator's name and unit, from the catalog. */
+  name: string;
+  unit: string;
+  provenance: Provenance;
+  /** The first and last period of the series as stored. */
+  first: string;
+  last: string;
+}
+
+/** A series by country and indicator. */
+export interface SeriesKey {
+  country: string;
+  indicator: string;
+}
+
+/** One step from the data to the result. */
+export interface Step {
+  /** What was done, in words. */
+  description: string;
+  /** The formula, if the step has one. */
+  formula: string | null;
+  /** The model the step applies, by id. */
+  model: string | null;
+}
+
+/** Everything a computation read and did, in order. */
+export interface Trace {
+  /** The series read, by key. */
+  sources: Array<SeriesKey>;
+  /** The same series with their provenance: the page keeps them once, in its own table. */
+  series: Array<SeriesUse>;
+  steps: Array<Step>;
+  /** The ids of the models used. */
+  models: Array<string>;
+  /** Published tables and reports the computation took numbers from, besides the series. */
+  references: Array<Link>;
+  /** What a reader should know about the result: gaps, breaks, caveats. */
+  notes: Array<string>;
+}
+
+/** The kinds of figure the website draws. */
+export type FigureKind = "line" | "bars" | "scatter" | "table"
+
+/** What a line shows: observed data, or a fitted or modelled trend. */
+export type LineKind = "data" | "trend"
+
+export interface LinePoint {
+  /** The time, as a fractional year. */
+  t: number;
+  v: number;
+  /** The period as written in the data (`2023`, `2023-Q2`). */
+  period: string;
+}
+
+export interface Line {
+  id: string;
+  name: string;
+  kind: LineKind;
+  /** A colour token of the stylesheet; the series colour by default. */
+  color: string | null;
+  points: Array<LinePoint>;
+}
+
+export interface BandPoint {
+  t: number;
+  lo: number;
+  hi: number;
+}
+
+/** An interval around a line, such as the 95% prediction interval of a trend. */
+export interface Band {
+  name: string;
+  points: Array<BandPoint>;
+}
+
+/** A dated event drawn as a vertical line. */
+export interface Marker {
+  id: string;
+  t: number;
+  title: string;
+  /** Where the marker links to, if anywhere. */
+  href: string;
+  emphasis: boolean;
+}
+
+/** A stretch of time shaded behind the lines, such as a crisis. */
+export interface Span {
+  id: string;
+  title: string;
+  /** Start and end as fractional years. */
+  from: number;
+  to: number;
+}
+
+/** One row of a bar figure. */
+export interface BarRow {
+  id: string;
+  label: string;
+  /** One value per segment, in the order of `Figure.segments`; one for a plain bar. */
+  values: Array<number>;
+  /** The text after the bar; the total by default. */
+  note: string | null;
+  emphasis: boolean;
+  /** A colour token for a plain bar, overriding the default. */
+  color: string | null;
+}
+
+/** A named segment of stacked bars, or a group of plain bars, with its colour. */
+export interface Segment {
+  name: string;
+  color: string;
+}
+
+export interface ScatterPoint {
+  id: string;
+  /** A short label drawn beside the point. */
+  label: string;
+  /** The name in the tooltip. */
+  name: string;
+  x: number;
+  y: number;
+  emphasis: boolean;
+  /** Further lines of the tooltip. */
+  detail: Array<string>;
+}
+
+/** One cell of a table: the number, if it is one, and the text shown. */
+export interface Cell {
+  text: string;
+  value: number | null;
+}
+
+/** A statistic shown with a figure: a fit, a sample size, a p-value. */
+export interface Stat {
+  label: string;
+  value: number;
+  decimals: number;
+  /** What it means, in words. */
+  note: string | null;
+}
+
+/**
+ * A figure, as drawn: its numbers are exactly those of the chart. Each kind uses its own fields
+ * and leaves the others empty.
+ */
+export interface Figure {
+  title: string;
+  kind: FigureKind;
+  /** The decimals of the values in tooltips and in the data table. */
+  decimals: number;
+  xUnit: string;
+  yUnit: string;
+  lines: Array<Line>;
+  band: Band | null;
+  markers: Array<Marker>;
+  spans: Array<Span>;
+  /** The time axis of a line figure, if not the span of its lines. */
+  xDomain: [number, number] | null;
+  rows: Array<BarRow>;
+  segments: Array<Segment>;
+  /** The end of a bar figure's scale, if not the longest bar (100 for shares that add up). */
+  max: number | null;
+  points: Array<ScatterPoint>;
+  /** The ids of the points on the frontier, in order of `x`. */
+  frontier: Array<string>;
+  /** Reference values drawn as dashed lines, such as medians. */
+  xReference: number | null;
+  yReference: number | null;
+  columns: Array<string>;
+  cells: Array<Array<Cell>>;
+  stats: Array<Stat>;
+}
+
+/** A number quoted in the text. */
+export interface Quantity {
+  value: number;
+  decimals: number;
+  /** Written after the number: `%`, ` points`, ` years`. */
+  unit: string;
+}
+
+/**
+ * The kinds of text node. Inline: `text`, `emph`, `bold`, `code`, `math`, `displayMath`, `link`,
+ * `footnote`, `image`, `span`, and the references `value`, `analysisLink`, `modelLink`,
+ * `seriesLink`. Block: `para`, `codeBlock`, `ul`, `ol`, `item`, `dl`, `term`, `definition`,
+ * `blockquote`, `group` and `figure`.
+ */
+export type NodeKind = "text" | "emph" | "bold" | "code" | "math" | "displayMath" | "link" | "footnote" | "image" | "span" | "value" | "analysisLink" | "modelLink" | "seriesLink" | "para" | "codeBlock" | "ul" | "ol" | "item" | "dl" | "term" | "definition" | "blockquote" | "group" | "figure"
+
+/** A node of text: what it holds depends on its kind. */
+export interface DocNode {
+  kind: NodeKind;
+  /** The text of `text`, `code`, `math` and `codeBlock`, the alt text of `image`. */
+  text: string;
+  /** The address of `link` and `image`. */
+  url: string;
+  /**
+   * The Lean name of a figure or value, the slug of an analysis, the id of a model, or
+   * `country/indicator` of a series.
+   */
+  ref: string;
+  /** The start of an ordered list. */
+  start: number;
+  children: Array<DocNode>;
+}
+
+/** A section of an analysis. */
+export interface Section {
+  title: string;
+  anchor: string;
+  content: Array<DocNode>;
+  sections: Array<Section>;
+}
+
+/** A figure as computed for the page. */
+export interface FigureEntry {
+  /** The Lean name, by which the text refers to it. */
+  name: string;
+  /** The file and line that define it. */
+  source: string;
+  figure: Figure;
+  trace: Trace;
+}
+
+/** A number in the text, as computed for the page. */
+export interface ValueEntry {
+  name: string;
+  source: string;
+  quantity: Quantity;
+  trace: Trace;
+}
+
+/** An analysis as the website shows it. */
+export interface Page {
+  slug: string;
+  title: string;
+  date: string;
+  summary: string;
+  tags: Array<string>;
+  /** The slugs of the analyses it builds on. */
+  buildsOn: Array<string>;
+  /** The slugs of the analyses that build on it, filled in by the site build. */
+  usedBy: Array<string>;
+  content: Array<DocNode>;
+  sections: Array<Section>;
+  figures: Array<FigureEntry>;
+  values: Array<ValueEntry>;
+  /** Every series the figures and numbers read, with its provenance. */
+  series: Array<SeriesUse>;
+  /** The Lean module of the analysis. */
+  source: string;
+}
+
+/** An analysis in the list of analyses. */
+export interface Summary {
+  slug: string;
+  title: string;
+  date: string;
+  summary: string;
+  tags: Array<string>;
+  buildsOn: Array<string>;
+  usedBy: Array<string>;
+  figures: number;
+}
+
+/** A model with the analyses that use it. */
+export interface ModelPage {
+  model: Model;
+  usedBy: Array<string>;
+}

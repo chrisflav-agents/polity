@@ -1168,3 +1168,198 @@ table.pensions tr.median td {
 .method ul {
   padding-left: 18px;
 }
+
+/* Analyses */
+
+.analysis {
+  max-width: 820px;
+}
+
+.analysis > p,
+.analysis-lede p,
+.analysis section > p,
+.analysis section > ul,
+.analysis section > ol {
+  max-width: 68ch;
+}
+
+.analysis-lede p:first-child {
+  font-size: 1.125rem;
+}
+
+.analysis section {
+  margin-top: 32px;
+}
+
+.analysis .anchor {
+  color: inherit;
+  text-decoration: none;
+}
+
+.analysis .anchor:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--axis);
+}
+
+.analysis nav.contents ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.analysis-figure {
+  margin: 20px 0;
+}
+
+.analysis-figure h3 {
+  margin-top: 0;
+}
+
+.analysis-figure figcaption p {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  margin: 8px 0 0;
+}
+
+.analysis-list {
+  list-style: none;
+  padding: 0;
+  max-width: 820px;
+}
+
+.analysis-list li {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  padding: 16px 20px;
+  margin-bottom: 12px;
+}
+
+.analysis-list h2 {
+  margin: 0 0 4px;
+}
+
+.analysis-list p {
+  margin: 4px 0;
+}
+
+/* A number in the text: it opens how it was computed. */
+.value {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  font-weight: 600;
+  text-decoration: underline dotted var(--series);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.value-panel {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  width: min(440px, calc(100vw - 32px));
+  max-height: 70vh;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--axis);
+  box-shadow: 0 6px 24px rgba(20, 33, 61, 0.18);
+  padding: 16px;
+  z-index: 10;
+  font-size: 0.875rem;
+}
+
+.value-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 1.125rem;
+}
+
+.value-panel h4,
+.inspector h4 {
+  margin: 12px 0 4px;
+  font-size: 0.875rem;
+}
+
+/* The inspector under a figure */
+
+.inspector {
+  margin-top: 12px;
+  border-top: 1px solid var(--rule);
+  font-size: 0.875rem;
+}
+
+.inspector-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding-top: 8px;
+}
+
+.inspector-tabs button {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  color: var(--ink-2);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+
+.inspector-tabs button[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--series);
+}
+
+.inspector-body {
+  padding-top: 12px;
+}
+
+.inspector-body .table-wrap {
+  max-height: 360px;
+  overflow: auto;
+  margin-bottom: 8px;
+}
+
+.inspector-list {
+  padding-left: 18px;
+  margin: 0;
+}
+
+.inspector-list li {
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+
+.steps {
+  padding-left: 20px;
+  margin: 0 0 8px;
+}
+
+.steps li {
+  margin-bottom: 8px;
+}
+
+.formula {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 2px 6px;
+  background: var(--page);
+  border-radius: 3px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.formulas {
+  list-style: none;
+  padding: 0;
+}
+
+.formulas li {
+  margin-bottom: 6px;
+}

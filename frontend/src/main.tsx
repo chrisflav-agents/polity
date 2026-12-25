@@ -3,77 +3,74 @@ import "@fontsource/atkinson-hyperlegible-next/600.css";
 import "@fontsource/atkinson-hyperlegible-next/700.css";
 import "./styles.css";
 import { render } from "preact";
-import { api } from "./api/client";
-import { Compare } from "./pages/Compare";
-import { Crises } from "./pages/Crises";
+import { site } from "./api/client";
+import { Loading } from "./components/Panels";
+import { AnalysisIndex, AnalysisPage } from "./pages/Analysis";
 import { Explorer } from "./pages/Explorer";
-import { LivingStandards } from "./pages/LivingStandards";
-import { Overview } from "./pages/Overview";
-import { Pensions } from "./pages/Pensions";
-import { ReformPage } from "./pages/ReformPage";
-import { Reforms } from "./pages/Reforms";
-import { Society } from "./pages/Society";
+import { ModelIndex, ModelView } from "./pages/Models";
 import { href, useRoute } from "./lib/router";
 import { useAsync } from "./lib/useAsync";
 
 const DEFAULT_COUNTRY = "DE";
 
+/** The data browser: every stored series of a country. */
+function Data({ code, indicatorId, params }: { code: string; indicatorId?: string; params: URLSearchParams }) {
+  const catalog = useAsync(() => site.catalog(), []);
+  const data = useAsync(() => site.country(code), [code]);
+  if (catalog.state !== "ready")
+    return <Loading state={catalog.state} message={catalog.state === "error" ? catalog.message : ""} />;
+  if (data.state !== "ready")
+    return <Loading state={data.state} message={data.state === "error" ? data.message : ""} />;
+  return (
+    <>
+      <label class="country">
+        <span class="control-label">Country</span>
+        <select
+          value={code}
+          onChange={(e) =>
+            (window.location.hash = href(["data", (e.target as HTMLSelectElement).value, indicatorId ?? ""]))
+          }
+        >
+          {catalog.value.countries.map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Explorer
+        data={data.value}
+        indicators={catalog.value.indicators}
+        indicatorId={indicatorId || "consumption-per-capita"}
+        params={params}
+      />
+    </>
+  );
+}
+
 function App() {
   const route = useRoute();
-  const [code = DEFAULT_COUNTRY, page = "", arg] = route.segments;
-  const catalog = useAsync(() => api.catalog(), []);
-  const data = useAsync(() => api.country(code), [code]);
+  const [section = "", arg, arg2] = route.segments;
 
   const nav = [
-    { page: "", label: "Overview" },
-    { page: "explore", label: "Explore" },
-    { page: "living", label: "Living standards" },
-    { page: "society", label: "State and society" },
-    { page: "pensions", label: "Pensions" },
-    { page: "reforms", label: "Reforms" },
-    { page: "compare", label: "Then and now" },
-    { page: "crises", label: "Crises" },
+    { section: "", label: "Analyses" },
+    { section: "data", label: "Data" },
+    { section: "models", label: "Models" },
   ];
+  const current = section === "analyses" ? "" : section;
 
-  let body;
-  if (catalog.state === "error" || data.state === "error") {
-    const message = catalog.state === "error" ? catalog.message : data.state === "error" ? data.message : "";
-    body = (
-      <p class="status status-error">
-        {message} Is the server running? Start it with <code>lake exe polity serve</code>.
-      </p>
+  const body =
+    section === "analyses" && arg ? (
+      <AnalysisPage slug={arg} at={route.params.get("at") ?? undefined} />
+    ) : section === "models" && arg ? (
+      <ModelView id={arg} />
+    ) : section === "models" ? (
+      <ModelIndex />
+    ) : section === "data" ? (
+      <Data code={arg ?? DEFAULT_COUNTRY} indicatorId={arg2} params={route.params} />
+    ) : (
+      <AnalysisIndex />
     );
-  } else if (catalog.state === "loading" || data.state === "loading") {
-    body = <p class="status">Loading…</p>;
-  } else {
-    const d = data.value;
-    const indicators = catalog.value.indicators;
-    body =
-      page === "explore" ? (
-        <Explorer
-          data={d}
-          indicators={indicators}
-          indicatorId={arg ?? "consumption-per-capita"}
-          params={route.params}
-        />
-      ) : page === "living" ? (
-        <LivingStandards data={d} indicators={indicators} params={route.params} />
-      ) : page === "society" ? (
-        <Society data={d} indicators={indicators} />
-      ) : page === "reforms" && arg ? (
-        <ReformPage data={d} indicators={indicators} reformId={arg} params={route.params} />
-      ) : page === "reforms" ? (
-        <Reforms data={d} indicators={indicators} />
-      ) : page === "pensions" ? (
-        <Pensions data={d} />
-      ) : page === "crises" ? (
-        <Crises data={d} indicators={indicators} />
-      ) : page === "compare" ? (
-        <Compare data={d} indicators={indicators} params={route.params} />
-      ) : (
-        <Overview data={d} indicators={indicators} families={catalog.value.families} />
-      );
-  }
 
   return (
     <>
@@ -81,40 +78,26 @@ function App() {
         Skip to content
       </a>
       <header class="masthead">
-        <a class="brand" href={href([code])}>
+        <a class="brand" href={href([])}>
           Polity
         </a>
         <nav aria-label="Sections">
           {nav.map((n) => (
             <a
-              key={n.page}
-              href={href(n.page ? [code, n.page] : [code])}
-              aria-current={page === n.page ? "page" : undefined}
+              key={n.section}
+              href={href(n.section ? [n.section] : [])}
+              aria-current={current === n.section ? "page" : undefined}
             >
               {n.label}
             </a>
           ))}
         </nav>
-        {catalog.state === "ready" && (
-          <label class="country">
-            <span class="sr-only">Country</span>
-            <select
-              value={code}
-              onChange={(e) => (window.location.hash = href([(e.target as HTMLSelectElement).value, page]))}
-            >
-              {catalog.value.countries.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
       </header>
       <main id="main">{body}</main>
       <footer class="colophon">
-        Data from the World Bank, Eurostat, the OECD, Our World in Data, Reporters Without Borders and DAWUM, refreshed
-        with <code>lake exe polity fetch</code>. Changes around a reform show what happened, not what caused it.
+        Data from the World Bank, Eurostat, the OECD, Our World in Data, Reporters Without Borders, DAWUM and the
+        Federal Statistical Office, refreshed with <code>lake exe polity fetch</code> and published with{" "}
+        <code>lake exe polity build-site</code>.
       </footer>
     </>
   );

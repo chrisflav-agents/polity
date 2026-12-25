@@ -1,0 +1,343 @@
+import Polity.Data.Ingest.Store
+
+/-!
+# Figures and their computation
+
+A figure in an analysis is not a picture but a computation over the stored data: a `Calc Figure`.
+Running it on the store gives the figure and, beside it, a `Trace` of everything it read and did:
+each series with its provenance, each step in words and, where it has one, as a formula, and each
+model it used. The website shows the trace with the figure, so that a reader can see the exact
+numbers drawn, where they came from and how they were made from the data.
+
+A number quoted in the text is computed the same way, as a `Calc Quantity`, and carries its own
+trace.
+
+The types are flat structures with a `kind`, not variants with arguments, so that the TypeScript
+generated from them (`Polity.Api.TypeScript`) is plain interfaces.
+-/
+
+namespace Polity
+
+open Lean
+
+/-- A model: a method used to turn data into a figure or a number, documented on its own page. -/
+structure Model where
+  id : String
+  name : String
+  /-- One sentence on what it does. -/
+  summary : String
+  /-- How it works, one paragraph each. -/
+  description : Array String := #[]
+  /-- Its formulas, one per line. -/
+  formulas : Array String := #[]
+  /-- What it takes for granted, which a reader should weigh. -/
+  assumptions : Array String := #[]
+  /-- Its fixed numbers: name and value with unit. -/
+  parameters : Array (String × String) := #[]
+  /-- Published work it follows. -/
+  references : Array String := #[]
+  /-- The Lean declaration that implements it. -/
+  implementation : String
+  /-- The file and line of the implementation (`source%`). -/
+  source : String
+  deriving Repr, Inhabited, ToJson, FromJson
+
+/-- One series a computation read. -/
+structure SeriesUse where
+  country : String
+  indicator : String
+  /-- The indicator's name and unit, from the catalog. -/
+  name : String
+  unit : String
+  provenance : Provenance
+  /-- The first and last period of the series as stored. -/
+  first : String
+  last : String
+  deriving Repr, Inhabited, ToJson, FromJson
+
+/-- A series by country and indicator. -/
+structure SeriesKey where
+  country : String
+  indicator : String
+  deriving Repr, Inhabited, BEq, ToJson, FromJson
+
+/-- One step from the data to the result. -/
+structure Step where
+  /-- What was done, in words. -/
+  description : String
+  /-- The formula, if the step has one. -/
+  formula : Option String := none
+  /-- The model the step applies, by id. -/
+  model : Option String := none
+  deriving Repr, Inhabited, ToJson, FromJson
+
+/-- Everything a computation read and did, in order. -/
+structure Trace where
+  /-- The series read, by key. -/
+  sources : Array SeriesKey := #[]
+  /-- The same series with their provenance: the page keeps them once, in its own table. -/
+  series : Array SeriesUse := #[]
+  steps : Array Step := #[]
+  /-- The ids of the models used. -/
+  models : Array String := #[]
+  /-- Published tables and reports the computation took numbers from, besides the series. -/
+  references : Array Link := #[]
+  /-- What a reader should know about the result: gaps, breaks, caveats. -/
+  notes : Array String := #[]
+  deriving Repr, Inhabited, ToJson, FromJson
+
+/-- What a computation can read: the stored series. -/
+structure Calc.Env where
+  store : Store
+
+/-- A computation over the stored data that records what it reads and does. -/
+abbrev Calc := ReaderT Calc.Env (StateT Trace (Except String))
+
+namespace Calc
+
+/-- Run a computation on the store. -/
+def run {α : Type} (c : Calc α) (store : Store) : Except String (α × Trace) :=
+  (ReaderT.run c { store }).run {}
+
+/-- Record that a series was read, once. -/
+private def recordSeries (s : Series) : Calc Unit := do
+  let ind := Catalog.indicator? s.indicator
+  let periodText (o : Option Observation) := (o.map (toString ·.period)).getD ""
+  let use : SeriesUse :=
+    { country := s.country, indicator := s.indicator,
+      name := (ind.map (·.name)).getD s.indicator, unit := (ind.map (·.unit)).getD "",
+      provenance := s.provenance, first := periodText s.observations[0]?,
+      last := periodText s.observations.back? }
+  let key : SeriesKey := { country := s.country, indicator := s.indicator }
+  modify fun t =>
+    if t.sources.contains key then t
+    else { t with sources := t.sources.push key, series := t.series.push use }
+
+/-- The series of an indicator for a country, if it is stored. -/
+def series? (country indicator : String) : Calc (Option Series) := do
+  match (← read).store.find? country indicator with
+  | some s => recordSeries s; return some s
+  | none => return none
+
+/-- The series of an indicator for a country; the computation fails if it is not stored. -/
+def series (country indicator : String) : Calc Series := do
+  let some s ← series? country indicator
+    | throw s!"no series {indicator} for {country} in the store"
+  return s
+
+/-- A lookup of the given indicators for the given countries, for a model that takes one: every
+series it can see is recorded, whether it ends up using it or not. -/
+def finder (countries : Array String) (indicators : Array String) :
+    Calc (String → String → Option Series) := do
+  let store := (← read).store
+  for c in countries do
+    for i in indicators do
+      if let some s := store.find? c i then recordSeries s
+  return fun c i => if indicators.contains i then store.find? c i else none
+
+/-- Record a step. -/
+def step (description : String) (formula : Option String := none) : Calc Unit :=
+  modify fun t => { t with steps := t.steps.push { description, formula } }
+
+/-- Record that a model was used, with the step that applies it. -/
+def uses (m : Model) (description : String) (formula : Option String := none) : Calc Unit :=
+  modify fun t =>
+    { t with steps := t.steps.push { description, formula, model := some m.id },
+             models := if t.models.contains m.id then t.models else t.models.push m.id }
+
+/-- Record a published table or report that numbers were taken from, once. -/
+def cite (link : Link) : Calc Unit :=
+  modify fun t =>
+    if t.references.any (·.url == link.url) then t
+    else { t with references := t.references.push link }
+
+/-- Record a note for the reader. -/
+def note (text : String) : Calc Unit :=
+  modify fun t => { t with notes := t.notes.push text }
+
+/-- Fail with a message unless the value is there. -/
+def need {α : Type} (what : String) : Option α → Calc α
+  | some a => pure a
+  | none => throw s!"no {what}"
+
+end Calc
+
+/-- The kinds of figure the website draws. -/
+inductive FigureKind where
+  /-- Lines over time, with an optional band (an interval), markers (dated events) and spans. -/
+  | line
+  /-- Horizontal bars, one row each, optionally stacked from several segments. -/
+  | bars
+  /-- Points on two measures, optionally with the frontier of the best. -/
+  | scatter
+  /-- A table of figures. -/
+  | table
+  deriving Repr, Inhabited, BEq, ToJson, FromJson
+
+/-- What a line shows: observed data, or a fitted or modelled trend. -/
+inductive LineKind where
+  | data
+  | trend
+  deriving Repr, Inhabited, BEq, ToJson, FromJson
+
+structure LinePoint where
+  /-- The time, as a fractional year. -/
+  t : Float
+  v : Float
+  /-- The period as written in the data (`2023`, `2023-Q2`). -/
+  period : String
+  deriving Repr, Inhabited, ToJson, FromJson
+
+structure Line where
+  id : String
+  name : String
+  kind : LineKind := .data
+  /-- A colour token of the stylesheet; the series colour by default. -/
+  color : Option String := none
+  points : Array LinePoint
+  deriving Repr, Inhabited, ToJson, FromJson
+
+structure BandPoint where
+  t : Float
+  lo : Float
+  hi : Float
+  deriving Repr, Inhabited, ToJson, FromJson
+
+/-- An interval around a line, such as the 95% prediction interval of a trend. -/
+structure Band where
+  name : String
+  points : Array BandPoint
+  deriving Repr, Inhabited, ToJson, FromJson
+
+/-- A dated event drawn as a vertical line. -/
+structure Marker where
+  id : String
+  t : Float
+  title : String
+  /-- Where the marker links to, if anywhere. -/
+  href : String := ""
+  emphasis : Bool := false
+  deriving Repr, Inhabited, ToJson, FromJson
+
+/-- A stretch of time shaded behind the lines, such as a crisis. -/
+structure Span where
+  id : String
+  title : String
+  /-- Start and end as fractional years. -/
+  «from» : Float
+  to : Float
+  deriving Repr, Inhabited, ToJson, FromJson
+
+/-- One row of a bar figure. -/
+structure BarRow where
+  id : String
+  label : String
+  /-- One value per segment, in the order of `Figure.segments`; one for a plain bar. -/
+  values : Array Float
+  /-- The text after the bar; the total by default. -/
+  note : Option String := none
+  emphasis : Bool := false
+  /-- A colour token for a plain bar, overriding the default. -/
+  color : Option String := none
+  deriving Repr, Inhabited, ToJson, FromJson
+
+/-- A named segment of stacked bars, or a group of plain bars, with its colour. -/
+structure Segment where
+  name : String
+  color : String
+  deriving Repr, Inhabited, ToJson, FromJson
+
+structure ScatterPoint where
+  id : String
+  /-- A short label drawn beside the point. -/
+  label : String
+  /-- The name in the tooltip. -/
+  name : String
+  x : Float
+  y : Float
+  emphasis : Bool := false
+  /-- Further lines of the tooltip. -/
+  detail : Array String := #[]
+  deriving Repr, Inhabited, ToJson, FromJson
+
+/-- One cell of a table: the number, if it is one, and the text shown. -/
+structure Cell where
+  text : String
+  value : Option Float := none
+  deriving Repr, Inhabited, ToJson, FromJson
+
+/-- A statistic shown with a figure: a fit, a sample size, a p-value. -/
+structure Stat where
+  label : String
+  value : Float
+  decimals : Nat := 2
+  /-- What it means, in words. -/
+  note : Option String := none
+  deriving Repr, Inhabited, ToJson, FromJson
+
+/-- A figure, as drawn: its numbers are exactly those of the chart. Each kind uses its own fields
+and leaves the others empty. -/
+structure Figure where
+  title : String
+  kind : FigureKind
+  /-- The decimals of the values in tooltips and in the data table. -/
+  decimals : Nat := 1
+  xUnit : String := ""
+  yUnit : String := ""
+  lines : Array Line := #[]
+  band : Option Band := none
+  markers : Array Marker := #[]
+  spans : Array Span := #[]
+  /-- The time axis of a line figure, if not the span of its lines. -/
+  xDomain : Option (Float × Float) := none
+  rows : Array BarRow := #[]
+  segments : Array Segment := #[]
+  /-- The end of a bar figure's scale, if not the longest bar (100 for shares that add up). -/
+  max : Option Float := none
+  points : Array ScatterPoint := #[]
+  /-- The ids of the points on the frontier, in order of `x`. -/
+  frontier : Array String := #[]
+  /-- Reference values drawn as dashed lines, such as medians. -/
+  xReference : Option Float := none
+  yReference : Option Float := none
+  columns : Array String := #[]
+  cells : Array (Array Cell) := #[]
+  stats : Array Stat := #[]
+  deriving Repr, Inhabited, ToJson, FromJson
+
+/-- A number quoted in the text. -/
+structure Quantity where
+  value : Float
+  decimals : Nat := 1
+  /-- Written after the number: `%`, ` points`, ` years`. -/
+  unit : String := ""
+  deriving Repr, Inhabited, ToJson, FromJson
+
+/-- A number with a fixed count of decimals, a minus sign for negatives and a thin space between
+thousands, as the website writes numbers: `formatNumber 12345.678 1 = "12 345.7"`. -/
+def formatNumber (v : Float) (decimals : Nat := 1) : String :=
+  let scale := Float.pow 10 decimals.toFloat
+  let r := (v.abs * scale).round
+  let whole := (r / scale).floor
+  let frac := r - whole * scale
+  let digits := toString whole.toUInt64.toNat
+  let grouped := String.ofList <| (digits.toList.reverse.zipIdx.foldl (init := []) fun acc (c, i) =>
+    if i > 0 && i % 3 == 0 then c :: ' ' :: acc else c :: acc)
+  let fracText :=
+    if decimals == 0 then ""
+    else
+      let f := toString frac.toUInt64.toNat
+      "." ++ String.ofList (List.replicate (decimals - f.length) '0') ++ f
+  let sign := if v < 0 && r > 0 then "−" else ""
+  sign ++ grouped ++ fracText
+
+/-- The text of an optional number: `–` if there is none. -/
+def formatOpt (v : Option Float) (decimals : Nat := 1) : String :=
+  (v.map (formatNumber · decimals)).getD "–"
+
+/-- The line of a series, its observations as points. -/
+def Line.ofSeries (s : Series) (name : String) (id := s.indicator) : Line :=
+  { id, name, points := s.observations.map fun o =>
+      { t := o.period.midpoint, v := o.value, period := toString o.period } }
+
+end Polity
