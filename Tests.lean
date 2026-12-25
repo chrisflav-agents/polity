@@ -764,6 +764,53 @@ def health (s : Suite) : IO Unit := do
       (missing == #["health-home-care-pps", "health-ancillary-pps", "health-appliances-pps"])
   | .ok (none, _) => s.check "ambulatory split" false "no split"
   | .error e => s.check "ambulatory split runs" false e
+  -- Psychotherapy is set against other practitioners in the latest year with both, and turned
+  -- into PPS per person by the share.
+  let store := storeOf [countrySeries "DE" "psychotherapy-public" [(2023, 30), (2024, 40), (2025, 50)],
+    countrySeries "DE" "health-other-practitioners-nac" [(2023, 150), (2024, 200)],
+    countrySeries "DE" "health-other-practitioners-pps" [(2023, 100), (2024, 120)]]
+  match (Analyses.Health.psychotherapyShare "DE").run store with
+  | .ok (some (y, share, pps), _) =>
+    s.check "psychotherapy year" (y == 2024)
+    s.check "psychotherapy share" (approx share 20)
+    s.check "psychotherapy in PPS" (approx pps 24)
+  | .ok (none, _) => s.check "psychotherapy share" false "none"
+  | .error e => s.check "psychotherapy share runs" false e
+  s.check "no psychotherapy share without the series"
+    ((Analyses.Health.psychotherapyShare "FR").run store matches .ok (none, _))
+  -- A measure on which lower is better ranks from the lowest, leaves out stale values, and turns
+  -- the distance from the line so that positive is better.
+  let store := storeOf [
+    countrySeries "DE" "health-spending-pps" [(2023, 4000)],
+    countrySeries "FR" "health-spending-pps" [(2023, 3000)],
+    countrySeries "ES" "health-spending-pps" [(2023, 2000)],
+    countrySeries "IT" "health-spending-pps" [(2023, 2500)],
+    countrySeries "DE" "treatable-mortality" [(2023, 80)],
+    countrySeries "FR" "treatable-mortality" [(2023, 60)],
+    countrySeries "ES" "treatable-mortality" [(2023, 70)],
+    countrySeries "IT" "treatable-mortality" [(2018, 10)]]
+  match (Analyses.Health.metricRow "treatable-mortality").run store with
+  | .ok (r, t) =>
+    s.check "metric leaves out a stale value" (r.count == 3)
+    s.check "metric ranks lower as better" (r.rank == 3)
+    s.check "metric median" (approx r.median 70)
+    s.check "metric is worse than the median" (!r.better)
+    -- Germany lies above the line of mortality, which is worse: the distance is negative.
+    s.check "metric distance is negative when worse than the line"
+      (r.residualPps.isSome && r.residualPps.all (· < 0))
+    s.check "metric has no distance in wages without wages" r.residualWages.isNone
+    s.check "metric notes once" (t.notes.size == (t.notes.toList.eraseDups).length)
+  | .error e => s.check "metric row runs" false e
+  -- The GAF is averaged over the patients of both groups.
+  match Analyses.Health.gafChange.run (storeOf []) with
+  | .ok (q, t) =>
+    s.check "GAF change weighted by patients" (approx q.value ((504 * 17.3 + 332 * 19.3) / 836))
+    s.check "GAF cites its study" (t.references.size == 1)
+  | .error e => s.check "GAF runs" false e
+  -- A note is recorded once.
+  match (do Calc.note "a"; Calc.note "a" : Calc Unit).run (storeOf []) with
+  | .ok (_, t) => s.check "a note is recorded once" (t.notes.size == 1)
+  | .error e => s.check "notes run" false e
 
 def typeScript (s : Suite) : IO Unit := do
   let path : System.FilePath := "frontend/src/api/types.gen.ts"
