@@ -89,5 +89,6 @@ structure ApiError where
   deriving Repr, ToJson, FromJson
 
 instance : Ts.Custom Period := ⟨"string"⟩
+instance : Ts.Custom Lean.Json := ⟨"unknown"⟩
 
 end Polity.Api

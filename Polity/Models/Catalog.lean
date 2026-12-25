@@ -1,6 +1,8 @@
 import Polity.Figure
 import Polity.Doc.Source
 import Polity.Models.Pensions
+import Polity.Models.Crises
+import Polity.Data.Catalog
 
 /-!
 # The models, documented
@@ -126,7 +128,47 @@ def median : Model where
   implementation := "Polity.Pensions.median"
   source := source% Polity.Pensions.median
 
+/-- Crises counted by a rule for each domain. -/
+def crisisRules : Model where
+  id := "crisis-rules"
+  name := "Crises counted by rule"
+  summary := "An event counts as a crisis only if it meets the written rule of its domain, with a \
+    threshold and a source."
+  description := #[
+    "Whether one generation lives through more crises than another depends on what counts as \
+    one. Each domain (the economy, war and security, health, the environment) has a rule that \
+    says what counts and what does not, and every event on record is checked against it.",
+    "A crisis is counted in the decade it began in. Besides the count, each decade gives the \
+    number of its years in which some crisis was going on, and the most domains in crisis in the \
+    same year: crises that overlap weigh differently from crises that follow one another.",
+    "A decade not yet over has fewer years: crises a year compare decades of different length."]
+  assumptions := #[
+    "The rules count events, not how threatening they felt or how present they were in the news.",
+    "A domain counted only from a later year makes the decades before undercount it."]
+  implementation := "Polity.Crises.byDecade"
+  source := source% Polity.Crises.byDecade
+
+/-- Economic crises found in the data. -/
+def economicCrisis : Model where
+  id := "economic-crisis"
+  name := "Economic crises found in the data"
+  summary := s!"A year in which real GDP fell, or consumer prices rose by \
+    {Catalog.inflationThreshold.toUInt64}% or more, is a year of economic crisis."
+  description := #[
+    "Economic crises are not chosen from a list but found in two series: the growth of real GDP \
+    and the rise of consumer prices. Consecutive years that meet the rule form one crisis.",
+    "Before 1960 the series come from the long series of the Federal Statistical Office for \
+    West Germany."]
+  formulas := #[s!"crisis year ⇔ GDP growth < 0 ∨ inflation ≥ {Catalog.inflationThreshold.toUInt64}%"]
+  parameters := #[("Inflation threshold", s!"{Catalog.inflationThreshold.toUInt64}% a year")]
+  assumptions := #[
+    "A fall of output of any size counts; a slowdown without a fall does not.",
+    "Economic crises are counted only from the first year with both series."]
+  implementation := "Polity.Crises.economic"
+  source := source% Polity.Crises.economic
+
 /-- Every model, in the order of the list of models. -/
-def all : Array Model := #[costPerOldPerson, costFrontier, lifeCycle, wageBillReturn, median]
+def all : Array Model := #[costPerOldPerson, costFrontier, lifeCycle, wageBillReturn, median,
+  crisisRules, economicCrisis]
 
 end Polity.Models

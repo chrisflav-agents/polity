@@ -1,6 +1,9 @@
-import type { Figure } from "../api/client";
+import type { CrisisDecade, CrisisEpisode, CrisisYear, Figure } from "../api/client";
+import { crisisDomains } from "../lib/format";
 import { formatNumber } from "../lib/format";
 import { BarChart, type Bar } from "./BarChart";
+import { CrisisTimeline } from "./CrisisTimeline";
+import { DecadeBars } from "./DecadeBars";
 import { lineColor, LineChart } from "./LineChart";
 import { ScatterChart } from "./ScatterChart";
 
@@ -46,6 +49,40 @@ function bars(figure: Figure): Bar[] {
         ? r.values.map((v, i) => `${figure.segments[i]?.name ?? ""}: ${formatNumber(v, figure.decimals)}`)
         : undefined,
   }));
+}
+
+/** A chart of its own kind: the component named by the figure, given the figure's payload. */
+function Custom({ figure }: { figure: Figure }) {
+  const domainLegend = (
+    <ul class="legend" aria-label="Legend">
+      {crisisDomains.map((d) => (
+        <li key={d.domain}>
+          <i class="swatch swatch-block" style={{ background: `var(${d.color})` }} /> {d.name}
+        </li>
+      ))}
+    </ul>
+  );
+  switch (figure.component) {
+    case "decades":
+      return (
+        <>
+          {domainLegend}
+          <DecadeBars decades={figure.payload as CrisisDecade[]} />
+        </>
+      );
+    case "crisisTimeline": {
+      const p = figure.payload as {
+        episodes: CrisisEpisode[];
+        years: CrisisYear[];
+        country: string;
+        from: number;
+        to: number;
+      };
+      return <CrisisTimeline {...p} />;
+    }
+    default:
+      return <p class="status status-error">No chart of the kind {figure.component}.</p>;
+  }
 }
 
 /** A figure as a chart or a table. */
@@ -95,6 +132,8 @@ export function FigureView({ figure }: { figure: Figure }) {
           label={figure.title}
         />
       );
+    case "custom":
+      return <Custom figure={figure} />;
     case "table":
       return (
         <div class="table-wrap">
@@ -102,7 +141,11 @@ export function FigureView({ figure }: { figure: Figure }) {
             <thead>
               <tr>
                 {figure.columns.map((c, i) => (
-                  <th key={i} scope="col" class={i > 0 ? "num" : undefined}>
+                  <th
+                    key={i}
+                    scope="col"
+                    class={i > 0 && figure.cells.every((r) => r[i]?.value != null) ? "num" : undefined}
+                  >
                     {c}
                   </th>
                 ))}
@@ -170,6 +213,7 @@ export function figureData(figure: Figure): { columns: string[]; rows: (string |
         columns: ["", figure.xUnit, figure.yUnit, "On the frontier"],
         rows: figure.points.map((p) => [p.name, p.x, p.y, figure.frontier.includes(p.id) ? "yes" : ""]),
       };
+    case "custom":
     case "table":
       return {
         columns: figure.columns,

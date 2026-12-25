@@ -10,6 +10,7 @@ import { href } from "../lib/router";
 import { useAsync } from "../lib/useAsync";
 
 export function quantityText(v: ValueEntry): string {
+  if (v.quantity.text) return v.quantity.text;
   return `${formatNumber(v.quantity.value, v.quantity.decimals)}${v.quantity.unit}`;
 }
 

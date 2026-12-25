@@ -135,6 +135,17 @@ def finder (countries : Array String) (indicators : Array String) :
       if let some s := store.find? c i then recordSeries s
   return fun c i => if indicators.contains i then store.find? c i else none
 
+/-- A store with only the given series, each recorded: for a model that reads a whole store. -/
+def storeOf (countries indicators : Array String) : Calc Store := do
+  let store := (← read).store
+  let mut out : Store := {}
+  for c in countries do
+    for i in indicators do
+      if let some s := store.find? c i then
+        recordSeries s
+        out := { out with series := out.series.insert (c, i) s }
+  return out
+
 /-- Record a step. -/
 def step (description : String) (formula : Option String := none) : Calc Unit :=
   modify fun t => { t with steps := t.steps.push { description, formula } }
@@ -162,6 +173,8 @@ def need {α : Type} (what : String) : Option α → Calc α
 
 end Calc
 
+instance : Repr Json := ⟨fun j _ => j.compress⟩
+
 /-- The kinds of figure the website draws. -/
 inductive FigureKind where
   /-- Lines over time, with an optional band (an interval), markers (dated events) and spans. -/
@@ -172,6 +185,9 @@ inductive FigureKind where
   | scatter
   /-- A table of figures. -/
   | table
+  /-- A chart of its own kind, drawn by the frontend component `Figure.component` from
+  `Figure.payload`; its data table is `columns` and `cells`. -/
+  | custom
   deriving Repr, Inhabited, BEq, ToJson, FromJson
 
 /-- What a line shows: observed data, or a fitted or modelled trend. -/
@@ -300,9 +316,13 @@ structure Figure where
   /-- Reference values drawn as dashed lines, such as medians. -/
   xReference : Option Float := none
   yReference : Option Float := none
+  /-- The table of a table figure, and the data table of a custom one. -/
   columns : Array String := #[]
   cells : Array (Array Cell) := #[]
   stats : Array Stat := #[]
+  /-- The frontend component of a custom figure. -/
+  component : String := ""
+  payload : Json := Json.null
   deriving Repr, Inhabited, ToJson, FromJson
 
 /-- A number quoted in the text. -/
@@ -311,6 +331,8 @@ structure Quantity where
   decimals : Nat := 1
   /-- Written after the number: `%`, ` points`, ` years`. -/
   unit : String := ""
+  /-- Text shown instead of the number, for a result that is a name or a period (`the 1970s`). -/
+  text : String := ""
   deriving Repr, Inhabited, ToJson, FromJson
 
 /-- A number with a fixed count of decimals, a minus sign for negatives and a thin space between
@@ -335,9 +357,26 @@ def formatNumber (v : Float) (decimals : Nat := 1) : String :=
 def formatOpt (v : Option Float) (decimals : Nat := 1) : String :=
   (v.map (formatNumber · decimals)).getD "–"
 
-/-- The line of a series, its observations as points. -/
-def Line.ofSeries (s : Series) (name : String) (id := s.indicator) : Line :=
-  { id, name, points := s.observations.map fun o =>
+/-- The line of a series, its observations as points, from the year `since` if given. -/
+def Line.ofSeries (s : Series) (name : String) (id := s.indicator) (since : Nat := 0)
+    (color : Option String := none) : Line :=
+  { id, name, color, points := (s.observations.filter (·.period.year ≥ since)).map fun o =>
       { t := o.period.midpoint, v := o.value, period := toString o.period } }
+
+/-- The series of a country as lines, as published, each with the name given; the series that are
+not stored are left out, and the figure fails if none is. Several lines get the categorical
+colours. -/
+def Calc.seriesFigure (title country : String) (series : Array (String × String))
+    (decimals : Nat := 1) (since : Nat := 0) : Calc Figure := do
+  let found ← series.filterMapM fun (id, name) => do
+    return (← Calc.series? country id).map (·, name)
+  if found.isEmpty then throw s!"no series of {title} for {country}"
+  Calc.step "Drew the series as published."
+  let unit := ((Catalog.indicator? found[0]!.1.indicator).map (·.unit)).getD ""
+  let several := found.size > 1
+  return { title, kind := .line, decimals, yUnit := unit,
+           lines := found.zipIdx.map fun ((s, name), i) =>
+             Line.ofSeries s name (since := since)
+               (color := if several then some s!"--cat-{i + 1}" else none) }
 
 end Polity

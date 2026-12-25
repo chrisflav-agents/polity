@@ -17,13 +17,11 @@ const concurrentH = 48;
 export function CrisisTimeline({
   episodes,
   years,
-  country,
   from,
   to,
 }: {
   episodes: CrisisEpisode[];
   years: CrisisYear[];
-  country: string;
   from: number;
   to: number;
 }) {
@@ -91,7 +89,7 @@ export function CrisisTimeline({
             />
           );
           return target ? (
-            <a key={e.id} href={href([country, "reforms", target])}>
+            <a key={e.id} href={href(["analyses", "reforms"], { at: target })}>
               {bar}
             </a>
           ) : (

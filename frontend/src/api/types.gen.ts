@@ -734,7 +734,7 @@ export interface Trace {
 }
 
 /** The kinds of figure the website draws. */
-export type FigureKind = "line" | "bars" | "scatter" | "table"
+export type FigureKind = "line" | "bars" | "scatter" | "table" | "custom"
 
 /** What a line shows: observed data, or a fitted or modelled trend. */
 export type LineKind = "data" | "trend"
@@ -861,9 +861,13 @@ export interface Figure {
   /** Reference values drawn as dashed lines, such as medians. */
   xReference: number | null;
   yReference: number | null;
+  /** The table of a table figure, and the data table of a custom one. */
   columns: Array<string>;
   cells: Array<Array<Cell>>;
   stats: Array<Stat>;
+  /** The frontend component of a custom figure. */
+  component: string;
+  payload: unknown;
 }
 
 /** A number quoted in the text. */
@@ -872,6 +876,8 @@ export interface Quantity {
   decimals: number;
   /** Written after the number: `%`, ` points`, ` years`. */
   unit: string;
+  /** Text shown instead of the number, for a result that is a name or a period (`the 1970s`). */
+  text: string;
 }
 
 /**
