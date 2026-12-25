@@ -381,6 +381,16 @@ def Calc.seriesFigure (title country : String) (series : Array (String × String
              Line.ofSeries s name (since := since)
                (color := if several then some s!"--cat-{i + 1}" else none) }
 
+/-- The value of a line in a year: the mean of its points in that year. -/
+def Line.valueIn (l : Line) (year : Nat) : Option Float :=
+  let ps := l.points.filter fun p => p.t.floor.toUInt64.toNat == year
+  if ps.isEmpty then none else some (ps.foldl (· + ·.v) 0 / ps.size.toFloat)
+
+def Line.years (l : Line) : Array Nat :=
+  l.points.foldl (init := #[]) fun acc p =>
+    let y := p.t.floor.toUInt64.toNat
+    if acc.contains y then acc else acc.push y
+
 /-- The latest value of each line of a figure, as its statistics. -/
 def Figure.withLatest (f : Figure) (unit : String := "") : Figure :=
   { f with stats := f.lines.filterMap fun l => l.points.back?.map fun p =>

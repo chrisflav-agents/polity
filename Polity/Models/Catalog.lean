@@ -167,8 +167,77 @@ def economicCrisis : Model where
   implementation := "Polity.Crises.economic"
   source := source% Polity.Crises.economic
 
+/-- Amounts in the prices of one year. -/
+def realPrices : Model where
+  id := "real-prices"
+  name := "In today's prices"
+  summary := "An amount of money in the prices of one year, usually the latest, by the consumer \
+    price index."
+  description := #[
+    "A euro of 2005 bought more than a euro of today. Multiplying each year's amount by the \
+    consumer price index of the base year over that of its own year gives what it was worth in \
+    the prices of the base year: amounts of different years can then be compared.",
+    "The consumer price index measures the prices of what households buy on average. For a \
+    household that spends more than the average on rent or energy, prices rose differently."]
+  formulas := #["real value(t) = value(t) × CPI(base) ÷ CPI(t)"]
+  assumptions := #["Sub-annual series are deflated by the annual index of their year."]
+  implementation := "Polity.Transform.apply"
+  source := source% Polity.Transform.apply
+
+/-- A series rebased to 100 in a year. -/
+def indexNumbers : Model where
+  id := "index"
+  name := "Index, base year = 100"
+  summary := "A series divided by its mean in a base year, times 100: series in different units \
+    can be drawn on one scale."
+  description := #[
+    "An index of 120 means 20% more than in the base year. Two series rebased to the same year \
+    show which grew faster since, but not which was larger: the choice of the base year decides \
+    where they start."]
+  formulas := #["index(t) = value(t) ÷ mean of the values in the base year × 100"]
+  implementation := "Polity.Transform.apply"
+  source := source% Polity.Transform.apply
+
 /-- Every model, in the order of the list of models. -/
 def all : Array Model := #[costPerOldPerson, costFrontier, lifeCycle, wageBillReturn, median,
-  crisisRules, economicCrisis]
+  crisisRules, economicCrisis, realPrices, indexNumbers]
+
+/-- A series after transforms, as `real` or `index:2005,real`; `none` if it is not stored. Reads
+the consumer price index or the population if a transform needs them, and records each
+transform as a step. -/
+def transformed (country id : String) (chain : String) :
+    Calc (Option (Series × Transformed)) := do
+  let some s ← Calc.series? country id | return none
+  let some ind := Catalog.indicator? id | throw s!"no indicator {id}"
+  let ts ← match Transform.parseChain? chain with
+    | .ok ts => pure ts
+    | .error e => throw e
+  let mut env : Transform.Env := {}
+  for t in ts do
+    match t with
+    | .real base =>
+      env := { env with deflator := ← Calc.series? country Catalog.deflatorId }
+      Calc.uses realPrices s!"Converted {ind.name} to the prices of \
+        {(base.map toString).getD "the latest year"}."
+        (some "real value(t) = value(t) × CPI(base) ÷ CPI(t)")
+    | .index base =>
+      Calc.uses indexNumbers s!"Rebased {ind.name} to {base} = 100."
+        (some s!"index(t) = value(t) ÷ mean of {base} × 100")
+    | .perCapita =>
+      env := { env with population := ← Calc.series? country Catalog.populationId }
+      Calc.step s!"Divided {ind.name} by the population."
+    | .pctChange => Calc.step s!"Took the change of {ind.name} on a year before, in percent."
+    | .change => Calc.step s!"Took the change of {ind.name} on a year before."
+  match applyTransforms env ind s ts with
+  | .ok t => return some (s, t)
+  | .error e => throw s!"{country} {id}: {e}"
+
+/-- The line of a series after transforms. -/
+def transformedLine (country id name chain : String) (color : Option String := none)
+    (since : Nat := 0) (kind : LineKind := .data) : Calc (Option Line) := do
+  let some (s, t) ← transformed country id chain | return none
+  return some { id := s.indicator, name, color, kind,
+                points := (t.observations.filter (·.period.year ≥ since)).map fun o =>
+                  { t := o.period.midpoint, v := o.value, period := toString o.period } }
 
 end Polity.Models
