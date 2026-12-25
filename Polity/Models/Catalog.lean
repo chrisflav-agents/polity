@@ -290,10 +290,48 @@ def highPerformers : Model where
   implementation := "Polity.Health.highPerformers"
   source := source% Polity.Health.highPerformers
 
+/-- Health spending counted in wages rather than in purchasing power. -/
+def spendingInWages : Model where
+  id := "spending-in-wages"
+  name := "Health spending in wages"
+  summary := "Health spending per person as a share of the average annual wage: how much care, \
+    which is mostly the work of people, a country's money buys."
+  description := #[
+    "Purchasing power standards correct spending for the general price level: a PPS buys about \
+    the same basket of goods and services in every country. Care, though, is mostly labour, and \
+    wages differ between countries much more than the prices of goods traded across borders. In \
+    a country where wages are low against prices, a PPS spent on health pays for more hours of \
+    doctors and nurses than in one where wages are high. Economists call the cause Baumol's \
+    cost disease: services whose productivity grows slowly become dearer where wages are high.",
+    "Dividing health spending per person by the average annual wage per full-time employee, both \
+    in the national currency of the same year, counts spending in units of local labour. The \
+    ratio needs no exchange rate and no purchasing power parity.",
+    "The two lenses answer different questions. In PPS, spending is what people give up of other \
+    things they could buy; in wages, it is roughly how much work it buys. Neither is a measure of \
+    the volume of care, for which health-specific purchasing power parities would be needed."]
+  formulas := #["spending in wages = health spending per person ÷ average annual wage × 100"]
+  assumptions := #[
+    "The average wage of the whole economy stands for the pay of health workers. Where doctors \
+    or nurses earn much more or much less than the average, relative to other countries, the \
+    ratio misjudges how much work the money buys.",
+    "Only part of health spending pays wages. Medicines and devices are bought on world markets \
+    at prices that do not follow local wages; for that part PPS or exchange rates are the better \
+    yardstick.",
+    "The wage is wages and salaries per full-time equivalent employee, without the employers' \
+    social contributions, which add more to the cost of labour in some countries than in \
+    others."]
+  references := #[
+    "Baumol, W. J. (1967), Macroeconomics of unbalanced growth: the anatomy of urban crisis, \
+    American Economic Review 57(3).",
+    "OECD (2023), Average annual wages (indicator), definitions and sources.",
+    "Eurostat/OECD (2012), Eurostat-OECD Methodological Manual on Purchasing Power Parities."]
+  implementation := "Polity.Health.wageShare"
+  source := source% Polity.Health.wageShare
+
 /-- Every model, in the order of the list of models. -/
 def all : Array Model := #[costPerOldPerson, costFrontier, lifeCycle, wageBillReturn, median,
   crisisRules, economicCrisis, realPrices, indexNumbers, trendEvaluation, healthRegression,
-  highPerformers]
+  highPerformers, spendingInWages]
 
 /-- A series after transforms, as `real` or `index:2005,real`; `none` if it is not stored. Reads
 the consumer price index or the population if a transform needs them, and records each

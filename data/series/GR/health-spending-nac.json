@@ -1,0 +1,28 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_sha11_hc?geo=EL&icha11_hc=TOT_HC&unit=NAC_HAB&format=JSON&lang=EN",
+  "updated": "2026-11-04T23:00:00+0100",
+  "retrievedAt": "2026-12-25T18:35:23Z",
+  "provider": "Eurostat",
+  "label": "Health care expenditure by function",
+  "dataset": "hlth_sha11_hc"},
+ "observations":
+ [{"value": 2011.75, "period": "2009", "flag": null},
+  {"value": 1933.97, "period": "2010", "flag": null},
+  {"value": 1683.11, "period": "2011", "flag": null},
+  {"value": 1522.08, "period": "2012", "flag": null},
+  {"value": 1387.8, "period": "2013", "flag": null},
+  {"value": 1288.34, "period": "2014", "flag": null},
+  {"value": 1345.27, "period": "2015", "flag": null},
+  {"value": 1375.05, "period": "2016", "flag": null},
+  {"value": 1346.57, "period": "2017", "flag": null},
+  {"value": 1368.9, "period": "2018", "flag": null},
+  {"value": 1414.86, "period": "2019", "flag": null},
+  {"value": 1484.93, "period": "2020", "flag": null},
+  {"value": 1586.37, "period": "2021", "flag": null},
+  {"value": 1683.55, "period": "2022", "flag": null},
+  {"value": 1819.48, "period": "2023", "flag": null},
+  {"value": 1915.3, "period": "2024", "flag": null}],
+ "indicator": "health-spending-nac",
+ "frequency": "annual",
+ "country": "GR"}
