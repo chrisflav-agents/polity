@@ -70,8 +70,26 @@ def stats (s : Suite) : IO Unit := do
   | none => s.check "constant fit" false "no fit"
   | some fit =>
     s.check "constant fit is the mean" (approx (fit.predict 10) 2 && fit.slope == 0)
-    -- t(2) = 4.303, sd = 1, sqrt(1 + 1/3): the same width at any distance.
-    s.check "constant band" (approx (fit.predictionHalfWidth 50) (4.303 * Float.sqrt (4 / 3)))
+    -- t(2) = 4.302653, sd = 1, sqrt(1 + 1/3): the same width at any distance.
+    s.check "constant band" (approx (fit.predictionHalfWidth 50) (4.302653 * Float.sqrt (4 / 3)))
+  -- Student's t, against published values.
+  s.check "t cdf is a half at zero" (approx (Stats.tCdf 5 0) 0.5 1e-9)
+  s.check "t(1) is the Cauchy distribution" (approx (Stats.tCdf 1 1) 0.75 1e-9)
+  s.check "t quantile, 10 df" (approx (Stats.tQuantile975 10) 2.228139 1e-5)
+  s.check "t quantile, 30 df" (approx (Stats.tQuantile975 30) 2.042272 1e-5)
+  s.check "t quantile, 200 df" (approx (Stats.tQuantile975 200) 1.971896 1e-5)
+  s.check "p-value of t = 2.228 at 10 df" (approx (Stats.tPValue 10 2.228139) 0.05 1e-5)
+  s.check "log gamma of 5 is log 24" (approx (Stats.logGamma 5) (Float.log 24) 1e-10)
+  s.check "log gamma of a half" (approx (Stats.logGamma 0.5) (0.5 * Float.log 3.141592653589793)
+    1e-10)
+  -- y = 1 + 2t + e: the slope's standard error is sd / sqrt(sxx).
+  match Stats.ols? #[(0, 1.1), (1, 2.9), (2, 5.2), (3, 6.8), (4, 9.1)] with
+  | none => s.check "ols inference" false "no fit"
+  | some fit =>
+    s.check "slope se" (approx fit.slopeSe (fit.residualSd / Float.sqrt 10))
+    s.check "a clear slope has a small p-value" (fit.slopePValue < 0.001)
+    let (lo, hi) := fit.slopeInterval
+    s.check "slope interval holds the slope" (lo < fit.slope && fit.slope < hi)
       s!"{fit.predictionHalfWidth 50}"
   s.check "constant needs two points" (Stats.constant? #[(0, 1)]).isNone
 

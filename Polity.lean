@@ -1,5 +1,3 @@
-import Polity.Model
-import Polity.Analysis
-import Polity.Catalog
-import Polity.Ingest
+import Polity.Data
+import Polity.Models
 import Polity.Api

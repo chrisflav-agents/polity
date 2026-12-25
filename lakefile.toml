@@ -20,3 +20,8 @@ root = "Main"
 [[lean_exe]]
 name = "tests"
 root = "Tests"
+
+[[require]]
+name = "verso"
+git = "https://github.com/leanprover/verso"
+rev = "v4.35.0"

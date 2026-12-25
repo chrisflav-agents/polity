@@ -1,6 +1,6 @@
 import Polity.Api.Types
-import Polity.Catalog
-import Polity.Ingest.Store
+import Polity.Data.Catalog
+import Polity.Data.Ingest.Store
 
 /-!
 # API handlers

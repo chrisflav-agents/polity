@@ -1,6 +1,6 @@
 import Polity.Api.TypeScript
-import Polity.Model
-import Polity.Analysis
+import Polity.Data.Types
+import Polity.Models
 
 /-!
 # API types
