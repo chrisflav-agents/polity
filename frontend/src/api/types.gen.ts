@@ -830,6 +830,8 @@ export interface Stat {
   label: string;
   value: number;
   decimals: number;
+  /** Written after the number. */
+  unit: string;
   /** What it means, in words. */
   note: string | null;
 }

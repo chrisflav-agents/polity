@@ -4,6 +4,7 @@ import { formatNumber } from "../lib/format";
 import { BarChart, type Bar } from "./BarChart";
 import { CrisisTimeline } from "./CrisisTimeline";
 import { DecadeBars } from "./DecadeBars";
+import { Figure as StatFigure } from "./Panels";
 import { lineColor, LineChart } from "./LineChart";
 import { ScatterChart } from "./ScatterChart";
 
@@ -85,8 +86,26 @@ function Custom({ figure }: { figure: Figure }) {
   }
 }
 
-/** A figure as a chart or a table. */
+/** A figure as a chart or a table, with its statistics above it. */
 export function FigureView({ figure }: { figure: Figure }) {
+  return (
+    <>
+      {figure.stats.length > 0 && (
+        <dl class="figures">
+          {figure.stats.map((st) => (
+            <StatFigure key={st.label} label={st.label}>
+              {formatNumber(st.value, st.decimals)}
+              {st.unit}
+            </StatFigure>
+          ))}
+        </dl>
+      )}
+      <Chart figure={figure} />
+    </>
+  );
+}
+
+function Chart({ figure }: { figure: Figure }) {
   switch (figure.kind) {
     case "line":
       return (

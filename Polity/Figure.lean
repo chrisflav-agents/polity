@@ -287,6 +287,8 @@ structure Stat where
   label : String
   value : Float
   decimals : Nat := 2
+  /-- Written after the number. -/
+  unit : String := ""
   /-- What it means, in words. -/
   note : Option String := none
   deriving Repr, Inhabited, ToJson, FromJson
@@ -378,5 +380,35 @@ def Calc.seriesFigure (title country : String) (series : Array (String × String
            lines := found.zipIdx.map fun ((s, name), i) =>
              Line.ofSeries s name (since := since)
                (color := if several then some s!"--cat-{i + 1}" else none) }
+
+/-- The latest value of each line of a figure, as its statistics. -/
+def Figure.withLatest (f : Figure) (unit : String := "") : Figure :=
+  { f with stats := f.lines.filterMap fun l => l.points.back?.map fun p =>
+      { label := s!"{l.name}, {p.period}", value := p.v, decimals := f.decimals, unit } }
+
+/-- The value of a series in a year, or the mean of the year's observations. -/
+def Series.yearValue? (s : Series) (year : Nat) : Option Float := s.annualValue? year
+
+/-- A table of indicators of a country: the latest value, the value ten years before, and the
+change. Indicators that are not stored are left out. -/
+def Calc.latestTable (title country : String) (ids : Array String) : Calc Figure := do
+  let rows ← ids.filterMapM fun id => do
+    let some s ← Calc.series? country id | return none
+    let some last := s.observations.back? | return none
+    let ind := Catalog.indicator? id
+    let d := (ind.map (·.decimals)).getD 1
+    let unit := (ind.map (·.unit)).getD ""
+    let y := last.period.year
+    let before := s.yearValue? (y - 10)
+    let cell (v : Option Float) : Cell := { text := formatOpt v d, value := v }
+    return some #[{ text := (ind.map (·.name)).getD id }, { text := unit }, cell (some last.value),
+      { text := toString last.period }, cell before,
+      cell (before.map (last.value - ·))]
+  if rows.isEmpty then throw s!"no series of {title} for {country}"
+  Calc.step "Took the latest observation of each series, and the value of the year ten years \
+    before." (some "change = latest − value ten years before")
+  return { title, kind := .table,
+           columns := #["Indicator", "Unit", "Latest", "Period", "Ten years before", "Change"],
+           cells := rows }
 
 end Polity

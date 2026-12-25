@@ -1,6 +1,7 @@
 import Polity.Site
 import Polity.Analyses.Pensions
 import Polity.Analyses.Crises
+import Polity.Analyses.Society
 
 /-!
 # The analyses
@@ -14,6 +15,7 @@ namespace Polity.Analyses
 /-- The analyses, each with the file it is written in. -/
 def all : Array Site.Entry := #[
   { doc := Pensions.doc.toPart, source := source% Pensions.doc },
-  { doc := Crises.doc.toPart, source := source% Crises.doc }]
+  { doc := Crises.doc.toPart, source := source% Crises.doc },
+  { doc := Society.doc.toPart, source := source% Society.doc }]
 
 end Polity.Analyses
