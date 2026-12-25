@@ -1,0 +1,24 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_sha11_hp?geo=LV&icha11_hp=HP2&unit=PPS_HAB&format=JSON&lang=EN",
+  "updated": "2026-11-04T23:00:00+0100",
+  "retrievedAt": "2026-12-25T02:01:25Z",
+  "provider": "Eurostat",
+  "label": "Health care expenditure by provider",
+  "dataset": "hlth_sha11_hp"},
+ "observations":
+ [{"value": 30.66, "period": "2013", "flag": "d"},
+  {"value": 31.1, "period": "2014", "flag": "d"},
+  {"value": 33.45, "period": "2015", "flag": "d"},
+  {"value": 32.21, "period": "2016", "flag": "d"},
+  {"value": 34.83, "period": "2017", "flag": "d"},
+  {"value": 37.03, "period": "2018", "flag": "d"},
+  {"value": 40.62, "period": "2019", "flag": "d"},
+  {"value": 43.26, "period": "2020", "flag": "d"},
+  {"value": 48.34, "period": "2021", "flag": "d"},
+  {"value": 51.29, "period": "2022", "flag": "d"},
+  {"value": 57.97, "period": "2023", "flag": "d"},
+  {"value": 67.42, "period": "2024", "flag": "d"}],
+ "indicator": "health-residential-pps",
+ "frequency": "annual",
+ "country": "LV"}

@@ -73,12 +73,14 @@ def polls : Calc Figure := do
     match (Catalog.indicator? id).bind (·.group) with
     | some "others" | none => "Others"
     | some g => g
-  let lines := found.map fun s => Line.ofSeries s (name s.indicator) (color := some (partyColor s.indicator))
+  let lines := found.map fun s =>
+    Line.ofSeries s (name s.indicator) (color := some (partyColor s.indicator))
   let last := (found[0]!.observations.back?.map (toString ·.period)).getD ""
   let latest := lines.filterMap fun l =>
     (l.points.find? (·.period == last)).map fun p =>
       ({ label := l.name, value := p.v, decimals := 1, unit := "%" } : Stat)
-  return { title := "Polls for the Bundestag", kind := .line, decimals := 1, yUnit := "% of the vote",
+  return { title := "Polls for the Bundestag", kind := .line, decimals := 1, yUnit := "% of the \
+    vote",
            lines, stats := latest.qsort (·.value > ·.value) }
 
 def lastPoll : Calc Quantity := do

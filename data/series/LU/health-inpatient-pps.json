@@ -1,0 +1,26 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_sha11_hc?geo=LU&icha11_hc=HC11_21&unit=PPS_HAB&format=JSON&lang=EN",
+  "updated": "2026-11-04T23:00:00+0100",
+  "retrievedAt": "2026-12-25T02:00:54Z",
+  "provider": "Eurostat",
+  "label": "Health care expenditure by function",
+  "dataset": "hlth_sha11_hc"},
+ "observations":
+ [{"value": 1030.3, "period": "2011", "flag": null},
+  {"value": 875.88, "period": "2012", "flag": "b"},
+  {"value": 883.35, "period": "2013", "flag": null},
+  {"value": 863.55, "period": "2014", "flag": null},
+  {"value": 867.68, "period": "2015", "flag": null},
+  {"value": 860.28, "period": "2016", "flag": null},
+  {"value": 860.75, "period": "2017", "flag": null},
+  {"value": 928.39, "period": "2018", "flag": null},
+  {"value": 926.02, "period": "2019", "flag": null},
+  {"value": 914.29, "period": "2020", "flag": null},
+  {"value": 915.68, "period": "2021", "flag": null},
+  {"value": 1008.3, "period": "2022", "flag": null},
+  {"value": 1090.18, "period": "2023", "flag": null},
+  {"value": 1142, "period": "2024", "flag": null}],
+ "indicator": "health-inpatient-pps",
+ "frequency": "annual",
+ "country": "LU"}

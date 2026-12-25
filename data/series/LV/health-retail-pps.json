@@ -1,0 +1,24 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_sha11_hp?geo=LV&icha11_hp=HP5&unit=PPS_HAB&format=JSON&lang=EN",
+  "updated": "2026-11-04T23:00:00+0100",
+  "retrievedAt": "2026-12-25T02:01:27Z",
+  "provider": "Eurostat",
+  "label": "Health care expenditure by provider",
+  "dataset": "hlth_sha11_hp"},
+ "observations":
+ [{"value": 264.54, "period": "2013", "flag": null},
+  {"value": 277.95, "period": "2014", "flag": null},
+  {"value": 306.27, "period": "2015", "flag": null},
+  {"value": 354.55, "period": "2016", "flag": null},
+  {"value": 357.35, "period": "2017", "flag": null},
+  {"value": 377.69, "period": "2018", "flag": null},
+  {"value": 374.85, "period": "2019", "flag": null},
+  {"value": 394.52, "period": "2020", "flag": null},
+  {"value": 426.55, "period": "2021", "flag": null},
+  {"value": 441.62, "period": "2022", "flag": null},
+  {"value": 461.1, "period": "2023", "flag": null},
+  {"value": 499.17, "period": "2024", "flag": null}],
+ "indicator": "health-retail-pps",
+ "frequency": "annual",
+ "country": "LV"}

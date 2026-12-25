@@ -126,7 +126,8 @@ def incomeSources : Calc Figure := do
   let p ← comparison incomeSourceIds
   Calc.step "Took each source's share of the income before tax of people 66+, scaled so that \
     the four add up to 100."
-  let names := #["State pensions and benefits", "Workplace pensions", "Savings and property", "Work"]
+  let names := #["State pensions and benefits", "Workplace pensions", "Savings and \
+    property", "Work"]
   let rows := p.countries.filter (·.incomeSources[0]!.isSome)
   let rows := rows.qsort fun a b => a.incomeSources[0]!.getD 0 > b.incomeSources[0]!.getD 0
   return {
@@ -138,7 +139,8 @@ def incomeSources : Calc Figure := do
       let sum := vs.foldl (· + ·) 0
       let sum := if sum > 0 then sum else 100
       { id := r.country, label := r.name, values := vs.map (· / sum * 100),
-        note := some s!"{formatOpt r.incomeSources[0]! 0}% public", emphasis := r.country == focus } }
+        note := some s!"{formatOpt r.incomeSources[0]! 0}% \
+          public", emphasis := r.country == focus } }
 
 /-- Pension savings by country. -/
 def savings : Calc Figure := do
@@ -159,7 +161,8 @@ def savings : Calc Figure := do
 def contributionCurve : Calc Figure := do
   let l : LifeCycle := {}
   Calc.uses Models.lifeCycle
-    s!"Computed the contribution rate a pension of {formatNumber l.replacement 0}% of the last wage \
+    s!"Computed the contribution rate a pension of {formatNumber l.replacement 0}% of the last \
+      wage \
       needs, for {l.workingYears} years of work and {l.retiredYears} of retirement, with wages \
       rising {formatNumber l.wageGrowth}% a year above inflation, at returns from 0% to 6%."
     (some "contribution rate = replacement × P(r) ÷ C(r)")
@@ -167,7 +170,8 @@ def contributionCurve : Calc Figure := do
     title := "The contribution a pension needs, by the return it earns", kind := .line,
     decimals := 1, xUnit := "return above inflation, % a year", yUnit := "contribution, % of wage",
     lines := #[{ id := "curve", name := "Contribution needed", points := (curve l).map fun c =>
-      { t := c.realReturn, v := c.contributionRate, period := s!"{formatNumber c.realReturn}%" } }] }
+      { t := c.realReturn, v := c.contributionRate,
+        period := s!"{formatNumber c.realReturn}%" } }] }
 
 def financingColor : Financing → String
   | .payAsYouGo => "--cat-2"
@@ -197,9 +201,11 @@ def pastReturns : Calc Figure := do
     segments := #[.payAsYouGo, .funded, .reserveFund].map fun f =>
       { name := financingName f, color := financingColor f },
     rows := rows.map fun r =>
-      { id := r.entry.id, label := s!"{r.entry.country}: {r.entry.scheme}", values := #[r.entry.value],
+      { id := r.entry.id, label := s!"{r.entry.country}: \
+        {r.entry.scheme}", values := #[r.entry.value],
         note := some s!"{formatNumber r.entry.value}% ({r.entry.period})",
-        color := some (if r.entry.country == focus then "--series" else financingColor r.entry.financing),
+        color := some (if r.entry.country == focus then "--series"
+          else financingColor r.entry.financing),
         emphasis := r.entry.country == focus } }
 
 /-- The growth of total wages above inflation, by country. -/
@@ -213,7 +219,8 @@ def wageBillReturns : Calc Figure := do
   let rows := rows.qsort (·.2.value > ·.2.value)
   return {
     title := "What paying from current wages earns", kind := .bars, decimals := 1,
-    xUnit := "growth of total wages above inflation, % a year", xReference := p.medians.wageBillReturn,
+    xUnit := "growth of total wages above inflation, % a \
+      year", xReference := p.medians.wageBillReturn,
     rows := rows.map fun (c, r) =>
       { id := c.country, label := c.name, values := #[r.value],
         note := some s!"{formatNumber r.value}% ({r.period})", emphasis := c.country == focus } }
@@ -222,13 +229,15 @@ def contributionAtWages : Calc Quantity := do
   let p ← comparison #[wageBillId, cpiId]
   Calc.uses Models.wageBillReturn s!"Computed the growth of total wages in {focusName}."
   Calc.uses Models.lifeCycle "Computed the contribution rate the model pension needs at it."
-  let r ← Calc.need "wage-bill return" (p.returns.find? (·.entry.id == s!"{focus.toLower}-wage-bill"))
+  let r ← Calc.need "wage-bill \
+    return" (p.returns.find? (·.entry.id == s!"{focus.toLower}-wage-bill"))
   return { value := r.contributionRate, decimals := 0, unit := "%" }
 
 def focusWageGrowth : Calc Quantity := do
   let p ← comparison #[wageBillId, cpiId]
   Calc.uses Models.wageBillReturn s!"Computed the growth of total wages in {focusName}."
-  let r ← Calc.need "wage-bill return" (p.returns.find? (·.entry.id == s!"{focus.toLower}-wage-bill"))
+  let r ← Calc.need "wage-bill \
+    return" (p.returns.find? (·.entry.id == s!"{focus.toLower}-wage-bill"))
   return { value := r.entry.value, unit := "%" }
 
 def contributionAtCpp : Calc Quantity := do

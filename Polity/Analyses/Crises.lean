@@ -21,7 +21,8 @@ def overview : Calc Api.CrisisOverview := do
   Calc.uses Models.economicCrisis
     s!"Found the economic crises: runs of years in which real GDP fell or consumer prices rose \
       by {formatNumber Catalog.inflationThreshold 0}% or more."
-    (some s!"crisis year ⇔ GDP growth < 0 ∨ inflation ≥ {formatNumber Catalog.inflationThreshold 0}%")
+    (some s!"crisis year ⇔ GDP growth < 0 ∨ inflation ≥ \
+      {formatNumber Catalog.inflationThreshold 0}%")
   Calc.uses Models.crisisRules
     "Took the catalogued events that meet the rule of their domain, and counted every crisis in \
     the decade it began in."
@@ -59,7 +60,8 @@ def decades : Calc Figure := do
       #["All", "Per year", "Years in crisis", "Most domains at once"],
     cells := c.decades.map fun d =>
       #[{ text := decadeLabel d }] ++
-        CrisisDomain.all.map (fun dom => num ((d.counts.find? (·.domain == dom)).map (·.count) |>.getD 0)) ++
+        CrisisDomain.all.map (fun dom =>
+          num ((d.counts.find? (·.domain == dom)).map (·.count) |>.getD 0)) ++
         #[num d.total, { text := formatNumber (rate d) 2, value := some (rate d) },
           { text := s!"{d.yearsInCrisis} of {yearsOf d}", value := some d.yearsInCrisis.toFloat },
           num d.mostConcurrent] }
@@ -69,7 +71,8 @@ def timeline : Calc Figure := do
   let c ← overview
   let start := (c.years[0]?.map (·.year)).getD Catalog.crisisFrom
   return {
-    title := "When they came and how they overlapped", kind := .custom, component := "crisisTimeline",
+    title := "When they came and how they \
+      overlapped", kind := .custom, component := "crisisTimeline",
     payload := Json.mkObj [("episodes", toJson c.episodes), ("years", toJson c.years),
       ("country", toJson focus), ("from", toJson start), ("to", toJson c.throughYear)],
     columns := #["Crisis", "Domain", "From", "To", "Why it counts"],
@@ -95,7 +98,8 @@ def meanRate : Calc Quantity := do
 
 def best (pick : CrisisDecade → CrisisDecade → Bool) (what : String) : Calc CrisisDecade := do
   let ds ← complete
-  Calc.step s!"Picked the decade with the {what} crises a year." (some "crises ÷ years of the decade")
+  Calc.step s!"Picked the decade with the {what} crises a year." (some "crises ÷ years of the \
+    decade")
   return ds.foldl (init := ds[0]!) fun a b => if pick b a then b else a
 
 def mostDecade : Calc Quantity := do

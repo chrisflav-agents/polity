@@ -1364,3 +1364,10 @@ table.pensions tr.median td {
 .formulas li {
   margin-bottom: 6px;
 }
+
+.chart path.fit {
+  fill: none;
+  stroke: var(--trend);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}

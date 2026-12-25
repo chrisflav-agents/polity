@@ -3,6 +3,7 @@ import Polity.Doc.Source
 import Polity.Models.Pensions
 import Polity.Models.Crises
 import Polity.Models.Evaluation
+import Polity.Models.Health
 import Polity.Data.Catalog
 
 /-!
@@ -160,7 +161,8 @@ def economicCrisis : Model where
     and the rise of consumer prices. Consecutive years that meet the rule form one crisis.",
     "Before 1960 the series come from the long series of the Federal Statistical Office for \
     West Germany."]
-  formulas := #[s!"crisis year ⇔ GDP growth < 0 ∨ inflation ≥ {Catalog.inflationThreshold.toUInt64}%"]
+  formulas := #[s!"crisis year ⇔ GDP growth < 0 ∨ inflation ≥ \
+    {Catalog.inflationThreshold.toUInt64}%"]
   parameters := #[("Inflation threshold", s!"{Catalog.inflationThreshold.toUInt64}% a year")]
   assumptions := #[
     "A fall of output of any size counts; a slowdown without a fall does not.",
@@ -234,9 +236,64 @@ def trendEvaluation : Model where
   implementation := "Polity.evaluate"
   source := source% Polity.evaluate
 
+/-- Health outcomes against the logarithm of spending, across countries. -/
+def healthRegression : Model where
+  id := "health-regression"
+  name := "Outcome for the money"
+  summary := "A least-squares line of a health outcome against the logarithm of spending per \
+    person, across countries: how much better or worse each country does than its spending \
+    predicts."
+  description := #[
+    "Each country is one point: its spending per person in its latest year with both figures, \
+    and its outcome in that year. The line is fitted by ordinary least squares to the outcome \
+    against the natural logarithm of spending, because each extra euro buys less health than \
+    the one before: across countries the outcome flattens out as spending rises.",
+    "The slope says how much the outcome changes when spending doubles (slope × ln 2). The \
+    residual of a country, its outcome less the line's value at its spending, says how much \
+    better or worse it does than countries spending the same. R² says how much of the spread \
+    of outcomes spending accounts for; the p-value, how likely a slope this steep would be if \
+    spending made no difference.",
+    "Spending is measured in purchasing power standards (PPS): euros adjusted for the price \
+    level of each country, so that a PPS buys about the same everywhere."]
+  formulas := #[
+    "outcome = a + b · ln(spending per person) + residual, fitted by least squares",
+    "change per doubling of spending = b · ln 2",
+    "t = b ÷ se(b), with n − 2 degrees of freedom"]
+  assumptions := #[
+    "Spending is not the only cause of the outcome: income, smoking, diet, drinking, inequality \
+    and age all differ between countries, and the line leaves them in the residual.",
+    "Countries are compared in their latest year with both figures, which can differ by a year \
+    or two.",
+    "Treatable mortality measures deaths that care could have prevented; it says nothing about \
+    the quality of life the system brings, or about waiting and access."]
+  references := #[
+    "OECD/Eurostat (2022), Avoidable mortality: OECD/Eurostat lists of preventable and \
+    treatable causes of death.",
+    "Preston, S. H. (1975), The changing relation between mortality and level of economic \
+    development, Population Studies 29(2)."]
+  implementation := "Polity.Health.fit?"
+  source := source% Polity.Health.fit?
+
+/-- High performers: cheap and good. -/
+def highPerformers : Model where
+  id := "high-performers"
+  name := "High performers"
+  summary := "The countries that spend less per person than the median and have a better outcome \
+    than the median."
+  description := #[
+    "Which countries count as doing well for little money is not chosen by hand but follows from \
+    a rule: spending below the median of the countries compared, and an outcome better than \
+    their median. The rule is crude on purpose: a reader can check it from the two numbers of \
+    each country."]
+  formulas := #["high performer ⇔ spending < median(spending) ∧ outcome better than \
+    median(outcome)"]
+  implementation := "Polity.Health.highPerformers"
+  source := source% Polity.Health.highPerformers
+
 /-- Every model, in the order of the list of models. -/
 def all : Array Model := #[costPerOldPerson, costFrontier, lifeCycle, wageBillReturn, median,
-  crisisRules, economicCrisis, realPrices, indexNumbers, trendEvaluation]
+  crisisRules, economicCrisis, realPrices, indexNumbers, trendEvaluation, healthRegression,
+  highPerformers]
 
 /-- A series after transforms, as `real` or `index:2005,real`; `none` if it is not stored. Reads
 the consumer price index or the population if a transform needs them, and records each

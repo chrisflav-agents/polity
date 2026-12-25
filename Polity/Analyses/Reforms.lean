@@ -67,7 +67,8 @@ def evaluation (r : Reform) (id : String) : Calc Evaluation := do
     for n in e.notes do Calc.note n
     unless e.overlapping.isEmpty do
       let others := e.overlapping.filterMap fun o => (Catalog.reform? r.country o).map (·.title)
-      Calc.note s!"Other reforms of these years aimed at this series: {", ".intercalate others.toList}."
+      Calc.note s!"Other reforms of these years aimed at this series: \
+        {", ".intercalate others.toList}."
     return e
 
 /-- What the evaluation found, in one or two sentences. -/
@@ -86,7 +87,8 @@ def headline (r : Reform) (id : String) : Calc Quantity := do
         else s!"the {trendName e.model} of the {n} observations before it"
       s!"After the reform, {(nameOf r id).toLower} was on average \
         {formatNumber gap.abs d}{unit} {dir} {reference}. {e.outsideBand} of {e.postCount} \
-        observations since then fall outside the range {if e.model == .level then "that average" else "that trend"} \
+        observations since then fall outside the range {if e.model == .level then "that \
+          average" else "that trend"} \
         makes likely."
   return { value := (e.meanGap.getD 0), text }
 
@@ -94,7 +96,8 @@ def headline (r : Reform) (id : String) : Calc Quantity := do
 def evaluationFigure (r : Reform) (id : String) : Calc Figure := do
   let e ← evaluation r id
   let d := ((Catalog.indicator? id).map (·.decimals)).getD 1
-  let actual := e.points.map fun p => ({ t := p.t, v := p.actual, period := toString p.period } : LinePoint)
+  let actual := e.points.map fun p =>
+    ({ t := p.t, v := p.actual, period := toString p.period } : LinePoint)
   let trend := (e.points.filterMap fun p => p.trend.map fun v =>
       ({ t := p.t, v, period := toString p.period } : LinePoint)) ++
     e.projection.map fun p => { t := p.t, v := p.trend, period := toString p.t.floor.toUInt64 }
@@ -117,7 +120,8 @@ def evaluationFigure (r : Reform) (id : String) : Calc Figure := do
       #[stat "Gap to the average before" e.meanGap d, stat "Average before" (e.pre.map (·.mean)) d,
         stat "Average after" (e.post.map (·.mean)) d]
     else
-      #[stat "Average gap to the trend" e.meanGap d, stat "Gap as a share of the trend" e.meanGapPct 1 "%",
+      #[stat "Average gap to the trend" e.meanGap d, stat "Gap as a share of the \
+        trend" e.meanGapPct 1 "%",
         stat s!"{what} before, per year" (e.preTrend.map (·.perYear)) d rateUnit,
         stat s!"{what} after, per year" (e.postTrend.map (·.perYear)) d rateUnit,
         stat "Fit of the trend before (R²)" (e.preTrend.map (·.fit.r2)) 2]
@@ -129,7 +133,8 @@ def evaluationFigure (r : Reform) (id : String) : Calc Figure := do
             name := if e.model == .level then "Average before" else "Trend before the reform" }]),
     band := if band.isEmpty then none else some { name := "95% range", points := band },
     markers,
-    xDomain := some ((e.fittedBefore - window.toFloat).floor, (e.effectiveAt + window.toFloat).ceil),
+    xDomain := some ((e.fittedBefore - window.toFloat).floor,
+      (e.effectiveAt + window.toFloat).ceil),
     stats := stats.filterMap fun x => x }
 
 def directionWord : Direction → String
@@ -145,7 +150,8 @@ def soFar (x : Expectation) (e : Option Evaluation) : String :=
     let last := (e.points.back?.map (toString ·.period)).getD "–"
     if e.postCount == 0 then s!"Waiting for data after the reform; the latest is from {last}."
     else
-      let outside := s!"{e.outsideBand} of {e.postCount} observations outside the range of the trend"
+      let outside := s!"{e.outsideBand} of {e.postCount} observations outside the range of the \
+        trend"
       match e.meanGap with
       | none => s!"Not clearly off the trend yet ({outside})."
       | some g =>
@@ -208,7 +214,8 @@ def page (r : Reform) : Verso.Doc.Part Analysis :=
       figureBlock r id (evaluationFigure r id)]
   let intro : Array Block := #[
     .para #[.text r.summary],
-    .para #[.emph #[.text r.nativeTitle], .text s!" · {kindName r.kind}, in force from {r.date}"]] ++
+    .para #[.emph #[.text r.nativeTitle], .text s!" · {kindName r.kind}, in force from \
+      {r.date}"]] ++
     (if r.links.isEmpty then #[] else
       #[.ul (r.links.map fun l => ⟨#[.para #[.link #[.text l.label] l.url]]⟩)]) ++
     #[.para #[.text "Each series is read against the ",
@@ -235,7 +242,8 @@ def rail : Calc Figure := do
            payload := toJson rs,
            columns := #["Date", "Reform or event", "Kind"],
            cells := rs.map fun r =>
-             #[{ text := r.date }, { text := r.title, href := hrefOf r }, { text := kindName r.kind }] }
+             #[{ text := r.date }, { text := r.title, href := hrefOf r },
+               { text := kindName r.kind }] }
 
 /-- Every reform with what its readings found. -/
 def table : Calc Figure := do
@@ -243,10 +251,12 @@ def table : Calc Figure := do
   Calc.step "Counted, for each reform, the observations after it outside the 95% range of the \
     trend of each of its series."
   let rows ← rs.mapM fun r => do
-    let es ← r.indicators.filterMapM fun id => tryCatch (some <$> evaluation r id) fun _ => pure none
+    let es ← r.indicators.filterMapM fun id =>
+      tryCatch (some <$> evaluation r id) fun _ => pure none
     let off := (es.filter (·.outsideBand > 0)).size
     let read := (es.filter (·.postCount > 0)).size
-    return #[{ text := (r.date.take 4).toString, value := some ((Crises.yearOf? r.date).getD 0).toFloat },
+    let year := (Crises.yearOf? r.date).getD 0
+    return #[{ text := (r.date.take 4).toString, value := some year.toFloat },
       { text := r.title, href := hrefOf r }, { text := r.summary },
       { text := s!"{off} of {read}", value := some off.toFloat }]
   return { title := "The reforms", kind := .table,

@@ -31,6 +31,8 @@ interface Props {
    * line: at each x, the best y reached at that x or less.
    */
   frontier?: string[];
+  /** A fitted curve drawn through the points, such as a regression line. */
+  fit?: { x: number; y: number }[];
   height?: number;
   /** A short description for screen readers. */
   label: string;
@@ -50,6 +52,7 @@ export function ScatterChart({
   xReference,
   yReference,
   frontier = [],
+  fit = [],
   height = 380,
   label,
 }: Props) {
@@ -138,6 +141,12 @@ export function ScatterChart({
         )}
         {yReference != null && (
           <line class="reference" x1={margin.left} x2={margin.left + innerW} y1={y(yReference)} y2={y(yReference)} />
+        )}
+        {fit.length > 1 && (
+          <path
+            class="fit"
+            d={fit.map((p, i) => `${i === 0 ? "M" : "L"}${x(p.x).toFixed(1)},${y(p.y).toFixed(1)}`).join("")}
+          />
         )}
         {stepPath && (
           <>

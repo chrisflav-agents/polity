@@ -114,7 +114,8 @@ def minimum : Calc Figure := do
     Models.transformedLine focus id name "real" (some color)
   if lines.size < 3 then throw "the series of the minimum are missing"
   let fin := lines.foldl (init := 3000) fun m l => min m (l.years.back?.getD 0)
-  let family ← Models.transformedLine focus "minimum-income-family" "Couple with two children" "real"
+  let family ← Models.transformedLine focus "minimum-income-family" "Couple with two \
+    children" "real"
   let familyLine ← Models.transformedLine focus "poverty-threshold-family"
     "Threshold, couple with two children" "real"
   let valueAt (l : Line) (y : Nat) := l.valueIn y

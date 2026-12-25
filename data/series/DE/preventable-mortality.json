@@ -1,0 +1,25 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_cd_apr?geo=DE&mortalit=PRVT&sex=T&icd10=TOTAL&unit=RT&format=JSON&lang=EN",
+  "updated": "2026-03-17T23:00:00+0100",
+  "retrievedAt": "2026-12-25T01:55:51Z",
+  "provider": "Eurostat",
+  "label": "Treatable and preventable mortality of residents by cause and sex",
+  "dataset": "hlth_cd_apr"},
+ "observations":
+ [{"value": 163.45, "period": "2011", "flag": null},
+  {"value": 160.8, "period": "2012", "flag": null},
+  {"value": 162.24, "period": "2013", "flag": null},
+  {"value": 155.92, "period": "2014", "flag": null},
+  {"value": 159.85, "period": "2015", "flag": null},
+  {"value": 157.64, "period": "2016", "flag": null},
+  {"value": 155.55, "period": "2017", "flag": null},
+  {"value": 155.65, "period": "2018", "flag": null},
+  {"value": 149.66, "period": "2019", "flag": null},
+  {"value": 157.23, "period": "2020", "flag": null},
+  {"value": 171.28, "period": "2021", "flag": null},
+  {"value": 165.44, "period": "2022", "flag": null},
+  {"value": 157.05, "period": "2023", "flag": null}],
+ "indicator": "preventable-mortality",
+ "frequency": "annual",
+ "country": "DE"}

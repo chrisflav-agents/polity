@@ -1,0 +1,27 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_sha11_hc?geo=CH&icha11_hc=HC4&unit=PPS_HAB&format=JSON&lang=EN",
+  "updated": "2026-11-04T23:00:00+0100",
+  "retrievedAt": "2026-12-25T01:56:41Z",
+  "provider": "Eurostat",
+  "label": "Health care expenditure by function",
+  "dataset": "hlth_sha11_hc"},
+ "observations":
+ [{"value": 241.21, "period": "2010", "flag": null},
+  {"value": 248.15, "period": "2011", "flag": null},
+  {"value": 247.81, "period": "2012", "flag": null},
+  {"value": 276.46, "period": "2013", "flag": null},
+  {"value": 286.75, "period": "2014", "flag": null},
+  {"value": 302.52, "period": "2015", "flag": null},
+  {"value": 316.23, "period": "2016", "flag": null},
+  {"value": 323.82, "period": "2017", "flag": null},
+  {"value": 330.82, "period": "2018", "flag": null},
+  {"value": 335.79, "period": "2019", "flag": null},
+  {"value": 348.31, "period": "2020", "flag": null},
+  {"value": 419.84, "period": "2021", "flag": null},
+  {"value": 462.25, "period": "2022", "flag": null},
+  {"value": 448.25, "period": "2023", "flag": null},
+  {"value": 469.2, "period": "2024", "flag": "p"}],
+ "indicator": "health-ancillary-pps",
+ "frequency": "annual",
+ "country": "CH"}

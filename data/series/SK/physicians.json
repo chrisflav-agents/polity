@@ -1,0 +1,17 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_rs_prs2?geo=SK&unit=P_HTHAB&wstatus=PRACT&med_spec=PHYS&format=JSON&lang=EN",
+  "updated": "2026-07-13T11:00:00+0200",
+  "retrievedAt": "2026-12-25T02:03:41Z",
+  "provider": "Eurostat",
+  "label": "Health personnel",
+  "dataset": "hlth_rs_prs2"},
+ "observations":
+ [{"value": 323.27, "period": "2000", "flag": null},
+  {"value": 322.37, "period": "2001", "flag": null},
+  {"value": 320.17, "period": "2002", "flag": null},
+  {"value": 314.98, "period": "2003", "flag": null},
+  {"value": 315.29, "period": "2004", "flag": null}],
+ "indicator": "physicians",
+ "frequency": "annual",
+ "country": "SK"}

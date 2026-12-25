@@ -1,0 +1,26 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_sha11_hc?geo=LU&icha11_hc=HC51&unit=PPS_HAB&format=JSON&lang=EN",
+  "updated": "2026-11-04T23:00:00+0100",
+  "retrievedAt": "2026-12-25T02:01:02Z",
+  "provider": "Eurostat",
+  "label": "Health care expenditure by function",
+  "dataset": "hlth_sha11_hc"},
+ "observations":
+ [{"value": 325.79, "period": "2011", "flag": null},
+  {"value": 414.09, "period": "2012", "flag": "b"},
+  {"value": 415.02, "period": "2013", "flag": null},
+  {"value": 402.94, "period": "2014", "flag": null},
+  {"value": 401.52, "period": "2015", "flag": null},
+  {"value": 400.61, "period": "2016", "flag": null},
+  {"value": 401.76, "period": "2017", "flag": null},
+  {"value": 416.33, "period": "2018", "flag": null},
+  {"value": 396.68, "period": "2019", "flag": null},
+  {"value": 411.84, "period": "2020", "flag": null},
+  {"value": 453.74, "period": "2021", "flag": null},
+  {"value": 488.84, "period": "2022", "flag": null},
+  {"value": 497.95, "period": "2023", "flag": null},
+  {"value": 529.32, "period": "2024", "flag": null}],
+ "indicator": "health-pharmaceuticals-pps",
+ "frequency": "annual",
+ "country": "LU"}

@@ -151,6 +151,7 @@ function Chart({ figure }: { figure: Figure }) {
           xReference={figure.xReference}
           yReference={figure.yReference}
           frontier={figure.frontier}
+          fit={figure.lines[0]?.points.map((p) => ({ x: p.t, y: p.v }))}
           label={figure.title}
         />
       );

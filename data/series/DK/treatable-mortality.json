@@ -1,0 +1,25 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_cd_apr?geo=DK&mortalit=TRT&sex=T&icd10=TOTAL&unit=RT&format=JSON&lang=EN",
+  "updated": "2026-03-17T23:00:00+0100",
+  "retrievedAt": "2026-12-25T01:57:19Z",
+  "provider": "Eurostat",
+  "label": "Treatable and preventable mortality of residents by cause and sex",
+  "dataset": "hlth_cd_apr"},
+ "observations":
+ [{"value": 91.23, "period": "2011", "flag": null},
+  {"value": 86.9, "period": "2012", "flag": null},
+  {"value": 80.42, "period": "2013", "flag": null},
+  {"value": 78.03, "period": "2014", "flag": null},
+  {"value": 77.81, "period": "2015", "flag": null},
+  {"value": 76.03, "period": "2016", "flag": null},
+  {"value": 73.16, "period": "2017", "flag": null},
+  {"value": 72.97, "period": "2018", "flag": null},
+  {"value": 66.16, "period": "2019", "flag": null},
+  {"value": 63.47, "period": "2020", "flag": null},
+  {"value": 64.25, "period": "2021", "flag": null},
+  {"value": 64.04, "period": "2022", "flag": null},
+  {"value": 66.11, "period": "2023", "flag": null}],
+ "indicator": "treatable-mortality",
+ "frequency": "annual",
+ "country": "DK"}

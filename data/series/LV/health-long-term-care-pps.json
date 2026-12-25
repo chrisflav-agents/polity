@@ -1,0 +1,24 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_sha11_hc?geo=LV&icha11_hc=HC3&unit=PPS_HAB&format=JSON&lang=EN",
+  "updated": "2026-11-04T23:00:00+0100",
+  "retrievedAt": "2026-12-25T02:01:22Z",
+  "provider": "Eurostat",
+  "label": "Health care expenditure by function",
+  "dataset": "hlth_sha11_hc"},
+ "observations":
+ [{"value": 48.52, "period": "2013", "flag": "d"},
+  {"value": 51.66, "period": "2014", "flag": "d"},
+  {"value": 53.91, "period": "2015", "flag": "d"},
+  {"value": 54.04, "period": "2016", "flag": "d"},
+  {"value": 58.52, "period": "2017", "flag": "d"},
+  {"value": 61.11, "period": "2018", "flag": "d"},
+  {"value": 71.61, "period": "2019", "flag": "d"},
+  {"value": 80.38, "period": "2020", "flag": "d"},
+  {"value": 80.17, "period": "2021", "flag": "d"},
+  {"value": 85.81, "period": "2022", "flag": "d"},
+  {"value": 103.47, "period": "2023", "flag": "d"},
+  {"value": 204.71, "period": "2024", "flag": "d"}],
+ "indicator": "health-long-term-care-pps",
+ "frequency": "annual",
+ "country": "LV"}

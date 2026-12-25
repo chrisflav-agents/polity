@@ -1,0 +1,27 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_sha11_hc?geo=DK&icha11_hc=HC52&unit=PPS_HAB&format=JSON&lang=EN",
+  "updated": "2026-11-04T23:00:00+0100",
+  "retrievedAt": "2026-12-25T01:57:15Z",
+  "provider": "Eurostat",
+  "label": "Health care expenditure by function",
+  "dataset": "hlth_sha11_hc"},
+ "observations":
+ [{"value": 126.64, "period": "2010", "flag": null},
+  {"value": 122.51, "period": "2011", "flag": null},
+  {"value": 123.49, "period": "2012", "flag": null},
+  {"value": 116.98, "period": "2013", "flag": null},
+  {"value": 124.65, "period": "2014", "flag": null},
+  {"value": 130.13, "period": "2015", "flag": null},
+  {"value": 137.21, "period": "2016", "flag": null},
+  {"value": 145.11, "period": "2017", "flag": null},
+  {"value": 154.53, "period": "2018", "flag": null},
+  {"value": 158.15, "period": "2019", "flag": null},
+  {"value": 159.93, "period": "2020", "flag": null},
+  {"value": 193.27, "period": "2021", "flag": null},
+  {"value": 182.82, "period": "2022", "flag": null},
+  {"value": 203.06, "period": "2023", "flag": null},
+  {"value": 209.22, "period": "2024", "flag": null}],
+ "indicator": "health-appliances-pps",
+ "frequency": "annual",
+ "country": "DK"}

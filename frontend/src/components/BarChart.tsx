@@ -56,17 +56,21 @@ export function BarChart({ bars, unit, decimals, max, reference, label }: Props)
   const rowHeights = labelLines.map((l) => (stacked ? l.length * lineHeight + rowHeight : rowHeight));
   const tops = rowHeights.map((_, i) => rowHeights.slice(0, i).reduce((s, h) => s + h, 0));
   const unitLines = wrapText(unit, width - 8, unitPx);
+  // A bar below zero runs left from it, with its note at its left end.
+  const negative = totals.map((t) => t < 0);
+  const noteWidth = (i: number) => textWidth(notes[i], labelPx, 700) + 12;
+  const leftNotes = Math.max(0, ...notes.map((_, i) => (negative[i] ? noteWidth(i) : 0)));
   const margin = {
     top: 8,
-    right: Math.max(...notes.map((n) => textWidth(n, labelPx, 700))) + 12,
+    right: Math.max(0, ...notes.map((_, i) => (negative[i] ? 0 : noteWidth(i)))) + 4,
     bottom: 28 + unitLines.length * lineHeight,
-    left: stacked ? 4 : longest + 12,
+    left: (stacked ? 4 : longest + 12) + leftNotes,
   };
-  const [, end] = niceDomain(0, max ?? Math.max(...totals, reference ?? 0), 5);
+  const [start, end] = niceDomain(Math.min(0, ...totals), max ?? Math.max(0, ...totals, reference ?? 0), 5);
   const innerW = width - margin.left - margin.right;
   const height = margin.top + margin.bottom + rowHeights.reduce((s, h) => s + h, 0);
-  const x = linear(0, end, margin.left, margin.left + innerW);
-  const ticks = niceTicks(0, end, Math.max(2, Math.floor(innerW / 80)));
+  const x = linear(start, end, margin.left, margin.left + innerW);
+  const ticks = niceTicks(start, end, Math.max(2, Math.floor(innerW / 80)));
   const fill = (b: Bar, s: Segment) => (s.color ? `var(${s.color})` : b.emphasis ? "var(--series)" : "var(--marker)");
   const hoverIndex = hover ? bars.indexOf(hover) : -1;
 
@@ -108,16 +112,26 @@ export function BarChart({ bars, unit, decimals, max, reference, label }: Props)
                 {labelLines[i].map((l, k) => (
                   <tspan
                     key={k}
-                    x={stacked ? margin.left : margin.left - 8}
+                    x={stacked ? margin.left : margin.left - leftNotes - 8}
                     y={stacked ? top + 9 + k * lineHeight : top + rowHeight / 2}
                   >
                     {l}
                   </tspan>
                 ))}
               </text>
+              {negative[i] && (
+                <rect
+                  x={x(totals[i])}
+                  y={band + 4}
+                  width={x(0) - x(totals[i])}
+                  height={rowHeight - 8}
+                  style={{ fill: fill(b, b.segments[0]) }}
+                />
+              )}
               {b.segments.map((s, k) => {
                 const from = acc;
                 acc += Math.max(0, s.value);
+                if (negative[i]) return null;
                 return (
                   <rect
                     key={k}
@@ -129,7 +143,13 @@ export function BarChart({ bars, unit, decimals, max, reference, label }: Props)
                   />
                 );
               })}
-              <text class="bar-note" x={x(acc) + 6} y={band + rowHeight / 2} dominant-baseline="middle">
+              <text
+                class="bar-note"
+                x={negative[i] ? x(totals[i]) - 6 : x(acc) + 6}
+                y={band + rowHeight / 2}
+                text-anchor={negative[i] ? "end" : "start"}
+                dominant-baseline="middle"
+              >
                 {notes[i]}
               </text>
             </g>

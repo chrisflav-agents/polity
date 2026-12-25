@@ -1,0 +1,28 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_sha11_hc?geo=EL&icha11_hc=HC13_23&unit=PPS_HAB&format=JSON&lang=EN",
+  "updated": "2026-11-04T23:00:00+0100",
+  "retrievedAt": "2026-12-25T01:58:38Z",
+  "provider": "Eurostat",
+  "label": "Health care expenditure by function",
+  "dataset": "hlth_sha11_hc"},
+ "observations":
+ [{"value": 488.22, "period": "2009", "flag": null},
+  {"value": 431.1, "period": "2010", "flag": null},
+  {"value": 385.39, "period": "2011", "flag": null},
+  {"value": 304.3, "period": "2012", "flag": null},
+  {"value": 317.36, "period": "2013", "flag": null},
+  {"value": 274.49, "period": "2014", "flag": null},
+  {"value": 268.72, "period": "2015", "flag": null},
+  {"value": 281.99, "period": "2016", "flag": null},
+  {"value": 293.14, "period": "2017", "flag": null},
+  {"value": 299.54, "period": "2018", "flag": null},
+  {"value": 298, "period": "2019", "flag": null},
+  {"value": 286.69, "period": "2020", "flag": null},
+  {"value": 310.07, "period": "2021", "flag": null},
+  {"value": 325.94, "period": "2022", "flag": null},
+  {"value": 371.77, "period": "2023", "flag": null},
+  {"value": 389.01, "period": "2024", "flag": null}],
+ "indicator": "health-outpatient-pps",
+ "frequency": "annual",
+ "country": "GR"}

@@ -51,7 +51,8 @@ def table (cat : Category) : Calc Figure := do
     { text := (v.map fun x => formatNumber x d ++ unit).getD "–", value := v }
   let year (v : Option Float) (y : Option Nat) (asked : Nat) (d : Nat) : Cell :=
     match v, y with
-    | some x, some y => { text := formatNumber x d ++ (if y != asked then s!" ({y})" else ""), value := some x }
+    | some x, some y =>
+      { text := formatNumber x d ++ (if y != asked then s!" ({y})" else ""), value := some x }
     | _, _ => { text := "no data" }
   return {
     title := categoryName cat, kind := .table,
