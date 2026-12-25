@@ -125,7 +125,7 @@ export function Explorer({
             id: r.id,
             t: fractionalYear(r.date),
             title: `${r.title}, ${r.date.slice(0, 4)}`,
-            href: href(["analyses", "reforms"], { at: r.id }),
+            href: href(["analyses", `reform-${r.id}`]),
           }));
           const decimals = transform && transform !== "real" ? 1 : indicator.decimals;
           return (

@@ -75,6 +75,7 @@ structure Page where
   tags : Array String
   /-- The slugs of the analyses it builds on. -/
   buildsOn : Array String
+  listed : Bool := true
   /-- The slugs of the analyses that build on it, filled in by the site build. -/
   usedBy : Array String := #[]
   content : Array DocNode
@@ -206,7 +207,7 @@ def exportPage (store : Store) (doc : Doc.Part Analysis) (source : String) :
     (if md.summary.isEmpty then #[s!"{source}: the analysis has no summary"] else #[])
   if !errors.isEmpty then .error errors else
     .ok ({ slug := md.slug, title := doc.titleString, date := md.date, summary := md.summary,
-           tags := md.tags, buildsOn := md.buildsOn, content, sections,
+           tags := md.tags, buildsOn := md.buildsOn, listed := md.listed, content, sections,
            figures := st.figures, values := st.values, series := st.series, source }, st)
 
 end Polity.Doc

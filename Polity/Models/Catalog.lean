@@ -2,6 +2,7 @@ import Polity.Figure
 import Polity.Doc.Source
 import Polity.Models.Pensions
 import Polity.Models.Crises
+import Polity.Models.Evaluation
 import Polity.Data.Catalog
 
 /-!
@@ -198,9 +199,44 @@ def indexNumbers : Model where
   implementation := "Polity.Transform.apply"
   source := source% Polity.Transform.apply
 
+/-- A reform read against the trend of the years before it. -/
+def trendEvaluation : Model where
+  id := "trend-evaluation"
+  name := "Reform against the trend before it"
+  summary := "A trend fitted to the years before a reform, carried forward with its 95% \
+    prediction interval: what the series would likely have done had nothing changed."
+  description := #[
+    "A trend is fitted by least squares to the observations of the years before the reform took \
+    effect, or before it was announced if people could act on it then. It is carried forward \
+    over the years after, with the 95% prediction interval of the fit: the range in which a new \
+    observation would fall 95 times in 100 if the trend went on as before.",
+    "After the reform, each observation is compared with the trend: the gap is the observation \
+    less the trend, and an observation outside the interval is unlikely under the trend alone. \
+    The same model is fitted to the years after the reform, to compare the rates.",
+    "Three trends are possible: a straight line, steady growth (a straight line through the \
+    logarithms), and a constant level, the average of the years before. Each series has the one \
+    that suits it; amounts of money are read after inflation.",
+    "For a reform that has not shown in the data yet, the trend is fitted and stored when the \
+    reform becomes known (`polity freeze`), so that it cannot be fitted again once the data are \
+    in: the yardstick is fixed before the result.",
+    "The gap shows what happened, not what caused it: other reforms and events of the same years, \
+    listed with each reading, move the same series."]
+  formulas := #[
+    "trend(t) = a + b·t, fitted by least squares to the years before",
+    "95% interval(t) = trend(t) ± t₀.₉₇₅(n − 2) · s · √(1 + 1/n + (t − t̄)² / Σ(tᵢ − t̄)²)",
+    "gap(t) = observed(t) − trend(t)"]
+  parameters := #[("Years on each side", "8")]
+  assumptions := #[
+    "Without the reform the series would have gone on as in the years before.",
+    "The observations scatter independently around the trend; in a series that moves in long \
+    swings the interval is too narrow."]
+  references := #["Student (1908), The Probable Error of a Mean, Biometrika 6(1)."]
+  implementation := "Polity.evaluate"
+  source := source% Polity.evaluate
+
 /-- Every model, in the order of the list of models. -/
 def all : Array Model := #[costPerOldPerson, costFrontier, lifeCycle, wageBillReturn, median,
-  crisisRules, economicCrisis, realPrices, indexNumbers]
+  crisisRules, economicCrisis, realPrices, indexNumbers, trendEvaluation]
 
 /-- A series after transforms, as `real` or `index:2005,real`; `none` if it is not stored. Reads
 the consumer price index or the population if a transform needs them, and records each

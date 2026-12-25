@@ -36,6 +36,9 @@ structure Meta where
   buildsOn : Array String := #[]
   /-- The anchor of a section. -/
   anchor : String := ""
+  /-- Whether the analysis is in the list of analyses; pages made for each of many items, such as
+  each reform, are reached from an analysis that lists them instead. -/
+  listed : Bool := true
   deriving Repr, Inhabited, BEq
 
 /-- A figure's computation, with the name it has in Lean. -/

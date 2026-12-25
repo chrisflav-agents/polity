@@ -32,7 +32,7 @@ export function Tile({ indicator, series, country }: { indicator: Indicator; ser
       : end.value - start.value;
   }
   return (
-    <a class="tile" href={href([country, "explore", indicator.id])}>
+    <a class="tile" href={href(["data", country, indicator.id])}>
       <span class="tile-name">{indicator.name}</span>
       <span class="tile-value">
         {formatNumber(last.value, indicator.decimals)} <span class="tile-unit">{indicator.unit}</span>
@@ -86,7 +86,7 @@ export function Overview({
           the OECD, set beside {data.reforms.length} reforms and events. Choose one to see its full history.
         </p>
       </header>
-      <ReformRail reforms={data.reforms} country={country} from={1960} to={thisYear + 1} />
+      <ReformRail reforms={data.reforms} from={1960} to={thisYear + 1} />
       {categoryOrder.map((cat) => {
         const inCat = shown.filter((i) => i.category === cat && byId.has(i.id));
         if (!inCat.length) return null;

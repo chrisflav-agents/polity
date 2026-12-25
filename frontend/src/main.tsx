@@ -7,6 +7,7 @@ import { site } from "./api/client";
 import { Loading } from "./components/Panels";
 import { AnalysisIndex, AnalysisPage } from "./pages/Analysis";
 import { Explorer } from "./pages/Explorer";
+import { Overview } from "./pages/Overview";
 import { ModelIndex, ModelView } from "./pages/Models";
 import { href, useRoute } from "./lib/router";
 import { useAsync } from "./lib/useAsync";
@@ -38,12 +39,11 @@ function Data({ code, indicatorId, params }: { code: string; indicatorId?: strin
           ))}
         </select>
       </label>
-      <Explorer
-        data={data.value}
-        indicators={catalog.value.indicators}
-        indicatorId={indicatorId || "consumption-per-capita"}
-        params={params}
-      />
+      {indicatorId ? (
+        <Explorer data={data.value} indicators={catalog.value.indicators} indicatorId={indicatorId} params={params} />
+      ) : (
+        <Overview data={data.value} indicators={catalog.value.indicators} families={catalog.value.families} />
+      )}
     </>
   );
 }

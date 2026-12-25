@@ -121,7 +121,7 @@ def build (store : Store) (entries : Array Entry) (models : Array Model) :
     Except (Array String) (Array File) := do
   let (pages, problems) := pages store entries models
   if !problems.isEmpty then throw problems
-  let summaries : Array Summary := pages.map fun p =>
+  let summaries : Array Summary := (pages.filter (·.listed)).map fun p =>
     { slug := p.slug, title := p.title, date := p.date, summary := p.summary, tags := p.tags,
       buildsOn := p.buildsOn, usedBy := p.usedBy, figures := p.figures.size }
   -- Newest first.

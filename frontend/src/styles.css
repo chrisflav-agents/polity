@@ -1255,6 +1255,7 @@ table.pensions tr.median td {
   font-weight: 600;
   text-decoration: underline dotted var(--series);
   text-underline-offset: 0.2em;
+  text-align: inherit;
   cursor: pointer;
 }
 

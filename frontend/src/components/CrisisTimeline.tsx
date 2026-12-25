@@ -89,7 +89,7 @@ export function CrisisTimeline({
             />
           );
           return target ? (
-            <a key={e.id} href={href(["analyses", "reforms"], { at: target })}>
+            <a key={e.id} href={href(["analyses", `reform-${target}`])}>
               {bar}
             </a>
           ) : (

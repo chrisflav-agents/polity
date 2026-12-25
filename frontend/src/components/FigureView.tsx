@@ -1,9 +1,10 @@
-import type { CrisisDecade, CrisisEpisode, CrisisYear, Figure } from "../api/client";
+import type { CrisisDecade, CrisisEpisode, CrisisYear, Figure, Reform } from "../api/client";
 import { crisisDomains } from "../lib/format";
 import { formatNumber } from "../lib/format";
 import { BarChart, type Bar } from "./BarChart";
 import { CrisisTimeline } from "./CrisisTimeline";
 import { DecadeBars } from "./DecadeBars";
+import { ReformRail } from "./ReformRail";
 import { Figure as StatFigure } from "./Panels";
 import { lineColor, LineChart } from "./LineChart";
 import { ScatterChart } from "./ScatterChart";
@@ -81,6 +82,8 @@ function Custom({ figure }: { figure: Figure }) {
       };
       return <CrisisTimeline {...p} />;
     }
+    case "reformRail":
+      return <ReformRail reforms={figure.payload as Reform[]} from={1950} to={new Date().getFullYear() + 2} />;
     default:
       return <p class="status status-error">No chart of the kind {figure.component}.</p>;
   }
@@ -176,11 +179,11 @@ function Chart({ figure }: { figure: Figure }) {
                   {row.map((c, j) =>
                     j === 0 ? (
                       <th key={j} scope="row">
-                        {c.text}
+                        {c.href ? <a href={c.href}>{c.text}</a> : c.text}
                       </th>
                     ) : (
                       <td key={j} class={c.value != null ? "num" : undefined}>
-                        {c.text}
+                        {c.href ? <a href={c.href}>{c.text}</a> : c.text}
                       </td>
                     ),
                   )}

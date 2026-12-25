@@ -9,13 +9,11 @@ import { linear } from "../lib/scale";
  */
 export function ReformRail({
   reforms,
-  country,
   from,
   to,
   current,
 }: {
   reforms: Reform[];
-  country: string;
   from: number;
   to: number;
   current?: string;
@@ -37,7 +35,7 @@ export function ReformRail({
           return (
             <a
               key={r.id}
-              href={href([country, "reforms", r.id])}
+              href={href(["analyses", `reform-${r.id}`])}
               class={`rail-tick rail-${r.kind === "event" ? "event" : "policy"}${upcoming(r) ? " rail-upcoming" : ""}${r.id === current ? " rail-current" : ""}`}
               style={{ left: `${x(t)}%` }}
               title={`${r.title} (${r.date.slice(0, 4)}${upcoming(r) ? ", to come" : ""})`}

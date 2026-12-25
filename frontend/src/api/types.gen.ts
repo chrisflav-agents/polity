@@ -823,6 +823,8 @@ export interface ScatterPoint {
 export interface Cell {
   text: string;
   value: number | null;
+  /** A link from the cell, as a route of the site (`#/analyses/pensions`) or an address. */
+  href: string;
 }
 
 /** A statistic shown with a figure: a fit, a sample size, a p-value. */
@@ -942,6 +944,7 @@ export interface Page {
   tags: Array<string>;
   /** The slugs of the analyses it builds on. */
   buildsOn: Array<string>;
+  listed: boolean;
   /** The slugs of the analyses that build on it, filled in by the site build. */
   usedBy: Array<string>;
   content: Array<DocNode>;

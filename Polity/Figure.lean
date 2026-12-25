@@ -280,6 +280,8 @@ structure ScatterPoint where
 structure Cell where
   text : String
   value : Option Float := none
+  /-- A link from the cell, as a route of the site (`#/analyses/pensions`) or an address. -/
+  href : String := ""
   deriving Repr, Inhabited, ToJson, FromJson
 
 /-- A statistic shown with a figure: a fit, a sample size, a p-value. -/
