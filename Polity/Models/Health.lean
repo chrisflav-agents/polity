@@ -61,9 +61,12 @@ def rank? (values : Array (String × Float)) (country : String) : Option Nat := 
   let (_, v) ← values.find? (·.1 == country)
   return (values.filter (·.2 > v)).size + 1
 
-/-- One item of a breakdown: the sum of the parts a country reports, `none` if it reports none. -/
+/-- One item of a breakdown: the sum of its parts, `none` unless the country reports every part. A
+partial sum would understate the item and pull its median down, so an item reported only in part
+is left out like one not reported at all, and its spending counts as not split. -/
 def itemValue? (parts : Array (Option Float)) : Option Float :=
-  if parts.all Option.isNone then none else some (parts.foldl (· + ·.getD 0) 0)
+  if parts.isEmpty || parts.any Option.isNone then none
+  else some (parts.foldl (· + ·.getD 0) 0)
 
 /-- A total split into items, each the sum of its parts (`itemValue?`), and what the reported
 items leave of the total, never below zero: spending the country does not split this way. -/

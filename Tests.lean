@@ -627,14 +627,22 @@ def health (s : Suite) : IO Unit := do
   s.check "rank of the lowest" (Health.rank? vals "D" == some 4)
   s.check "no rank for a missing country" (Health.rank? vals "E").isNone
   s.check "item of parts not reported" (Health.itemValue? #[none, none]).isNone
-  s.check "item sums the parts reported"
-    ((Health.itemValue? #[some 2, none, some 3]).map (approx · 5) == some true)
+  s.check "item sums its parts"
+    ((Health.itemValue? #[some 2, some 3]).map (approx · 5) == some true)
+  s.check "item with a part missing is not reported"
+    (Health.itemValue? #[some 2, none, some 3]).isNone
   let (items, rest) := Health.breakdown 10 #[#[some 2, some 1], #[none], #[some 4]]
   s.check "breakdown items" (items.size == 3 && items[1]!.isNone &&
     (items[0]!.map (approx · 3) == some true) && (items[2]!.map (approx · 4) == some true))
   s.check "breakdown rest" (approx rest 3)
+  -- An item reported in part counts as not split, whole.
+  let (items, rest) := Health.breakdown 10 #[#[some 2, none], #[some 4]]
+  s.check "breakdown of a partial item" (items[0]!.isNone && approx rest 6)
   s.check "breakdown rest is never negative"
     (approx (Health.breakdown 5 #[#[some 4], #[some 3]]).2 0)
+  let prose := Analyses.Health.andList
+  s.check "names as prose" (prose #[] == "none" && prose #["A"] == "A" &&
+    prose #["A", "B"] == "A and B" && prose #["A", "B", "C"] == "A, B and C")
   let ord := Analyses.Health.ordinal
   s.check "ordinals" (ord 1 == "1st" && ord 2 == "2nd" && ord 3 == "3rd" && ord 4 == "4th" &&
     ord 11 == "11th" && ord 13 == "13th" && ord 22 == "22nd")
@@ -662,13 +670,15 @@ def health (s : Suite) : IO Unit := do
     countrySeries "DE" "health-prescribed-medicines-pps" [(2023, 35), (2024, 40)]]
   match (Analyses.Health.ambulatorySplit "DE" Analyses.Health.ambulatoryFunctions
       Analyses.Health.ambulatoryFunctionTotal).run store with
-  | .ok (some (y, total, items, rest), _) =>
+  | .ok (some (y, total, items, rest, missing), _) =>
     s.check "ambulatory year" (y == 2024)
     s.check "ambulatory total" (approx total 150)
     s.check "ambulatory items" (items.size == Analyses.Health.ambulatoryFunctions.size &&
       (items[0]!.map (approx · 30) == some true) && items[1]!.isNone &&
       (items[7]!.map (approx · 40) == some true))
     s.check "ambulatory rest" (approx rest 80)
+    s.check "ambulatory names the parts of the total missing"
+      (missing == #["health-home-care-pps", "health-ancillary-pps", "health-appliances-pps"])
   | .ok (none, _) => s.check "ambulatory split" false "no split"
   | .error e => s.check "ambulatory split runs" false e
 

@@ -19,6 +19,13 @@ def countries : Array String :=
 
 def nameOf (c : String) : String := ((Catalog.country? c).map (·.name)).getD c
 
+/-- Names joined as prose: "A", "A and B", "A, B and C". -/
+def andList (names : Array String) (empty : String := "none") : String :=
+  match names.toList.reverse with
+  | [] => empty
+  | [a] => a
+  | last :: rest => ", ".intercalate rest.reverse ++ " and " ++ last
+
 def spendingId : String := "health-spending-pps"
 def treatableId : String := "treatable-mortality"
 def lifeId : String := "life-expectancy"
@@ -171,12 +178,7 @@ def performers : Calc (Array Point) := do
 
 def performerNames : Calc Quantity := do
   let ps ← performers
-  let names := ps.map (nameOf ·.country)
-  let text := match names.toList.reverse with
-    | [] => ""
-    | [a] => a
-    | last :: rest => ", ".intercalate rest.reverse ++ " and " ++ last
-  return { value := ps.size.toFloat, text }
+  return { value := ps.size.toFloat, text := andList (ps.map (nameOf ·.country)) "" }
 
 def performerCount : Calc Quantity := do
   let ps ← performers
@@ -535,22 +537,44 @@ def focusRank (wages : Bool) : Calc Quantity := do
 def focusRankPps : Calc Quantity := focusRank false
 def focusRankWages : Calc Quantity := focusRank true
 
-/-- The countries that move furthest, up (`up`) or down, between the lenses, as names. -/
-def movers (up : Bool) (n : Nat := 3) : Calc Quantity := do
+/-- The countries that move furthest, up (`up`) or down, between the lenses: the `n` that move
+most, and every country that moves as far as the last of them, so that a tie never decides who is
+named. Equal moves are listed by name. -/
+def moversOf (up : Bool) (n : Nat := 3) : Calc (Array (String × Nat)) := do
   let rows ← lensRanks
-  let moves := rows.map fun (c, _, r₁, _, r₂) =>
-    (c, if up then r₁.toFloat - r₂.toFloat else r₂.toFloat - r₁.toFloat)
-  let top := ((moves.filter (·.2 > 0)).qsort (·.2 > ·.2)).extract 0 n
-  Calc.step s!"Took the {n} countries that move furthest {if up then "up" else "down"}."
-  let names := top.map fun (c, m) => s!"{nameOf c} ({m.toUInt64} places)"
-  let text := match names.toList.reverse with
-    | [] => "none"
-    | [a] => a
-    | last :: rest => ", ".intercalate rest.reverse ++ " and " ++ last
-  return { value := top.size.toFloat, text }
+  let moves := rows.filterMap fun (c, _, r₁, _, r₂) =>
+    if up then (if r₁ > r₂ then some (c, r₁ - r₂) else none)
+    else if r₂ > r₁ then some (c, r₂ - r₁) else none
+  let sorted := moves.qsort fun a b => a.2 > b.2 || (a.2 == b.2 && nameOf a.1 < nameOf b.1)
+  let some (_, last) := sorted[n - 1]? <|> sorted.back? | return #[]
+  Calc.step s!"Took the {n} countries that move furthest {if up then "up" else "down"}, and \
+    every country tied with the last of them."
+  return sorted.filter (·.2 ≥ last)
+
+def movers (up : Bool) (n : Nat := 3) : Calc Quantity := do
+  let top ← moversOf up n
+  let names := top.map fun (c, m) => s!"{nameOf c} ({m} places)"
+  return { value := top.size.toFloat, text := andList names }
 
 def moversUp : Calc Quantity := movers true
 def moversDown : Calc Quantity := movers false
+
+/-- Luxembourg's average wage counts commuters from across the border, so its place in wages says
+less than others'. The sentence follows whether it is among the countries that move furthest down. -/
+def commuterNote : Calc Quantity := do
+  let down ← moversOf false
+  let rows ← lensRanks
+  let some (_, _, r₁, _, r₂) := rows.find? (·.1 == "LU")
+    | return { value := 0, text := "" }
+  let text := if down.any (·.1 == "LU") then
+      "Luxembourg's average wage is also paid to the many who commute from across the border, \
+      and its residents' health spending is set against it."
+    else
+      let move := if r₁ == r₂ then "keeps its place" else if r₁ > r₂ then s!"moves up {r₁ - r₂}"
+        else s!"moves down {r₂ - r₁}"
+      s!"Luxembourg {move}, though its average wage is also paid to the many who commute from \
+        across the border and its residents' health spending is set against it."
+  return { value := if r₂ > r₁ then (r₂ - r₁).toFloat else 0, text }
 
 def focusWageShare : Calc Quantity := do
   let pts ← wagePoints treatableId
@@ -585,12 +609,24 @@ def performerNamesWages : Calc Quantity := do
     the median and have lower treatable mortality than the median."
     (some "spending < median ∧ mortality < median")
   let ps := (highPerformers pts true).qsort (·.outcome < ·.outcome)
-  let names := ps.map (nameOf ·.country)
-  let text := match names.toList.reverse with
-    | [] => "none"
-    | [a] => a
-    | last :: rest => ", ".intercalate rest.reverse ++ " and " ++ last
-  return { value := ps.size.toFloat, text }
+  return { value := ps.size.toFloat, text := andList (ps.map (nameOf ·.country)) }
+
+/-- How the high performers change between the lenses: who stays, who joins and who drops out. -/
+def performersChange : Calc Quantity := do
+  let pps := (← performers).map (·.country)
+  let wages := ((highPerformers (← wagePoints treatableId) true).qsort
+    (·.outcome < ·.outcome)).map (·.country)
+  Calc.step "Compared the high performers in purchasing power with those in wages."
+  let stay := pps.filter wages.contains
+  let join := wages.filter (!pps.contains ·)
+  let leave := pps.filter (!wages.contains ·)
+  let names (cs : Array String) := andList (cs.map nameOf)
+  let parts := #[if stay.isEmpty then none else some s!"{names stay} stay",
+    if join.isEmpty then none else some s!"{names join} join them, because their high wages make their spending look small",
+    if leave.isEmpty then none else some s!"{names leave} drop out"]
+  let text := "; ".intercalate (parts.filterMap id).toList
+  let text := if text.isEmpty then "None stay" else text
+  return { value := join.size.toFloat, text }
 
 /-! ## What ambulatory care costs -/
 
@@ -634,19 +670,27 @@ def ambulatoryProviderTotal : Array String :=
 
 /-- A country's spending outside hospital split into the items, in the latest year of the first
 series of the total: the year, the total, each item (`none` where the country does not report
-it) and the rest. -/
+it, or not all of its parts) and the rest. The parts of the total the country does not report in
+that year are returned too: the total leaves them out. -/
 def ambulatorySplit (c : String) (items : Array (String × Array String × String))
-    (totalIds : Array String) : Calc (Option (Nat × Float × Array (Option Float) × Float)) := do
+    (totalIds : Array String) :
+    Calc (Option (Nat × Float × Array (Option Float) × Float × Array String)) := do
   let some id₀ := totalIds[0]? | return none
   let some first ← Calc.series? c id₀ | return none
   let some last := first.observations.back? | return none
   let y := last.period.year
   let value (id : String) : Calc (Option Float) := do
     return (← Calc.series? c id).bind (·.annualValue? y)
-  let total ← totalIds.foldlM (fun a id => do return a + ((← value id).getD 0)) 0
+  let totalParts ← totalIds.mapM fun id => do return (id, ← value id)
+  let total := totalParts.foldl (· + ·.2.getD 0) 0
+  let missing := totalParts.filterMap fun (id, v) => if v.isNone then some id else none
   let parts ← items.mapM fun (_, ids, _) => ids.mapM value
   let (vals, rest) := breakdown total parts
-  return some (y, total, vals, rest)
+  return some (y, total, vals, rest, missing)
+
+/-- The name of an indicator, in lower case. -/
+def indicatorName (id : String) : String :=
+  ((Catalog.indicator? id).map (·.name.toLower)).getD id
 
 /-- Every country's split. -/
 def ambulatorySplits (items : Array (String × Array String × String)) (totalIds : Array String)
@@ -657,8 +701,37 @@ def ambulatorySplits (items : Array (String × Array String × String)) (totalId
     in the latest year, and split it into the items; what the items leave is spending the \
     country does not split this way." (some "not split = total − Σ items")
   Calc.note "Countries do not all split their spending as finely: an item a country does not \
-    report is counted in what is not split, and left out of the median of that item."
-  return rows
+    report, or reports only in part, is counted in what is not split, and left out of the median \
+    of that item."
+  for (c, y, _, _, _, missing) in rows do
+    unless missing.isEmpty do
+      Calc.note s!"{nameOf c} reports no {andList (missing.map indicatorName)} for {y}: its \
+        total leaves {if missing.size == 1 then "it" else "them"} out."
+  return rows.map fun (c, y, total, vals, rest, _) => (c, y, total, vals, rest)
+
+/-- The countries with a share not split, each with the items it does not report in full and its
+year, as a sentence for a caption. -/
+def unsplitNote (items : Array (String × Array String × String)) (totalIds : Array String)
+    (what : String) : Calc Quantity := do
+  let rows ← ambulatorySplits items totalIds what
+  let rows := rows.filterMap fun (c, y, _, vals, _) =>
+    let gaps := (items.zip vals).filterMap fun ((n, _, _), v) =>
+      if v.isNone then some n.toLower else none
+    if gaps.isEmpty then none else some (c, y, gaps)
+  let rows := rows.qsort fun a b => nameOf a.1 < nameOf b.1
+  Calc.step "Listed the countries that do not report every item in full."
+  let parts := rows.map fun (c, y, gaps) =>
+    if gaps.size == items.size then s!"{nameOf c} reports none of the items ({y})"
+    else s!"{nameOf c}, {andList gaps} ({y})"
+  let text := if parts.isEmpty then "Every country reports every item."
+    else s!"Not reported in full, and so shown as not split: {"; ".intercalate parts.toList}."
+  return { value := rows.size.toFloat, text }
+
+def unsplitFunctions : Calc Quantity :=
+  unsplitNote ambulatoryFunctions ambulatoryFunctionTotal "function"
+
+def unsplitProviders : Calc Quantity :=
+  unsplitNote ambulatoryProviders ambulatoryProviderTotal "provider"
 
 /-- Spending outside hospital by item, stacked, for every country. -/
 def ambulatoryStacked (title : String) (items : Array (String × Array String × String))
@@ -765,6 +838,11 @@ def itemRank (name : String) (provider : Bool := false) : Calc Quantity := do
   return { value := k.toFloat, text := s!"{ordinal k} of {r.count}" }
 
 def focusOutsideHospital : Calc Quantity := itemValue "All care outside hospital" true
+def focusProviderTotal : Calc Quantity :=
+  itemValue "All care outside hospital" true (provider := true)
+def medianProviderTotal : Calc Quantity :=
+  itemValue "All care outside hospital" false (provider := true)
+def rankProviderTotal : Calc Quantity := itemRank "All care outside hospital" (provider := true)
 def medianOutsideHospital : Calc Quantity := itemValue "All care outside hospital" false
 def rankOutsideHospital : Calc Quantity := itemRank "All care outside hospital"
 
@@ -785,11 +863,7 @@ def largestItems (n : Nat := 3) : Calc Quantity := do
   let top := (rows.qsort (·.2 > ·.2)).extract 0 n
   Calc.step s!"Took Germany's {n} largest items."
   let names := top.map fun (name, v) => s!"{name.toLower} ({formatNumber v 0} PPS)"
-  let text := match names.toList.reverse with
-    | [] => "none"
-    | [a] => a
-    | last :: rest => ", ".intercalate rest.reverse ++ " and " ++ last
-  return { value := top.size.toFloat, text }
+  return { value := top.size.toFloat, text := andList names }
 
 def gpFocus : Calc Quantity := itemValue "General practice" true
 def gpMedian : Calc Quantity := itemValue "General practice" false
@@ -863,9 +937,9 @@ A second lens therefore counts {model "spending-in-wages"}[spending in wages]: h
 The same as the first figure, with spending counted as a share of the average annual wage per full-time employee.
 :::
 
-Ranked by spending per person from the highest, Germany is {value focusRankPps}[] in purchasing power and {value focusRankWages}[] in wages. Its place hardly changes, and it still lies {value focusResidualWages}[] deaths per 100,000 above the line. Other countries move far. A country moves up where wages are low against its general prices and down where they are high: furthest up move {value moversUp}[], furthest down {value moversDown}[]. Luxembourg's average wage is also paid to the many who commute from across the border, and its residents' health spending is set against it.
+Ranked by spending per person from the highest, Germany is {value focusRankPps}[] in purchasing power and {value focusRankWages}[] in wages. Its place hardly changes, and it still lies {value focusResidualWages}[] deaths per 100,000 above the line. Other countries move far. A country moves up where wages are low against its general prices and down where they are high: furthest up move {value moversUp}[], furthest down {value moversDown}[]. {value commuterNote}[]
 
-Spending in wages explains less of the spread in treatable mortality, {value rSquaredWages}[] instead of {value rSquared}[]: much of what spending in PPS has in common with mortality is wealth, and dividing by the wage takes part of the wealth out. By the same rule as before, the high performers in wages are {value performerNamesWages}[]. Spain, Italy and Slovenia stay; Luxembourg, Iceland and Denmark join them, because their high wages make their spending look small.
+Spending in wages explains less of the spread in treatable mortality, {value rSquaredWages}[] instead of {value rSquared}[]: much of what spending in PPS has in common with mortality is wealth, and dividing by the wage takes part of the wealth out. By the same rule as before, the high performers in wages are {value performerNamesWages}[]. {value performersChange}[].
 
 :::figure lensTable
 Each country's spending per person in both lenses, in the same year, and its rank in each from the highest. A country moves up when its money buys more work than goods, against the others.
@@ -934,10 +1008,10 @@ Germany has cut beds since 2000, as the others have, but it started high and is 
 Care outside hospital is what doctors, dentists and other practitioners do in their practices, what laboratories and ambulances do, and the medicines and appliances bought at pharmacies and shops. It cost Germany {value focusOutsideHospital}[] per person, {value outsideHospitalShare}[] of all its health spending and {value rankOutsideHospital}[] from the highest; the median of the countries compared was {value medianOutsideHospital}[]. Germany's largest items are {value largestItems}[].
 
 :::figure ambulatoryByFunction
-Spending per person on care outside hospital by function, in each country's latest year: outpatient care, care at home, ancillary services and medical goods. Nursing at home is left out: it is long-term care, counted above. Portugal, Italy, Greece and Ireland do not split their outpatient care, nor the Netherlands its medicines; that spending shows as not split.
+Spending per person on care outside hospital by function, in each country's latest year: outpatient care, care at home, ancillary services and medical goods. Nursing at home is left out: it is long-term care, counted above. {value unsplitFunctions}[]
 :::
 
-Germany spends more than the median less on doctors than on what surrounds them. Prescribed medicines cost {value prescribedFocus}[] per person against a median of {value prescribedMedian}[], the most of all ({value prescribedRank}[]). Dentists cost {value dentistsFocus}[] against {value dentistsMedian}[], again the most ({value dentistsRank}[]). Physiotherapists, psychotherapists and other practitioners with outpatient rehabilitation cost {value otherFocus}[] against {value otherMedian}[]; hearing aids, glasses, wheelchairs and other appliances {value appliancesFocus}[] against {value appliancesMedian}[]; ambulances and other patient transport {value transportFocus}[] against {value transportMedian}[]; laboratories and imaging {value labFocus}[] against {value labMedian}[]. The care of doctors itself costs less than the median, as far as countries classify it alike: general practice {value gpFocus}[] against {value gpMedian}[], specialists {value specialistsFocus}[] against {value specialistsMedian}[].
+Where Germany spends more than the median, it is less on doctors than on what surrounds them. Prescribed medicines cost {value prescribedFocus}[] per person against a median of {value prescribedMedian}[], the most of the countries that report them ({value prescribedRank}[]). Dentists cost {value dentistsFocus}[] against {value dentistsMedian}[], again the most of the countries that report them ({value dentistsRank}[]). Physiotherapists, psychotherapists and other practitioners with outpatient rehabilitation cost {value otherFocus}[] against {value otherMedian}[]; hearing aids, glasses, wheelchairs and other appliances {value appliancesFocus}[] against {value appliancesMedian}[]; ambulances and other patient transport {value transportFocus}[] against {value transportMedian}[]; laboratories and imaging {value labFocus}[] against {value labMedian}[]. The care of doctors itself costs less than the median, as far as countries classify it alike: general practice {value gpFocus}[] against {value gpMedian}[], specialists {value specialistsFocus}[] against {value specialistsMedian}[].
 
 :::figure outsideHospitalGap
 Germany's spending per person on each item less the median of the countries that report it.
@@ -947,12 +1021,14 @@ Germany's spending per person on each item less the median of the countries that
 Each item for Germany, its median and Germany's rank among the countries that report it, and the country that spends most on it.
 :::
 
-The largest item is the one the wage lens says least about. A medicine costs about the same everywhere, set by its maker and by each country's negotiations, not by local wages. In Germany a new medicine is sold for its first months at the price its maker asks, before the price negotiated with the health insurers applies.
+The largest item is the one the wage lens says least about. Medicine prices do not follow local wages: they are set by the maker and by each country's negotiations, and they differ a lot between countries; German list prices are among the highest. In Germany a new medicine is sold for its first months at the price its maker asks, before the price negotiated with the health insurers applies.
 
 Split by who receives the money, the picture of the doctors turns round. Germany's medical practices receive {value practicesFocus}[] per person against a median of {value practicesMedian}[], because in Germany specialists treat outpatients in practices of their own, where in most other countries they work in the outpatient departments of hospitals or in ambulatory centres. Germany's ambulatory centres receive {value centresFocus}[] per person, against a median of {value centresMedian}[]. Pharmacies receive {value pharmaciesFocus}[] against {value pharmaciesMedian}[]. Services that nurse people at home receive {value homeServicesFocus}[] against {value homeServicesMedian}[], mostly for nursing people who depend on help, which the split by function counts as long-term care.
 
+Counted by provider, care outside hospital costs Germany {value focusProviderTotal}[] per person against a median of {value medianProviderTotal}[]: {value rankProviderTotal}[] from the highest, against {value rankOutsideHospital}[] by function. The two totals count different things. By provider, the money of the home care services includes their nursing of people who depend on help, which the split by function leaves out as long-term care; and the outpatient care that hospitals give is counted with the hospitals, not here. Germany nurses many people at home and leaves outpatient care to practices rather than hospitals, so both differences raise its place.
+
 :::figure ambulatoryByProvider
-The same care split by who receives the money: practices, ambulatory centres, home care services, providers of ancillary services and retailers. The outpatient departments of hospitals are counted with the hospitals, above.
+The same care split by who receives the money: practices, ambulatory centres, home care services, providers of ancillary services and retailers. The outpatient departments of hospitals are counted with the hospitals, above. {value unsplitProviders}[]
 :::
 
 :::figure ambulatoryProviderTable
