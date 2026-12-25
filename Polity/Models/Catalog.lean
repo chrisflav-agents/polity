@@ -105,8 +105,8 @@ def lifeCycle : Model where
   parameters := #[("Working years", "45, assumed: work from 20 to 65"),
     ("Years of retirement", "20, assumed: about the life expectancy at 65"),
     ("Real growth of wages", "1% a year, assumed"),
-    ("Pension", "48% of the last wage, assumed. Germany's legal floor of 48% (Sicherungsniveau \
-      vor Steuern) is of a different measure: a standard pension against the average wage, not \
+    ("Pension", "48% of the last wage, assumed. Germany's legal floor (Sicherungsniveau vor \
+      Steuern) is a different measure: a standard pension against the average wage, not \
       against one's own last wage")]
   references := #[
     "Samuelson, P. A. (1958), An Exact Consumption-Loan Model of Interest, Journal of Political \

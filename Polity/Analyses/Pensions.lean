@@ -632,6 +632,10 @@ def contributionAtMedianFunded : Calc Quantity := do
   lifeCycleStep l s!"at the median return, {formatNumber r 2}% a year above inflation"
   return { value := l.contributionRate r, decimals := 0, unit := "%" }
 
+def modelReplacement : Calc Quantity := do
+  Calc.step "The pension of the model of a working life, in % of the last wage, assumed."
+  return { value := ({} : LifeCycle).replacement, decimals := 0, unit := "%" }
+
 def longerRetiredYears : Calc Quantity := do
   Calc.step "The alternative working life of the model: five more years of retirement, assumed."
   return { value := LifeCycle.longerRetirement.retiredYears.toFloat, decimals := 0,
@@ -772,7 +776,7 @@ Pension savings as a share of GDP, by country.
 
 # What does a contribution earn?
 
-A pension paid from current wages, where today's workers pay today's pensioners, earns as much as total wages grow. A pension saved and invested earns what markets pay. The {model "life-cycle"}[model of a working life] turns either return into the share of every wage that a given pension needs. Its working life, retirement, wage growth and pension are assumed, not measured; the figure shows the rates also for {value longerRetiredYears}[] of retirement.
+A pension paid from current wages, where today's workers pay today's pensioners, earns as much as total wages grow. A pension saved and invested earns what markets pay. The {model "life-cycle"}[model of a working life] turns either return into the share of every wage that a given pension needs. Its working life, retirement, wage growth and pension are assumed, not measured; the figure shows the rates also for {value longerRetiredYears}[] of retirement. The pension of {value modelReplacement}[] of the last wage is assumed. Germany's legal floor for pensions, the Sicherungsniveau vor Steuern, is a different measure: it compares a standard pension with the average wage of all workers, not with one's own last wage.
 
 :::figure contributionCurve
 The contribution needed for the model pension, by yearly return above inflation, for two lengths of retirement.
