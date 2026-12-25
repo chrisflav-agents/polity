@@ -229,6 +229,8 @@ export function AnalysisPage({ slug, at }: { slug: string; at?: string }) {
           Every figure and every number in the text is computed by the Lean code of the analysis from the stored data.
           Under each figure, <em>Data</em> gives its exact numbers, <em>Sources</em> the series it read and{" "}
           <em>Method</em> each step from the data to the figure. Click a number in the text to see how it was computed.
+          New analyses, and substantial changes to them, are refereed by someone other than the author against{" "}
+          <a href={sourceUrl("REFEREEING.md")}>a rubric</a>.
         </p>
         {used.length > 0 && (
           <p>
