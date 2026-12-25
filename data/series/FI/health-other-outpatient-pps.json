@@ -1,0 +1,22 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_sha11_hc?geo=FI&icha11_hc=HC139&unit=PPS_HAB&format=JSON&lang=EN",
+  "updated": "2026-11-04T23:00:00+0100",
+  "retrievedAt": "2026-12-25T18:34:58Z",
+  "provider": "Eurostat",
+  "label": "Health care expenditure by function",
+  "dataset": "hlth_sha11_hc"},
+ "observations":
+ [{"value": 62.81, "period": "2015", "flag": null},
+  {"value": 63.64, "period": "2016", "flag": null},
+  {"value": 61.43, "period": "2017", "flag": null},
+  {"value": 60.71, "period": "2018", "flag": null},
+  {"value": 64.66, "period": "2019", "flag": null},
+  {"value": 31.54, "period": "2020", "flag": null},
+  {"value": 31.73, "period": "2021", "flag": "p"},
+  {"value": 38.44, "period": "2022", "flag": "p"},
+  {"value": 110.67, "period": "2023", "flag": "p"},
+  {"value": 157.4, "period": "2024", "flag": "p"}],
+ "indicator": "health-other-outpatient-pps",
+ "frequency": "annual",
+ "country": "FI"}

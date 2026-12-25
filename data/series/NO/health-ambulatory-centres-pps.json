@@ -1,0 +1,27 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_sha11_hp?geo=NO&icha11_hp=HP34&unit=PPS_HAB&format=JSON&lang=EN",
+  "updated": "2026-11-04T23:00:00+0100",
+  "retrievedAt": "2026-12-25T18:36:29Z",
+  "provider": "Eurostat",
+  "label": "Health care expenditure by provider",
+  "dataset": "hlth_sha11_hp"},
+ "observations":
+ [{"value": 25.24, "period": "2003", "flag": null},
+  {"value": 27.98, "period": "2004", "flag": null},
+  {"value": 29.29, "period": "2005", "flag": null},
+  {"value": 31.09, "period": "2006", "flag": null},
+  {"value": 33.56, "period": "2007", "flag": null},
+  {"value": 43.46, "period": "2008", "flag": null},
+  {"value": 44.09, "period": "2009", "flag": null},
+  {"value": 45.65, "period": "2010", "flag": null},
+  {"value": 0, "period": "2016", "flag": null},
+  {"value": 0, "period": "2017", "flag": null},
+  {"value": 0, "period": "2018", "flag": null},
+  {"value": 0, "period": "2019", "flag": null},
+  {"value": 0, "period": "2020", "flag": null},
+  {"value": 0, "period": "2021", "flag": null},
+  {"value": 0, "period": "2022", "flag": "p"}],
+ "indicator": "health-ambulatory-centres-pps",
+ "frequency": "annual",
+ "country": "NO"}

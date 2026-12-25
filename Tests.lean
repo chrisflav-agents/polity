@@ -612,6 +612,66 @@ def site (s : Suite) : IO Unit := do
     s.check s!"model {m.id} has a summary and code" (!m.summary.isEmpty && !m.source.isEmpty)
   s.check "model ids distinct" ((Models.all.map (·.id)).toList.eraseDups.length == Models.all.size)
 
+/-- A series of one country with yearly values. -/
+def countrySeries (country indicator : String) (pts : List (Nat × Float)) : Series :=
+  { annualSeries indicator pts with country }
+
+def storeOf (series : List Series) : Store :=
+  { series := series.foldl (fun m x => m.insert (x.country, x.indicator) x) {} }
+
+def health (s : Suite) : IO Unit := do
+  s.check "wage share" (approx (Health.wageShare 6000 50000) 12)
+  let vals := #[("A", 3.0), ("B", 5.0), ("C", 5.0), ("D", 1.0)]
+  s.check "rank of the highest" (Health.rank? vals "B" == some 1)
+  s.check "rank after a tie" (Health.rank? vals "A" == some 3)
+  s.check "rank of the lowest" (Health.rank? vals "D" == some 4)
+  s.check "no rank for a missing country" (Health.rank? vals "E").isNone
+  s.check "item of parts not reported" (Health.itemValue? #[none, none]).isNone
+  s.check "item sums the parts reported"
+    ((Health.itemValue? #[some 2, none, some 3]).map (approx · 5) == some true)
+  let (items, rest) := Health.breakdown 10 #[#[some 2, some 1], #[none], #[some 4]]
+  s.check "breakdown items" (items.size == 3 && items[1]!.isNone &&
+    (items[0]!.map (approx · 3) == some true) && (items[2]!.map (approx · 4) == some true))
+  s.check "breakdown rest" (approx rest 3)
+  s.check "breakdown rest is never negative"
+    (approx (Health.breakdown 5 #[#[some 4], #[some 3]]).2 0)
+  let ord := Analyses.Health.ordinal
+  s.check "ordinals" (ord 1 == "1st" && ord 2 == "2nd" && ord 3 == "3rd" && ord 4 == "4th" &&
+    ord 11 == "11th" && ord 13 == "13th" && ord 22 == "22nd")
+  -- The wage lens divides spending in national currency by the wage of the same year, and leaves
+  -- out, with a note, a country without both.
+  let store := storeOf [countrySeries "DE" "health-spending-nac" [(2021, 5000), (2022, 6000)],
+    countrySeries "DE" "average-wage" [(2022, 50000)],
+    countrySeries "FR" "health-spending-nac" [(2022, 4000)]]
+  let pts : Array Health.Point :=
+    #[{ country := "DE", year := 2022, spending := 5000, outcome := 80 },
+      { country := "FR", year := 2022, spending := 4000, outcome := 60 }]
+  match (Analyses.Health.toWages pts).run store with
+  | .ok (out, t) =>
+    s.check "wage lens keeps the countries with a wage" (out.size == 1)
+    s.check "wage lens divides by the wage of the year"
+      (out.all fun p => p.country == "DE" && approx p.spending 12 && approx p.outcome 80)
+    s.check "wage lens notes the countries left out" (t.notes.size == 1)
+    s.check "wage lens names its model" (t.models.contains "spending-in-wages")
+  | .error e => s.check "wage lens runs" false e
+  -- Care outside hospital: the total is the sum of its series in the latest year of the first,
+  -- an item missing is `none`, and what the items leave is the rest.
+  let store := storeOf [countrySeries "DE" "health-outpatient-pps" [(2023, 90), (2024, 100)],
+    countrySeries "DE" "health-pharmaceuticals-pps" [(2023, 40), (2024, 50)],
+    countrySeries "DE" "health-general-outpatient-pps" [(2024, 30)],
+    countrySeries "DE" "health-prescribed-medicines-pps" [(2023, 35), (2024, 40)]]
+  match (Analyses.Health.ambulatorySplit "DE" Analyses.Health.ambulatoryFunctions
+      Analyses.Health.ambulatoryFunctionTotal).run store with
+  | .ok (some (y, total, items, rest), _) =>
+    s.check "ambulatory year" (y == 2024)
+    s.check "ambulatory total" (approx total 150)
+    s.check "ambulatory items" (items.size == Analyses.Health.ambulatoryFunctions.size &&
+      (items[0]!.map (approx · 30) == some true) && items[1]!.isNone &&
+      (items[7]!.map (approx · 40) == some true))
+    s.check "ambulatory rest" (approx rest 80)
+  | .ok (none, _) => s.check "ambulatory split" false "no split"
+  | .error e => s.check "ambulatory split runs" false e
+
 def typeScript (s : Suite) : IO Unit := do
   let path : System.FilePath := "frontend/src/api/types.gen.ts"
   let current ← if ← path.pathExists then IO.FS.readFile path else pure ""
@@ -629,6 +689,7 @@ def main : IO UInt32 := do
   pensions s
   catalogIntegrity s
   crises s
+  health s
   site s
   typeScript s
   let failed ← s.failed.get

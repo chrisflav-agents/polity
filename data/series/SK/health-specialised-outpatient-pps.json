@@ -1,0 +1,25 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_sha11_hc?geo=SK&icha11_hc=HC133&unit=PPS_HAB&format=JSON&lang=EN",
+  "updated": "2026-11-04T23:00:00+0100",
+  "retrievedAt": "2026-12-25T18:37:02Z",
+  "provider": "Eurostat",
+  "label": "Health care expenditure by function",
+  "dataset": "hlth_sha11_hc"},
+ "observations":
+ [{"value": 99.22, "period": "2012", "flag": null},
+  {"value": 101.29, "period": "2013", "flag": null},
+  {"value": 86.79, "period": "2014", "flag": null},
+  {"value": 87.99, "period": "2015", "flag": null},
+  {"value": 100.03, "period": "2016", "flag": null},
+  {"value": 98.79, "period": "2017", "flag": null},
+  {"value": 101.23, "period": "2018", "flag": null},
+  {"value": 114.24, "period": "2019", "flag": null},
+  {"value": 191.05, "period": "2020", "flag": null},
+  {"value": 207.39, "period": "2021", "flag": null},
+  {"value": 215.42, "period": "2022", "flag": null},
+  {"value": 236.31, "period": "2023", "flag": null},
+  {"value": 265.24, "period": "2024", "flag": null}],
+ "indicator": "health-specialised-outpatient-pps",
+ "frequency": "annual",
+ "country": "SK"}

@@ -51,4 +51,25 @@ def highPerformers (points : Array Point) (lowerIsBetter : Bool) : Array Point :
   return points.filter fun p =>
     p.spending < ms && (if lowerIsBetter then p.outcome < mo else p.outcome > mo)
 
+/-- Health spending per person as a share of the average annual wage, in percent. Both are in the
+national currency of the same year, so no exchange rate or purchasing power parity enters: the
+share says what part of a year's average wage a country spends on each inhabitant's care. -/
+def wageShare (spending wage : Float) : Float := spending / wage * 100
+
+/-- The rank of a country when the values are sorted from the highest: 1 is the highest. -/
+def rank? (values : Array (String × Float)) (country : String) : Option Nat := do
+  let (_, v) ← values.find? (·.1 == country)
+  return (values.filter (·.2 > v)).size + 1
+
+/-- One item of a breakdown: the sum of the parts a country reports, `none` if it reports none. -/
+def itemValue? (parts : Array (Option Float)) : Option Float :=
+  if parts.all Option.isNone then none else some (parts.foldl (· + ·.getD 0) 0)
+
+/-- A total split into items, each the sum of its parts (`itemValue?`), and what the reported
+items leave of the total, never below zero: spending the country does not split this way. -/
+def breakdown (total : Float) (items : Array (Array (Option Float))) :
+    Array (Option Float) × Float :=
+  let vals := items.map itemValue?
+  (vals, max 0 (total - vals.foldl (· + ·.getD 0) 0))
+
 end Polity.Health
