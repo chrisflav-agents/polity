@@ -761,6 +761,32 @@ def indicators : Array Indicator := #[
     polarity := .lowerIsBetter,
     sources := #[es "hlth_silc_08" [("quant_inc", "QU1"), ("reason", "TXP_TFAR_WLIST"),
       ("age", "Y_GE16"), ("sex", "T"), ("unit", "PC")]] },
+  { id := "activity-limitation", name := "Limited in everyday activities",
+    description := "Share of people of 16 and over who say that for at least six months a health \
+      problem has limited them somewhat or severely in activities people usually do (the Global \
+      Activity Limitation Indicator of EU-SILC). The answers depend on the wording of the question \
+      in each language and on how it is asked: in Germany since 2020 mostly on a form or online, \
+      within the Mikrozensus.",
+    category := .health, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[es "hlth_silc_06" [("lev_limit", "SM_SEV"), ("wstatus", "POP"),
+      ("age", "Y_GE16"), ("sex", "T"), ("unit", "PC")]] },
+  { id := "good-health", name := "Health felt good or very good",
+    description := "Share of people of 16 and over who call their health good or very good, \
+      from EU-SILC.",
+    category := .health, unit := "%", measure := .share, bounded := true,
+    polarity := .higherIsBetter,
+    sources := #[es "hlth_silc_01" [("levels", "VG_G"), ("wstatus", "POP"),
+      ("age", "Y_GE16"), ("sex", "T"), ("unit", "PC")]] },
+  { id := "sick-leave", name := "Sick leave",
+    description := "Weeks of sick leave per full-time employee and year, as the OECD collects \
+      them from national sources: in most countries the days of absence that sickness insurance or \
+      the employer compensates, in some the absences people report in labour force surveys. \
+      Waiting days without pay, how long the employer pays before the insurer, and whether short \
+      absences need a certificate differ between countries, so the figures count different things.",
+    category := .health, unit := "weeks per year", polarity := .lowerIsBetter,
+    sources := #[oecd "OECD.ELS.HD,DSD_HEALTH_STAT@DF_AWDI,1.1"
+      "A.WKAB.WK_Y_PS._T._T._Z._Z._Z._Z._Z._Z._Z"] },
   unmetFor "unmet-medical-cost" "cost" "it was too expensive" "TXP",
   unmetFor "unmet-medical-waiting" "waiting" "the waiting list was too long" "WLIST",
   unmetFor "unmet-medical-distance" "distance" "it was too far to travel" "TFAR",
