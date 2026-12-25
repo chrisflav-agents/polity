@@ -4,6 +4,7 @@ import Polity.Models.Pensions
 import Polity.Models.Crises
 import Polity.Models.Evaluation
 import Polity.Models.Health
+import Polity.Models.AiLabour.Doc
 import Polity.Data.Catalog
 
 /-!
@@ -293,7 +294,7 @@ def highPerformers : Model where
 /-- Every model, in the order of the list of models. -/
 def all : Array Model := #[costPerOldPerson, costFrontier, lifeCycle, wageBillReturn, median,
   crisisRules, economicCrisis, realPrices, indexNumbers, trendEvaluation, healthRegression,
-  highPerformers]
+  highPerformers, aiLabourMarket, aiLabourCalibration, aiValueChain]
 
 /-- A series after transforms, as `real` or `index:2005,real`; `none` if it is not stored. Reads
 the consumer price index or the population if a transform needs them, and records each

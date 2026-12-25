@@ -1,0 +1,838 @@
+import Polity.Doc.Genre
+import Polity.Models.Catalog
+
+/-!
+# AI and the labour market
+
+The figures of the analysis, then its text. The analysis presents the study chrisflav/ai-and-society:
+its model runs here (`Polity.AiLabour`), on the calibrated scenarios of `Polity.AiLabour.Scenarios`,
+and the data it is calibrated and tested on are series of the store, so that every figure's trace
+names the scenario, the model and the series it uses.
+-/
+
+namespace Polity.Analyses.AiLabour
+
+open Polity Polity.AiLabour
+
+def us : String := "US"
+
+/-- The study, and the files the scenarios of the analysis are copied from. -/
+def studyLink : Link :=
+  { label := "AI and society: model, calibration and scenarios",
+    url := "https://github.com/chrisflav/ai-and-society" }
+
+def scenarioFiles : Link :=
+  { label := "AI and society: the scenario files",
+    url := "https://github.com/chrisflav/ai-and-society/tree/main/scenarios" }
+
+def calibrationReport : Link :=
+  { label := "AI and society: calibration report, United States 2025",
+    url := "https://github.com/chrisflav/ai-and-society/blob/main/docs/calibration/us-2025.md" }
+
+def backtestReport : Link :=
+  { label := "AI and society: back-test on computerisation, 1980–2024",
+    url := "https://github.com/chrisflav/ai-and-society/blob/main/docs/calibration/\
+      us-1980-backtest.md" }
+
+def valueChainScenarios : Link :=
+  { label := "AI and society: the value-chain scenario files",
+    url := "https://github.com/chrisflav/ai-and-society/tree/main/scenarios/value-chain" }
+
+/-! ## Running the model -/
+
+/-- A scenario run, recorded as a step of the model. -/
+def run (id : String) : Calc (Scenario × Run) := do
+  let sc ← Calc.need s!"scenario {id}" (scenario? id)
+  Calc.uses Models.aiLabourMarket s!"Ran the scenario “{sc.name}”: {sc.description}"
+    (some s!"{sc.params.simulation.years} years from {sc.params.simulation.startYear}, \
+      {sc.params.simulation.stepsPerYear} steps a year")
+  Calc.cite scenarioFiles
+  return (sc, simulate sc.params)
+
+/-- The baseline without new AI: capability stays at its level of 2025, so no task becomes newly
+automatable and AI makes no one more productive; AI capital keeps getting cheaper. -/
+def withoutNewAi : Params :=
+  { baseline with capability := { baseline.capability with steepness := 0 } }
+
+def runWithoutNewAi : Calc Run := do
+  Calc.uses Models.aiLabourMarket "Ran the baseline without new AI: capability frozen at its \
+    level of 2025, the price of AI capital still falling at the measured rate."
+    (some "k = 0")
+  return simulate withoutNewAi
+
+/-- The record of a year, if the run reaches it. -/
+def _root_.Polity.AiLabour.Run.at? (r : Run) (year : Nat) : Option YearRecord :=
+  r.records.find? fun x => x.year.toUInt64.toNat == year
+
+def _root_.Polity.AiLabour.Run.at (r : Run) (year : Nat) : Calc YearRecord :=
+  Calc.need s!"the year {year} in the run" (r.at? year)
+
+def _root_.Polity.AiLabour.Run.first (r : Run) : YearRecord := r.records[0]!
+def _root_.Polity.AiLabour.Run.last (r : Run) : YearRecord := r.records.back!
+
+/-- The record in which a measure is highest. -/
+def _root_.Polity.AiLabour.Run.peak (r : Run) (f : YearRecord → Float) : YearRecord :=
+  r.records.foldl (fun best x => if f x > f best then x else best) r.first
+
+/-- Average growth a year between the first and the last record, in percent. -/
+def growth (first last : YearRecord) (f : YearRecord → Float) : Float :=
+  ((f last / f first) ^ (1 / (last.year - first.year)) - 1) * 100
+
+def yearText (r : YearRecord) : String := toString r.year.toUInt64.toNat
+
+/-- A path of the model as a line, from the records of a run. -/
+def path (id name : String) (r : Run) (f : YearRecord → Float) (color : Option String := none)
+    (kind : LineKind := .data) (upTo : Nat := 3000) : Line :=
+  { id, name, kind, color,
+    points := (r.records.filter (·.year.toUInt64.toNat ≤ upTo)).map fun x =>
+      { t := x.year + 0.5, v := f x, period := yearText x } }
+
+def wageRoutine (x : YearRecord) : Float := x.wageByGroup[0]!
+def wageNonroutine (x : YearRecord) : Float := x.wageByGroup[1]!
+def premium (x : YearRecord) : Float := wageNonroutine x / wageRoutine x
+
+/-! ## The data -/
+
+/-- The labour share in the five economies of the Penn World Table extract. -/
+def labourShareHistory : Calc Figure := do
+  let cs := #[("US", "United States"), ("DE", "Germany"), ("FR", "France"),
+    ("GB", "United Kingdom"), ("JP", "Japan")]
+  let lines ← cs.zipIdx.filterMapM fun ((c, name), i) => do
+    return (← Calc.series? c "labour-share").map fun s =>
+      Line.ofSeries s name (id := c) (since := 1970)
+        (color := some (if c == us then "--series" else s!"--cat-{i + 1}"))
+  Calc.step "Drew the labour share of each economy as the Penn World Table publishes it."
+  Calc.note "The Penn World Table counts part of the income of the self-employed as labour \
+    income. Other measures of the US labour share are lower: compensation of employees is \
+    about 52% of GDP (BEA), the ILO's adjusted share about 56%."
+  return ({ title := "The labour share since 1970", kind := .line, decimals := 1,
+            yUnit := "% of GDP", lines } : Figure).withLatest "%"
+
+/-- The college premium and the share of earners with a degree. -/
+def premiumHistory : Calc Figure := do
+  let p ← Calc.series us "college-premium"
+  let d ← Calc.series us "degree-share-earners"
+  Calc.step "Drew the ratio of the mean earnings of workers with a degree to those without one."
+  let first ← Calc.need "the premium of 1980" (p.yearValue? 1980)
+  let last ← Calc.need "the premium of 2015" (p.yearValue? 2015)
+  let d0 ← Calc.need "the share with a degree in 1980" (d.yearValue? 1980)
+  let d1 ← Calc.need "the share with a degree in 2015" (d.yearValue? 2015)
+  return { title := "The college wage premium in the United States", kind := .line, decimals := 2,
+           yUnit := "ratio of mean earnings", lines := #[Line.ofSeries p "College premium"],
+           stats := #[{ label := "Premium, 1980", value := first },
+             { label := "Premium, 2015", value := last },
+             { label := "Earners with a degree, 1980", value := d0, decimals := 0, unit := "%" },
+             { label := "Earners with a degree, 2015", value := d1, decimals := 0, unit := "%" }] }
+
+/-- The mean of a series over some years. -/
+def meanOver (s : Series) (years : List Nat) : Calc Float := do
+  let vs := years.filterMap s.yearValue?
+  if vs.isEmpty then throw s!"no {s.indicator} in the years asked"
+  return vs.foldl (· + ·) 0 / vs.length.toFloat
+
+def range (a b : Nat) : List Nat := (List.range (b + 1 - a)).map (a + ·)
+
+/-- The statistics the baseline is calibrated to, from the data and from the model. -/
+def calibrationTable : Calc Figure := do
+  let (_, r) ← run "baseline"
+  let cf ← runWithoutNewAi
+  let first := r.first
+  let s2035 ← cf.at 2035
+  let ls ← Calc.series us "labour-share"
+  let ict ← Calc.series us "ict-capital"
+  let prem ← Calc.series us "college-premium"
+  let inv ← Calc.series us "gross-investment-share"
+  let gdp ← Calc.series us "gdp-per-capita-chained"
+  let uNo ← Calc.series us "unemployment-rate-no-degree"
+  let uDeg ← Calc.series us "unemployment-rate-degree"
+  let calm := range 2015 2019 ++ range 2022 2024
+  Calc.uses Models.aiLabourCalibration "Took the mean of each series over the years the \
+    calibration uses, and the same statistic of the model in its first year; growth from the \
+    run without new AI over 2025–2035."
+    (some "growth = (y(2035) ÷ y(2025))^(1/10) − 1")
+  Calc.cite calibrationReport
+  let g0 ← Calc.need "GDP per person in 2000" (gdp.yearValue? 2000)
+  let g1 ← Calc.need "GDP per person in 2024" (gdp.yearValue? 2024)
+  let rows : Array (String × String × Float × Float × Nat) := #[
+    ("Labour share (% of GDP)", "2015–2023", ← meanOver ls (range 2015 2023),
+      first.laborShare * 100, 1),
+    ("ICT capital (% of GDP)", "2015–2024", ← meanOver ict (range 2015 2024),
+      first.aiCapitalToOutput * 100, 1),
+    ("College premium (ratio)", "2015–2024", ← meanOver prem (range 2015 2024), premium first, 2),
+    ("Investment (% of GDP)", "2015–2024", ← meanOver inv (range 2015 2024),
+      first.investmentShare * 100, 1),
+    ("Growth of output per person (% a year)", "2000–2024",
+      ((g1 / g0) ^ (1 / 24.0) - 1) * 100, growth cf.first s2035 (·.gdpPerAdult), 2),
+    ("Unemployment without a degree (%)", "2015–19, 2022–24", ← meanOver uNo calm,
+      first.unemploymentRateByGroup[0]! * 100, 1),
+    ("Unemployment with a degree (%)", "2015–19, 2022–24", ← meanOver uDeg calm,
+      first.unemploymentRateByGroup[1]! * 100, 2)]
+  Calc.note "The model's growth is that of output per adult in a run without new AI, since the \
+    years of the data had no AI beyond ICT. Mean earnings by education are for earners of 18 and \
+    over, unemployment by education for people of 25 and over."
+  return { title := "What the baseline is calibrated to", kind := .table,
+           columns := #["Statistic", "Years of the data", "Data", "Model, 2025"],
+           cells := rows.map fun (n, y, d, m, dec) =>
+             #[{ text := n }, { text := y }, { text := formatNumber d dec, value := some d },
+               { text := formatNumber m dec, value := some m }] }
+
+/-! ## The baseline -/
+
+def unemploymentBaseline : Calc Figure := do
+  let (_, r) ← run "baseline"
+  Calc.step "Split unemployment into frictional, the rate the current flows of hiring and \
+    separation would sustain, and structural, the displaced workers still retraining."
+    (some "frictional = Σ_g L_g s_g ÷ (s_g + f_g) ÷ L,  structural = Σ_g M_g ÷ L")
+  let pk := r.peak (·.unemploymentRate)
+  return { title := "Unemployment in the baseline", kind := .line, decimals := 1,
+           yUnit := "% of the labour force",
+           lines := #[path "total" "All unemployed" r (·.unemploymentRate * 100) (some "--series"),
+             path "frictional" "Frictional" r (·.frictionalUnemploymentRate * 100) (some "--cat-2"),
+             path "structural" "Structural" r (·.structuralUnemploymentRate * 100) (some "--cat-3")],
+           stats := #[
+             { label := s!"Peak, in {yearText pk}", value := pk.unemploymentRate * 100,
+               unit := "%" },
+             { label := "Structural at the peak", value := pk.structuralUnemploymentRate * 100,
+               unit := "%" }] }
+
+def wagesBaseline : Calc Figure := do
+  let (_, r) ← run "baseline"
+  Calc.step "Drew the annual wage per employed worker of each group, in units of the output per \
+    adult of 2025."
+  let l := r.last
+  return { title := "Wages in the baseline", kind := .line, decimals := 2,
+           yUnit := "output per adult of 2025",
+           lines := #[path "routine" "Without a degree (routine)" r wageRoutine (some "--cat-1"),
+             path "nonroutine" "With a degree (non-routine)" r wageNonroutine (some "--cat-2"),
+             path "gdp" "Output per adult" r (·.gdpPerAdult) (some "--marker")],
+           stats := #[
+             { label := "Wage without a degree, 2075 ÷ 2025",
+               value := wageRoutine l / wageRoutine r.first },
+             { label := "Wage with a degree, 2075 ÷ 2025",
+               value := wageNonroutine l / wageNonroutine r.first },
+             { label := "College premium, 2075", value := premium l }] }
+
+/-- The technology scenarios, with their colours. -/
+def technology : Array (String × String) := #[("baseline", "--series"),
+  ("fast-ai", "--cat-1"), ("slow-adoption", "--cat-2"), ("new-tasks", "--cat-3")]
+
+def policies : Array (String × String) := #[("fast-ai", "--cat-1"),
+  ("fast-ai-retraining", "--cat-2"), ("fast-ai-ai-tax-ubi", "--cat-3"),
+  ("fast-ai-working-time", "--cat-4")]
+
+/-- One measure across scenarios. -/
+def across (title unit : String) (ids : Array (String × String)) (f : YearRecord → Float)
+    (decimals : Nat := 1) : Calc Figure := do
+  let lines ← ids.mapM fun (id, color) => do
+    let (sc, r) ← run id
+    return path id sc.name r f (some color)
+  return { title, kind := .line, decimals, yUnit := unit, lines }
+
+def unemploymentScenarios : Calc Figure :=
+  across "Unemployment by scenario" "% of the labour force" technology (·.unemploymentRate * 100)
+
+def automationScenarios : Calc Figure :=
+  across "Automated share of the tasks of workers without a degree" "% of their tasks" technology
+    (·.automation[0]! * 100) 0
+
+def labourShareScenarios : Calc Figure :=
+  across "The labour share by scenario" "% of output" technology (·.laborShare * 100)
+
+def gdpScenarios : Calc Figure := do
+  let fig ← across "Output per adult" "output per adult of 2025"
+    (technology.filter (·.1 != "fast-ai")) (·.gdpPerAdult) 2
+  let cf ← runWithoutNewAi
+  return { fig with lines := fig.lines.push (path "without-ai" "Without new AI" cf (·.gdpPerAdult)
+    (some "--marker")) }
+
+def consumptionScenarios : Calc Figure :=
+  across "Consumption per adult" "output per adult of 2025"
+    (technology.filter (·.1 != "fast-ai")) (·.consumptionPerAdult) 2
+
+/-- The main results of every scenario, side by side. -/
+def scenarioTable : Calc Figure := do
+  let rows ← scenarios.mapM fun sc => do
+    let (_, r) ← run sc.id
+    let f := r.first
+    let l ← r.at 2075
+    let ls2050 := (← r.at 2050).laborShare
+    let pk := r.peak (·.unemploymentRate)
+    let ir := r.peak (·.interestRate)
+    let cell (v : Float) (d : Nat) (unit := "") : Cell :=
+      { text := formatNumber v d ++ unit, value := some v }
+    return #[{ text := sc.name }, cell (ls2050 * 100) 0 "%", cell (l.laborShare * 100) 0 "%",
+      { text := s!"{formatNumber (pk.unemploymentRate * 100) 1}% ({yearText pk})",
+        value := some (pk.unemploymentRate * 100) },
+      cell (growth f l (·.gdpPerAdult)) 1 "%", cell (wageRoutine l / wageRoutine f) 1,
+      cell (premium l) 2, cell (l.gini) 2, cell (ir.interestRate * 100) 0 "%"]
+  Calc.step "Took for each scenario the labour share in 2050 and 2075, the highest unemployment, \
+    the growth of output per adult over 2025–2075, the wage without a degree in 2075 against \
+    2025, the college premium and the Gini coefficient in 2075, and the highest net return on \
+    capital." (some "growth = (y(2075) ÷ y(2025))^(1/50) − 1")
+  Calc.note "The full-automation run lasts 75 years; its figures here are those of 2075 too."
+  return { title := "The scenarios side by side", kind := .table,
+           columns := #["Scenario", "Labour share 2050", "2075", "Peak unemployment",
+             "Growth a year", "Wage without degree, ×", "Premium 2075", "Gini 2075",
+             "Peak return"],
+           cells := rows }
+
+/-! ## Policy -/
+
+def policyUnemployment : Calc Figure :=
+  across "Unemployment with fast AI, by policy" "% of the labour force" policies
+    (·.unemploymentRate * 100)
+
+def policyGini : Calc Figure :=
+  across "Inequality of disposable income with fast AI, by policy" "Gini coefficient" policies
+    (·.gini) 3
+
+def fullAutomationFigure : Calc Figure := do
+  let (_, r) ← run "full-automation"
+  Calc.step "Drew the labour share and the unemployment rate."
+  return { title := "The limiting case: full automation", kind := .line, decimals := 1,
+           yUnit := "%",
+           lines := #[path "labour-share" "Labour share (% of output)" r (·.laborShare * 100)
+               (some "--series"),
+             path "unemployment" "Unemployment (% of the labour force)" r
+               (·.unemploymentRate * 100) (some "--cat-1")],
+           stats := #[
+             { label := "Labour share, 2050", value := (← r.at 2050).laborShare * 100,
+               unit := "%" },
+             { label := s!"Unemployment, {yearText r.last}",
+               value := r.last.unemploymentRate * 100, unit := "%" }] }
+
+/-! ## The back-test -/
+
+/-- The back-test runs, with and without the trend of college productivity. -/
+def backtest (skillBias : Bool := false) : Calc Run := do
+  if skillBias then
+    Calc.uses Models.aiLabourCalibration "Ran the back-test with a productivity trend of its own \
+      for workers with a degree, estimated to match the college premium of 2015."
+  else
+    Calc.uses Models.aiLabourCalibration "Ran the back-test: the model from 1980, with ICT capital \
+      as the AI capital, calibrated to the economy of 1980, the path of ICT capital, the growth \
+      of output per worker and the share of graduates in 2015."
+  Calc.cite backtestReport
+  return simulate (if skillBias then computerisationSkillBias else computerisation)
+
+def backtestPremium : Calc Figure := do
+  let s ← Calc.series us "college-premium"
+  let r ← backtest
+  let r' ← backtest true
+  return { title := "Back-test: the college premium", kind := .line, decimals := 2,
+           yUnit := "ratio of mean earnings",
+           lines := #[Line.ofSeries s "Data" (since := 1980) (color := some "--series"),
+             path "model" "Model" r premium (some "--cat-1") .trend,
+             path "model-trend" "Model with a college trend" r' premium (some "--cat-2") .trend] }
+
+def backtestLabourShare : Calc Figure := do
+  let s ← Calc.series us "labour-share"
+  let r ← backtest
+  return { title := "Back-test: the labour share", kind := .line, decimals := 1,
+           yUnit := "% of GDP",
+           lines := #[Line.ofSeries s "Data (Penn World Table)" (since := 1980)
+               (color := some "--series"),
+             path "model" "Model" r (·.laborShare * 100) (some "--cat-1") .trend] }
+
+/-- A series and a model path as indexes, 1980 = 100. -/
+def indexLine (l : Line) : Line :=
+  match l.points.find? (·.period == "1980") with
+  | some b => { l with points := l.points.map fun p => { p with v := p.v / b.v * 100 } }
+  | none => l
+
+def backtestWages : Calc Figure := do
+  let no ← Calc.series us "earnings-no-degree"
+  let deg ← Calc.series us "earnings-degree"
+  let r ← backtest
+  Calc.step "Rebased the real earnings of the data and the wages of the model to 1980 = 100."
+    (some "index(t) = value(t) ÷ value(1980) × 100")
+  Calc.note "The model's wages are in units of output, the data's are deflated by consumer \
+    prices, which rose about 0.15 log points more than the GDP deflator over 1980–2015."
+  return { title := "Back-test: real wages", kind := .line, decimals := 0,
+           yUnit := "index, 1980 = 100",
+           lines := #[indexLine (Line.ofSeries no "Data, without a degree" (since := 1980)
+               (color := some "--cat-1")),
+             indexLine (Line.ofSeries deg "Data, with a degree" (since := 1980)
+               (color := some "--cat-2")),
+             indexLine (path "model-no" "Model, without a degree" r wageRoutine (some "--cat-1")
+               .trend),
+             indexLine (path "model-deg" "Model, with a degree" r wageNonroutine (some "--cat-2")
+               .trend)] }
+
+def backtestUnemployment : Calc Figure := do
+  let s ← Calc.series us "unemployment-rate-cps"
+  let r ← backtest
+  return { title := "Back-test: unemployment", kind := .line, decimals := 1,
+           yUnit := "% of the labour force",
+           lines := #[Line.ofSeries s "Data" (since := 1980) (color := some "--series"),
+             path "model" "Model" r (·.unemploymentRate * 100) (some "--cat-1") .trend] }
+
+def backtestIct : Calc Figure := do
+  let s ← Calc.series us "ict-capital"
+  let r ← backtest
+  return { title := "Back-test: ICT capital, a target", kind := .line, decimals := 1,
+           yUnit := "% of GDP",
+           lines := #[Line.ofSeries s "Data (BEA)" (since := 1980) (color := some "--series"),
+             path "model" "Model" r (·.aiCapitalToOutput * 100) (some "--cat-1") .trend] }
+
+/-- The back-test, 1980 to 2015, against the data. -/
+def backtestTable : Calc Figure := do
+  let r ← backtest
+  let r' ← backtest true
+  let ls ← Calc.series us "labour-share"
+  let prem ← Calc.series us "college-premium"
+  let no ← Calc.series us "earnings-no-degree"
+  let deg ← Calc.series us "earnings-degree"
+  let u ← Calc.series us "unemployment-rate-cps"
+  let v (s : Series) (y : Nat) := Calc.need s!"{s.indicator} in {y}" (s.yearValue? y)
+  let m0 ← r.at 1980
+  let m1 ← r.at 2015
+  let n0 ← r'.at 1980
+  let n1 ← r'.at 2015
+  let meanModel (r : Run) : Float :=
+    let xs := r.records.filter fun x => x.year ≥ 1990 && x.year ≤ 2015
+    xs.foldl (· + ·.unemploymentRate) 0 / xs.size.toFloat * 100
+  Calc.step "Compared the change from 1980 to 2015 in the data and in the two runs; wages as log \
+    changes." (some "log change = ln(value(2015) ÷ value(1980))")
+  let rows : Array (String × Float × Float × Float × Nat) := #[
+    ("Labour share, change in points", (← v ls 2015) - (← v ls 1980),
+      (m1.laborShare - m0.laborShare) * 100, (n1.laborShare - n0.laborShare) * 100, 1),
+    ("College premium in 2015 (1980: 1.85)", ← v prem 2015, premium m1, premium n1, 2),
+    ("Real wage without a degree, log change", Float.log ((← v no 2015) / (← v no 1980)),
+      Float.log (wageRoutine m1 / wageRoutine m0), Float.log (wageRoutine n1 / wageRoutine n0), 2),
+    ("Real wage with a degree, log change", Float.log ((← v deg 2015) / (← v deg 1980)),
+      Float.log (wageNonroutine m1 / wageNonroutine m0),
+      Float.log (wageNonroutine n1 / wageNonroutine n0), 2),
+    ("Unemployment, mean 1990–2015 (%)", ← meanOver u (range 1990 2015), meanModel r,
+      meanModel r', 1)]
+  return { title := "The back-test against the data, 1980 to 2015", kind := .table,
+           columns := #["", "Data", "Model", "Model with a college trend"],
+           cells := rows.map fun (n, d, m, m', dec) =>
+             #[{ text := n }, { text := formatNumber d dec, value := some d },
+               { text := formatNumber m dec, value := some m },
+               { text := formatNumber m' dec, value := some m' }] }
+
+/-! ## The value chain -/
+
+def vcRun (id : String) : Calc (ValueChain.Scenario × ValueChain.Run) := do
+  let vs ← Calc.need s!"value-chain scenario {id}" (ValueChain.scenario? id)
+  let sc ← Calc.need s!"scenario {vs.economy}" (scenario? vs.economy)
+  Calc.uses Models.aiLabourMarket s!"Ran the economy “{sc.name}” and the same economy without AI \
+    progress: nothing beyond today's automation becomes possible, and AI makes no one more \
+    productive."
+  Calc.uses Models.aiValueChain s!"Priced AI services through the chain of the value-chain \
+    scenario “{vs.name}” and split the gain."
+    (some "S = ΔY* − DWL − F = workers + compute + providers + intermediaries + owners + consumers")
+  Calc.cite valueChainScenarios
+  return (vs, ValueChain.simulate sc.params vs.params)
+
+def parts : Array (String × String × (ValueChain.Summary → Float)) := #[
+  ("Workers", "--cat-1", (·.workersShare)), ("Compute and energy", "--cat-4", (·.computeShare)),
+  ("Model providers", "--cat-5", (·.providersShare)),
+  ("Intermediaries", "--cat-6", (·.intermediariesShare)),
+  ("Owners of the firms using AI", "--cat-3", (·.ownersShare)),
+  ("Consumers", "--cat-2", (·.consumersShare))]
+
+def vcShown : Array String := #["central", "central-baseline", "concentrated-providers",
+  "commoditised-models", "compute-bottleneck", "platform-intermediaries", "strong-pass-through",
+  "weak-pass-through", "automation-central", "automation-monopoly-provider",
+  "automation-concentrated-chain", "central-linear-demand", "concentrated-providers-linear-demand",
+  "automation-monopoly-provider-linear-demand"]
+
+/-- Who gets the present value of the gain from AI, by value-chain scenario. -/
+def valueChainShares : Calc Figure := do
+  let rows ← vcShown.mapM fun id => do
+    let (vs, r) ← vcRun id
+    return (vs, r.summary)
+  Calc.step "Took the present value of each part over the horizon, discounted at 3% a year, as \
+    a share of the present value of the whole surplus." (some "share = PV(part) ÷ PV(S)")
+  if rows.any fun (_, s) => parts.any fun (_, _, f) => f s < 0 then
+    Calc.note "A negative share, where providers' margins do not cover their fixed costs, is \
+      drawn as zero; the table of the figure gives it."
+  return { title := "Who gets the gain from AI", kind := .bars, decimals := 0, max := some 100,
+           xUnit := "% of the present value of the gain",
+           segments := parts.map fun (n, c, _) => { name := n, color := c },
+           rows := rows.map fun (vs, s) =>
+             { id := vs.id, label := vs.name,
+               values := parts.map fun (_, _, f) => max 0 (f s * 100),
+               note := some s!"workers {formatNumber (s.workersShare * 100) 0}%, chain \
+                 {formatNumber ((s.computeShare + s.providersShare + s.intermediariesShare) * 100) 0}%",
+               emphasis := vs.id == "central" } }
+
+/-- The central value chain over time: each part as a share of the year's surplus. -/
+def valueChainOverTime : Calc Figure := do
+  let (_, r) ← vcRun "central"
+  Calc.step "Divided each part of a year by the surplus of that year."
+    (some "share(t) = part(t) ÷ S(t)")
+  let years := r.years.filter fun y => y.record.surplus > 0
+  let line (id name color : String) (f : ValueChain.YearRecord → Float) : Line :=
+    { id, name, color := some color,
+      points := years.map fun y =>
+        { t := y.record.year + 0.5, v := f y.record / y.record.surplus * 100,
+          period := toString y.record.year.toUInt64.toNat } }
+  return { title := "The central value chain on fast AI, year by year", kind := .line,
+           decimals := 0, yUnit := "% of the year's gain",
+           lines := #[line "workers" "Workers" "--cat-1" (·.workers),
+             line "chain" "Compute, providers and intermediaries" "--cat-4"
+               fun x => x.compute + x.providers + x.intermediaries,
+             line "owners" "Owners of the firms using AI" "--cat-3" (·.owners),
+             line "consumers" "Consumers" "--cat-2" (·.consumers)] }
+
+/-! ## Numbers in the text -/
+
+def pct (v : Float) (decimals : Nat := 1) : Quantity := { value := v * 100, decimals, unit := "%" }
+
+def baselineLabourShare2025 : Calc Quantity := do
+  let (_, r) ← run "baseline"; return pct r.first.laborShare 0
+
+def baselineLabourShareTrough : Calc Quantity := do
+  let (_, r) ← run "baseline"
+  Calc.step "Took the lowest labour share of the run."
+  return pct (r.records.foldl (fun m x => min m x.laborShare) 1) 0
+
+def baselineLabourShare2075 : Calc Quantity := do
+  let (_, r) ← run "baseline"; return pct (← r.at 2075).laborShare 0
+
+def baselineAutomation2075 : Calc Quantity := do
+  let (_, r) ← run "baseline"; return pct (← r.at 2075).automation[0]! 0
+
+def baselineAutomation2025 : Calc Quantity := do
+  let (_, r) ← run "baseline"; return pct r.first.automation[0]! 0
+
+def unemploymentStart : Calc Quantity := do
+  let (_, r) ← run "baseline"; return pct r.first.unemploymentRate
+
+def peakUnemployment (id : String) : Calc Quantity := do
+  let (_, r) ← run id
+  Calc.step "Took the highest unemployment rate of the run."
+  return pct (r.peak (·.unemploymentRate)).unemploymentRate
+
+def peakYear (id : String) : Calc Quantity := do
+  let (_, r) ← run id
+  let pk := r.peak (·.unemploymentRate)
+  return { value := pk.year, text := yearText pk }
+
+def structuralShareAtPeak (id : String) : Calc Quantity := do
+  let (_, r) ← run id
+  let pk := r.peak (·.unemploymentRate)
+  Calc.step "Divided structural unemployment by all unemployment in the year of the peak."
+  return pct (pk.structuralUnemploymentRate / pk.unemploymentRate) 0
+
+def baselinePeak : Calc Quantity := peakUnemployment "baseline"
+def baselinePeakYear : Calc Quantity := peakYear "baseline"
+def baselineStructuralAtPeak : Calc Quantity := structuralShareAtPeak "baseline"
+def fastPeak : Calc Quantity := peakUnemployment "fast-ai"
+def fastPeakYear : Calc Quantity := peakYear "fast-ai"
+def fastStructuralAtPeak : Calc Quantity := structuralShareAtPeak "fast-ai"
+def slowPeak : Calc Quantity := peakUnemployment "slow-adoption"
+def retrainingPeak : Calc Quantity := peakUnemployment "fast-ai-retraining"
+
+def growthOf (id : String) : Calc Quantity := do
+  let (_, r) ← run id
+  Calc.step "Took the average growth of output per adult over 2025–2075."
+    (some "(y(2075) ÷ y(2025))^(1/50) − 1")
+  return { value := growth r.first (← r.at 2075) (·.gdpPerAdult), decimals := 1, unit := "%" }
+
+def baselineGrowth : Calc Quantity := growthOf "baseline"
+def fastGrowth : Calc Quantity := growthOf "fast-ai"
+
+def growthWithoutAi : Calc Quantity := do
+  let cf ← runWithoutNewAi
+  return { value := growth cf.first (← cf.at 2075) (·.gdpPerAdult), decimals := 1, unit := "%" }
+
+def multipleOf (id : String) : Calc Quantity := do
+  let (_, r) ← run id
+  return { value := (← r.at 2075).gdpPerAdult / r.first.gdpPerAdult, decimals := 0 }
+
+def baselineMultiple : Calc Quantity := do
+  let (_, r) ← run "baseline"
+  return { value := (← r.at 2075).gdpPerAdult / r.first.gdpPerAdult, decimals := 1 }
+
+def fastMultiple : Calc Quantity := multipleOf "fast-ai"
+
+def fastLabourShareTrough : Calc Quantity := do
+  let (_, r) ← run "fast-ai"
+  Calc.step "Took the lowest labour share of the run."
+  return pct (r.records.foldl (fun m x => min m x.laborShare) 1) 0
+
+def fastLabourShareTroughYear : Calc Quantity := do
+  let (_, r) ← run "fast-ai"
+  let t := r.records.foldl (fun b x => if x.laborShare < b.laborShare then x else b) r.first
+  return { value := t.year, text := yearText t }
+
+def fastLabourShare2075 : Calc Quantity := do
+  let (_, r) ← run "fast-ai"; return pct (← r.at 2075).laborShare 0
+
+def newTasksLabourShare2075 : Calc Quantity := do
+  let (_, r) ← run "new-tasks"; return pct (← r.at 2075).laborShare 0
+
+def newTasksOutputLoss : Calc Quantity := do
+  let (_, b) ← run "baseline"
+  let (_, n) ← run "new-tasks"
+  Calc.step "Compared output per adult in 2075 with the baseline's."
+    (some "(y_new tasks ÷ y_baseline − 1) × 100")
+  return pct (1 - (← n.at 2075).gdpPerAdult / (← b.at 2075).gdpPerAdult) 0
+
+def premiumIn (id : String) (year : Nat) : Calc Quantity := do
+  let (_, r) ← run id
+  return { value := premium (← r.at year), decimals := 2 }
+
+def premium2025 : Calc Quantity := premiumIn "baseline" 2025
+def fastPremium2075 : Calc Quantity := premiumIn "fast-ai" 2075
+def retrainingPremium2075 : Calc Quantity := premiumIn "fast-ai-retraining" 2075
+
+def peakReturn (id : String) : Calc Quantity := do
+  let (_, r) ← run id
+  Calc.step "Took the highest net return on capital of the run." (some "r = MPK − δ_K")
+  return pct (r.peak (·.interestRate)).interestRate 0
+
+def fastPeakReturn : Calc Quantity := peakReturn "fast-ai"
+def baselinePeakReturn : Calc Quantity := peakReturn "baseline"
+def startReturn : Calc Quantity := do
+  let (_, r) ← run "baseline"; return pct r.first.interestRate 1
+
+def fastRoutineWageMultiple : Calc Quantity := do
+  let (_, r) ← run "fast-ai"
+  Calc.step "Divided the wage without a degree in 2075 by that of 2025."
+  return { value := wageRoutine (← r.at 2075) / wageRoutine r.first, decimals := 0 }
+
+def baselineRoutineWageMultiple : Calc Quantity := do
+  let (_, r) ← run "baseline"
+  Calc.step "Divided the wage without a degree in 2075 by that of 2025."
+  return { value := wageRoutine (← r.at 2075) / wageRoutine r.first, decimals := 1 }
+
+/-- The lowest ratio, over the years of fast AI, of the wage without a degree to its 2025 value:
+above one means it never fell. -/
+def fastRoutineWageLow : Calc Quantity := do
+  let (_, r) ← run "fast-ai"
+  Calc.step "Took the lowest wage without a degree over the run, against its value in 2025."
+  let w0 := wageRoutine r.first
+  return { value := r.records.foldl (fun m x => min m (wageRoutine x / w0)) 10, decimals := 2 }
+
+def giniPeak (id : String) : Calc Quantity := do
+  let (_, r) ← run id
+  return { value := (r.peak (·.gini)).gini, decimals := 2 }
+
+def fastGiniPeak : Calc Quantity := giniPeak "fast-ai"
+def taxUbiGiniPeak : Calc Quantity := giniPeak "fast-ai-ai-tax-ubi"
+
+def taxUbiOutputCost : Calc Quantity := do
+  let (_, f) ← run "fast-ai"
+  let (_, t) ← run "fast-ai-ai-tax-ubi"
+  Calc.step "Took the largest shortfall of output per adult against fast AI without the policy."
+    (some "max_t (1 − y_policy(t) ÷ y_fast AI(t))")
+  let gaps := (f.records.zip t.records).map fun (a, b) => 1 - b.gdpPerAdult / a.gdpPerAdult
+  return pct (gaps.foldl max 0) 1
+
+def workingTimeOutput : Calc Quantity := do
+  let (_, f) ← run "fast-ai"
+  let (_, w) ← run "fast-ai-working-time"
+  Calc.step "Compared output per adult in 2075 with fast AI without the policy."
+  return pct (1 - (← w.at 2075).gdpPerAdult / (← f.at 2075).gdpPerAdult) 0
+
+def workingTimePeak : Calc Quantity := peakUnemployment "fast-ai-working-time"
+
+def fullAutomationLabourShare2050 : Calc Quantity := do
+  let (_, r) ← run "full-automation"; return pct (← r.at 2050).laborShare 0
+
+/-- A share of the present value of the gain in a value-chain scenario. -/
+def vcShare (id : String) (f : ValueChain.Summary → Float) : Calc Quantity := do
+  let (_, r) ← vcRun id
+  return pct (f r.summary) 0
+
+def chainShare (s : ValueChain.Summary) : Float :=
+  s.computeShare + s.providersShare + s.intermediariesShare
+
+def centralWorkers : Calc Quantity := vcShare "central" (·.workersShare)
+def centralChain : Calc Quantity := vcShare "central" chainShare
+def automationChain : Calc Quantity := vcShare "automation-central" chainShare
+def automationConsumers : Calc Quantity := vcShare "automation-central" (·.consumersShare)
+def concentratedProviders : Calc Quantity := vcShare "concentrated-providers" (·.providersShare)
+def centralProviders : Calc Quantity := vcShare "central" (·.providersShare)
+def monopolyProvider : Calc Quantity := vcShare "automation-monopoly-provider" (·.providersShare)
+def monopolyProviderLinear : Calc Quantity :=
+  vcShare "automation-monopoly-provider-linear-demand" (·.providersShare)
+def concentratedChainShare : Calc Quantity := vcShare "automation-concentrated-chain" chainShare
+def strongConsumers : Calc Quantity := vcShare "strong-pass-through" (·.consumersShare)
+def weakOwners : Calc Quantity := vcShare "weak-pass-through" (·.ownersShare)
+
+end Polity.Analyses.AiLabour
+
+open Polity Polity.Doc Polity.Analyses.AiLabour
+
+def Polity.Analyses.AiLabour.doc : Verso.Doc.VersoDoc Analysis := #doc (Analysis) "AI and the labour market" =>
+%%%
+slug := "ai-labour"
+date := "2026-12-25"
+summary := "What AI may do to jobs, wages and prosperity in a calibrated model of the United States: unemployment, wages by education, the labour share, output and inequality under scenarios of AI and of policy, a test on computerisation since 1980, and who captures the gain."
+tags := #["work", "AI", "wages", "United States"]
+%%%
+
+What will AI do to work? This analysis presents a model that asks the question in numbers. AI takes over tasks from people; firms adopt it at the speed past technologies spread; workers who lose their tasks lose their jobs, retrain and look again; new tasks keep appearing; the gains are saved, taxed and spent. The model is calibrated to the United States in 2015–2024, the only economy with the flow data it needs, and runs fifty years from 2025.
+
+Its results are quantified mechanisms under stated assumptions, not forecasts. What AI will be able to do, and when, is not in any data: it is a choice of scenario. The data fix how the economy of today works, and the model then says what follows from each choice. A test of the model on the last great wave of automation, computers since 1980, shows where it can be trusted and where it cannot.
+
+The model, its calibration and its scenarios come from the study [AI and society](https://github.com/chrisflav/ai-and-society), which also runs the model in the reader's browser: the [scenario explorer](https://chrisflav.github.io/ai-and-society/) lets anyone move the assumptions and see the results change. Here the same model runs in polity, and each figure's trace lists the scenario, the steps of the model and the data series it uses.
+
+# The model
+
+The economy makes one good from ordinary capital and a range of tasks. Each task is done either by people or, once automated, by AI capital: software, computing power, robots. People come in two groups: workers without a university degree, whose work is more routine, and workers with one. The {model "ai-labour-market"}[model] moves tasks with four forces:
+
+- what AI can do grows along an S-shaped curve of capability, towards a ceiling: the share of each group's tasks AI could ever do;
+- firms automate what AI can do at a finite speed, and only where it is cheaper than a worker;
+- new tasks, in which people have the advantage, keep appearing and dilute the automated share;
+- AI makes workers more productive in the tasks they keep.
+
+Each group has its own labour market, in which firms post vacancies, wages are bargained and people lose and find jobs. A worker whose tasks are automated may lose the job and must then retrain before looking for another: the model calls the people still retraining structurally unemployed, and the rest frictionally. The unemployed drift towards the better-paid group. The state taxes labour, capital and, in some scenarios, AI, and pays benefits, retraining and a basic income.
+
+Two numbers shape everything. Between AI and human work the elasticity of substitution is 0.7, below one: the less work only people can do, the more it is worth. Between the two groups of workers it is 1.4, above one, as estimates of the college wage premium have found since Katz and Murphy (1992).
+
+# What is measured, and what is assumed
+
+:::figure labourShareHistory
+The share of GDP paid to labour in five economies, as the Penn World Table measures it. The model is calibrated to the United States, where it has fallen most.
+:::
+
+:::figure premiumHistory
+What workers with a degree earn, on average, for each dollar of those without one. The share of earners with a degree almost doubled from 1980 to 2015, and the premium still rose.
+:::
+
+The parameters that have a direct counterpart in the data are set from it: how fast ICT capital wears out and gets cheaper, from the BEA's fixed-asset accounts; how fast the unemployed find work, from the {series "US" "job-finding-rate"}[flows of the household survey]; how fast new technologies spread, from 31 household technologies since 1900. Seven parameters without a counterpart are {model "ai-labour-calibration"}[estimated] so that the model's first years match eight statistics of the data.
+
+:::figure calibrationTable
+The statistics the baseline is calibrated to, computed here from the data, beside the same statistics of the model. Growth is matched in a run without new AI, since the years of the data had none.
+:::
+
+The model matches every statistic. That is what it was built to do, and it does not show that the model is right. Three kinds of assumption are not measured at all. What AI will be able to do and when is a scenario: in the baseline, capability is half way to its ceiling in 2040, and AI can eventually do 45% of the tasks of workers without a degree and 40% of those with one, within the range of studies of exposure to language models (Eloundou and others, 2024). How many displaced workers lose their jobs, and how long retraining takes, have no counterpart in the data used: they set the height of the unemployment peak. And the elasticity between AI and human work, the number that matters most, fits today's data equally well anywhere between 0.5 and 0.9.
+
+# The baseline
+
+In the baseline, AI takes over tasks slowly. The automated share of the tasks of workers without a degree rises from {value baselineAutomation2025}[] to {value baselineAutomation2075}[] by 2075.
+
+:::figure unemploymentBaseline
+Unemployment, frictional and structural, in the baseline.
+:::
+
+Unemployment rises from {value unemploymentStart}[] to a peak of {value baselinePeak}[] in {value baselinePeakYear}[], {value baselineStructuralAtPeak}[] of it structural: displaced workers who have not yet retrained.
+
+:::figure wagesBaseline
+Wages per worker grow with output; the wage of workers without a degree grows faster, because the unemployed among them keep moving into the better-paid group.
+:::
+
+The labour share falls from {value baselineLabourShare2025}[] to a low of {value baselineLabourShareTrough}[] and ends at {value baselineLabourShare2075}[]. Output per adult grows {value baselineGrowth}[] a year and is {value baselineMultiple}[] times its level of 2025 in 2075. Without new AI, the same economy grows {value growthWithoutAi}[] a year, the trend the calibration matches: the assumption about AI adds the rest.
+
+# Faster AI, slower adoption, more new tasks
+
+The scenario of fast AI puts capability half way to its ceiling in 2031, lets AI do most tasks of both groups in the end, has firms adopt three times as fast, and makes AI capital 10% cheaper each year. Slow adoption keeps the capability of the baseline but has firms adopt it over decades. The scenario of many new tasks creates them three times as fast as the baseline.
+
+:::figure automationScenarios
+The automated share of the tasks of workers without a degree.
+:::
+
+:::figure unemploymentScenarios
+Unemployment by scenario.
+:::
+
+Fast AI compresses the change into the 2030s. Unemployment peaks at {value fastPeak}[] in {value fastPeakYear}[], {value fastStructuralAtPeak}[] of it structural. Slow adoption spreads the same change over decades, and unemployment barely moves: its peak is {value slowPeak}[].
+
+:::figure labourShareScenarios
+The share of output paid as wages, by scenario.
+:::
+
+With fast AI the labour share falls to {value fastLabourShareTrough}[] in {value fastLabourShareTroughYear}[] and then recovers, to {value fastLabourShare2075}[] in 2075. Once AI capital is abundant, the tasks only people do become the scarce factor, and new tasks keep diluting the automated share. Real wages fall behind output during the change, but they never fall below their level of 2025: the lowest wage of workers without a degree is {value fastRoutineWageLow}[] times that of 2025. Many new tasks keep the labour share higher, at {value newTasksLabourShare2075}[] in 2075, but lower output by {value newTasksOutputLoss}[], because the model treats new tasks as needing labour, not as being more productive.
+
+The college premium, {value premium2025}[] in 2025, narrows to {value fastPremium2075}[] with fast AI although the tasks of workers without a degree are automated faster: the unemployed keep moving to the better-paid group, and with an elasticity of 1.4 between the groups that shift in supply outweighs the shift in demand.
+
+:::figure gdpScenarios
+Output per adult, against a run without new AI. Fast AI is left out: it ends at {value fastMultiple}[] times the level of 2025.
+:::
+
+:::figure consumptionScenarios
+Consumption per adult.
+:::
+
+# Growth that should not be believed
+
+The fast-AI numbers come with growth far outside anything in history: output per adult grows {value fastGrowth}[] a year and is {value fastMultiple}[] times its level of 2025 by 2075. The net return on capital rises from {value startReturn}[] to {value fastPeakReturn}[] (baseline: {value baselinePeakReturn}[]). Both follow mechanically from the model: cheap AI capital makes the automated tasks nearly free, the remaining tasks and ordinary capital become scarce, and saving cannot rise above 40% of income to compete the return away. A model with forward-looking saving, costs of adjustment, or a limited supply of energy, land or data would cap these paths. They show what the assumptions on AI prices and capability imply; the labour share and unemployment should be read with that in mind.
+
+:::figure scenarioTable
+The main results of each scenario. "Wage without degree, ×" is the wage of 2075 against that of 2025.
+:::
+
+# Policy
+
+Three policies are run against fast AI from 2027: retraining that moves the displaced and the unemployed three times as fast; a 30% tax on the net income of AI capital that pays a basic income of 10% of output per adult; and 10% shorter hours.
+
+:::figure policyUnemployment
+Unemployment with fast AI and each policy.
+:::
+
+Retraining cuts the unemployment peak from {value fastPeak}[] to {value retrainingPeak}[], at a small cost to the state. Because it also speeds up moves between the groups, more workers end up with a degree, and the college premium in 2075 falls to {value retrainingPremium2075}[]. Shorter hours lower output by {value workingTimeOutput}[] in 2075 and do not reduce unemployment, whose peak stays at {value workingTimePeak}[]: in a labour market with search, firms create jobs for the surplus each job brings, not for the amount of work there is to share. Studies of the French and German cuts in hours found the same (Crépon and Kramarz 2002; Hunt 1999).
+
+:::figure policyGini
+The Gini coefficient of disposable income across the household types of the model, a lower bound of the true one: incomes within each type are equal.
+:::
+
+The AI tax with a basic income lowers the peak Gini from {value fastGiniPeak}[] to {value taxUbiGiniPeak}[]. It costs at most {value taxUbiOutputCost}[] of output in any year, through less AI investment, not slower automation: in these scenarios automation is held back by what AI can do, not by what it costs.
+
+:::figure fullAutomationFigure
+The limiting case, not a forecast: AI can in the end do every task, and no new tasks appear. The labour share goes to zero; by 2050 it is {value fullAutomationLabourShare2050}[].
+:::
+
+# The test on computerisation
+
+Would the model have predicted the last wave of automation? The back-test starts it in 1980, with ICT capital (computers, communication equipment, software) as the AI capital. It is calibrated to the economy of 1980, the path of ICT capital, the growth of output per worker and the share of college graduates in 2015, and nothing else. The labour share, wages by education and unemployment are left free, to be compared with what happened.
+
+:::figure backtestIct
+ICT capital relative to GDP, which the back-test is calibrated to follow.
+:::
+
+:::figure backtestPremium
+The college premium, in the data and in the model. The second model run adds a productivity trend of its own for workers with a degree.
+:::
+
+:::figure backtestLabourShare
+The labour share, in the data and in the model.
+:::
+
+:::figure backtestWages
+Real wages by education, in the data and in the model.
+:::
+
+:::figure backtestUnemployment
+Unemployment, in the data and in the model. The model has no business cycle.
+:::
+
+:::figure backtestTable
+The changes from 1980 to 2015.
+:::
+
+The model gets the targeted paths right and the others wrong. The college premium falls where it rose: the share of workers with a degree almost doubled, and in the model this rise in supply dominates, because the measured stock of ICT capital allows only a little automation. It is the classic finding of Katz and Murphy (1992) and of Acemoglu and Autor (2011): the premium rose because demand for graduates grew faster than their supply, and here the automation tied to ICT capital explains little of that demand. Wages of workers without a degree then grow far too fast. The labour share falls by a quarter of what it did: the parts of the decline that studies attribute to market power, housing or trade are not in the model. Unemployment is three to four points too high from the mid-1980s.
+
+A productivity trend of its own for workers with a degree fixes the premium, but only with an implausible split: 4.5% a year for graduates and −1.0% for the rest, and wages of both groups that grow far faster than in the data. In the study's sensitivity runs, with an elasticity between the groups at the upper end of the estimates, 2.9, a trend of 1.6% a year matches the premium without losing the fit, but the labour share still hardly moves.
+
+The lessons for the scenarios are three. The automation channel, as calibrated from the value of ICT capital, is weak: the labour-market effects of the AI scenarios come from their assumption of a much larger frontier, not from anything the past has validated. The scenarios keep the education of new workers fixed, which removes the force that dominated 1980–2015. And the labour share in the model is the part of its movement that comes from automating tasks; other forces as large are not in it.
+
+# Who captures the gain
+
+AI reaches the firms that use it through a chain: compute and energy, the providers of models, and intermediaries that sell applications. Each can add a markup. The {model "ai-value-chain"}[value chain] runs an economy with and without AI progress, prices the difference through the chain, and splits the gain between workers, the three layers of the chain, the owners of the firms using AI, and their customers through lower prices. Its parameters are provisional: set from evidence on margins, prices and market shares, not calibrated.
+
+:::figure valueChainShares
+The shares of the present value of the gain from AI, discounted at 3% a year, in each scenario of the value chain. "Full automation" scenarios run on the limiting case, in which workers gain nothing.
+:::
+
+In the central case on the fast-AI economy, workers get {value centralWorkers}[] of the gain and the chain {value centralChain}[]; on the full-automation economy the chain gets {value automationChain}[] and consumers {value automationConsumers}[]. Concentration moves rents between the layers: concentrated providers without open-weight competition raise the providers' share from {value centralProviders}[] to {value concentratedProviders}[], and a monopoly provider under full automation reaches {value monopolyProvider}[]. Monopolies at every layer take {value concentratedChainShare}[] of a surplus they make much smaller. Between consumers and owners, pass-through decides: with competitive adopters consumers get {value strongConsumers}[], with concentrated ones the owners keep {value weakOwners}[].
+
+These results depend on the shape of demand for AI services, which no evidence fixes. With constant-elasticity demand most of the surplus comes from uses worth far more than their cost, and a monopolist cannot price them all: it can keep at most about a third of the potential gain. With linear demand the same monopoly provider keeps {value monopolyProviderLinear}[]. The workers' share does not respond to the chain at all, by construction: their gain is taken from the economy without markups, and a model in which higher AI prices slow automation could move it either way.
+
+:::figure valueChainOverTime
+The central value chain on fast AI, year by year: the chain's share is highest early, while compute is scarce, and falls as capacity is built and open-weight models close the gap.
+:::
+
+# What this shows, and what it does not
+
+Under its assumptions, the model says that how fast AI arrives matters more for unemployment than how far it goes: a fast arrival brings a peak of displaced workers who need years to retrain, a slow one hardly any. It says that the labour share falls while automation runs ahead and recovers once the work only people do becomes scarce, if AI and human work are poor substitutes. It says that retraining shortens the worst, that a tax on AI paying a basic income narrows inequality at little cost, and that shorter hours do not create jobs. And it says that, with the demand curve it assumes, the companies supplying AI capture a small part of the gain.
+
+It does not say what AI will be able to do. It has one good, two groups of workers, a closed economy and saving by rule. Its growth under fast AI is far beyond anything observed. Its central elasticity cannot be pinned down by the data: in the study's sensitivity runs, each re-calibrated to today's data, moving it from 0.5 to 0.9 moves the fast-AI labour share in 2075 from 61% to 36%. And on the computerisation of 1980–2015 it got wages by education and the labour share wrong. The study's [calibration report](https://github.com/chrisflav/ai-and-society/blob/main/docs/calibration.md) gives the uncertainty of every estimate and the sensitivity of every result.
+
+The equations of the model's accounts are proved in the study, in Lean, for every ordered field: the income shares add up to one, the state's budget balances, consumption, investment and government spending exhaust output, and the automated share of tasks never leaves the range AI can do. The same definitions run here. The [scenario explorer](https://chrisflav.github.io/ai-and-society/) runs them in the browser, for any assumptions a reader cares to try.
