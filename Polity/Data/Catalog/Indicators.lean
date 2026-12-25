@@ -102,6 +102,25 @@ private def file (name publisher label url : String) : SourceSpec :=
 private def destatis (name label url : String) : SourceSpec :=
   file name "Destatis" label url
 
+/-- An extract of the data of the study of AI and the labour market (chrisflav/ai-and-society,
+`data/`), which documents each with its raw file, retrieval date and checksum, scaled by
+`scale` (100 for a share given as a fraction). -/
+private def study (name publisher label url : String) (scale : Float := 1) : SourceSpec :=
+  { file name publisher label url with scale }
+
+private def bls (name label : String) (scale : Float := 1) : SourceSpec :=
+  study name "BLS" label "https://db.nomics.world/BLS/ln" scale
+
+private def census (name label : String) (scale : Float := 1) : SourceSpec :=
+  study name "US Census Bureau" label "https://www2.census.gov/programs-surveys/demo/tables/\
+    educational-attainment/time-series/cps-historical-time-series/hst_attain03.xlsx" scale
+
+private def bea (name label url : String) (scale : Float := 1) : SourceSpec :=
+  study name "BEA" label url scale
+
+private def pwt (name label : String) (scale : Float := 1) : SourceSpec :=
+  study name "Penn World Table 11.0" label "https://doi.org/10.34894/FABVLR" scale
+
 /-- Business demography of industry, construction and market services: the current dataset from
 2021, and the historical one (other codes, the same definitions) until 2020. -/
 private def business (current : String) (age : String) (historical : String) : Array SourceSpec :=
@@ -925,7 +944,113 @@ def indicators : Array Indicator := #[
   oldAgeIncome "old-age-income-public" "state pensions and benefits" "PTOP",
   oldAgeIncome "old-age-income-occupational" "workplace pensions" "OCOP",
   oldAgeIncome "old-age-income-capital" "savings and property" "CIOP",
-  oldAgeIncome "old-age-income-work" "work" "EIOP"
+  oldAgeIncome "old-age-income-work" "work" "EIOP",
+  -- Work and AI: the data the model of AI and the labour market is calibrated and tested on
+  { id := "labour-share", name := "Labour share",
+    description := "The share of GDP paid to labour, the income of the self-employed included, \
+      at current prices (Penn World Table, `labsh`).",
+    category := .income, unit := "% of GDP", measure := .share, bounded := true,
+    sources := #[pwt "labour-share-pwt" "Share of labour compensation in GDP at current \
+      national prices" (scale := 100)] },
+  { id := "labour-share-nonfarm", name := "Labour share, nonfarm business",
+    description := "The share of the output of nonfarm businesses paid to labour, as an index \
+      (BLS Productivity and Costs, PRS85006173).",
+    category := .income, unit := "index, 2017 = 100", measure := .index,
+    sources := #[study "labour-share-nonfarm-bls" "BLS" "Nonfarm business sector: labor share"
+      "https://db.nomics.world/BLS/pr/PRS85006173"] },
+  { id := "output-per-worker", name := "Output per worker",
+    description := "Real GDP per person engaged, at constant national prices (Penn World \
+      Table, `rgdpna / emp`).",
+    category := .economy, unit := "USD (2021 prices)", decimals := 0, polarity := .higherIsBetter,
+    sources := #[pwt "output-per-worker-pwt" "Real GDP at constant national prices per person \
+      engaged"] },
+  { id := "gdp-per-capita-chained", name := "GDP per person, chained prices",
+    description := "Real GDP per person in chained 2017 dollars (BEA NIPA, A939RX).",
+    category := .economy, unit := "USD (2017 prices)", decimals := 0, polarity := .higherIsBetter,
+    sources := #[bea "gdp-per-capita-bea" "Real gross domestic product per capita"
+      "https://apps.bea.gov/national/Release/TXT/NipaDataA.txt"] },
+  { id := "gross-investment-share", name := "Gross domestic investment",
+    description := "Gross domestic investment, private and public, as a share of GDP (BEA \
+      NIPA, W170RC / A191RC).",
+    category := .economy, unit := "% of GDP", measure := .share,
+    sources := #[bea "investment-share-bea" "Gross domestic investment"
+      "https://apps.bea.gov/national/Release/TXT/NipaDataA.txt" (scale := 100)] },
+  { id := "ict-capital", name := "ICT capital",
+    description := "The net stock of information processing equipment and software of private \
+      business, at current cost, as a share of GDP (BEA Fixed Assets, Table 2.1).",
+    category := .economy, unit := "% of GDP", measure := .share,
+    sources := #[bea "ict-capital-bea" "Information processing equipment and software, \
+      current-cost net stock" "https://apps.bea.gov/national/FixedAssets/Release/TXT/\
+      FixedAssets.txt" (scale := 100)] },
+  { id := "ict-price", name := "Relative price of ICT capital",
+    description := "The price of a unit of information processing equipment and software \
+      relative to the GDP deflator (BEA Fixed Assets, current cost over real stock).",
+    category := .prices, unit := "index, 2017 = 100", measure := .index,
+    sources := #[bea "ict-price-bea" "Information processing equipment and software, price \
+      relative to the GDP deflator" "https://apps.bea.gov/national/FixedAssets/Release/TXT/\
+      FixedAssets.txt" (scale := 100)] },
+  { id := "unemployment-rate-cps", name := "Unemployment rate (household survey)",
+    description := "The civilian unemployment rate, 16 and over, from the Current Population \
+      Survey (BLS, LNS14000000), annual mean.",
+    category := .labour, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[bls "unemployment-rate-cps" "Unemployment rate" (scale := 100)] },
+  { id := "unemployment-rate-degree", name := "Unemployment rate, with a degree",
+    description := "The unemployment rate of people of 25 and over with a bachelor's degree or \
+      higher (BLS, LNS14027662).",
+    category := .labour, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[bls "unemployment-rate-degree-cps" "Unemployment rate, bachelor's degree and \
+      higher, 25 years and over" (scale := 100)] },
+  { id := "unemployment-rate-no-degree", name := "Unemployment rate, without a degree",
+    description := "The unemployment rate of people of 25 and over without a bachelor's degree, \
+      weighted by labour force (BLS, LNS14027659, LNS14027660, LNS14027689).",
+    category := .labour, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[bls "unemployment-rate-no-degree-cps" "Unemployment rate, less than a \
+      bachelor's degree, 25 years and over" (scale := 100)] },
+  { id := "degree-share-labour-force", name := "Workers with a degree",
+    description := "The share of the labour force of 25 and over with a bachelor's degree or \
+      higher (BLS Current Population Survey).",
+    category := .education, unit := "%", measure := .share, bounded := true,
+    sources := #[bls "degree-share-labour-force-cps" "Labour force, bachelor's degree and \
+      higher, 25 years and over" (scale := 100)] },
+  { id := "job-finding-rate", name := "Job-finding rate",
+    description := "The rate at which the unemployed find work, per year, from unemployment by \
+      duration by the method of Shimer (2012); short-term unemployment after the 1994 redesign \
+      of the survey is scaled by 1.1.",
+    category := .labour, unit := "per year", decimals := 2, polarity := .higherIsBetter,
+    sources := #[bls "job-finding-rate-cps" "Job-finding hazard (Shimer method)"] },
+  { id := "separation-rate", name := "Job separation rate",
+    description := "The rate at which workers lose or leave their jobs into unemployment, per \
+      year, by the method of Shimer (2012).",
+    category := .labour, unit := "per year", decimals := 2, polarity := .lowerIsBetter,
+    sources := #[bls "separation-rate-cps" "Separation hazard (Shimer method)"] },
+  { id := "earnings-degree", name := "Mean earnings, with a degree",
+    description := "Mean annual earnings of workers of 18 and over with a bachelor's degree or \
+      higher, in 2017 dollars by the consumer price index (Census CPS Table A-3). Earnings \
+      include differences in hours and weeks worked.",
+    category := .income, unit := "USD (2017 prices)", decimals := 0, polarity := .higherIsBetter,
+    sources := #[census "earnings-degree-census" "Mean earnings of workers, bachelor's degree \
+      and higher"] },
+  { id := "earnings-no-degree", name := "Mean earnings, without a degree",
+    description := "Mean annual earnings of workers of 18 and over without a bachelor's degree, \
+      in 2017 dollars by the consumer price index (Census CPS Table A-3).",
+    category := .income, unit := "USD (2017 prices)", decimals := 0, polarity := .higherIsBetter,
+    sources := #[census "earnings-no-degree-census" "Mean earnings of workers, less than a \
+      bachelor's degree"] },
+  { id := "college-premium", name := "College wage premium",
+    description := "Mean annual earnings of workers with a bachelor's degree or higher over \
+      those of workers without one (Census CPS Table A-3).",
+    category := .income, unit := "ratio", decimals := 2,
+    sources := #[census "college-premium-census" "Ratio of mean earnings, bachelor's degree and \
+      higher to less than a bachelor's degree"] },
+  { id := "degree-share-earners", name := "Earners with a degree",
+    description := "The share of workers with earnings who hold a bachelor's degree or higher \
+      (Census CPS Table A-3).",
+    category := .education, unit := "%", measure := .share, bounded := true,
+    sources := #[census "degree-share-earners-census" "Workers with earnings, bachelor's degree \
+      and higher" (scale := 100)] }
 ]
 
 def indicator? (id : String) : Option Indicator := indicators.find? (·.id == id)
