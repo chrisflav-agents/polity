@@ -722,7 +722,7 @@ def unsplitNote (items : Array (String × Array String × String)) (totalIds : A
   Calc.step "Listed the countries that do not report every item in full."
   let parts := rows.map fun (c, y, gaps) =>
     if gaps.size == items.size then s!"{nameOf c} reports none of the items ({y})"
-    else s!"{nameOf c}, {andList gaps} ({y})"
+    else s!"{nameOf c} ({y}): {andList gaps}"
   let text := if parts.isEmpty then "Every country reports every item."
     else s!"Not reported in full, and so shown as not split: {"; ".intercalate parts.toList}."
   return { value := rows.size.toFloat, text }
@@ -818,6 +818,21 @@ def outsideHospitalGap : Calc Figure := do
         note := some s!"{formatNumber gap 0} ({formatNumber (r.focus.getD 0) 0} against \
           {formatNumber r.median 0})",
         color := some (if gap > 0 then "--bad" else "--good") } }
+
+/-- The items on which Germany spends more than the median, the largest gap first, as prose:
+"prescribed medicines, then appliances, dentists and transport". -/
+def gapItems : Calc Quantity := do
+  let rows ← itemRows ambulatoryFunctions ambulatoryFunctionTotal "function"
+  let gaps := (rows.filter (·.name != "All care outside hospital")).filterMap fun r =>
+    r.focus.bind fun v => if v > r.median then some (r.name.toLower, v - r.median) else none
+  let gaps := gaps.qsort (·.2 > ·.2)
+  Calc.step "Took the items on which Germany spends more than the median, the largest first."
+    (some "gap = Germany − median > 0")
+  let text := match gaps.toList with
+    | [] => "none of the items"
+    | [(a, _)] => a
+    | (a, _) :: rest => s!"{a}, then to {andList (rest.toArray.map (·.1))}"
+  return { value := gaps.size.toFloat, text }
 
 /-- One item's row. -/
 def itemRow (name : String) (provider : Bool := false) : Calc ItemRow := do
@@ -1049,6 +1064,6 @@ People of 16 and over who needed an examination but did not get one.
 
 # What this shows, and what it does not
 
-Germany pays more for health than any country compared but Switzerland, and its people die of treatable causes more often than in Spain, Italy and Slovenia, which spend little more than half as much. Of the difference in money, the largest parts are long-term care, which is counted unevenly, and care in hospital, where Germany keeps more beds and keeps patients longer than any of them. Medicines and administration add a smaller part each. In return Germans wait less and pay less at the point of care. Counted in wages rather than in purchasing power, the picture keeps its shape: Germany still spends among the most and still lies above the line. Outside hospital, what Germany spends beyond the median goes above all to prescribed medicines, then to dentists, therapists, appliances and transport, not to doctors.
+Germany pays more for health than any country compared but Switzerland, and its people die of treatable causes more often than in Spain, Italy and Slovenia, which spend little more than half as much. Of the difference in money, the largest parts are long-term care, which is counted unevenly, and care in hospital, where Germany keeps more beds and keeps patients longer than any of them. Medicines and administration add a smaller part each. In return Germans wait less and pay less at the point of care. Counted in wages rather than in purchasing power, the picture keeps its shape: Germany still spends among the most and still lies above the line. Outside hospital, what Germany spends beyond the median goes above all to {value gapItems}[], not to the care of doctors.
 
 The comparison does not show that cutting hospitals would save lives. Treatable mortality depends on more than care: on how early people seek it, and on the health they bring. Preventable mortality, the deaths that prevention and public health could have avoided, is {value focusPreventable}[] per 100,000 in Germany against {value performerPreventable}[] in the high performers. That gap points to how people live, not only to how they are treated. What the comparison does show is that the countries that do better spend less, and spend it differently.
