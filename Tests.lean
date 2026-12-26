@@ -2220,7 +2220,7 @@ def i18n (s : Suite) : IO Unit := do
       s.check s!"German note {fn.name} of {sc.id}" (t.has .de)
     s.check s!"German names of {sc.id}" (sc.name.has .de && sc.shortName.has .de &&
       sc.startRule.has .de && (sc.comparisonNote.en.isEmpty || sc.comparisonNote.has .de))
-  for (id, _) in Catalog.indicatorsDe do
+  for (id, _) in Catalog.indicatorTexts .de do
     s.check s!"German indicator {id} is in the catalog" (Catalog.indicator? id).isSome
   for (code, _) in Catalog.countriesDe do
     s.check s!"German country {code} is in the catalog" (Catalog.country? code).isSome
