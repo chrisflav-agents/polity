@@ -2150,16 +2150,16 @@ def i18n (s : Suite) : IO Unit := do
   -- The calculator's models have German words for every input, parameter, table and step, and
   -- none for what they no longer have.
   for sc in PensionCalc.schemes do
-    let missing := PensionCalc.german.missing sc.inputs sc.module.entries
+    let some german := sc.translations.get? .de
+      | s.check s!"the {sc.id} model has German words" false
+    let missing := german.missing sc.inputs sc.module.entries
     s.check s!"German words of the {sc.id} model" missing.isEmpty (toString (missing.toList.take 8))
+    let stale := german.stale sc.inputs sc.module.entries
+    s.check s!"no stale German words of the {sc.id} model" stale.isEmpty (toString stale.toList)
     for (fn, t) in sc.notes ++ sc.comparisonNotes do
       s.check s!"German note {fn.name} of {sc.id}" (t.has .de)
     s.check s!"German names of {sc.id}" (sc.name.has .de && sc.shortName.has .de &&
       sc.startRule.has .de && (sc.comparisonNote.en.isEmpty || sc.comparisonNote.has .de))
-  let allInputs := PensionCalc.schemes.flatMap (·.inputs)
-  let allEntries := PensionCalc.schemes.flatMap (·.module.entries)
-  let stale := PensionCalc.german.stale allInputs allEntries
-  s.check "no stale German words of the models" stale.isEmpty (toString stale.toList)
   for (id, _) in Catalog.indicatorsDe do
     s.check s!"German indicator {id} is in the catalog" (Catalog.indicator? id).isSome
   for (code, _) in Catalog.countriesDe do

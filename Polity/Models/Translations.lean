@@ -52,8 +52,8 @@ def pensionCalculatorDe : ModelText where
     "Die Nettorente ist die Bruttorente abzüglich des halben allgemeinen Beitrags zur \
     Krankenversicherung und des halben Zusatzbeitrags der Kasse, des ganzen Beitrags zur \
     Pflegeversicherung (mit dem Kinderlosenzuschlag) sowie der Einkommensteuer, des \
-    Solidaritätszuschlags und der Kirchensteuer, die die Rente der Steuer des Haushalts \
-    hinzufügt: mit dem nach dem Jahr des Rentenbeginns festgelegten Besteuerungsanteil, dem in \
+    Solidaritätszuschlags und der Kirchensteuer, um die die Rente die Steuer des Haushalts \
+    erhöht: mit dem nach dem Jahr des Rentenbeginns festgelegten Besteuerungsanteil, dem in \
     Euro festgeschriebenen und durch die Inflation entwerteten steuerfreien Teil, dem Tarif von \
     2026 und, solange der Ehegatte lebt, der gemeinsamen Steuer auf beide Einkommen abzüglich der \
     gemeinsamen Steuer auf das Einkommen des Ehegatten allein.",

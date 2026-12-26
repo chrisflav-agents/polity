@@ -238,8 +238,8 @@ def germanSharedSteps : Array ((String × String) × String) := #[
   (("grossMonthly", "monthly"), "Bruttorente im Monat bei Rentenbeginn"),
   (("netMonthly", "gross"), "Bruttorente im Monat bei Rentenbeginn"),
   (("netMonthly", "health"), "Kranken- und Pflegeversicherung im Monat"),
-  (("netMonthly", "tax"), "Einkommensteuer, Solidaritätszuschlag und Kirchensteuer, die die Rente \
-    hinzufügt, im Monat"),
+  (("netMonthly", "tax"), "Einkommensteuer, Solidaritätszuschlag und Kirchensteuer, die durch die Rente \
+    hinzukommen, im Monat"),
   (("expectedLifetime", "total"), "Erwartete Renten, eigene und Hinterbliebenenrente, brutto, \
     nicht abgezinst"),
   (("pensionWealth", "rate"), "Realer Abzinsungssatz")]
