@@ -679,9 +679,24 @@ def aiLabour (s : Suite) : IO Unit := do
       (approx r.laborShare ls 1e-6 && approx r.unemploymentRate u 1e-6 &&
         approx (r.gdpPerAdult / y) 1 1e-6)
       s!"{r.laborShare} {r.unemploymentRate} {r.gdpPerAdult}"
+  -- The variants of the analysis that the study also runs: the unemployment peaks of fast AI
+  -- for other values of displacement and retraining, as its `docs/calibration.md` §3 gives them
+  -- (to one decimal).
+  for v in Analyses.AiLabour.variants do
+    s.check s!"variant {v.id} is valid" v.params.validate.isEmpty (toString v.params.validate)
+  let sensitivity : List (String × Float) := [("fast-displacement-low", 8.4),
+    ("fast-displacement-high", 16.9), ("fast-retraining-slow", 17.7), ("fast-retraining-fast", 9.6)]
+  for (id, peak) in sensitivity do
+    match Analyses.AiLabour.variants.find? (·.id == id) with
+    | none => s.check s!"variant {id} exists" false
+    | some v =>
+      let r := AiLabour.simulate v.params
+      let pk := r.records.foldl (fun m x => max m x.unemploymentRate) 0 * 100
+      s.check s!"variant {id} reproduces the study's peak" (approx pk peak 0.05) s!"{pk}"
   let paths := AiLabour.scenarios.map (fun sc => (sc.id, sc.params)) ++
     #[("computerisation", AiLabour.computerisation),
-      ("computerisation-sbtc", AiLabour.computerisationSkillBias)]
+      ("computerisation-sbtc", AiLabour.computerisationSkillBias)] ++
+    Analyses.AiLabour.variants.map (fun v => (v.id, v.params))
   for (id, p) in paths do
     let run := AiLabour.simulate p
     let worst (f : AiLabour.Flows → Float) : Float :=
