@@ -5,3 +5,4 @@ import Polity.Models.Comparison
 import Polity.Models.Pensions
 import Polity.Models.Crises
 import Polity.Models.PensionCalc
+import Polity.Models.SyntheticControl

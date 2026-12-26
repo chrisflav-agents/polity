@@ -396,9 +396,11 @@ def westUntil : Calc Quantity := do
   return yearQ 1990
 
 /-- A series' value and year at its first, last, highest or lowest observation. -/
-def pick (id : String) (how : String) (since : Nat := 0) : Calc (Float × Nat) := do
+def pick (id : String) (how : String) (since : Nat := 0) (before : Option Nat := none) :
+    Calc (Float × Nat) := do
   let s ← Calc.series focus id
-  let obs := s.observations.filter (·.period.year ≥ since)
+  let obs := s.observations.filter fun o =>
+    o.period.year ≥ since && before.all (o.period.year < ·)
   let some o0 := obs[0]? | throw s!"no observations of {id}"
   let o := match how with
     | "last" => obs.back!
@@ -407,7 +409,8 @@ def pick (id : String) (how : String) (since : Nat := 0) : Calc (Float × Nat) :
     | _ => o0
   Calc.step s!"Took the {match how with
       | "last" => "latest" | "max" => "highest" | "min" => "lowest" | _ => "first"} \
-    observation{if since > 0 then s!" from {since}" else ""}."
+    observation{if since > 0 then s!" from {since}" else ""}\
+    {match before with | some y => s!" before {y}" | none => ""}."
   return (o.value, o.period.year)
 
 def valueOf (id how : String) (decimals : Nat := 1) (unit := "") (since : Nat := 0) :
@@ -446,6 +449,20 @@ def westHigh : Calc Quantity := valueOf "youth-confidence" "max" 0 "%"
 def unemploymentPeak : Calc Quantity := valueOf "unemployment-rate-long" "max" 1 "%"
 def unemploymentPeakYear : Calc Quantity := yearOf "unemployment-rate-long" "max"
 def unemploymentLast : Calc Quantity := valueOf "unemployment-rate-long" "last" 1 "%"
+
+/-- Where the highest registered unemployment falls in the year of a recorded break of the series,
+what changed then and the highest before it, as a sentence. -/
+def unemploymentPeakBreak : Calc Quantity := do
+  let id := "unemployment-rate-long"
+  let (_, y) ← pick id "max"
+  let some b := Catalog.seriesBreak? focus id (.annual y) |
+    return { value := 0, text := "The catalog records no break of the series in that year." }
+  Calc.cite b.source
+  let (v, y') ← pick id "max" (before := some y)
+  return { value := v, decimals := 1, unit := "%",
+           text := s!"That peak falls in the year of a break in the series: {b.reason}. Before \
+             {y}, registered unemployment was highest in {y'}, at {formatNumber v 1}%." }
+
 def unemploymentLastYear : Calc Quantity := yearOf "unemployment-rate-long" "last"
 def militaryFirst : Calc Quantity := valueOf "military-expenditure" "first" 1 "%"
 def militaryFirstYear : Calc Quantity := yearOf "military-expenditure" "first"
@@ -558,7 +575,7 @@ Inflation was highest in {value inflationPeakYear}[], at {value inflationPeak}[]
 Registered unemployment (Bundesagentur für Arbeit) and the unemployment of 15- to 24-year-olds in the labour force survey (OECD), both for West Germany until {value westUntil}[].
 :::
 
-Registered unemployment was highest in {value unemploymentPeakYear}[], at {value unemploymentPeak}[], and {value unemploymentLast}[] in {value unemploymentLastYear}[].
+Registered unemployment was highest in {value unemploymentPeakYear}[], at {value unemploymentPeak}[], and {value unemploymentLast}[] in {value unemploymentLastYear}[]. {value unemploymentPeakBreak}[]
 
 :::figure military
 What the state spent on its armed forces as a share of GDP, for West Germany until {value westUntil}[]: high in the Cold War, low after it, and rising again since {value militaryRise}[]. Part of the fall after {value westUntil}[] is the larger GDP of reunified Germany.

@@ -1345,7 +1345,155 @@ def indicators : Array Indicator := #[
       degree or higher (Census CPS Table A-3).",
     category := .education, unit := "%", measure := .share, bounded := true,
     sources := #[census "degree-share-earners-census" "Workers with earnings, bachelor's degree \
-      and higher" (scale := 100)] }
+      and higher" (scale := 100)] },
+  -- The labour market across countries, for Agenda 2010
+  { id := "unemployment-rate-lfs", name := "Unemployment rate (15–64, labour force survey)",
+    description := "Unemployed people aged 15–64 as a share of the labour force of that age, by \
+      the ILO definition, from each country's labour force survey as the OECD harmonises it; for \
+      Germany the Mikrozensus, which became a survey spread over the whole year in 2005.",
+    category := .labour, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[oecd "OECD.ELS.SAE,DSD_LFS@DF_LFS_INDIC,1.1" "UNE_RATE.PT_LF_SUB._T.Y15T64.UNE"] },
+  { id := "employment-rate-lfs", name := "Employment rate (15–64, labour force survey)",
+    description := "People aged 15–64 in work, as a share of all people that age, from each \
+      country's labour force survey as the OECD harmonises it. Anyone who worked an hour in the \
+      reference week counts, so a mini-job counts as much as a full-time job.",
+    category := .labour, unit := "%", measure := .share, bounded := true,
+    polarity := .higherIsBetter,
+    sources := #[oecd "OECD.ELS.SAE,DSD_LFS@DF_LFS_INDIC,1.1" "EMP_RATIO.PT_POP_SUB._T.Y15T64.EMP"] },
+  { id := "long-term-unemployment-share", name := "Long-term unemployed",
+    description := "People unemployed for a year or more, as a share of all unemployed, from the \
+      labour force survey (OECD).",
+    category := .labour, unit := "% of the unemployed", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[oecd "OECD.ELS.SAE,DSD_DUR@DF_DUR_I,1.0" "UNEMP.PT_POP_SUB._T._T.Y_GE1.A"] },
+  { id := "hours-per-worker", name := "Hours worked per worker",
+    description := "Average hours actually worked in a year per person in work, employees and \
+      the self-employed, from the national accounts or the labour force survey (OECD). More \
+      part-time work lowers it without anyone working less in their job.",
+    category := .labour, unit := "hours per year", decimals := 0, polarity := .neutral,
+    sources := #[oecd "OECD.ELS.SAE,DSD_HW@DF_AVG_ANN_HRS_WKD,1.0"
+      "HW.H_Y_PS._Z._Z.EMP.A.ACTUAL._T._Z.MEAN._Z._T"] },
+  { id := "earnings-p90-p10", name := "Earnings, 90th over 10th percentile",
+    description := "The gross earnings of the full-time employee at the 90th percentile divided by \
+      those of the employee at the 10th percentile (OECD earnings database). Part-time and \
+      mini-job earners are not counted.",
+    category := .income, unit := "ratio", decimals := 2, polarity := .lowerIsBetter,
+    measure := .share,
+    sources := #[oecd "OECD.ELS.SAE,DSD_EARNINGS@DEC_I,1.0" "IR_GE.FCTR_D1._Z._Z.D9_1._T"] },
+  { id := "earnings-p50-p10", name := "Earnings, median over 10th percentile",
+    description := "The gross earnings of the median full-time employee divided by those of the \
+      employee at the 10th percentile (OECD earnings database): how far the bottom lies below \
+      the middle.",
+    category := .income, unit := "ratio", decimals := 2, polarity := .lowerIsBetter,
+    measure := .share,
+    sources := #[oecd "OECD.ELS.SAE,DSD_EARNINGS@DEC_I,1.0" "IR_GE.FCTR_D1._Z._Z.D5_1._T"] },
+  { id := "earnings-p90-p50", name := "Earnings, 90th percentile over median",
+    description := "The gross earnings of the full-time employee at the 90th percentile divided by \
+      those of the median employee (OECD earnings database): how far the top lies above the \
+      middle.",
+    category := .income, unit := "ratio", decimals := 2, polarity := .neutral,
+    measure := .share,
+    sources := #[oecd "OECD.ELS.SAE,DSD_EARNINGS@DEC_I,1.0" "IR_GE.FCTR_D5._Z._Z.D9_5._T"] },
+  { id := "low-pay-incidence", name := "Low-paid full-time employees",
+    description := "Full-time employees earning less than two thirds of the median gross earnings \
+      of full-time employees, as a share of all full-time employees (OECD earnings database). \
+      Part-time and mini-job earners are not counted, unlike in the Structure of Earnings \
+      Survey's low-wage share.",
+    category := .income, unit := "% of full-time employees", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[oecd "OECD.ELS.SAE,DSD_EARNINGS@PAY_INCIDENCE,1.0" "LP_I.PT_EMP_FT._Z._Z._Z._T"] },
+  { id := "real-average-wage", name := "Average annual wage, real",
+    description := "Average gross annual wage per full-time equivalent employee in the whole \
+      economy, in US dollars at constant prices and purchasing power parities of the OECD's \
+      latest base year, so that both time and countries compare.",
+    category := .income, unit := "USD at constant prices and PPP", decimals := 0,
+    polarity := .higherIsBetter,
+    sources := #[oecd "OECD.ELS.SAE,DSD_EARNINGS@AV_AN_WAGE,1.0" "WG.USD_PPP.A.Q.MEAN._Z"] },
+  { id := "involuntary-part-time", name := "Involuntary part-time work",
+    description := "People working part time because they could not find a full-time job, as a \
+      share of all part-time workers, from the labour force survey (OECD).",
+    category := .labour, unit := "% of part-time workers", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[oecd "OECD.ELS.SAE,DSD_INVPT_EMP@DF_INVPT_I,1.1" "EMP_INVPT.PT_EMP_PT._T._T._T.A"] },
+  { id := "temporary-employment", name := "Temporary employees",
+    description := "Employees on a fixed-term contract, as a share of all employees, from the \
+      labour force survey (OECD). Agency workers count only if their own contract is fixed-term.",
+    category := .labour, unit := "% of employees", measure := .share, bounded := true,
+    polarity := .neutral,
+    sources := #[oecd "OECD.ELS.SAE,DSD_TEMP@DF_TEMP_I,1.0" "EMP_TEMP.PT_POP_SUB._T._T.ICSE93_1.A"] },
+  { id := "bargaining-coverage", name := "Collective bargaining coverage",
+    description := "Employees covered by a collective wage agreement, as a share of all employees \
+      with the right to bargain (OECD/AIAS ICTWSS database).",
+    category := .labour, unit := "% of employees", measure := .share, bounded := true,
+    polarity := .neutral,
+    sources := #[oecd "OECD.ELS.SAE,DSD_TUD_CBC@DF_CBC,1.0" "ERB.PT_SAL"] },
+  { id := "registered-unemployed", name := "Registered unemployed",
+    description := "People registered as unemployed with the public employment service, yearly \
+      average, in thousands (OECD, from the Bundesagentur für Arbeit for Germany). From 2005 \
+      in Germany it counts the recipients of Arbeitslosengeld II able to work, many of whom had \
+      received social assistance before and had not been registered.",
+    category := .labour, unit := "thousands", decimals := 0, polarity := .lowerIsBetter,
+    sources := #[{ oecd "OECD.SDD.TPS,DSD_OLAB@DF_OIALAB_INDIC,1.1" "REG_UNE.PS._Z.N.S1.A" with
+      scale := 1 / 1000 }] },
+  { id := "registered-vacancies", name := "Registered vacancies",
+    description := "Unfilled vacancies registered with the public employment service, yearly \
+      average, in thousands (OECD, from the Bundesagentur für Arbeit for Germany). Firms report \
+      only part of their vacancies to it, about half in Germany.",
+    category := .labour, unit := "thousands", decimals := 0, polarity := .neutral,
+    sources := #[{ oecd "OECD.SDD.TPS,DSD_OLAB@DF_OIALAB_INDIC,1.1" "VAC_U.PS._Z.N.S1.A" with
+      scale := 1 / 1000 }] },
+  { id := "poverty-rate-unemployed", name := "At risk of poverty, unemployed",
+    description := "Share of people of 16 and over whose main activity in the previous year was \
+      unemployment, and whose income after tax and benefits, adjusted for household size, is \
+      below 60% of the national median. From the European Community Household Panel until 2001 \
+      and EU-SILC from 2005; for Germany Eurostat publishes only some years of EU-SILC by \
+      activity.",
+    category := .income, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[es "ilc_li04" [("wstatus", "UNE"), ("age", "Y_GE16"), ("sex", "T"),
+      ("unit", "PC"), ("statinfo", "MED_EI"), ("rskpovth", "B_60")]] },
+  { id := "minijobs", name := "Mini-jobs",
+    description := "People whose only job is a mini-job (ausschließlich geringfügig entlohnte \
+      Beschäftigte: earnings up to a limit, €400 a month from April 2003, without the employee's \
+      social contributions), on 30 June, in thousands (Bundesagentur für Arbeit). The table \
+      begins in June 2003, after the mini-job reform of April 2003.",
+    category := .labour, unit := "thousands", decimals := 0, polarity := .neutral,
+    sources := #[file "minijobs-ba" "Bundesagentur für Arbeit"
+      "Beschäftigte nach ausgewählten Merkmalen, Zeitreihe, Tab. 9"
+      "https://statistik.arbeitsagentur.de/Statistikdaten/Detail/Aktuell/iiia6/\
+        beschaeftigung-sozbe-zr-zr-ausgewmerkmale-altersgr/\
+        zr-ausgewmerkmale-altersgr-d-0-xlsx.xlsx?__blob=publicationFile&v=1"] },
+  { id := "jobs-social-insurance", name := "Jobs with social insurance",
+    description := "Employees subject to social insurance contributions \
+      (sozialversicherungspflichtig Beschäftigte), on 30 June, in thousands (Bundesagentur für \
+      Arbeit), as revised in 2014 back to 1999.",
+    category := .labour, unit := "thousands", decimals := 0, polarity := .higherIsBetter,
+    sources := #[file "jobs-social-insurance-ba" "Bundesagentur für Arbeit"
+      "Beschäftigte nach ausgewählten Merkmalen, Zeitreihe, Tab. 1"
+      "https://statistik.arbeitsagentur.de/Statistikdaten/Detail/Aktuell/iiia6/\
+        beschaeftigung-sozbe-zr-zr-ausgewmerkmale-altersgr/\
+        zr-ausgewmerkmale-altersgr-d-0-xlsx.xlsx?__blob=publicationFile&v=1"] },
+  { id := "agency-workers", name := "Agency workers",
+    description := "Temporary agency workers (Leiharbeitnehmer), at the end of June, in thousands \
+      (Bundesagentur für Arbeit): until 2012 from the agencies' own reports, from 2013 from the \
+      employment statistics, which flag each agency worker.",
+    category := .labour, unit := "thousands", decimals := 0, polarity := .neutral,
+    sources := #[file "agency-workers-ba" "Bundesagentur für Arbeit"
+      "Arbeitnehmerüberlassung, Zeitreihe ab 1973 (to 2012); Beschäftigung von \
+        Leiharbeitnehmenden, Tab. 1.1 (from 2013)"
+      "https://statistik.arbeitsagentur.de/Statistikdaten/Detail/202512/iiia6/\
+        anue-beschaeftigung-leiharbeitnehmende/\
+        beschaeftigung-leiharbeitnehmende-d-0-202512-xlsx.xlsx?__blob=publicationFile&v=1"] },
+  { id := "exports-share", name := "Exports",
+    description := "Exports of goods and services as a share of GDP (World Bank, from the \
+      national accounts).",
+    category := .economy, unit := "% of GDP", measure := .share, polarity := .neutral,
+    sources := #[wb "NE.EXP.GNFS.ZS"] },
+  { id := "working-age-share", name := "People of working age",
+    description := "People aged 15–64 as a share of the whole population (World Bank).",
+    category := .demography, unit := "% of the population", measure := .share, bounded := true,
+    polarity := .neutral, sources := #[wb "SP.POP.1564.TO.ZS"] }
 ]
 
 def indicator? (id : String) : Option Indicator := indicators.find? (·.id == id)

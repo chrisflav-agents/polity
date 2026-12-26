@@ -1,0 +1,24 @@
+{"provenance":
+ {"url":
+  "https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,DSD_OLAB@DF_OIALAB_INDIC,1.1/LTU.REG_UNE.PS._Z.N.S1.A?format=csvfilewithlabels",
+  "updated": null,
+  "retrievedAt": "2026-12-26T11:17:18Z",
+  "provider": "OECD",
+  "less": null,
+  "label": "Infra-annual registered unemployment and job vacancies",
+  "dataset": "OECD.SDD.TPS,DSD_OLAB@DF_OIALAB_INDIC,1.1"},
+ "observations":
+ [{"value": 158.1528, "period": "2015", "flag": null},
+  {"value": 144.8642, "period": "2016", "flag": null},
+  {"value": 139.6149, "period": "2017", "flag": null},
+  {"value": 148.2424, "period": "2018", "flag": null},
+  {"value": 144.8979, "period": "2019", "flag": null},
+  {"value": 216.1869, "period": "2020", "flag": null},
+  {"value": 225.2251, "period": "2021", "flag": null},
+  {"value": 157.3442, "period": "2022", "flag": null},
+  {"value": 152.7999, "period": "2023", "flag": null},
+  {"value": 158.5806, "period": "2024", "flag": null},
+  {"value": 157.6273, "period": "2025", "flag": null}],
+ "indicator": "registered-unemployed",
+ "frequency": "annual",
+ "country": "LT"}

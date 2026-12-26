@@ -1,0 +1,28 @@
+{"provenance":
+ {"url":
+  "https://sdmx.oecd.org/public/rest/data/OECD.ELS.SAE,DSD_EARNINGS@DEC_I,1.0/CHE.IR_GE.FCTR_D1._Z._Z.D5_1._T?format=csvfilewithlabels",
+  "updated": null,
+  "retrievedAt": "2026-12-26T11:13:41Z",
+  "provider": "OECD",
+  "less": null,
+  "label": "Decile ratios of gross earnings",
+  "dataset": "OECD.ELS.SAE,DSD_EARNINGS@DEC_I,1.0"},
+ "observations":
+ [{"value": 1.530857, "period": "1996", "flag": null},
+  {"value": 1.515245, "period": "1998", "flag": null},
+  {"value": 1.517541, "period": "2000", "flag": null},
+  {"value": 1.519518, "period": "2002", "flag": null},
+  {"value": 1.496578, "period": "2004", "flag": null},
+  {"value": 1.503853, "period": "2006", "flag": null},
+  {"value": 1.510896, "period": "2008", "flag": null},
+  {"value": 1.503422, "period": "2010", "flag": null},
+  {"value": 1.606155, "period": "2012", "flag": null},
+  {"value": 1.527128, "period": "2014", "flag": null},
+  {"value": 1.487906, "period": "2016", "flag": null},
+  {"value": 1.499239, "period": "2018", "flag": null},
+  {"value": 1.499893, "period": "2020", "flag": null},
+  {"value": 1.490688, "period": "2022", "flag": null},
+  {"value": 1.498373, "period": "2024", "flag": null}],
+ "indicator": "earnings-p50-p10",
+ "frequency": "annual",
+ "country": "CH"}

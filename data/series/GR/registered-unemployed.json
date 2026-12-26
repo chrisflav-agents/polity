@@ -1,0 +1,16 @@
+{"provenance":
+ {"url":
+  "https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,DSD_OLAB@DF_OIALAB_INDIC,1.1/GRC.REG_UNE.PS._Z.N.S1.A?format=csvfilewithlabels",
+  "updated": null,
+  "retrievedAt": "2026-12-26T11:17:18Z",
+  "provider": "OECD",
+  "less": null,
+  "label": "Infra-annual registered unemployment and job vacancies",
+  "dataset": "OECD.SDD.TPS,DSD_OLAB@DF_OIALAB_INDIC,1.1"},
+ "observations":
+ [{"value": 713.7451, "period": "2010", "flag": null},
+  {"value": 817.0304, "period": "2011", "flag": null},
+  {"value": 936.2083, "period": "2012", "flag": null}],
+ "indicator": "registered-unemployed",
+ "frequency": "annual",
+ "country": "GR"}

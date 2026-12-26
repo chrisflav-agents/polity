@@ -1,0 +1,22 @@
+{"provenance":
+ {"url":
+  "https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,DSD_OLAB@DF_OIALAB_INDIC,1.1/ISR.REG_UNE.PS._Z.N.S1.A?format=csvfilewithlabels",
+  "updated": null,
+  "retrievedAt": "2026-12-26T11:17:18Z",
+  "provider": "OECD",
+  "less": null,
+  "label": "Infra-annual registered unemployment and job vacancies",
+  "dataset": "OECD.SDD.TPS,DSD_OLAB@DF_OIALAB_INDIC,1.1"},
+ "observations":
+ [{"value": 50.6, "period": "1990", "flag": null},
+  {"value": 61.5, "period": "1995", "flag": null},
+  {"value": 104.7, "period": "2001", "flag": null},
+  {"value": 70.5, "period": "2003", "flag": null},
+  {"value": 58.4, "period": "2004", "flag": null},
+  {"value": 58.8, "period": "2005", "flag": null},
+  {"value": 56, "period": "2006", "flag": null},
+  {"value": 49.8, "period": "2007", "flag": null},
+  {"value": 48, "period": "2008", "flag": null}],
+ "indicator": "registered-unemployed",
+ "frequency": "annual",
+ "country": "IL"}
