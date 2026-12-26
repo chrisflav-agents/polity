@@ -927,6 +927,84 @@ def typeScript (s : Suite) : IO Unit := do
   s.check "frontend types are current (run `lake exe polity gen-ts`)"
     (current == Api.typeScript)
 
+open Analyses.LivingStandards in
+/-- Living standards: the stretches between breaks, the guard on claims in words, and the
+comparisons within the first stretch without the largest rise of the spread, each recomputed
+here from the stored series as published. -/
+def livingStandards (s : Suite) : IO Unit := do
+  s.check "stretches between breaks"
+    (stretches 2005 2025 #[2020] == #[(2005, 2019), (2021, 2025)])
+  s.check "stretches between two breaks"
+    (stretches 2005 2025 #[2020, 2023] == #[(2005, 2019), (2021, 2022), (2024, 2025)])
+  s.check "a claim that holds passes" ((holds "x" true).run {} matches .ok _)
+  s.check "a claim that no longer holds fails" ((holds "x" false).run {} matches .error _)
+  let (store, _) ← Store.load "data"
+  let get {α : Type} (c : Calc α) : Option α := (c.run store).toOption.map (·.1)
+  let raw (id : String) (y : Nat) : Option Float := (store.find? "DE" id).bind (·.yearValue? y)
+  -- The real change as `real-prices` makes it: the published change, divided by that of prices.
+  let real (id : String) (a b : Nat) : Option Float := do
+    let cpiA ← raw Catalog.deflatorId a
+    let cpiB ← raw Catalog.deflatorId b
+    return ((← raw id b) / (← raw id a) * (cpiA / cpiB) - 1) * 100
+  let ratio (y : Nat) : Option Float := do return (← raw "income-p90" y) / (← raw "income-p10" y)
+  let share (y : Nat) : Option Float := do
+    return (← raw "minimum-income-single" y) / ((← raw "median-income" y) / 12) * 100
+  let close (q : Option Quantity) (v : Option Float) : Bool :=
+    match q, v with
+    | some q, some v => approx q.value v 1e-6
+    | _, _ => false
+  match get jumpYears, get afterJump, get lastStretch,
+      get (distributionData "income-distribution") with
+  | some (jf, j), some (a, b), some (t0, t1), some d =>
+    s.check "the stretch without the step starts in its second year" (a == j && jf + 1 == j)
+    let first := d.stretches[0]!
+    s.check "the stretch without the step ends with the first stretch" (b == first.2)
+    let steps := (List.range (first.2 - first.1)).filterMap fun i => do
+      let y := first.1 + i
+      return (y, (← ratio (y + 1)) - (← ratio y))
+    s.check "the step is the largest rise of the spread in the first stretch"
+      (steps.all fun (_, r) => r ≤ ((ratio j).getD 0 - (ratio jf).getD 0) + 1e-12)
+    for (id, q) in [("income-p10", p10SinceJump), ("income-p90", p90SinceJump),
+        ("median-income", medianSinceJump)] do
+      s.check s!"{id} without the step" (close (get q) (real id a b)) s!"{(get q).map (·.value)}"
+    s.check "median in the step" (close (get medianJumpStep) (real "median-income" jf j))
+    s.check "spread at the start without the step" (close (get spreadJumpStart) (ratio a))
+    s.check "spread at the end of the stretch" (close (get spreadStretchEnd) (ratio b))
+    s.check "rise of the spread in the first stretch"
+      (close (get stretchRise) (do return (← ratio first.2) - (← ratio first.1)))
+    let p10 := (real "income-p10" a b).getD 0
+    let p90 := (real "income-p90" a b).getD 0
+    s.check "bottom against top in words"
+      ((get bottomAgainstTop).map (·.text) == some (if p10 > p90 then "faster than"
+        else "more slowly than"))
+    s.check "the spread in words"
+      ((get spreadSinceJump).map (·.text) ==
+        some (if (ratio b).getD 0 < (ratio a).getD 0 then "narrowed" else "widened"))
+    let jump := (ratio j).getD 0 - (ratio jf).getD 0
+    let rise := (ratio first.2).getD 0 - (ratio first.1).getD 0
+    s.check "the step against the rise of the stretch in words"
+      ((get jumpAgainstStretch).map (·.text) == some (if jump > rise then "more than"
+        else "less than"))
+    let topBefore := (real "income-p90" first.1 first.2).getD 0 >
+      (real "income-p10" first.1 first.2).getD 0
+    s.check "whether the lead depends on the step"
+      ((get leadDependsOnJump).map (·.text) ==
+        some (if topBefore != (p90 > p10) then "depends on" else "does not depend on"))
+    for (y, q) in [(jf, shareJumpFrom), (j, shareJumpTo), (b, shareStretchEnd),
+        (t0, shareAfterStart), (t1, shareAfterEnd)] do
+      s.check s!"minimum against the median in {y}" (close (get q) (share y))
+        s!"{(get q).map (·.value)} {share y}"
+    let fall := (share d.start).getD 0 - (share d.fin).getD 0
+    let step := (share jf).getD 0 - (share j).getD 0
+    s.check "most of the fall against the median in words"
+      ((get shareFallPart).map (·.text) == some (if step > fall / 2 then "Most" else "Part"))
+  | _, _, _, _ => s.check "living standards stretches compute" false
+  -- Every figure with a guarded claim computes on the stored data.
+  for (name, f) in [("payPrices", payPrices), ("incomes", incomes), ("minimum", minimum),
+      ("housingShare", housingShare), ("overburden", overburden)] do
+    s.check s!"living standards {name} claims hold" ((f.run store) matches .ok _)
+      (match f.run store with | .error e => e | .ok _ => "")
+
 def main : IO UInt32 := do
   let s : Suite := { passed := ← IO.mkRef 0, failed := ← IO.mkRef #[] }
   periods s
@@ -939,6 +1017,7 @@ def main : IO UInt32 := do
   catalogIntegrity s
   crises s
   aiLabour s
+  livingStandards s
 
   health s
   site s

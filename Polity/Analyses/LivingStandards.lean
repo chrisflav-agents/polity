@@ -39,6 +39,12 @@ def pct (v : Float) (decimals : Nat := 1) : Quantity := { value := v, decimals, 
 /-- The change from `a` to `b`, in percent. -/
 def change (a b : Float) : Float := (b / a - 1) * 100
 
+/-- Fail unless a claim the text makes in words still holds on the data, so that a refresh of the
+data cannot leave the text wrong without the build failing. -/
+def holds (claim : String) (ok : Bool) : Calc Unit := do
+  unless ok do throw s!"the text says that {claim}, and the data no longer show it"
+  Calc.step s!"Checked that {claim}."
+
 /-- The years from `since` in which the provider flags a break in the series (flag `b`). -/
 def breakYears (id : String) (since : Nat := 0) : Calc (Array Nat) := do
   let some s ← Calc.series? focus id | return #[]
@@ -103,6 +109,9 @@ def eastAlignment : Link :=
 from 2005 until it was raised to the western rate in 2006 (Drucksache 15/1516, § 20 (2);
 Drucksache 16/99). -/
 def eastRateValue : Float := 331
+
+/-- The year the eastern standard rate was raised to the western one (Drucksache 16/99). -/
+def eastRateUntil : Nat := 2006
 
 def eastRate : Calc Quantity := do
   Calc.cite hartzBill
@@ -208,6 +217,12 @@ def payPrices : Calc Figure := do
   Calc.note s!"All prices here are Eurostat's harmonised index (HICP) and its parts, so that \
     the lines are of one family. Amounts in today's prices elsewhere in this analysis use the \
     national consumer price index (World Bank).{cpiText}"
+  -- The title of the section.
+  let bought (id : String) := Calc.need s!"pay against {id}" (c.boughtIn id c.fin)
+  holds s!"pay bought more in {c.fin} than in {c.start} measured in rents and in all consumer \
+    prices, and less measured in food and in household energy"
+    ((← bought "rent-prices") > 0 && (← bought "hicp") > 0 && (← bought "food-prices") < 0 &&
+      (← bought "energy-prices") < 0)
   return { title := "Pay and prices", kind := .line, decimals := 1,
            yUnit := s!"index, {c.start} = 100", lines := #[c.pay] ++ c.lines.map (·.2),
            stats := stats ++ across ++ familyStat }
@@ -282,6 +297,33 @@ def Distribution.spread (d : Distribution) (topId : String) : Option Spread := d
   return { top, bottom, ratio, jump,
            acrossBreaks := steps.filter fun (_, b, _, _) => d.breaks.contains b }
 
+def spreadOf : Calc Spread := do
+  let d ← distributionData "income-distribution"
+  Calc.need "the spread of incomes" (d.spread "income-p90")
+
+def ratioQ (v : Float) : Quantity := { value := v, decimals := 1, unit := " times" }
+
+/-- The years of the largest rise of the spread of incomes without a break. -/
+def jumpYears : Calc (Nat × Nat) := do
+  let (a, b, _, _) ← Calc.need "a rise of the spread" (← spreadOf).jump
+  return (a, b)
+
+/-- The first comparable stretch of incomes, counted from the second year of the largest rise of
+the spread without a break: the stretch without that step. -/
+def afterJump : Calc (Nat × Nat) := do
+  let d ← distributionData "income-distribution"
+  let (a, b) ← Calc.need "a stretch" d.stretches[0]?
+  let (_, j) ← jumpYears
+  unless a < j && j < b do
+    throw s!"the largest rise of the spread, into {j}, is not inside the stretch {a}–{b}"
+  Calc.step s!"Took the first stretch from {j}, the second year of the largest rise of the \
+    spread without a break: {j} to {b}."
+  return (j, b)
+
+/-- The last comparable stretch of incomes. -/
+def lastStretch : Calc (Nat × Nat) := do
+  Calc.need "a stretch" (← distributionData "income-distribution").stretches.back?
+
 /-- A family of percentiles in today's prices, with the real change of each, the spread and,
 where the series break, the spread within comparable stretches. -/
 def distribution (title family : String) (charted : Array String) : Calc Figure := do
@@ -338,16 +380,46 @@ def incomes : Calc Figure := do
   let f ← distribution "Incomes, bottom to top" "income-distribution"
     #["income-p10", "income-p25", "median-income", "income-p75", "income-p90"]
   silcNotes "median-income"
-  return f
+  let d ← distributionData "income-distribution"
+  let s ← spreadOf
+  let (jf, j) ← jumpYears
+  let (a, b) ← afterJump
+  let r0 ← Calc.need s!"the spread in {a}" (s.ratio a)
+  let r1 ← Calc.need s!"the spread in {b}" (s.ratio b)
+  Calc.step s!"Took the change after inflation of each percentile from {a} to {b}, and the \
+    spread in both years: the first stretch without the step from {jf} to {j}."
+    (some "change = (value(end) ÷ value(start) − 1) × 100")
+  let within := d.lines.filterMap fun l => do
+    return ({ label := s!"{l.name}, {a}–{b}", value := ← lineChange l a b, decimals := 1,
+              unit := "%" } : Stat)
+  let label := s!"{s.top.name} to {s.bottom.name.toLower}, {b}, from {a}, leaving out the \
+    largest rise (in {a}: {formatNumber r0})"
+  let spread : Stat := { label, value := r1, decimals := 1, unit := " times" }
+  -- The title of the section and its "much of the rise".
+  let line (id : String) := Calc.need s!"income {id}" (d.lines.find? (·.id == id))
+  let median ← line "median-income"
+  let (s0, s1) ← Calc.need "a stretch" d.stretches[0]?
+  let (t0, t1) ← lastStretch
+  let before ← Calc.need "the median before the break" (lineChange median s0 s1)
+  let after ← Calc.need "the median after the break" (lineChange median t0 t1)
+  let whole ← Calc.need "the median" (lineChange median d.start d.fin)
+  let since ← Calc.need "the median after the step" (lineChange median a b)
+  holds s!"the median rose from {s0} to {s1}, also from {a}, and did not rise from {t0} to {t1}"
+    (before > 0 && since > 0 && after ≤ 0)
+  holds s!"the rise of the median from {s0} to {s1} is at least half its rise from {d.start} to \
+    {d.fin}" (before ≥ whole / 2)
+  return { f with stats := f.stats ++ within.push spread }
 
 /-- The real change of each income percentile over the whole span, within each comparable
 stretch, and from the year after the first. -/
 def incomeStretches : Calc Figure := do
   let d ← distributionData "income-distribution"
   let next := d.start + 1
-  let spans := #[(d.start, d.fin)] ++ d.stretches ++ #[(next, d.fin)]
+  let (jf, j) ← jumpYears
+  let spans := #[(d.start, d.fin)] ++ d.stretches ++ #[← afterJump, (next, d.fin)]
   Calc.step s!"Took the change after inflation of each percentile over the whole span, within \
-    each stretch between breaks, and from {next}, the year after the first survey."
+    each stretch between breaks, within the first stretch from {j}, without the step from {jf} \
+    to {j}, and from {next}, the year after the first survey."
     (some "change = (value(end) ÷ value(start) − 1) × 100")
   silcNotes "median-income"
   let cell (v : Option Float) : Cell := { text := formatOpt v 1 ++ (if v.isSome then "%" else ""),
@@ -367,15 +439,18 @@ def earnings : Calc Figure := do
 
 def earningsStart : Calc Quantity := return yearQ (← distributionData "earnings-distribution").start
 
-/-- The real change of an income percentile: over the whole span (`span = 0`), or within the
-first (`1`) or last (`2`) comparable stretch. -/
+/-- The real change of an income percentile: over the whole span (`span = 0`), within the first
+(`1`) or last (`2`) comparable stretch, within the first from the year after the largest rise of
+the spread (`3`), or in that rise (`4`). -/
 def incomeChange (id : String) (span : Nat := 0) : Calc Quantity := do
   let d ← distributionData "income-distribution"
   let l ← Calc.need s!"income {id}" (d.lines.find? (·.id == id))
   let (a, b) ← match span with
     | 0 => pure (d.start, d.fin)
     | 1 => Calc.need "a stretch" d.stretches[0]?
-    | _ => Calc.need "a stretch" d.stretches.back?
+    | 2 => lastStretch
+    | 3 => afterJump
+    | _ => jumpYears
   Calc.step s!"Took the change after inflation of {l.name.toLower} from {a} to {b}."
     (some "(value(end) ÷ value(start) − 1) × 100")
   return pct (← Calc.need s!"{l.name} in {a} and {b}" (lineChange l a b))
@@ -389,6 +464,10 @@ def p10Before : Calc Quantity := incomeChange "income-p10" 1
 def p90Before : Calc Quantity := incomeChange "income-p90" 1
 def p10After : Calc Quantity := incomeChange "income-p10" 2
 def p90After : Calc Quantity := incomeChange "income-p90" 2
+def medianSinceJump : Calc Quantity := incomeChange "median-income" 3
+def p10SinceJump : Calc Quantity := incomeChange "income-p10" 3
+def p90SinceJump : Calc Quantity := incomeChange "income-p90" 3
+def medianJumpStep : Calc Quantity := incomeChange "median-income" 4
 
 def incomeStart : Calc Quantity := return yearQ (← distributionData "income-distribution").start
 def incomeFin : Calc Quantity := return yearQ (← distributionData "income-distribution").fin
@@ -425,12 +504,6 @@ def medianFirstFall : Calc Quantity := medianAround 0
 def medianBreakRise : Calc Quantity := medianAround 1
 def medianBreakFall : Calc Quantity := medianAround 2
 
-def spreadOf : Calc Spread := do
-  let d ← distributionData "income-distribution"
-  Calc.need "the spread of incomes" (d.spread "income-p90")
-
-def ratioQ (v : Float) : Quantity := { value := v, decimals := 1, unit := " times" }
-
 def spreadAt (start : Bool) : Calc Quantity := do
   let d ← distributionData "income-distribution"
   let y := if start then d.start else d.fin
@@ -466,6 +539,58 @@ def spreadRise : Calc Quantity := do
   Calc.step "Divided the 90th percentile by the 10th, and took the rise of the ratio."
   return { value := (← Calc.need "the spread" (s.ratio d.fin)) -
                     (← Calc.need "the spread" (s.ratio d.start)), decimals := 2 }
+
+/-- The spread within the first stretch, from the year after the largest rise without a break:
+in its first year (`true`) or its last. -/
+def spreadSinceJumpAt (first : Bool) : Calc Quantity := do
+  let (a, b) ← afterJump
+  let y := if first then a else b
+  Calc.step "Divided the 90th percentile by the 10th."
+  return ratioQ (← Calc.need s!"the spread in {y}" ((← spreadOf).ratio y))
+
+def spreadJumpStart : Calc Quantity := spreadSinceJumpAt true
+def spreadStretchEnd : Calc Quantity := spreadSinceJumpAt false
+
+/-- Whether the spread narrowed or widened within the first stretch without the largest rise. -/
+def spreadSinceJump : Calc Quantity := do
+  let r0 := (← spreadJumpStart).value
+  let r1 := (← spreadStretchEnd).value
+  return { value := r1 - r0, decimals := 2,
+           text := if r1 < r0 then "narrowed" else if r1 > r0 then "widened" else "stayed" }
+
+/-- Whether the 10th percentile rose faster than the 90th within the first stretch without the
+largest rise of the spread; both must have risen for the words to fit. -/
+def bottomAgainstTop : Calc Quantity := do
+  let p10 := (← p10SinceJump).value
+  let p90 := (← p90SinceJump).value
+  holds "the 10th and the 90th percentile both rose in the first stretch without the step"
+    (p10 > 0 && p90 > 0)
+  return { value := p10 - p90, text := if p10 > p90 then "faster than" else "more slowly than" }
+
+/-- Whether which of the 10th and the 90th percentile gained more within the first stretch
+depends on the largest rise of the spread: it does when leaving that step out changes the
+order. -/
+def leadDependsOnJump : Calc Quantity := do
+  let topBefore := (← p90Before).value > (← p10Before).value
+  let topSince := (← p90SinceJump).value > (← p10SinceJump).value
+  return { value := if topBefore != topSince then 1 else 0,
+           text := if topBefore != topSince then "depends on" else "does not depend on" }
+
+/-- The rise of the spread within the first comparable stretch. -/
+def stretchRise : Calc Quantity := do
+  let s ← spreadOf
+  let (a, b) ← Calc.need "a stretch" (← distributionData "income-distribution").stretches[0]?
+  Calc.step s!"Divided the 90th percentile by the 10th, and took the rise of the ratio from {a} \
+    to {b}."
+  return { value := (← Calc.need "the spread" (s.ratio b)) -
+                    (← Calc.need "the spread" (s.ratio a)), decimals := 2 }
+
+/-- Whether the largest rise without a break is more or less than the whole rise of the spread
+within the first stretch, which contains it. -/
+def jumpAgainstStretch : Calc Quantity := do
+  let rise := (← stretchRise).value
+  let jump := (← jumpSize).value
+  return { value := jump - rise, text := if jump > rise then "more than" else "less than" }
 
 /-- Whether the largest rise without a break and the rise across the break add up to more than
 the whole rise of the spread. -/
@@ -533,19 +658,42 @@ def minimum : Calc Figure := do
     return ({ label := s!"{l.name}, change after inflation since {m.start}",
               value := change (← l.valueIn m.start) (← l.valueIn fin), decimals := 1,
               unit := "%" } : Stat)
+  let (jf, j) ← jumpYears
+  let (_, b) ← afterJump
+  let (t0, t1) ← lastStretch
+  let silc ← breakYears "median-income" (base + 1)
+  let shareAt (y : Nat) := Calc.need s!"the share of the median in {y}" (m.shareOfMedian y)
+  Calc.step s!"Took the minimum with housing as a share of the median income within the \
+    stretches of EU-SILC, {j} to {b} and {t0} to {t1}, and from {jf} to {j}."
+  let within := (#[j, b, t0, t1].filter (fun y => y != m.start && y != fin)).map fun y =>
+    shareStat s!"With housing, share of the median income, {y}" (m.shareOfMedian y)
+  let fall := (← shareAt m.start) - (← shareAt fin)
+  let step := (← shareAt jf) - (← shareAt j)
+  Calc.note s!"Against the median, the change from {m.start} to {fin} crosses the break of \
+    EU-SILC in {yearWords silc}, and {formatNumber step} of its {formatNumber fall} points come \
+    from one year, {jf} to {j}. Within the stretches the share went from \
+    {formatNumber (← shareAt j) 0}% to {formatNumber (← shareAt b) 0}% ({j}–{b}) and from \
+    {formatNumber (← shareAt t0) 0}% to {formatNumber (← shareAt t1) 0}% ({t0}–{t1})."
+  -- The title of the section, and the closing's "kept its value".
+  let withHousing ← Calc.need "the minimum with housing" (do
+    return change (← lines[1]!.valueIn m.start) (← lines[1]!.valueIn fin))
+  holds s!"the minimum with housing kept its value after inflation from {m.start} to {fin}"
+    (withHousing ≥ 0)
+  holds s!"the minimum with housing fell against the median income within each stretch, {j} to \
+    {b} and {t0} to {t1}" ((← shareAt b) < (← shareAt j) && (← shareAt t1) < (← shareAt t0))
   Calc.cite hartzBill
   Calc.cite eastAlignment
   Calc.note s!"From {base}, the basic benefit takes in one-off payments, for clothes or household \
     goods, that Sozialhilfe paid separately: part of the step from {base - 1} to {base} is a \
     change of definition. The rate drawn is the western one; the eastern rate was \
-    {formatNumber eastRateValue 0} € until it was raised to the western one in {base + 1}."
+    {formatNumber eastRateValue 0} € until it was raised to the western one in {eastRateUntil}."
   return { title := "The minimum the state guarantees", kind := .line, decimals := 0,
            yUnit := s!"€ a month, {← priceYear} prices", lines,
            stats := amounts.filterMap id ++ shareStat "With housing, share of the threshold" share ++
              shareStat s!"With housing, share of the median income, {fin}" (m.shareOfMedian fin) ++
              shareStat s!"With housing, share of the median income, {m.start}"
                (m.shareOfMedian m.start) ++
-             changes ++ familyStats }
+             within.foldl (· ++ ·) #[] ++ changes ++ familyStats }
 
 def minimumFin : Calc Quantity := return yearQ (← minimumData).fin
 
@@ -585,6 +733,27 @@ def shareOfMedian (atStart : Bool) : Calc Quantity := do
 def medianShareStart : Calc Quantity := shareOfMedian true
 def medianShareFin : Calc Quantity := shareOfMedian false
 
+/-- The minimum with housing as a share of the median income in a year of the stretches. -/
+def shareIn (year : Calc Nat) : Calc Quantity := do
+  let y ← year
+  let m ← minimumData
+  Calc.step s!"Divided the minimum with housing by a twelfth of the median income, in {y}."
+  return pct (← Calc.need s!"the share of the median in {y}" (m.shareOfMedian y)) 0
+
+def shareJumpFrom : Calc Quantity := shareIn (return (← jumpYears).1)
+def shareJumpTo : Calc Quantity := shareIn (return (← jumpYears).2)
+def shareStretchEnd : Calc Quantity := shareIn (return (← afterJump).2)
+def shareAfterStart : Calc Quantity := shareIn (return (← lastStretch).1)
+def shareAfterEnd : Calc Quantity := shareIn (return (← lastStretch).2)
+
+/-- Whether the step from the first to the second year of the largest rise of the spread is
+most of the fall of the minimum against the median from the start to the end, or a part. -/
+def shareFallPart : Calc Quantity := do
+  let fall := (← medianShareStart).value - (← medianShareFin).value
+  let step := (← shareJumpFrom).value - (← shareJumpTo).value
+  holds "the minimum with housing fell against the median income" (fall > 0)
+  return { value := step / fall * 100, text := if step > fall / 2 then "Most" else "Part" }
+
 /-- The OECD's share, and the same minimum against the EU-SILC median of the same year. -/
 def adequacyData : Calc (Nat × Float × Float) := do
   let s ← Calc.series focus "minimum-income-adequacy"
@@ -612,6 +781,12 @@ def adequacyLatest : Calc Quantity := return pct (← adequacyData).2.1 0
 def adequacySilc : Calc Quantity := return pct (← adequacyData).2.2 0
 
 /-! ## Housing -/
+
+def latestOf (id : String) : Calc Quantity := do
+  let s ← Calc.series focus id
+  let o ← Calc.need s!"{id}" s.observations.back?
+  Calc.step s!"Took the latest value, {o.period}."
+  return pct o.value
 
 /-- A note on the breaks of a family's series, with the change of its total across each. -/
 def housingBreakNote (ids : Array String) (total : String) (since : Nat) : Calc Unit := do
@@ -659,11 +834,18 @@ def housingShare : Calc Figure := do
       everyone jumps from {formatNumber a}% to {formatNumber v}%, in the second year of the \
       survey and without a flag. The largest change in a year after it, the break included, is \
       {formatNumber largest} points."
+  -- The title of the section.
+  let poor ← latestOf "housing-cost-share-poor"
+  let others ← latestOf "housing-cost-share-others"
+  holds "housing takes at least half as much again of the income of people at risk of poverty \
+    as of the income of others" (poor.value ≥ 1.5 * others.value)
   return f
 
 def overburden : Calc Figure := do
   let f ← familyChart "Who spends over 40% of income on housing" "housing-overburden"
     "housing-cost-overburden" #["--seq-1", "--seq-2", "--seq-3", "--seq-4", "--seq-5"]
+  holds "more of the poorest fifth than of the richest spend over 40% of income on housing"
+    ((← latestOf "housing-overburden-q1").value > (← latestOf "housing-overburden-q5").value)
   return { f with stats := #[] }
 
 def housingBreaks : Calc Quantity := do
@@ -675,12 +857,6 @@ def overburdenBreaks : Calc Quantity := do
   let fam ← Calc.need "family housing-overburden" (Catalog.family? "housing-overburden")
   let ys ← breakYearsOf (fam.members.push "housing-cost-overburden") 1
   return { value := 0, text := yearWords ys }
-
-def latestOf (id : String) : Calc Quantity := do
-  let s ← Calc.series focus id
-  let o ← Calc.need s!"{id}" s.observations.back?
-  Calc.step s!"Took the latest value, {o.period}."
-  return pct o.value
 
 def housingFin : Calc Quantity := do
   let s ← Calc.series focus "housing-cost-share"
@@ -719,16 +895,16 @@ Take-home pay of a single worker on the average wage, against the harmonised con
 
 # Incomes rose before the survey changed, not after
 
-After inflation, the median income was {value medianChange}[] higher in {value incomeFin}[] than in {value incomeStart}[]. Much of the rise came before {value silcBreak}[], and the survey changed in {value silcBreak}[], so the change across that year is uncertain. From {value incomeStart}[] to {value beforeEnd}[], within one survey, the median rose by {value medianBefore}[]; from {value afterStart}[] to {value incomeFin}[] it changed by {value medianAfter}[]. In {value silcBreak}[] itself the median as published changed by {value medianBreakRise}[] and in the year after by {value medianBreakFall}[]: the comparison leaves the break year out. The first year matters too: from {value incomeStart}[] to {value incomeNext}[] the median changed by {value medianFirstFall}[], and counted from {value incomeNext}[] its rise to {value incomeFin}[] is {value medianFromNext}[].
+After inflation, the median income was {value medianChange}[] higher in {value incomeFin}[] than in {value incomeStart}[]. Much of the rise came before {value silcBreak}[], and the survey changed in {value silcBreak}[], so the change across that year is uncertain. From {value incomeStart}[] to {value beforeEnd}[], within one survey, the median rose by {value medianBefore}[], of which {value medianJumpStep}[] in one year, from {value jumpFrom}[] to {value jumpTo}[]; from {value jumpTo}[] to {value beforeEnd}[] it rose by {value medianSinceJump}[]. From {value afterStart}[] to {value incomeFin}[] it changed by {value medianAfter}[]. In {value silcBreak}[] itself the median as published changed by {value medianBreakRise}[] and in the year after by {value medianBreakFall}[]: the comparison leaves the break year out. The first year matters too: from {value incomeStart}[] to {value incomeNext}[] the median changed by {value medianFirstFall}[], and counted from {value incomeNext}[] its rise to {value incomeFin}[] is {value medianFromNext}[].
 
-At the bottom and the top, the 10th percentile changed by {value p10Change}[] over the whole span and the 90th by {value p90Change}[]; before the break by {value p10Before}[] and {value p90Before}[], after it by {value p10After}[] and {value p90After}[]. The 90th percentile was {value spreadStart}[] the 10th in {value incomeStart}[] and {value spreadFin}[] in {value incomeFin}[], a rise of {value spreadRise}[] in all. From {value jumpFrom}[] to {value jumpTo}[] alone, a year without a flagged break, it rose by {value jumpSize}[], and across the break of {value silcBreak}[] by {value breakStep}[]: together {value jumpsAgainstRise}[] the whole rise.
+At the bottom and the top, the 10th percentile changed by {value p10Change}[] over the whole span and the 90th by {value p90Change}[]; before the break by {value p10Before}[] and {value p90Before}[], after it by {value p10After}[] and {value p90After}[]. The 90th percentile was {value spreadStart}[] the 10th in {value incomeStart}[] and {value spreadFin}[] in {value incomeFin}[], a rise of {value spreadRise}[] in all. From {value jumpFrom}[] to {value jumpTo}[] alone, a year without a flagged break, it rose by {value jumpSize}[], and across the break of {value silcBreak}[] by {value breakStep}[]: together {value jumpsAgainstRise}[] the whole rise. Within one survey, from {value incomeStart}[] to {value beforeEnd}[], the spread rose by {value stretchRise}[], so the step from {value jumpFrom}[] to {value jumpTo}[] is {value jumpAgainstStretch}[] all of it. Leave that year out: from {value jumpTo}[] to {value beforeEnd}[] the 10th percentile changed by {value p10SinceJump}[] and the 90th by {value p90SinceJump}[], so the bottom rose {value bottomAgainstTop}[] the top, and the spread {value spreadSinceJump}[], from {value spreadJumpStart}[] to {value spreadStretchEnd}[]. The data do not tell what happened from {value jumpFrom}[] to {value jumpTo}[], so neither reading of the years before the break can be preferred.
 
 :::figure incomes
 Income after tax and benefits, adjusted for household size, in today's prices, from {value incomeStart}[]. Each line marks an income that a given share of people fall below: a tenth below the 10th percentile, half below the median, the middle value. The figures and the data also show the 95th and 99th percentiles. Years are survey years; incomes are those of the year before. EU-SILC breaks in {value incomeStart}[] (its first year) and {value silcBreak}[] (its move into the Mikrozensus); the figures above give the spread over the whole span and within the stretches between breaks.
 :::
 
 :::figure incomeStretches
-The change after inflation of each percentile over the whole span, within each stretch between breaks of EU-SILC, leaving out the year of the break, and from {value incomeNext}[], the year after the first survey.
+The change after inflation of each percentile over the whole span, within each stretch between breaks of EU-SILC, leaving out the year of the break, within the first stretch from {value jumpTo}[], without the step from {value jumpFrom}[], and from {value incomeNext}[], the year after the first survey.
 :::
 
 :::figure earnings
@@ -737,7 +913,7 @@ Monthly pay before tax of full-time employees, in today's prices, from the Struc
 
 # The minimum kept pace with prices, not with incomes
 
-In {value minimumFin}[] the basic benefit for a single adult without work was {value benefitFin}[] a month, and with housing {value withHousingFin}[]: {value shareOfThreshold}[] of the poverty threshold of {value thresholdFin}[]. After inflation the basic benefit changed by {value benefitChange}[] since {value incomeStart}[], and the minimum with housing by {value withHousingChange}[]. Against the median income, the minimum with housing went from {value medianShareStart}[] in {value incomeStart}[] to {value medianShareFin}[] in {value minimumFin}[].
+In {value minimumFin}[] the basic benefit for a single adult without work was {value benefitFin}[] a month, and with housing {value withHousingFin}[]: {value shareOfThreshold}[] of the poverty threshold of {value thresholdFin}[]. After inflation the basic benefit changed by {value benefitChange}[] since {value incomeStart}[], and the minimum with housing by {value withHousingChange}[]. Against the median income, the minimum with housing went from {value medianShareStart}[] in {value incomeStart}[] to {value medianShareFin}[] in {value minimumFin}[], across the break of EU-SILC in {value silcBreak}[]. {value shareFallPart}[] of that fall came in one year, from {value shareJumpFrom}[] in {value jumpFrom}[] to {value shareJumpTo}[] in {value jumpTo}[]. Within the stretches of the survey the share fell from {value shareJumpTo}[] in {value jumpTo}[] to {value shareStretchEnd}[] in {value beforeEnd}[], and from {value shareAfterStart}[] in {value afterStart}[] to {value shareAfterEnd}[] in {value incomeFin}[].
 
 :::figure minimum
 What the state guarantees an adult without work, per month in today's prices. The basic benefit should pay for food, clothes, household electricity, transport, communication and a little social life; the job centre pays rent and heating on top, at what they cost, where it thinks them reasonable. The OECD assumes a typical housing cost. The poverty threshold is 60% of the median income after tax and benefits, adjusted for household size: the statistics count a single adult with less as at risk of poverty. The benefit was called Sozialhilfe until 2004, Arbeitslosengeld II from 2005 and Bürgergeld from 2023. From 2005 it takes in one-off payments that Sozialhilfe paid separately, so part of the step that year is a change of definition; the rate drawn is the western one, and the eastern rate was {value eastRate}[] until 2006. The figures above also give the minimum and the threshold for a couple without work with two children.
@@ -763,6 +939,6 @@ Share of people in each fifth of incomes, from the poorest to the richest, whose
 
 # What this shows, and what it does not
 
-The standard of living rose, but not for everyone alike and not all the way. A single worker on the average wage could buy {value payAll}[] more with a year's take-home pay in {value payEnd}[] than in {value payStart}[], measured in all consumer prices; measured in rents the change was {value payRents}[], in food {value payFood}[] and in household energy {value payEnergy}[]. The median income after inflation rose by {value medianBefore}[] up to {value beforeEnd}[] and changed by {value medianAfter}[] from {value afterStart}[] to {value incomeFin}[]. Before the break, the 90th percentile gained {value p90Before}[] and the 10th {value p10Before}[]; after it, {value p90After}[] and {value p10After}[]. The guaranteed minimum with housing kept its value after inflation, changing by {value withHousingChange}[], while it fell from {value medianShareStart}[] to {value medianShareFin}[] of the median income. People at risk of poverty spend {value sharePoor}[] of their income on housing.
+The standard of living rose, but not for everyone alike and not all the way. A single worker on the average wage could buy {value payAll}[] more with a year's take-home pay in {value payEnd}[] than in {value payStart}[], measured in all consumer prices; measured in rents the change was {value payRents}[], in food {value payFood}[] and in household energy {value payEnergy}[]. The median income after inflation rose by {value medianBefore}[] from {value incomeStart}[] to {value beforeEnd}[], and by {value medianSinceJump}[] from {value jumpTo}[], and changed by {value medianAfter}[] from {value afterStart}[] to {value incomeFin}[]. From {value incomeStart}[] to {value beforeEnd}[], the 90th percentile gained {value p90Before}[] and the 10th {value p10Before}[]; without the one year from {value jumpFrom}[] to {value jumpTo}[], from {value jumpTo}[] to {value beforeEnd}[], the 10th gained {value p10SinceJump}[] and the 90th {value p90SinceJump}[]: the bottom rose {value bottomAgainstTop}[] the top and the spread {value spreadSinceJump}[]. After the break, the 90th percentile changed by {value p90After}[] and the 10th by {value p10After}[]. The guaranteed minimum with housing kept its value after inflation, changing by {value withHousingChange}[], while against the median income it fell within each stretch of the survey, from {value shareJumpTo}[] to {value shareStretchEnd}[] ({value jumpTo}[]–{value beforeEnd}[]) and from {value shareAfterStart}[] to {value shareAfterEnd}[] ({value afterStart}[]–{value incomeFin}[]). People at risk of poverty spend {value sharePoor}[] of their income on housing.
 
-The numbers carry the limits of their sources. Take-home pay breaks in {value payBreak}[], EU-SILC in {value incomeStart}[] and {value silcBreak}[], the housing overburden in {value overburdenBreaks}[], and the earnings survey covers all firms only from 2022: a change across a break mixes real change with a change of method, and a large part of the rise in the spread of incomes comes from one year, {value jumpFrom}[] to {value jumpTo}[], whose cause the data do not tell. EU-SILC asks about the income of the year before the survey, so its years lag a year behind those of prices and pay. One consumer price index converts all amounts, but households that spend more on rent, energy or food, as poorer ones do, faced prices that rose differently, as the comparison of pay shows. And the OECD's minimum incomes are those of model households, with an assumed rent and full take-up: they are not what claimants actually receive. The analysis does not compare Germany with other countries, and it does not say why incomes or prices moved as they did.
+The numbers carry the limits of their sources. Take-home pay breaks in {value payBreak}[], EU-SILC in {value incomeStart}[] and {value silcBreak}[], the housing overburden in {value overburdenBreaks}[], and the earnings survey covers all firms only from 2022: a change across a break mixes real change with a change of method. Within one survey, too, one year, {value jumpFrom}[] to {value jumpTo}[], whose cause the data do not tell, raised the spread of incomes by {value jumpSize}[], {value jumpAgainstStretch}[] its whole rise of {value stretchRise}[] from {value incomeStart}[] to {value beforeEnd}[]; whether the top gained more than the bottom before {value silcBreak}[] {value leadDependsOnJump}[] that year. EU-SILC asks about the income of the year before the survey, so its years lag a year behind those of prices and pay. One consumer price index converts all amounts, but households that spend more on rent, energy or food, as poorer ones do, faced prices that rose differently, as the comparison of pay shows. And the OECD's minimum incomes are those of model households, with an assumed rent and full take-up: they are not what claimants actually receive. The analysis does not compare Germany with other countries, and it does not say why incomes or prices moved as they did.
