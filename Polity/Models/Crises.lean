@@ -11,7 +11,9 @@ in which output fell or prices rose by the threshold or more.
 
 A crisis is counted in the decade it began in. Besides the count, each decade says in how many of
 its years some crisis was going on and how many domains were in crisis at once at most: crises
-that overlap weigh differently from crises that follow one another.
+that overlap weigh differently from crises that follow one another. One event can be a crisis in
+several domains, as a war that drives out refugees: the count once per event leaves out the
+crises that follow from another one counted (`CrisisDecade.distinct`).
 -/
 
 namespace Polity
@@ -32,6 +34,9 @@ structure CrisisEpisode where
   basis : String
   /-- The catalogued events it is, or for an economic crisis the events that name it. -/
   events : Array String
+  /-- The crisis of another domain it follows from (`Crisis.linkedTo`); for an economic crisis,
+  that of the first of its events that has one. -/
+  linkedTo : Option String := none
   deriving Repr, Inhabited, ToJson, FromJson
 
 /-- The domains in crisis in one year. -/
@@ -49,17 +54,24 @@ structure DomainCount where
 structure CrisisDecade where
   /-- The first year of the decade (`1970`). -/
   decade : Nat
+  /-- The first year of the decade that is counted: the decade's first, or the first year from
+  which every domain is counted (`1951` when the economic series begin then). -/
+  fromYear : Nat
   /-- The last year of the decade that is counted: the decade's last, or the last year counted
   at all for the current decade. -/
   throughYear : Nat
-  /-- Crises that began in the decade, by domain, in the order of `CrisisDomain.all`. -/
+  /-- Crises that began in the years counted, by domain, in the order of `CrisisDomain.all`. -/
   counts : Array DomainCount
   total : Nat
+  /-- The crises counted once per event: without those that follow from another crisis counted
+  (`CrisisEpisode.linkedTo`), such as the refugees of a war counted with the war. -/
+  distinct : Nat
   /-- Years of the decade in which at least one crisis was going on. -/
   yearsInCrisis : Nat
   /-- The most domains in crisis in one year of the decade. -/
   mostConcurrent : Nat
-  /-- Domains that could not be counted in every year of the decade, for lack of data. -/
+  /-- Domains that could not be counted from the decade's first year, for lack of data: the
+  decade is counted from `fromYear`. -/
   incomplete : Array CrisisDomain
   deriving Repr, Inhabited, ToJson, FromJson
 
@@ -73,11 +85,11 @@ def catalogued (reforms : Array Reform) (through : Nat) : Array CrisisEpisode :=
   reforms.filterMap fun r => do
     let c ← r.crisis
     guard (c.domain != .economy)
-    let first ← yearOf? r.date
+    let first := c.firstYear.getD (← yearOf? r.date)
     let last := if c.ongoing then max through (c.lastYear.getD first) else c.lastYear.getD first
     return { id := r.id, domain := c.domain, title := r.title, firstYear := first,
              lastYear := max first last, ongoing := c.ongoing, basis := c.basis,
-             events := #[r.id] }
+             events := #[r.id], linkedTo := c.linkedTo }
 
 private def fmt (v : Float) : String :=
   let r := (v * 10).round / 10
@@ -99,8 +111,10 @@ def economicYear (growth inflation : Option Float) (threshold : Float) : Option 
   | none, none => none
 
 /-- The economic crises in the series: runs of consecutive years in which real GDP fell or
-consumer prices rose by `threshold` percent or more, named after the catalogued economic events
-from the year before such a run to its end. -/
+consumer prices rose by `threshold` percent or more. The catalogued economic events from the year
+before such a run to its end are its events. It is named after those of them that fall in its
+first year or the year before; an event that comes later in the run is only mentioned, for it
+cannot have caused the years before it. -/
 def economic (growth inflation : Option Series) (threshold : Float) (reforms : Array Reform) :
     Array CrisisEpisode := Id.run do
   let years : Array Nat := (growth.toArray ++ inflation.toArray).flatMap fun s =>
@@ -116,19 +130,26 @@ def economic (growth inflation : Option Series) (threshold : Float) (reforms : A
     | some why => run := run.push (y, why)
     | none =>
       if let (some (a, _), some (b, _)) := (run[0]?, run.back?) then
-        let named := names.filter fun r => (yearOf? r.date).any fun d => a ≤ d + 1 && d ≤ b
+        let during := names.filter fun r => (yearOf? r.date).any fun d => a ≤ d + 1 && d ≤ b
+        let named := during.filter fun r => (yearOf? r.date).any (· ≤ a)
+        let later := during.filter fun r => (yearOf? r.date).any (· > a)
         let span := if a == b then s!"{a}" else s!"{a}–{b}"
         let kind :=
           if run.all (·.2.startsWith "inflation") then "Inflation"
           else if run.any (·.2.startsWith "inflation") || run.any (·.2.contains ',') then
             "Recession and inflation"
           else "Recession"
-        let title := if named.isEmpty then s!"{kind} {span}"
-          else " and ".intercalate (named.map (·.title)).toList
+        let mention := ", ".intercalate (later.map fun r =>
+          s!"{r.title} in {(yearOf? r.date).getD a}").toList
+        let title :=
+          if !named.isEmpty then " and ".intercalate (named.map (·.title)).toList
+          else if later.isEmpty then s!"{kind} {span}"
+          else s!"{kind} {span} ({mention})"
         out := out.push { id := s!"economy-{a}", domain := .economy, title, firstYear := a,
                           lastYear := b, ongoing := false,
                           basis := "; ".intercalate (run.map fun (y, w) => s!"{y}: {w}").toList,
-                          events := named.map (·.id) }
+                          events := during.map (·.id),
+                          linkedTo := during.findSome? (·.crisis.bind (·.linkedTo)) }
       run := #[]
   return out
 
@@ -139,24 +160,51 @@ def byYear (episodes : Array CrisisEpisode) (start through : Nat) : Array Crisis
       domains := CrisisDomain.all.filter fun d =>
         episodes.any fun e => e.domain == d && e.firstYear ≤ y && y ≤ e.lastYear }
 
+/-- Whether an episode is counted on its own: it follows from no other episode counted. -/
+def isDistinct (episodes : Array CrisisEpisode) (e : CrisisEpisode) : Bool :=
+  e.linkedTo.all fun l => !episodes.any (·.id == l)
+
 /-- The decades from `start` to `through`, each with its crises. A domain is incomplete in a
-decade if it can only be counted from `countedFrom d`, a year after the decade began. -/
+decade if it can only be counted from `countedFrom d`, a year after the decade began; the decade
+is then counted from that year, so that every domain is counted in the same years. -/
 def byDecade (episodes : Array CrisisEpisode) (years : Array CrisisYear) (start through : Nat)
     (countedFrom : CrisisDomain → Nat) : Array CrisisDecade :=
   let first := start / 10 * 10
   ((List.range (through / 10 + 1 - first / 10)).map (fun k => first + 10 * k)).toArray.map
     fun d =>
       let upTo := min (d + 9) through
-      let inDecade (y : Nat) := d ≤ y && y ≤ upTo
+      let begins := max d start
+      let fromYear := CrisisDomain.all.foldl (init := begins) fun m dom =>
+        if countedFrom dom ≤ upTo then max m (countedFrom dom) else m
+      let inDecade (y : Nat) := fromYear ≤ y && y ≤ upTo
       let counts := CrisisDomain.all.map fun dom =>
         { domain := dom,
           count := (episodes.filter fun e => e.domain == dom && inDecade e.firstYear).size }
       let ys := years.filter (inDecade ·.year)
-      { decade := d, throughYear := upTo, counts,
+      { decade := d, fromYear, throughYear := upTo, counts,
         total := counts.foldl (· + ·.count) 0,
+        distinct := (episodes.filter fun e => inDecade e.firstYear && isDistinct episodes e).size,
         yearsInCrisis := (ys.filter (!·.domains.isEmpty)).size,
         mostConcurrent := ys.foldl (fun m y => max m y.domains.size) 0,
-        incomplete := CrisisDomain.all.filter fun dom => countedFrom dom > max d start }
+        incomplete := CrisisDomain.all.filter fun dom => countedFrom dom > begins }
+
+/-- The range from `lo` to `hi` that a Poisson count with mean `mean` falls in with a
+probability of `coverage` or more, leaving at most `(1 - coverage) / 2` below and above: the
+range of the count of events that come independently at a constant rate. -/
+def poissonRange (mean coverage : Float) : Nat × Nat := Id.run do
+  let tail := (1 - coverage) / 2
+  let mut p := Float.exp (-mean)
+  let mut cdf := p
+  let mut lo : Option Nat := none
+  let mut k := 0
+  -- `lo` is the first count whose cumulative probability exceeds the lower tail.
+  while k < 10000 do
+    if lo.isNone && cdf > tail then lo := some k
+    if cdf ≥ 1 - tail then break
+    k := k + 1
+    p := p * mean / k.toFloat
+    cdf := cdf + p
+  return (lo.getD 0, k)
 
 end Crises
 

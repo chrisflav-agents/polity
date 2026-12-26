@@ -138,18 +138,50 @@ def crisisRules : Model where
   summary := "An event counts as a crisis only if it meets the written rule of its domain, with a \
     threshold and a source."
   description := #[
-    "Whether one generation lives through more crises than another depends on what counts as \
-    one. Each domain (the economy, war and security, health, the environment) has a rule that \
-    says what counts and what does not, and every event on record is checked against it.",
+    "Whether some decades had more crises than others depends on what counts as one. Each \
+    domain (war and military threat, the economy, pandemics, disasters, terrorism, refugee \
+    movements) has a rule that says what counts and what does not, and every event on record is \
+    checked against it.",
     "A crisis is counted in the decade it began in. Besides the count, each decade gives the \
     number of its years in which some crisis was going on, and the most domains in crisis in the \
     same year: crises that overlap weigh differently from crises that follow one another.",
-    "A decade not yet over has fewer years: crises a year compare decades of different length."]
+    "One event can be a crisis in several domains: a war that drives out refugees, a pandemic \
+    that brings a recession. Such a crisis is recorded with the crisis it follows from, and the \
+    count once per event leaves it out.",
+    "A decade not yet over has fewer years: crises a year compare decades of different length. \
+    A decade in which a domain can be counted only from a later year is counted from that \
+    year, in every domain."]
   assumptions := #[
     "The rules count events, not how threatening they felt or how present they were in the news.",
-    "A domain counted only from a later year makes the decades before undercount it."]
+    "Every crisis weighs the same: a single attack counts as much as a war of many years or a \
+    long inflation.",
+    "One event can count in several domains; the count once per event is shown beside the full \
+    count.",
+    "A crisis lasts from the first to the last year that meets its rule, the years between \
+    included even when they do not meet it.",
+    "The rules were written by someone who knew the events: a clause that only one event meets \
+    is said in the rule's exclusions."]
   implementation := "Polity.Crises.byDecade"
   source := source% Polity.Crises.byDecade
+
+/-- How many crises would come by chance. -/
+def crisesAtRandom : Model where
+  id := "crises-at-random"
+  name := "Crises at random"
+  summary := "How much the count of a decade would vary if crises came independently at a \
+    constant rate: the range a Poisson count falls in."
+  description := #[
+    "If crises came independently of one another, at the same average rate in every year, the \
+    number in a span of years would follow a Poisson distribution with mean rate × years. The \
+    range it falls in nine times out of ten shows how far decades can differ by chance alone.",
+    "A count outside the range is unusual for a constant rate; a count inside it does not show \
+    that the rate was constant."]
+  formulas := #["P(k) = e^(−λ) λ^k ÷ k!, λ = rate × years"]
+  assumptions := #[
+    "Crises are independent: crises that follow from one another make counts vary more.",
+    "The rate is the average over all decades counted."]
+  implementation := "Polity.Crises.poissonRange"
+  source := source% Polity.Crises.poissonRange
 
 /-- Economic crises found in the data. -/
 def economicCrisis : Model where
@@ -160,14 +192,19 @@ def economicCrisis : Model where
   description := #[
     "Economic crises are not chosen from a list but found in two series: the growth of real GDP \
     and the rise of consumer prices. Consecutive years that meet the rule form one crisis.",
-    "Before 1960 the series come from the long series of the Federal Statistical Office for \
-    West Germany."]
+    "A crisis is named after a catalogued economic event of its first year or the year before; \
+    an event that comes later in the run is only mentioned, for it cannot explain the years \
+    before it.",
+    "The series are for West Germany until 1990 and for Germany from 1991. Before 1960 they \
+    come from the long series of the Federal Statistical Office."]
   formulas := #[s!"crisis year ⇔ GDP growth < 0 ∨ inflation ≥ \
     {Catalog.inflationThreshold.toUInt64}%"]
   parameters := #[("Inflation threshold", s!"{Catalog.inflationThreshold.toUInt64}% a year")]
   assumptions := #[
     "A fall of output of any size counts; a slowdown without a fall does not.",
-    "Economic crises are counted only from the first year with both series."]
+    "Economic crises are counted only from the first year with both series.",
+    "The inflation threshold is a choice: the analysis shows how many crises other thresholds \
+    would find."]
   implementation := "Polity.Crises.economic"
   source := source% Polity.Crises.economic
 
@@ -331,7 +368,7 @@ def spendingInWages : Model where
 
 /-- Every model, in the order of the list of models. -/
 def all : Array Model := #[costPerOldPerson, costFrontier, lifeCycle, wageBillReturn, median,
-  crisisRules, economicCrisis, realPrices, indexNumbers, trendEvaluation, healthRegression,
+  crisisRules, crisesAtRandom, economicCrisis, realPrices, indexNumbers, trendEvaluation, healthRegression,
   highPerformers, spendingInWages, aiLabourMarket, aiLabourCalibration, aiValueChain]
 
 /-- A series after transforms, as `real` or `index:2005,real`; `none` if it is not stored. Reads
