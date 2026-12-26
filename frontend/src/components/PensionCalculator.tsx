@@ -48,6 +48,8 @@ export interface SchemeModule {
     startRule: string;
     /** A note shown when the scheme is shown side by side with another, or empty. */
     comparisonNote: string;
+    /** Sentences added to the comparison note when their function holds for the inputs. */
+    comparisonNotes: readonly { when: Fn<boolean>; text: string }[];
     /** Notes shown under the results when their function holds for the inputs. */
     notes: readonly { when: Fn<boolean>; text: string }[];
     earliestStart: Fn<number>;
@@ -540,7 +542,7 @@ function Calculator({ modules }: { modules: SchemeModule[] }) {
             .filter((m) => m.scheme.comparisonNote)
             .map((m) => (
               <p class="calc-note" role="note" key={`${m.scheme.id}-compare`}>
-                {m.scheme.comparisonNote}
+                {[m.scheme.comparisonNote, ...m.scheme.comparisonNotes.filter((n) => n.when(inp as never)).map((n) => n.text)].join(" ")}
               </p>
             ))}
         {ms.map(

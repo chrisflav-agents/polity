@@ -24,8 +24,8 @@ A pension before the Altersgrenze is computed only for a member who gives up pra
 without that, only a partial pension could start early, which the model does not compute. Between
 the end of work and the start, a member owes a levy while no full pension can be claimed
 (§ 22 Abs. 1, 3): the model charges the reduced levy of a member who no longer practises, 10 % of
-the Durchschnittsabgabe (§ 23 Abs. 3), up to the vorgezogene Altersgrenze, and credits its
-Jahresleistungszahl.
+the Durchschnittsabgabe (§ 23 Abs. 3), up to the vorgezogene Altersgrenze for a member who gives
+up practising, else up to the Altersgrenze, and credits its Jahresleistungszahl.
 
 Left out: the Berufsunfähigkeitsrente, orphans' pensions and the Kinderzuschlag, voluntary extra
 contributions, partial pensions, the Öffnungsklausel of the income tax (§ 22 Nr. 1 Satz 3 a bb
@@ -117,13 +117,16 @@ model_fn workLevyAt (a : num) : num :=
     * Grv.contributionShare(a)
 
 /-- The share of the year of age `a` after the end of work and before the start in which a levy is
-owed, because no full pension can yet be claimed: up to the vorgezogene Altersgrenze (§ 22
-Abs. 1, 3). Reading the Satzung, a member past it who has given up practising can claim a full
-pension, cut for the months before the Altersgrenze, and so owes none; the model takes this
-reading. -/
+owed, because no full pension can yet be claimed (§ 22 Abs. 1, 3): up to the vorgezogene
+Altersgrenze for a member who gives up practising for good, up to the Altersgrenze for one who
+does not. Reading the Satzung, a member past the vorgezogene Altersgrenze who has given up
+practising can claim a full pension, cut for the months before the Altersgrenze, and so owes
+none; the model takes this reading. A member still practising has no such claim before the
+Altersgrenze (`earliestStart`). -/
 model_fn gapShare (a : num) : num :=
   let ended := careerStart + contributionYears
-  let stop := min(startAge, baevEarlyAge[birthYear]) / 12
+  let claim := if giveUpPractice then baevEarlyAge[birthYear] else baevNormalAge[birthYear]
+  let stop := min(startAge, claim) / 12
   if a < careerStart then 0 else max(0, min(a + 1, stop) - max(a, ended))
 
 /-- The levy of the year of age `a` between the end of work and the start, in euros of 2026: the
@@ -145,6 +148,25 @@ model_fn employerAt (a : num) : num :=
 the end of work and the start (1 is 100 %). -/
 model_fn points : num :=
   sum a in [0 : 102] => Grv.contributionShare(a) * yearPoints(birthYear + a) + gapShare(a) * reducedLevy
+
+/-- The difference, summed over the years and in euros of 2026, between the levy and the
+contribution the statutory pension would charge for the same work, both whole; with the levy
+between the end of work and the start, which the statutory pension does not charge. -/
+model_fn contributionGap : num :=
+  sum a in [0 : 102] =>
+    let levy := workLevyAt(a)
+    let statutory := 2 * Grv.halfContribution(a)
+    max(levy - statutory, statutory - levy) + gapLevyAt(a)
+
+/-- Whether the member pays the same into the Versorgungsanstalt as into the statutory pension:
+an employee whose levy is the statutory contribution every year (below 1.55 times the ceiling and
+above the Mindestabgabe) and who owes no levy after the end of work. -/
+model_fn sameContributions : bool :=
+  contributionGap() < 1
+
+/-- Whether the contributions to the two schemes differ. -/
+model_fn otherContributions : bool :=
+  contributionGap() >= 1
 
 /-! ## When the pension starts, and how much it is -/
 

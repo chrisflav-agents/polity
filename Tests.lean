@@ -1798,6 +1798,28 @@ def pensionCalcBaev (s : Suite) : IO Unit := do
   s.check "the levy between the end of work and 62" (approx (eval Baev.points early) (workOnly + 1.2) 1e-9)
   s.check "no levy after 62" (approx (eval Baev.points [("careerStart", 18), ("contributionYears", 42)])
     (eval Baev.points [("careerStart", 18), ("contributionYears", 42), ("startAge", 840)]) 1e-12)
+  -- A member still practising has no claim to a full pension before the Altersgrenze, so the levy
+  -- runs to it: work from 18 to 58, start at 67, nine years at 0.1 against four to 62.
+  let practising := [("careerStart", 18), ("contributionYears", 40), ("giveUpPractice", 0)]
+  let quitting := [("careerStart", 18), ("contributionYears", 40)]
+  let gapAt (changes : List (String × Float)) (a : Float) : Float :=
+    (Baev.gapShare.eval (inputsWith baev changes) #[.num a]).1.toFloat
+  s.check "still practising: the levy runs to the Altersgrenze"
+    (gapAt practising 64 == 1 && gapAt practising 66 == 1 && gapAt practising 67 == 0 &&
+      gapAt quitting 64 == 0 && gapAt quitting 61 == 1 &&
+      approx (eval Baev.points practising - eval Baev.points quitting) 0.5 1e-9)
+  s.check "still practising: no levy after 67"
+    (approx (eval Baev.points practising) (eval Baev.points (practising ++ [("startAge", 840)])) 1e-12)
+  -- The comparison note says whether the two schemes take the same contributions.
+  let doctor := [("birthYear", 1975), ("earnings", 2), ("careerStart", 30), ("contributionYears", 35),
+    ("insurance", 2)]
+  s.check "the same contributions for an employee below 1.55 times the ceiling"
+    (evalB Baev.sameContributions [] && evalB Baev.sameContributions doctor &&
+      !(evalB Baev.otherContributions doctor))
+  s.check "other contributions: self-employed, above 1.55 times the ceiling, a levy after work"
+    (evalB Baev.otherContributions [("selfEmployed", 1)] &&
+      evalB Baev.otherContributions [("earnings", 3.2)] && evalB Baev.otherContributions early &&
+      !(evalB Baev.sameContributions [("earnings", 3.2)]))
   -- The earnings reach the Höchstabgabe in the calculator.
   s.check "the earnings range reaches the Höchstabgabe in every year from 2000"
     ((List.range 41).all fun k => approx (jlz (2000 + k.toFloat) [("selfEmployed", 1),
