@@ -566,6 +566,13 @@ export interface Dated {
   value: number;
 }
 
+/** The shares of the income of the old by source, all of one year. */
+export interface IncomeShares {
+  year: number;
+  /** In the order of `incomeSourceIds`, in percent of gross income. */
+  shares: Array<number>;
+}
+
 /** One country's pension system, normalised. */
 export interface CountryPensions {
   country: string;
@@ -601,8 +608,8 @@ export interface CountryPensions {
   replacementVoluntary: number | null;
   /** Pension assets in % of GDP. */
   assets: Dated | null;
-  /** Shares of the gross income of people 66+, in the order of `incomeSourceIds`. */
-  incomeSources: Array<number | null>;
+  /** Shares of the gross income of people 66+, in the latest year that has all of them. */
+  incomeSources: IncomeShares | null;
   /** Mandatory contribution rate at average earnings. */
   contribution: ContributionRate | null;
   /**

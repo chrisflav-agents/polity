@@ -134,6 +134,16 @@ private def business (current : String) (age : String) (historical : String) : A
     es "bd_9bd_sz_cl_r2" [("indic_sb", historical), ("sizeclas", "TOTAL"),
       ("nace_r2", "B-S_X_K642")]]
 
+/-- Unmet need for a medical examination for one reason, from EU-SILC. -/
+private def unmetFor (id reason clause code : String) : Indicator :=
+  { id, name := s!"Unmet need for medical care, {reason}",
+    description := s!"Share of people of 16 and over who needed a medical examination in the past \
+      year but did not get one because {clause}.",
+    category := .health, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[es "hlth_silc_08" [("quant_inc", "TOTAL"), ("reason", code),
+      ("age", "Y_GE16"), ("sex", "T"), ("unit", "PC")]] }
+
 /-- A confidence indicator of the European Commission's business and consumer surveys. -/
 private def confidence (id name description indic unit : String) : Indicator :=
   { id, name, description, category := .economy, unit, measure := .balance, trend := some .level,
@@ -658,6 +668,46 @@ def indicators : Array Indicator := #[
       other practitioners who are not doctors.",
     category := .health, unit := "PPS per person", decimals := 0, polarity := .neutral,
     sources := #[sha "hlth_sha11_hp" "icha11_hp" "HP33"] },
+  { id := "health-other-practitioners-nac", name := "Other health practitioners, in all",
+    description := "Spending on the practices of physiotherapists, psychotherapists, midwives and \
+      other practitioners who are not doctors, in millions of the national currency (current \
+      prices).",
+    category := .health, unit := "million national currency", decimals := 0,
+    polarity := .neutral, nominal := true,
+    sources := #[es "hlth_sha11_hp" [("icha11_hp", "HP33"), ("unit", "MIO_NAC")]] },
+  { id := "psychotherapy-public", name := "Psychotherapy paid by public insurance",
+    description := "What statutory or social health insurance pays for outpatient psychotherapy, \
+      in millions of the national currency (current prices), from national sources that each \
+      count something different. Germany: the statutory health insurance's account of \
+      psychotherapy outside the doctors' budgets, which pays psychological and child \
+      psychotherapists and also doctors who give psychotherapy. Switzerland: psychological \
+      psychotherapy that compulsory health insurance pays on a doctor's order since 2022, in \
+      practices and in hospitals' outpatient departments. Austria: what the social insurers spent \
+      on psychotherapy, in kind and as subsidies to what patients pay themselves.",
+    category := .health, unit := "million national currency", decimals := 0,
+    polarity := .neutral, nominal := true,
+    sources := #[
+      file "psychotherapy-gkv" "Bundesministerium für Gesundheit"
+        "Gesetzliche Krankenversicherung, Endgültige Rechnungsergebnisse (KJ1), Konto 04003 \
+          Extrabudgetäre psychotherapeutische Leistungen, alle Kassen"
+        "https://www.bundesgesundheitsministerium.de/themen/krankenversicherung/zahlen-und-fakten-zur-krankenversicherung/finanzergebnisse",
+      file "psychotherapy-okp" "Obsan"
+        "Monitoring der psychologischen Psychotherapie, Obsan Bericht 07/2025, Tabelle T 7.3 \
+          (2024 hochgerechnet)"
+        "https://www.obsan.admin.ch/sites/default/files/2025-08/obsan_07_2025_bericht.pdf",
+      file "psychotherapy-social-insurance" "ÖBVP"
+        "Factsheet Versorgung mit Psychotherapie, 2026"
+        "https://www.psychotherapie.at/sites/default/files/downloads/OEBVP-Factsheet-Versorgung-2026-02-26.pdf"] },
+  { id := "remedies-public", name := "Remedies paid by statutory health insurance",
+    description := "What Germany's statutory health insurance pays for physiotherapy, occupational \
+      and speech therapy, podiatry and nutritional therapy prescribed by doctors (Heilmittel), in \
+      millions of euros (current prices).",
+    category := .health, unit := "million national currency", decimals := 0,
+    polarity := .neutral, nominal := true,
+    sources := #[file "remedies-gkv" "Bundesministerium für Gesundheit"
+      "Gesetzliche Krankenversicherung, Endgültige Rechnungsergebnisse (KJ1), Summe Heilmittel, \
+        alle Kassen"
+      "https://www.bundesgesundheitsministerium.de/themen/krankenversicherung/zahlen-und-fakten-zur-krankenversicherung/finanzergebnisse"] },
   { id := "health-ambulatory-centres-pps", name := "Ambulatory health centres",
     description := "Spending on centres in which several kinds of practitioners treat outpatients \
       together, such as polyclinics and dialysis centres.",
@@ -757,6 +807,37 @@ def indicators : Array Indicator := #[
     polarity := .lowerIsBetter,
     sources := #[es "hlth_silc_08" [("quant_inc", "QU1"), ("reason", "TXP_TFAR_WLIST"),
       ("age", "Y_GE16"), ("sex", "T"), ("unit", "PC")]] },
+  { id := "activity-limitation", name := "Limited in everyday activities",
+    description := "Share of people of 16 and over who say that for at least six months a health \
+      problem has limited them somewhat or severely in activities people usually do (the Global \
+      Activity Limitation Indicator of EU-SILC). The answers depend on the wording of the question \
+      in each language and on how it is asked: in Germany since 2020 mostly on a form or online, \
+      within the Mikrozensus.",
+    category := .health, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[es "hlth_silc_06" [("lev_limit", "SM_SEV"), ("wstatus", "POP"),
+      ("age", "Y_GE16"), ("sex", "T"), ("unit", "PC")]] },
+  { id := "good-health", name := "Health felt good or very good",
+    description := "Share of people of 16 and over who call their health good or very good, \
+      from EU-SILC.",
+    category := .health, unit := "%", measure := .share, bounded := true,
+    polarity := .higherIsBetter,
+    sources := #[es "hlth_silc_01" [("levels", "VG_G"), ("wstatus", "POP"),
+      ("age", "Y_GE16"), ("sex", "T"), ("unit", "PC")]] },
+  { id := "sick-leave", name := "Sick leave",
+    description := "Weeks of sick leave per full-time employee and year, from labour force \
+      surveys: what dependent employees who usually work full-time say about their absence for \
+      illness in the survey's reference week, full and part weeks together, as the OECD compiles \
+      it. It is not taken from the records of insurers or employers. Neither more nor less is \
+      better in itself: sick pay and its rules differ between countries, and people who work \
+      while ill are not healthier for it. Germany's survey moved into the Mikrozensus in 2020, \
+      which leaves a gap and a break in its series.",
+    category := .health, unit := "weeks per year", polarity := .neutral,
+    sources := #[oecd "OECD.ELS.HD,DSD_HEALTH_STAT@DF_AWDI,1.1"
+      "A.WKAB.WK_Y_PS._T._T._Z._Z._Z._Z._Z._Z._Z"] },
+  unmetFor "unmet-medical-cost" "cost" "it was too expensive" "TXP",
+  unmetFor "unmet-medical-waiting" "waiting" "the waiting list was too long" "WLIST",
+  unmetFor "unmet-medical-distance" "distance" "it was too far to travel" "TFAR",
   { id := "physicians", name := "Practising doctors",
     description := "Doctors who treat patients, per 100,000 people.",
     category := .health, unit := "per 100,000", decimals := 0, polarity := .neutral,
