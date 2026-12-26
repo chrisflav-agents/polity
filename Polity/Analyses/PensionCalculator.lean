@@ -383,8 +383,8 @@ def childlessNewEffect : Calc Quantity := do
 
 /-! ## A physician in the Versorgungsanstalt -/
 
-/-- The physician of the second example: born 1975, employed from 30 for 35 years at earnings
-above the contribution ceiling, privately insured. -/
+/-- The physician of the second example: born 1975, employed from 30 for 35 years at twice the
+average earnings, about the contribution ceiling, privately insured. -/
 def doctor : List (String × Float) :=
   [("birthYear", 1975), ("earnings", 2), ("careerStart", 30), ("contributionYears", 35),
     ("insurance", 2)]
@@ -419,10 +419,20 @@ def doctorHundreds (sc : Scheme) (f : Fn) (start : Float) : Calc Quantity := do
 
 def doctorText : Calc Quantity := do
   let v (n : String) := (doctor.lookup n).getD 0
-  Calc.step "Described the physician from the inputs of the example."
+  let first := v "birthYear" + v "careerStart"
+  let years := (List.range (v "contributionYears").toUInt64.toNat).map fun k => first + k.toFloat
+  let below := years.filter fun y => ceilingRatio.at #[y] > v "earnings"
+  let above := years.filter fun y => ceilingRatio.at #[y] <= v "earnings"
+  let some firstAbove := above.head? | throw "the physician's earnings are never above the ceiling"
+  holds "the physician's earnings are below the ceiling up to a year and above it after"
+    (below.all (· < firstAbove) && above.all (· >= firstAbove))
+  Calc.cite ⟨s!"{ceilingRatio.description}: {ceilingRatio.source.label}", ceilingRatio.source.url⟩
+  Calc.step "Described the physician from the inputs of the example, and counted the years in \
+    which twice the average earnings were below the contribution ceiling."
   return textQ s!"born in {yearText (v "birthYear")}, employed from {formatNumber (v "careerStart") 0} \
-    for {formatNumber (v "contributionYears") 0} years on earnings above the contribution ceiling, \
-    and privately insured"
+    for {formatNumber (v "contributionYears") 0} years on twice the average earnings, about the \
+    contribution ceiling (below it in {below.length} of the {years.length} years, and just above \
+    it from {yearText firstAbove}), and privately insured"
 
 def levyRateQ : Calc Quantity := param levyRate 0 "%"
 def maxLevyQ : Calc Quantity := param maxLevy 0 "%" 100
@@ -567,6 +577,125 @@ def baevLifetimeFlat67 : Calc Quantity := do
   let v ← evalDoctor baev Baev.expectedLifetime 804 [("pointGrowth", 0)]
   return { value := (v / 100).round * 100, decimals := 0, unit := " €" }
 
+/-! ### Each scheme by its own record, or both with prices -/
+
+/-- The statutory pension with the Rentenwert at its own real growth of 2000 to 2025. -/
+def ownRecord : List (String × Float) := [("rentenwertPath", 1)]
+
+/-- The statutory pension with the Rentenwert keeping up with prices. -/
+def rentenwertPrices : List (String × Float) := [("rentenwertPath", 2)]
+
+def rentenwert2000Q : Calc Quantity := param pensionValue2000 2 " €"
+def rentenwert2025Q : Calc Quantity := param pensionValue2025 2 " €"
+
+def rentenwertNominalQ : Calc Quantity := do
+  let _ ← rentenwert2000Q
+  let _ ← rentenwert2025Q
+  Calc.step "The Rentenwert's growth a year, 2000 to 2025." (some "(R₂₀₂₅ ÷ R₂₀₀₀)^(1/25) − 1")
+  return { value := annualGrowth pensionValue2000.value pensionValue2025.value (historyTo - historyFrom),
+           decimals := 1, unit := "%" }
+
+/-- The Rentenwert's real growth a year, 2000 to 2025, against the stored price index; the model's
+choice "at its real growth of 2000 to 2025" uses the same, with the price growth as a parameter
+checked here against the index. -/
+def rentenwertRealQ : Calc Quantity := do
+  let p ← priceGrowth
+  holds "the model's price growth of 2000 to 2025 is that of the stored index"
+    (Float.abs (p - priceGrowthHistory.value) < 0.0005)
+  let nominal := annualGrowth pensionValue2000.value pensionValue2025.value (historyTo - historyFrom)
+  let real := 100 * ((1 + nominal / 100) / (1 + p / 100) - 1)
+  let model := (Grv.historyGrowth.eval (inputsWith grv [])).1.toFloat
+  holds "the model's real growth of the Rentenwert is the one computed here"
+    (Float.abs (real - model) < 0.001)
+  Calc.step "The nominal growth over the growth of prices." (some "(1 + g) ÷ (1 + π) − 1")
+  return { value := real, decimals := 2, unit := "%" }
+
+def pointRealFineQ : Calc Quantity := do
+  let q ← pointRealQ
+  return { q with decimals := 2 }
+
+/-- The Punktwert's growth a year from 2000 to 2026, to show how much the window matters. -/
+def pointNominal2026Q : Calc Quantity := do
+  let _ ← pointAt historyFrom
+  let _ ← pointAt 2026
+  Calc.step "The Punktwert's growth a year, 2000 to 2026." (some "(P₂₀₂₆ ÷ P₂₀₀₀)^(1/26) − 1")
+  return { value := annualGrowth (pointHistory.at #[historyFrom]) (pointHistory.at #[2026]) 26,
+           decimals := 2, unit := "%" }
+
+def pointNominalFineQ : Calc Quantity := do
+  let q ← pointNominalQ
+  return { q with decimals := 2 }
+
+def grvReturnOwn67 : Calc Quantity := doctorQ grv Grv.returnEmployee 804 ownRecord 2 "%"
+def grvReturnPrices67 : Calc Quantity := doctorQ grv Grv.returnEmployee 804 rentenwertPrices 2 "%"
+def grvLifetimeOwn67 : Calc Quantity := do
+  let v ← evalDoctor grv Grv.expectedLifetime 804 ownRecord
+  return { value := (v / 100).round * 100, decimals := 0, unit := " €" }
+
+/-- How the two returns compare on a pairing of assumptions, in words: level within a twentieth
+of a point. -/
+def pairWords (baevChanges grvChanges : List (String × Float)) : Calc Quantity := do
+  let a ← evalDoctor baev Baev.returnEmployee 804 baevChanges
+  let b ← evalDoctor grv Grv.returnEmployee 804 grvChanges
+  Calc.step "Compared the two returns: level if within 0.05 points."
+  return textQ (if Float.abs (a - b) < 0.05 then "level"
+    else if a > b then "ahead in the Versorgungsanstalt" else "ahead in the statutory pension")
+
+def ownRecordWords : Calc Quantity := pairWords [] ownRecord
+def pricesWords : Calc Quantity := pairWords [("pointGrowth", 0)] rentenwertPrices
+def wagesWords : Calc Quantity := pairWords [("pointGrowth", indexation.default)] []
+def defaultWords : Calc Quantity := pairWords [] []
+
+/-- Longer lives: the physician as a woman, whose cohort table stands in for a longer-lived group. -/
+def baevReturnWoman67 : Calc Quantity := doctorQ baev Baev.returnEmployee 804 woman 2 "%"
+def grvReturnWoman67 : Calc Quantity := doctorQ grv Grv.returnEmployee 804 woman 2 "%"
+
+/-- How much the gap between the returns moves with the longer lives of the female table, in
+points; the text says it barely moves. -/
+def longerLivesGap : Calc Quantity := do
+  let b ← evalDoctor baev Baev.returnEmployee 804
+  let g ← evalDoctor grv Grv.returnEmployee 804
+  let bw ← evalDoctor baev Baev.returnEmployee 804 woman
+  let gw ← evalDoctor grv Grv.returnEmployee 804 woman
+  let change := (gw - bw) - (g - b)
+  holds "longer lives raise both returns about equally" (Float.abs change < 0.1)
+  holds "longer lives raise both returns" (bw > b && gw > g)
+  Calc.step "The change of the gap between the returns." (some "(GRV − BWVA) as a woman − (GRV − BWVA)")
+  return { value := Float.abs change, decimals := 2, unit := " points" }
+
+/-- The effect of the year-before-last rule on a self-employed member's pension: two years of
+nominal wage growth, at the calculator's default real growth and inflation. -/
+def yearBeforeLastQ : Calc Quantity := do
+  Calc.cite ⟨s!"{levyRate.description}: {levyRate.source.label}", levyRate.source.url⟩
+  Calc.step "Two years of nominal wage growth, at the default real growth and inflation."
+    (some "1 − ((1 + g)(1 + π))^−2")
+  let g := (1 + indexation.default / 100) * (1 + inflation.default / 100)
+  return { value := 100 * (1 - g ^ (-2 : Float)), decimals := 0, unit := "%" }
+
+/-- The Höchstabgabe, as a multiple of the average earnings a self-employed member reaches it at
+in 2026. -/
+def hoechstEarningsQ : Calc Quantity := do
+  Calc.cite ⟨s!"{maxLevy.description}: {maxLevy.source.label}", maxLevy.source.url⟩
+  baevStep "the earnings at which 12 % of them reach the Höchstabgabe in 2026"
+  let avg ← Baev.averageLevy.calcNum [] #[.num 2026]
+  return { value := maxLevy.value * avg / (levyRate.value / 100) / averageEarnings.value,
+           decimals := 1, unit := "" }
+
+def mortalityTable : Calc Quantity := do
+  Calc.cite ⟨"Versorgungsanstalt, Versorgungsbrief Juni 2026, p. 29: the Punktwert of 2026 computed \
+    with the Berufsständische Richttafeln nach Klaus Heubeck / ABV (bRT 2006 P)",
+    "https://www.bwva.de/fileadmin/user_upload/download_files/versorgungsbrief/11_VB-75_Juni2026.pdf"⟩
+  return textQ "bRT 2006 P"
+
+def kinderzuschlagQ : Calc Quantity := do
+  Calc.cite ⟨"Satzung der Versorgungsanstalt, § 28 Abs. 2, § 25a (Fassung vom 1. Januar 2021): the \
+    Kinderzuschlag to the Ruhegeld, 10 % of the sum of the Jahresleistungszahlen per child up to \
+    18, or 25 in training",
+    "https://www.bwva.de/fileadmin/user_upload/download_files/BWVA-Satzung-Gesetz2023.pdf"⟩
+  return { value := 10, decimals := 0, unit := "%" }
+
+def reducedLevyQ : Calc Quantity := param reducedLevy 0 "%" 100
+
 /-- The claim of the closing section: a higher pension a month at the start, from a Punktwert
 assumed to fall behind prices. -/
 def higherAtStart : Calc Quantity := do
@@ -624,12 +753,14 @@ def comparisonColumns : Array String :=
     "Value today, €", "Own part back by age", "Return, own part, %", "after tax, %",
     "Return, whole contribution, %", "after tax, %"]
 
-def comparisonRow (sc : Scheme) (start : Float) : Array Cell :=
-  let i := doctorInputs sc start
+def comparisonRow (sc : Scheme) (start : Float) (changes : List (String × Float) := [])
+    (variant : String := "") : Array Cell :=
+  let i := doctorInputs sc start changes
   let v (f : Fn) := (f.eval i).1.toFloat
   let cell (x : Float) (d : Nat) : Cell :=
     if x.isNaN then { text := "none" } else { text := formatNumber x d, value := some x }
-  let head : Array Cell := #[{ text := ageText start }, { text := sc.shortName }]
+  let name := if variant.isEmpty then sc.shortName else s!"{sc.shortName}, {variant}"
+  let head : Array Cell := #[{ text := ageText start }, { text := name }]
   if !(sc.startAllowed.eval i).1.toBool then
     head ++ #[{ text := s!"cannot start before {ageText (v sc.earliestStart)}" }] ++
       (List.replicate 8 ({ text := "–" } : Cell)).toArray
@@ -642,9 +773,19 @@ def comparisonTable : Calc Figure := do
   modelStep "every number of the physician at 62, 65, 67 and 70, in the statutory pension"
   let _ ← Baev.returnFullNet.calc (doctorInputs baev 804)
   let _ ← Grv.returnFullNet.calc (doctorInputs grv 804)
-  return { title := "The physician in both schemes, at four starts", kind := .table,
-           columns := comparisonColumns,
-           cells := doctorStarts.flatMap fun m => #[comparisonRow baev m, comparisonRow grv m] }
+  let _ ← Grv.returnEmployee.calc (doctorInputs grv 804 ownRecord)
+  let _ ← Baev.returnEmployee.calc (doctorInputs baev 804 [("pointGrowth", 0)])
+  let normal := baevNormalAge.at #[1961]
+  let variants : Array (Array Cell) :=
+    #[comparisonRow baev normal [] "Punktwert as from 2000 to 2025 (the default)",
+      comparisonRow grv normal ownRecord "Rentenwert as from 2000 to 2025",
+      comparisonRow baev normal [("pointGrowth", 0)] "Punktwert with prices",
+      comparisonRow grv normal rentenwertPrices "Rentenwert with prices",
+      comparisonRow baev normal [("pointGrowth", indexation.default)] "Punktwert with wages",
+      comparisonRow grv normal [] "Rentenwert with wages and the projected level (the default)"]
+  return { title := "The physician in both schemes, at four starts, and at 67 on three pairings of assumptions",
+           kind := .table, columns := comparisonColumns,
+           cells := doctorStarts.flatMap (fun m => #[comparisonRow baev m, comparisonRow grv m]) ++ variants }
 
 /-- A line of a scheme's function for the physician by start age, where the start is allowed. -/
 def doctorCurve (sc : Scheme) (f : Fn) (id name color : String) (changes : List (String × Float) := [])
@@ -660,14 +801,21 @@ def comparisonReturns : Calc Figure := do
   baevStep "the physician's returns for every quarter from 62 to 70"
   modelStep "the physician's returns for every quarter from 63 to 70, in the statutory pension"
   let _ ← Baev.returnEmployee.calc (doctorInputs baev 804)
-  return { title := "The physician's return in both schemes by the age the pension starts",
+  let _ ← Grv.returnEmployee.calc (doctorInputs grv 804 ownRecord)
+  return { title := "The physician's return on the own part in both schemes by the age the pension starts, on three pairings of assumptions",
            kind := .line, decimals := 2, xUnit := "age the pension starts", yUnit := "% a year, real",
-           lines := #[doctorCurve baev Baev.returnEmployee "be" "Versorgungsanstalt, own part, gross" "--cat-1",
-             doctorCurve baev Baev.returnEmployeeNet "ben" "Versorgungsanstalt, own part, after tax" "--cat-2",
-             doctorCurve grv Grv.returnEmployee "ge" "Statutory pension, own part, gross" "--cat-3",
-             doctorCurve grv Grv.returnEmployeeNet "gen" "Statutory pension, own part, after tax" "--cat-4",
-             doctorCurve baev Baev.returnEmployee "bf" "Versorgungsanstalt, own part, gross, Punktwert with prices"
-               "--cat-5" [("pointGrowth", 0)]] }
+           lines := #[
+             doctorCurve baev Baev.returnEmployee "be" "Versorgungsanstalt, Punktwert as from 2000 to 2025 (default)" "--cat-1",
+             doctorCurve grv Grv.returnEmployee "go" "Statutory pension, Rentenwert as from 2000 to 2025" "--cat-2"
+               ownRecord,
+             doctorCurve baev Baev.returnEmployee "bf" "Versorgungsanstalt, Punktwert with prices" "--cat-3"
+               [("pointGrowth", 0)],
+             doctorCurve grv Grv.returnEmployee "gp" "Statutory pension, Rentenwert with prices" "--cat-4"
+               rentenwertPrices,
+             doctorCurve baev Baev.returnEmployee "bw" "Versorgungsanstalt, Punktwert with wages" "--cat-5"
+               [("pointGrowth", indexation.default)],
+             doctorCurve grv Grv.returnEmployee "ge" "Statutory pension, Rentenwert with wages and the projected level (default)"
+               "--cat-6"] }
 
 def comparisonSums : Calc Figure := do
   baevStep "the physician's expected pensions for every quarter from 62 to 70"
@@ -751,45 +899,45 @@ The worked example at four starts: the pension a month at the start, gross and n
 
 Physicians, dentists and veterinarians who practise in Baden-Württemberg are members of the {model "pension-calculator-baev"}[Versorgungsanstalt für Ärzte, Zahnärzte und Tierärzte] in Tübingen by law, as members of their chamber (§ 7 Abs. 1 of the Gesetz über die Versorgungsanstalt). Employed members are exempted, on application, from the statutory pension for that work (§ 6 Abs. 1 Nr. 1 SGB VI); without the exemption they would pay into both. The self-employed are not in the statutory pension at all. So a doctor usually does not choose between the two schemes; the comparison below asks what the same money buys in each, not which to join. The calculator above computes both: choose the scheme, or both side by side, at the top of its inputs.
 
-The scheme had {value membersQ}[] active members and {value recipientsQ}[] recipients of benefits at the end of 2025. It takes a levy of {value levyRateQ}[] of the income from the profession; an employed member pays at least what the statutory pension would charge, of which the employer pays half (§ 172a SGB VI). Each year's levy is set against the Durchschnittsabgabe, {value averageLevyFactorQ}[] times the statutory contribution ceiling: {value averageLevy2026}[] in 2026, with the ceiling of {value ceilingQ}[]. The levy over it is the year's Jahresleistungszahl, between {value minLevyQ}[] and {value maxLevyQ}[]; the statutory maximum contribution gives {value jlz2026Q}[] in 2026 (the scheme published {value jlz2019Q}[] for 2019, which the model reproduces), and {value jlz2040Q}[] in 2040 if the statutory rate rises as projected. An employee's levy is {value levyRateQ}[] of the whole income only above {value levyKinkQ}[] times the ceiling. A point earned at 30 counts as much as one earned at 60: there is no conversion by age.
+The scheme had {value membersQ}[] active members and {value recipientsQ}[] recipients of benefits at the end of 2025. It takes a levy of {value levyRateQ}[] of the income from the profession; an employed member pays at least what the statutory pension would charge, of which the employer pays half (§ 172a SGB VI). Each year's levy is set against the Durchschnittsabgabe, {value averageLevyFactorQ}[] times the statutory contribution ceiling: {value averageLevy2026}[] in 2026, with the ceiling of {value ceilingQ}[]. The levy over it is the year's Jahresleistungszahl, between {value minLevyQ}[] and {value maxLevyQ}[]; the statutory maximum contribution gives {value jlz2026Q}[] in 2026 (the scheme published {value jlz2019Q}[] for 2019, which the model reproduces), and {value jlz2040Q}[] in 2040 if the statutory rate rises as projected. An employee's levy is {value levyRateQ}[] of the whole income only above {value levyKinkQ}[] times the ceiling, and a self-employed member's levy reaches the Höchstabgabe at {value hoechstEarningsQ}[] times the average earnings in 2026; in the Versorgungsanstalt the calculator's earnings reach that far. A point earned at 30 counts as much as one earned at 60: there is no conversion by age.
 
-The pension a month is the sum of the Jahresleistungszahlen times the Punktwert, {value pointValueQ}[] from July 2026. It starts at the Altersgrenze, {value baevNormalQ}[] for those born from 1961, without a waiting period, or from {value baevEarlyQ}[]: each month before the Altersgrenze cuts it by {value quitDeductionQ}[] for a member who gives up practising for good, which a full pension before it requires, and by {value practiceDeductionQ}[] otherwise; each month after it raises it by {value baevLateQ}[], with no upper age. A surviving spouse gets {value baevWidowQ}[] of the pension, at any age and without an income test, and a death grant of {value deathGrantQ}[] monthly pensions. The pension is taxed like a statutory one, at the taxable share of the year it starts, and the levy is deductible like a statutory contribution. A privately insured member, as most doctors are, pays a premium that does not depend on the pension and gets no subsidy towards it; in the statutory health insurance a member pays the whole contribution on the pension alone, and the compulsory insurance of pensioners (KVdR) is open only to those with a statutory pension and nine tenths of the second half of their working life insured (§ 5 Abs. 1 Nr. 11 SGB V).
+The pension a month is the sum of the Jahresleistungszahlen times the Punktwert, {value pointValueQ}[] from July 2026. It starts at the Altersgrenze, {value baevNormalQ}[] for those born from 1961, without a waiting period, or from {value baevEarlyQ}[]: each month before the Altersgrenze cuts it by {value quitDeductionQ}[] for a member who gives up practising for good, which a full pension before it requires; a member who goes on practising can draw before it only a partial pension of 30, 50 or 70 % (§ 25 Abs. 7), cut by {value practiceDeductionQ}[] a month, which the calculator does not compute. Each month after the Altersgrenze raises the pension by {value baevLateQ}[], with no upper age. Levies are owed as long as no full pension can be claimed (§ 22 Abs. 1, 3): a member who has stopped work before the start pays, on application, {value reducedLevyQ}[] of the Durchschnittsabgabe (§ 23 Abs. 3), and earns its Jahresleistungszahl. The model charges it up to the vorgezogene Altersgrenze, reading the Satzung as giving a member past it who has given up practising a claim to a full pension, cut for the months before the Altersgrenze; this reading was not checked with the scheme. A surviving spouse gets {value baevWidowQ}[] of the pension, at any age and without an income test (the model takes the pension as cut or raised for its start, an assumption: the Satzung speaks of the sum of the Jahresleistungszahlen), and a death grant of {value deathGrantQ}[] monthly pensions. The pension is taxed like a statutory one, at the taxable share of the year it starts, and the levy is deductible like a statutory contribution. A privately insured member, as many doctors are, pays a premium that does not depend on the pension and gets no subsidy towards it; in both schemes the premium for basic cover is deductible from the taxable income, in the statutory pension less its tax-free subsidy (§ 10 Abs. 1 Nr. 3 EStG); in the statutory health insurance a member pays the whole contribution on the pension alone, and the compulsory insurance of pensioners (KVdR) is open only to those with a statutory pension and nine tenths of the second half of their working life insured (§ 5 Abs. 1 Nr. 11 SGB V).
 
 The scheme sets the Punktwert each year from its accounts, for pensions in payment and entitlements alike, and promises no indexation. It rose from {value point2000Q}[] in 2000 to {value point2025Q}[] in 2025, {value pointNominalQ}[] a year, while consumer prices rose {value priceGrowthQ}[] a year: in real terms it changed by {value pointRealQ}[] a year. The calculator takes that as the default for the future, an assumption the reader can change; the statutory Rentenwert is assumed to follow wages, {value indexationText}[] a year above prices, and the projected pension level.
 
-The second example is a doctor {value doctorText}[]. Below {value levyKinkQ}[] times the ceiling the employee's levy is the statutory contribution, so the doctor pays the same into either scheme: {value sameContributions}[] in expectation, in euros of 2026, employer's half included. In the Versorgungsanstalt this buys {value doctorPointsQ}[] Jahresleistungszahlen. The statutory pension could start at {value grvEarliestDoctor}[] at the earliest, when the {value longWaitingQ}[] years are reached; the Versorgungsanstalt from {value baevEarlyQ}[], with {value baevGross62}[] a month. From {value baevNormalQ}[] the Versorgungsanstalt pays {value baevGross67}[] gross a month, {value grossCompare67}[] than the statutory pension's {value grvGross67}[], and {value baevNet67}[] net against {value grvNet67}[]; from {value latestAgeQ}[], {value baevGross70}[]. But its pension is assumed to lose value after the start, while the statutory pension keeps up with wages: the expected pensions, own and survivor's, are {value baevLifetime67}[] against {value grvLifetime67}[] ({value lifetimeCompare67}[] in the Versorgungsanstalt), worth {value baevWealth67}[] and {value grvWealth67}[] today. The return on the doctor's own part is {value baevReturn67}[] a year against {value grvReturn67}[], {value returnCompare67}[] in the Versorgungsanstalt; after tax {value baevReturnNet67}[] and {value grvReturnNet67}[]; on the whole contribution {value baevReturnFull67}[] and {value grvReturnFull67}[]. The pensions received reach the doctor's own part of the contributions by the age of {value baevBreakEven67}[] in the Versorgungsanstalt and {value grvBreakEven67}[] in the statutory pension. In the Versorgungsanstalt the return on the own part is highest at a start at {value baevBestStart}[].
+The second example is a doctor {value doctorText}[]. Below {value levyKinkQ}[] times the ceiling the employee's levy is the statutory contribution, so the doctor pays the same into either scheme: {value sameContributions}[] in expectation, in euros of 2026, employer's half included. In the Versorgungsanstalt this buys {value doctorPointsQ}[] Jahresleistungszahlen. The statutory pension could start at {value grvEarliestDoctor}[] at the earliest, when the {value longWaitingQ}[] years are reached; the Versorgungsanstalt from {value baevEarlyQ}[], with {value baevGross62}[] a month. From {value baevNormalQ}[] the Versorgungsanstalt pays {value baevGross67}[] gross a month, {value grossCompare67}[] than the statutory pension's {value grvGross67}[], and {value baevNet67}[] net against {value grvNet67}[]; from {value latestAgeQ}[], {value baevGross70}[]. What the pensions are worth depends on how each grows after the start, and the calculator's defaults read the two schemes differently: the Punktwert by its past, losing {value pointRealQ}[] a year against prices as it did from {value historyFromQ}[] to {value historyToQ}[], and the Rentenwert by its projection, following wages, {value indexationText}[] a year above prices, times the projected pension level. On this default pairing the expected pensions, own and survivor's, are {value baevLifetime67}[] against {value grvLifetime67}[] ({value lifetimeCompare67}[] in the Versorgungsanstalt), worth {value baevWealth67}[] and {value grvWealth67}[] today. The return on the doctor's own part is {value baevReturn67}[] a year against {value grvReturn67}[], {value returnCompare67}[] in the Versorgungsanstalt; after tax {value baevReturnNet67}[] and {value grvReturnNet67}[]; on the whole contribution {value baevReturnFull67}[] and {value grvReturnFull67}[]. The pensions received reach the doctor's own part of the contributions by the age of {value baevBreakEven67}[] in the Versorgungsanstalt and {value grvBreakEven67}[] in the statutory pension. In the Versorgungsanstalt the return on the own part is highest at a start at {value baevBestStart}[].
 
 :::figure comparisonTable
-The physician of the example in both schemes, at four starts: the pension a month at the start, gross and net, in euros of 2026; the expected pensions, own and a survivor's, undiscounted, and their value today; the age by which the pensions received reach the doctor's own part of the contributions; and the internal rates of return. The statutory pension cannot start at 62.
+The physician of the example in both schemes, at four starts: the pension a month at the start, gross and net, in euros of 2026; the expected pensions, own and a survivor's, undiscounted, and their value today; the age by which the pensions received reach the doctor's own part of the contributions; and the internal rates of return. The statutory pension cannot start at 62. The last six rows are the doctor at 67 on three pairings of assumptions: each scheme by its own record of 2000 to 2025, both with prices, and both with wages (the statutory pension's default, with the projected level).
 :::
 
 :::figure comparisonReturns
-The physician's return on the own part of the contributions by the age the pension starts, before and after tax, in both schemes, and in the Versorgungsanstalt also with a Punktwert that keeps up with prices.
+The physician's return on the own part of the contributions, gross, by the age the pension starts, in both schemes on three pairings of assumptions: each by its own record of 2000 to 2025, both with prices, and both with wages (the Rentenwert times the projected level, the statutory pension's default). The returns after tax are in the table.
 :::
 
 :::figure comparisonSums
 The physician's expected pensions, own and a survivor's, by the age the pension starts, summed undiscounted and valued today, in both schemes.
 :::
 
-The comparison turns on the Punktwert. If it kept up with prices from 2026, the doctor's return on the own part in the Versorgungsanstalt would be {value baevReturnFlat67}[] and the expected pensions {value baevLifetimeFlat67}[]; if it rose with wages, as the statutory pension is assumed to, {value baevReturnWages67}[]. Neither is a forecast. Four differences between the schemes are not in these numbers and point in different directions:
+The default pairing is not like for like. Over the same years the Rentenwert did not follow wages either: it went from {value rentenwert2000Q}[] (48.58 DM) in July 2000 to {value rentenwert2025Q}[] in July 2025, {value rentenwertNominalQ}[] a year, or {value rentenwertRealQ}[] a year above prices, against the Punktwert's {value pointRealFineQ}[]. Read by each scheme's own record of {value historyFromQ}[] to {value historyToQ}[], the doctor's return on the own part is {value baevReturn67}[] in the Versorgungsanstalt and {value grvReturnOwn67}[] in the statutory pension: {value ownRecordWords}[], and the expected pensions are {value baevLifetime67}[] against {value grvLifetimeOwn67}[]. With both keeping up with prices it is {value baevReturnFlat67}[] against {value grvReturnPrices67}[], {value pricesWords}[], and the Versorgungsanstalt's expected pensions are {value baevLifetimeFlat67}[]; with both following wages (the Rentenwert times the projected level, its default), {value baevReturnWages67}[] against {value grvReturn67}[], {value wagesWords}[]. The last rows of the table give the three pairings at {value baevNormalQ}[], the figure by start; the statutory pension's choice is in the calculator, under the assumptions. So the sign of the comparison depends on how the assumptions of the two schemes are paired, not on the Punktwert alone. The record depends on the window too: with the rise of July 2026, the Punktwert grew {value pointNominal2026Q}[] a year from {value historyFromQ}[] to 2026, against {value pointNominalFineQ}[] to {value historyToQ}[], and the scheme's reports give no yearly changes before 2000. None of these paths is a forecast. Four differences between the schemes are not in these numbers and point in different directions:
 
-1. *The mortality pool.* Both are computed with the life tables of the whole population. Doctors live longer than the average, and the Versorgungsanstalt prices its pensions with tables of its own members (Heubeck, berufsständische Richttafeln), so a member with a doctor's life expectancy draws both pensions for longer than the model counts; and the statutory pension's pool includes those who die early, whose contributions pay for those who live long.
+1. *The mortality pool.* Both are computed with the life tables of the whole population. Doctors, like others with long education and high incomes, probably live longer than the average, but the model has no table of their own. The Versorgungsanstalt prices its pensions with tables of the members of professional schemes, the berufsständische Richttafeln of Heubeck ({value mortalityTable}[]), so its Punktwert is already set for long-lived members; the statutory pension's pool includes those who die early, whose contributions pay for those who live long, so a long-lived group gains in it. Longer lives raise both returns about equally and leave the gap nearly unchanged: with the life table of women standing in for a longer-lived group, which the calculator's "Woman" switch shows, the doctor's return is {value baevReturnWoman67}[] in the Versorgungsanstalt and {value grvReturnWoman67}[] in the statutory pension, and the gap moves by {value longerLivesGap}[].
 2. *Financing.* The statutory pension is paid as it goes, from the contributions of the year. The Versorgungsanstalt is financed in an open Deckungsplan: it holds a reserve, {value reserveQ}[] at the end of 2025, against levies of {value leviesQ}[] and benefits of {value benefitsQ}[] that year, and computes the Punktwert so that levies and reserve, with interest at {value technicalRateQ}[], cover the benefits; the Punktwert still comes to more than {value payAsYouGoQ}[] from the levies of later members. Its pensions depend on the return on the reserve and on new members, the statutory pension's on wages and the number of contributors.
 3. *Indexation.* The statutory Rentenwert follows wages by law, slowed by the sustainability factor; the Punktwert follows the scheme's accounts, and from {value historyFromQ}[] to {value historyToQ}[] it fell behind prices. A change of the Satzung can raise or lower pensions already running.
-4. *Benefits.* The Versorgungsanstalt pays a survivor {value baevWidowQ}[] without an income test, the statutory pension {value widowShareQ}[] less {value offsetQ}[] of the survivor's income above an allowance; for a doctor whose spouse has a pension of their own, that favours the Versorgungsanstalt. Its pension for those unable to practise asks whether one can work as a doctor, the statutory one whether one can work at all; the model leaves both out. The statutory pension pays half the health contribution of a pensioner, or a subsidy to a private insurance; the Versorgungsanstalt pays neither.
+4. *Benefits.* The Versorgungsanstalt pays a survivor {value baevWidowQ}[] without an income test, the statutory pension {value widowShareQ}[] less {value offsetQ}[] of the survivor's income above an allowance; for a doctor whose spouse has a pension of their own, that favours the Versorgungsanstalt, and so does its Kinderzuschlag, {value kinderzuschlagQ}[] of the pension for each child under 18, or under 25 in training (§ 25a, § 28 Abs. 2 of the Satzung), which the statutory pension does not pay and the model leaves out. Its pension for those unable to practise asks whether one can work as a doctor, the statutory one whether one can work at all; the model leaves both out. The statutory pension pays half the health contribution of a pensioner, or a subsidy to a private insurance; the Versorgungsanstalt pays neither.
 
 # What this shows, and what it does not
 
 For the example, a man {value exampleText}[], the pension a month is {value gross63}[] gross if it starts at {value earliestAgeQ}[] and {value gross70}[] at {value latestAgeQ}[]; net of health insurance and tax {value net63}[] and {value net67}[] at {value earliestAgeQ}[] and {value regularAge}[]. His expected pensions are highest if he starts at {value bestLifetimeStart}[], and so is his return ({value bestReturnStart}[]); starting later raises the pension a month but, for a man with the average life expectancy of his cohort, not what he gets in all. His return on his own half of the contributions is about {value returnEmployee67}[] a year above prices, on the whole contribution {value returnFull67}[], given the growth of wages of {value indexationQ}[] a year the model assumes and the government's projection of the rate and the pension level. These are the numbers of his cohort; for younger cohorts, whose pensions are paid beyond the projection, the model's returns are upper bounds.
 
-For the doctor of the second example, the same contributions buy a {value higherAtStart}[] pension a month at the start in the Versorgungsanstalt ({value baevGross67}[] against {value grvGross67}[] from {value baevNormalQ}[]), but {value lifetimeCompare67}[] in expected pensions and a {value returnCompare67}[] return on the own part ({value baevReturn67}[] against {value grvReturn67}[]), because the model assumes that the Punktwert keeps losing value against prices as it did from {value historyFromQ}[] to {value historyToQ}[], while the statutory pension follows wages. With a Punktwert that keeps up with prices the Versorgungsanstalt's return would be {value baevReturnFlat67}[]. Which scheme pays more for a doctor therefore depends above all on an assumption about the Punktwert, and on what the model leaves out: the longer lives of doctors, the survivor's pension without an income test, and the different financing. A doctor usually cannot choose between them.
+For the doctor of the second example, the same contributions buy a {value higherAtStart}[] pension a month at the start in the Versorgungsanstalt ({value baevGross67}[] against {value grvGross67}[] from {value baevNormalQ}[]). Which scheme pays more over a life depends on how each is assumed to grow after 2026, and on how the assumptions of the two are paired. Read by each scheme's own record of {value historyFromQ}[] to {value historyToQ}[], the returns on the own part are {value ownRecordWords}[] ({value baevReturn67}[] and {value grvReturnOwn67}[]); with both keeping up with prices they are {value baevReturnFlat67}[] and {value grvReturnPrices67}[], and with both following wages {value baevReturnWages67}[] and {value grvReturn67}[]. The calculator's default reads the Punktwert by its past and the Rentenwert by its projection; on that pairing, which is not like for like, the returns are {value baevReturn67}[] and {value grvReturn67}[], {value defaultWords}[], and the expected pensions are {value lifetimeCompare67}[] in the Versorgungsanstalt. Beyond these paths, the comparison depends on what the model leaves out: longer lives, which raise both returns about equally; the survivor's pension without an income test and the Kinderzuschlag, which favour the Versorgungsanstalt; and the different financing. A doctor usually cannot choose between them.
 
 What the calculator does not do is as important:
 
 1. It is not advice for a person. The pension of a person is set by the Deutsche Rentenversicherung from the insurance account; the Renteninformation and the Rentenauskunft are authoritative, and its advice centres answer questions about one's own case. The model's earnings points are a stylised working life, the same multiple of the average every year. It computes without the legal rounding steps (earnings points and factors to four decimals, § 121 SGB VI, amounts to cents, § 123 SGB VI), so its "gross pension a month" is close to, but not, the amount the Deutsche Rentenversicherung pays. For the Versorgungsanstalt, its yearly statement of entitlements is authoritative.
-2. Life expectancy is the average of a cohort and sex. Health, education, income and occupation make it differ from person to person, and the return with it. Survivors' pensions assume that the spouses die independently of each other. The Versorgungsanstalt's members are described by the same tables of the whole population, though doctors live longer and the scheme prices its pensions with tables of its members.
+2. Life expectancy is the average of a cohort and sex. Health, education, income and occupation make it differ from person to person, and the return with it. Survivors' pensions assume that the spouses die independently of each other. The Versorgungsanstalt's members are described by the same tables of the whole population, though doctors probably live longer and the scheme prices its pensions with tables of the members of professional schemes; longer lives raise both returns about equally.
 3. The model takes the rules of 2026 as lasting: the tax tariff (assumed to rise with prices) and the rules of the start and of survivors. The contribution rate and the pension level follow the government's projection to 2040 and keep its values of 2040 after it, which overstates the return for pensions paid long after 2040. The model's Rentenwert is wages times the projected level over its value of 2026; but the level is measured on wages and pensions net of social contributions, and as the employee's half of the pension contribution rises, net wages fall behind gross wages, so that this overstates the pensions of 2040 by about {value netLevelOverstatement}[], in the same direction. Laws not yet in the Federal Law Gazette are left out: the income tax reform proposed for 2027, and the Pflegeneuordnungsgesetz, which the Bundestag passed and the Bundesrat let through in December 2026 but which has not been promulgated. It raises the surcharge for the childless to {value childlessNewQ}[] from 2027, which would take another {value childlessNewEffect}[] a month from the example's pension. The past is taxed with the tariff of 2026 in euros of 2026, and contributions before 2005 are counted without tax relief, an approximation of the old caps.
-4. The Versorgungsanstalt's Punktwert after 2026 is an assumption, its real growth of {value historyFromQ}[] to {value historyToQ}[] by default; the scheme promises none, and the Satzung of 1 January 2021 is taken to be in force, which the scheme's reports confirm to 2025 and which could not be checked in the Staatsanzeiger for 2026. Its levy is computed on the income of the same year, not of the year before last, which changes nothing for the employed doctor of the example, whose levy is the statutory contribution of the year. The factor of the Durchschnittsabgabe of the Satzung of 2021 is applied to every past year; it matches the amounts the scheme published for 2014, 2017 and 2019, but not every earlier year could be checked.
-5. Left out are pensions for reduced earning capacity, orphans' pensions, survivors' pensions after a death before the start, the Grundrente, remarriage, and income other than pensions in taxes and in a voluntary health insurance. The points for raising children are capped at the contribution ceiling on the assumption that the parent earned the stated multiple while raising them. The age from which a survivor without a child under 18 gets the larger pension is taken as 47 for all years, its value for deaths from 2029. A spouse's tax and health insurance are taken to be the person's. In the Versorgungsanstalt the model leaves out the Berufsunfähigkeitsrente, orphans' pensions and the Kinderzuschlag, voluntary extra contributions, partial pensions, and the cut of a survivor's pension for a spouse more than 15 years younger without a child of the marriage; and it assumes that the marriage was made before the pension started, since one made later gives no survivor's pension.
+4. The Versorgungsanstalt's Punktwert after 2026 is an assumption, its real growth of {value historyFromQ}[] to {value historyToQ}[] by default; the scheme promises none, and the Satzung of 1 January 2021 is taken to be in force, which the scheme's reports confirm to 2025 and which could not be checked in the Staatsanzeiger for 2026. Its levy is computed on the income of the same year, not of the year before last (§ 23 Abs. 1), which changes nothing for the employed doctor of the example, whose levy is the statutory contribution of the year. For a member whose levy is {value levyRateQ}[] of the income, a self-employed one in particular, the Satzung sets the levy on the income of two years earlier against the Durchschnittsabgabe of the year itself, so that the Jahresleistungszahlen, and the pension a month, are about {value yearBeforeLastQ}[] lower than the model's at the same income, at the default growth of wages and prices; the levy is lower by as much, and the return about the same. The factor of the Durchschnittsabgabe of the Satzung of 2021 is applied to every past year; it matches the amounts the scheme published for 2014, 2017 and 2019, but not every earlier year could be checked.
+5. Left out are pensions for reduced earning capacity, orphans' pensions, survivors' pensions after a death before the start, the Grundrente, remarriage, and income other than pensions in taxes and in a voluntary health insurance. The points for raising children are capped at the contribution ceiling on the assumption that the parent earned the stated multiple while raising them. The age from which a survivor without a child under 18 gets the larger pension is taken as 47 for all years, its value for deaths from 2029. A spouse's tax and health insurance are taken to be the person's. In the Versorgungsanstalt the model leaves out the Berufsunfähigkeitsrente, orphans' pensions and the Kinderzuschlag, voluntary extra contributions, partial pensions (it refuses a start before the Altersgrenze without giving up practising), the Öffnungsklausel of the income tax (§ 22 Nr. 1 Satz 3 a bb Satz 2 EStG), which taxes the part of a pension from levies above the statutory maximum paid for at least ten years before 2005 at the lower Ertragsanteil and so concerns self-employed doctors on high incomes, and the cut of a survivor's pension for a spouse more than 15 years younger without a child of the marriage. It charges the reduced levy between the end of work and the vorgezogene Altersgrenze and none after it, on its reading of § 22, and the Mindestabgabe instead if the member does not apply; it takes the survivor's pension as {value baevWidowQ}[] of the pension as cut or raised for its start; and it assumes that the marriage was made before the pension started, since one made later gives no survivor's pension. A private premium is taken to be for basic cover only and deductible in full; the spouse's premium is left out.
 6. The return compares expected money in and out, for someone alive today, with the contributions already paid counted as paid. It does not price the insurance the scheme gives, against a long life, disability and the death of a spouse, nor the risk that the law changes.
 7. The models are written once and evaluated twice: in Lean for this text and in the browser for the calculator, from TypeScript generated from it. Tests check that both give the same numbers.

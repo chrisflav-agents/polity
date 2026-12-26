@@ -1596,6 +1596,23 @@ def pensionCalc (s : Suite) : IO Unit := do
     [("careerStart", 30), ("contributionYears", 35), ("startAge", 779)])).1.toBool)
   s.check "credited years bring the earliest start forward" (eval Grv.earliestStart [("careerStart", 30),
     ("contributionYears", 35), ("creditedYears", 2)] == 756)
+  -- The Rentenwert by its own record: 48.58 DM in 2000 and 40.79 € in 2025 (2.00 % a year), less
+  -- prices (1.918 %): 0.08 % a year real.
+  s.check "the Rentenwert's real growth of 2000 to 2025" (approx (eval Grv.historyGrowth [])
+    (100 * ((40.79 / (48.58 / 1.95583)) ^ (1 / 25 : Float) / 1.01918 - 1)) 1e-12)
+  s.check "real growth of the Rentenwert near zero" (Float.abs (eval Grv.historyGrowth []) < 0.1)
+  -- With prices, the Rentenwert of 2026 applies at any start: points × factor × 42.52 €.
+  s.check "Rentenwert with prices" (approx (eval Grv.grossMonthly [("rentenwertPath", 2)])
+    (eval Grv.points [] * eval Grv.accessFactor [] * 42.52) 1e-9)
+  s.check "the choice of the Rentenwert leaves the contributions"
+    ((Grv.contributionFlows.eval (inputsWith grv [("rentenwertPath", 1)]) #[.bool true, .bool false]).1.toVec ==
+      (Grv.contributionFlows.eval (inputsWith grv []) #[.bool true, .bool false]).1.toVec)
+  s.check "the default Rentenwert is unchanged by the choice"
+    (eval Grv.grossMonthly [("rentenwertPath", 0)] == eval Grv.grossMonthly [])
+  -- A private premium is deductible: a higher premium lowers the tax on the pension.
+  s.check "the private premium is deductible"
+    (eval Grv.netMonthly [("insurance", 2), ("privatePremium", 1000)] >
+      eval Grv.netMonthly [("insurance", 2), ("privatePremium", 500)])
   -- The Standardrente: 45 points at the Rentenwert of July 2026, 45 × 42.52 € = 1 913.40 €.
   s.check "Standardrente" (approx (eval Grv.grossMonthly [("birthYear", 1959), ("careerStart", 21),
     ("startAge", 794), ("indexation", 0)]) 1913.40 1e-9)
@@ -1765,6 +1782,28 @@ def pensionCalcBaev (s : Suite) : IO Unit := do
   s.check "born 1963: not before 2026" (eval Baev.earliestStart [("birthYear", 1963)] == 756 &&
     !(evalB Baev.startAllowed [("birthYear", 1963), ("startAge", 744)]))
   s.check "born 1964: from 62" (evalB Baev.startAllowed [("startAge", 744)])
+  -- Before the Altersgrenze a full pension needs giving up practising (§ 25 Abs. 5 S. 2).
+  s.check "still practising: not before the Altersgrenze"
+    (eval Baev.earliestStart [("giveUpPractice", 0)] == 804 &&
+      !(evalB Baev.startAllowed [("startAge", 803), ("giveUpPractice", 0)]) &&
+      evalB Baev.startAllowed [("startAge", 804), ("giveUpPractice", 0)])
+  -- Between the end of work and the vorgezogene Altersgrenze, 10 % of the Durchschnittsabgabe a
+  -- year (§ 22 Abs. 1, 3; § 23 Abs. 3): work from 25 to 50, then 12 years to 62 at 0.1.
+  let early := [("careerStart", 25), ("contributionYears", 25)]
+  let workOnly := Id.run do
+    let mut t := 0
+    for a in [25:50] do
+      t := t + (Baev.yearPoints.eval (inputsWith baev early) #[.num (1964 + a.toFloat)]).1.toFloat
+    return t
+  s.check "the levy between the end of work and 62" (approx (eval Baev.points early) (workOnly + 1.2) 1e-9)
+  s.check "no levy after 62" (approx (eval Baev.points [("careerStart", 18), ("contributionYears", 42)])
+    (eval Baev.points [("careerStart", 18), ("contributionYears", 42), ("startAge", 840)]) 1e-12)
+  -- The earnings reach the Höchstabgabe in the calculator.
+  s.check "the earnings range reaches the Höchstabgabe in every year from 2000"
+    ((List.range 41).all fun k => approx (jlz (2000 + k.toFloat) [("selfEmployed", 1),
+      ("earnings", Baev.earnings.max)]) 1.7 1e-12)
+  s.check "the earnings range reaches 12 % for an employee"
+    (approx (jlz 2026 [("earnings", 3.2)]) (0.12 * 3.2 * 51944 / 17448) 1e-12)
   -- One year at 100 % gives the Punktwert, 96.69 € a month at the Altersgrenze; 35 years give
   -- 35 × 96.69 € = 3 384.15 € (with the Punktwert held in real terms).
   let flat := [("pointGrowth", 0)]
@@ -1792,7 +1831,8 @@ def pensionCalcBaev (s : Suite) : IO Unit := do
   -- Privately insured, single: the net pension is the gross less the tax only. Born 1964, from 67
   -- in 2031: taxable 86.5 %, the tax-free part deflated by 1.5 years of inflation, less 102 € and 36 €.
   let g := eval Baev.grossMonthly (flat ++ [("insurance", 2)])
-  let zve := 12 * g - 0.135 * 12 * g / Float.pow 1.02 1.5 - 102 - 36
+  -- The premium of 700 € a month is deductible (§ 10 Abs. 1 Nr. 3 EStG).
+  let zve := 12 * g - 0.135 * 12 * g / Float.pow 1.02 1.5 - 102 - 36 - 12 * 700
   let tax := (incomeTax.eval [] #[.num zve]).1.toFloat
   s.check "net pension of a privately insured member by hand"
     (approx (eval Baev.netMonthly (flat ++ [("insurance", 2)])) (g - tax / 12) 1e-9) s!"{tax}"
@@ -1817,11 +1857,13 @@ def pensionCalcBaev (s : Suite) : IO Unit := do
     s.check s!"deductible share of both halves {year}" (provisionShare.at #[year] == share)
   s.check "every input the scheme reads is declared" (TypeScript.undeclaredInputs baev.module).isEmpty
   -- The schemes share inputs by name: each shared input means the same in both (only the start
-  -- age's range and description differ).
+  -- age's and the earnings' ranges and descriptions differ).
   for i in baev.inputs do
     if let some j := grv.inputs.find? (·.name == i.name) then
+      let same := { i with min := j.min, max := j.max, description := j.description }
       s.check s!"shared input {i.name} is the same"
-        (i.name == "startAge" || (toJson i).compress == (toJson j).compress)
+        (if i.name == "startAge" || i.name == "earnings" then (toJson same).compress == (toJson j).compress
+          else (toJson i).compress == (toJson j).compress)
   -- Two functions of one name would be one in TypeScript.
   -- Every function called by a name is the one the module defines under it.
   for sc in schemes do
