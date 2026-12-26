@@ -50,6 +50,9 @@ structure Scheme where
   notes : Array (Fn × String) := #[]
   /-- A note the calculator shows when this scheme is shown side by side with another. -/
   comparisonNote : String := ""
+  /-- Sentences the calculator adds to `comparisonNote`: each when its function (of type `bool`)
+  holds for the inputs. -/
+  comparisonNotes : Array (Fn × String) := #[]
   /-- Hand-picked golden cases: a name and the inputs changed from the defaults. -/
   golden : Array (String × List (String × Float)) := #[]
 
@@ -66,7 +69,8 @@ def Scheme.roles (s : Scheme) : Array (String × Fn) :=
 
 def Scheme.module (s : Scheme) : Lang.Module :=
   { title := s!"The pension calculator: {s.name}", origin := "Polity/Models/PensionCalc",
-    inputs := s.inputs, entries := s.roles.map (·.2) ++ s.notes.map (·.1) }
+    inputs := s.inputs,
+    entries := s.roles.map (·.2) ++ s.notes.map (·.1) ++ s.comparisonNotes.map (·.1) }
 
 /-- The scheme as a TypeScript file: the module, and the scheme object the calculator takes. -/
 def Scheme.typeScript (s : Scheme) : String :=
@@ -75,6 +79,8 @@ def Scheme.typeScript (s : Scheme) : String :=
     s!"  shortName: {TypeScript.jsonString s.shortName},\n  startRule: {TypeScript.jsonString s.startRule},\n" ++
     s!"  comparisonNote: {TypeScript.jsonString s.comparisonNote},\n" ++
     "  notes: [\n" ++ String.join (s.notes.toList.map fun (f, t) =>
+      s!"    \{ when: {f.name}, text: {TypeScript.jsonString t} },\n") ++ "  ],\n" ++
+    "  comparisonNotes: [\n" ++ String.join (s.comparisonNotes.toList.map fun (f, t) =>
       s!"    \{ when: {f.name}, text: {TypeScript.jsonString t} },\n") ++ "  ],\n" ++
     String.join (s.roles.toList.map fun (r, f) => s!"  {r}: {f.name},\n") ++ "};\n"
 
@@ -189,8 +195,15 @@ def baev : Scheme :=
       Versorgungsanstalt follows from the profession, with the membership of a chamber in \
       Baden-Württemberg, and an employed doctor is \
       exempted from the statutory pension on application (§ 6 Abs. 1 Nr. 1 SGB VI); a \
-      self-employed doctor is not in the statutory pension at all. The columns show what the same \
-      contributions buy in each, not two options.",
+      self-employed doctor is not in the statutory pension at all.",
+    comparisonNotes := #[
+      (Baev.sameContributions, "For these inputs the contributions are the same in both: the \
+        columns show what the same contributions buy in each, not two options."),
+      (Baev.otherContributions, "For these inputs the contributions differ, as they do for a \
+        self-employed member, who pays 12 % of the whole income alone, for an employee above 1.55 \
+        times the ceiling, who pays 12 % of the whole income, and for a member who stops work before \
+        the start, who owes a levy until a full pension can be claimed. The columns show what each scheme gives for its own \
+        contributions, not two options.")],
     notes := #[
       (Baev.always, "The Punktwert after 2026 is an assumption, set under the assumptions: the \
         Versorgungsanstalt sets it each year from its accounts and promises no indexation. Its \
