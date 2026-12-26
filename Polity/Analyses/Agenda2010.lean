@@ -136,6 +136,15 @@ def medianLine (id : String) (a b : Nat) : Calc Line := do
       ({ t := y.toFloat + 0.5, v, period := toString y } : LinePoint)
   Calc.uses Models.median s!"Drew the median of {indicatorName id} over the countries of the \
     EU-15 besides Germany, in the years in which at least ten of the fourteen have a value."
+  let late ← eu15.filterMapM fun c => do
+    let s? ← Calc.series? c id
+    let first := s?.bind fun s => (s.observations.find? (·.period.year ≥ a)).map (·.period.year)
+    return match first with
+      | none => some s!"{countryName c} (none)"
+      | some y => if y > a then some s!"{countryName c} (from {y})" else none
+  unless late.isEmpty do
+    Calc.note s!"{indicatorName id}: the median is of fewer countries where some have no value: \
+      {wordList late}."
   return { id := "eu15", name := "EU-15 median, without Germany", color := some "--muted",
            points := pts, breaks := gapsOf pts }
 
