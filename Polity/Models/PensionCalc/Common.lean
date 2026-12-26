@@ -15,6 +15,11 @@ is made, on average, at `a + ½`, and weighted by the probability of being alive
 the person is alive today (the age reached in 2026, or the start of the career if later).
 Everything is in euros of 2026, real: wages and pensions are assumed to rise by `indexation` a
 year above prices, the tax tariff with prices.
+
+The model computes in double precision throughout and leaves out the legal rounding steps
+(earnings points and factors to four decimals, § 121 SGB VI; amounts to cents, § 123
+SGB VI): its amounts are expected values, close to but not the amount the Deutsche
+Rentenversicherung pays.
 -/
 
 namespace Polity.PensionCalc
@@ -24,7 +29,9 @@ open Polity Polity.Lang
 /-! ## Inputs -/
 
 def birthYear : Input :=
-  { name := "birthYear", label := "Year of birth", default := 1964, min := 1940, max := 2005 }
+  { name := "birthYear", label := "Year of birth", default := 1964, min := 1963, max := 2005,
+    description := "From 1963: the calculator applies the law of 2026, so it covers pensions that \
+      start in 2026 or later." }
 def female : Input :=
   { name := "female", ty := .bool, label := "Woman", default := 0,
     description := "Chooses the life table: women live longer." }
@@ -40,9 +47,15 @@ def careerStart : Input :=
 def contributionYears : Input :=
   { name := "contributionYears", label := "Years of contributions", default := 45, min := 5,
     max := 52, unit := "years",
-    description := "Years with contributions, counted from the first. They end at the start of \
-      the pension if that comes first. Include periods of raising children and others the \
-      Renteninformation counts for the 35 and 45 years." }
+    description := "Years with contributions on earnings, counted from the first. They end at \
+      the start of the pension if that comes first. Each earns earnings points at the earnings \
+      above; periods without earnings go into the next input." }
+def creditedYears : Input :=
+  { name := "creditedYears", label := "Further years counted for the 35 and 45 years",
+    default := 0, max := 20, unit := "years",
+    description := "Years without earnings that count for the waiting periods but earn no \
+      points here: raising a child under 10 (Berücksichtigungszeiten), unemployment benefit, \
+      sickness benefit. The points for raising children come from the children below." }
 def childrenBefore1992 : Input :=
   { name := "childrenBefore1992", label := "Children born before 1992", default := 0, max := 6 }
 def childrenSince1992 : Input :=
@@ -53,8 +66,18 @@ def childCredit : Input :=
 def startAge : Input :=
   { name := "startAge", label := "Age the pension starts", default := 804, min := 756, max := 840,
     unit := "months", description := "From 63, the earliest legal age, to 70, by month." }
+def projection : Input :=
+  { name := "projection", ty := .bool, label := "Rate and pension level as the government projects",
+    default := 1,
+    description := "The contribution rate and the pension level follow the Rentenversicherungsbericht \
+      2026 to 2040 and stay at their values of 2040 after it. Off: the rate of 2026 and a Rentenwert \
+      that follows wages, for ever, which no law provides." }
 def married : Input :=
   { name := "married", ty := .bool, label := "Married", default := 0 }
+def marriedBefore2002 : Input :=
+  { name := "marriedBefore2002", ty := .bool, label := "Married before 2002", default := 0,
+    description := "With a spouse born before 1962, the old law of survivors' pensions applies: \
+      60 % instead of 55 %, and the small survivor's pension without a time limit." }
 def spouseBirthYear : Input :=
   { name := "spouseBirthYear", label := "Spouse's year of birth", default := 1964, min := 1940,
     max := 2005 }
@@ -85,8 +108,8 @@ def churchRate : Input :=
 def indexation : Input :=
   { name := "indexation", label := "Real growth of wages and pensions a year", default := 0.5,
     min := -1, max := 2.5, step := 0.1, unit := "%",
-    description := "The Rentenwert follows wages; both are assumed to rise this much faster than \
-      prices, before and after the start." }
+    description := "Wages are assumed to rise this much faster than prices, and the Rentenwert \
+      with them, times the change of the projected pension level if that is chosen." }
 def inflation : Input :=
   { name := "inflation", label := "Inflation a year", default := 2, max := 5, step := 0.1,
     unit := "%", description := "Only the tax-free part of the pension, fixed in euros, depends on it." }
@@ -96,10 +119,10 @@ def discount : Input :=
 
 /-- The inputs in the order the calculator shows them. -/
 def inputs : Array Input :=
-  #[birthYear, female, earnings, careerStart, contributionYears, childrenBefore1992,
-    childrenSince1992, childCredit, startAge, married, spouseBirthYear, spouseFemale,
-    spousePension, insurance, topUp, privatePremium, churchTax, churchRate, indexation,
-    inflation, discount]
+  #[birthYear, female, earnings, careerStart, contributionYears, creditedYears, childrenBefore1992,
+    childrenSince1992, childCredit, startAge, married, marriedBefore2002, spouseBirthYear,
+    spouseFemale, spousePension, insurance, topUp, privatePremium, churchTax, churchRate,
+    projection, indexation, inflation, discount]
 
 /-- How much wages and pensions have grown, in real terms, from mid-2026 to the middle of the
 year of age `a`. -/
@@ -167,7 +190,9 @@ model_fn healthCost (gross : num) : num :=
 model_fn spouseGross (a : num) : num :=
   12 * spousePension * growth(a)
 
-/-- The spouse's taxable income a year from the spouse's own pension. -/
+/-- The spouse's taxable income a year from the spouse's own pension. The spouse is taken to have
+the person's health insurance, additional contribution and children (for the care surcharge), and
+a pension that started at the spouse's Regelaltersgrenze. -/
 model_fn spouseTaxable (a : num) : num :=
   let gross := spouseGross(a)
   let share := taxableShare[spouseBirthYear + normalAge[spouseBirthYear] / 12] / 100
@@ -180,7 +205,9 @@ model_fn presentValue (flows : vec) (rate : num) (base : num) : num :=
   sum a in [0 : len(flows)] => flows[a] / (1 + rate) ^ (a + 0.5 - base)
 
 /-- The internal rate of return, in %, of flows by age: the rate at which their present value is
-zero, by bisection between −10 % and 20 %; not a number if there is none in between. -/
+zero, by bisection between −10 % and 20 %; not a number if there is none in between. With the
+flows weighted by survival from the condition age and the past contributions counted as paid, it
+is the return of someone alive today, not the return a cohort could expect when it started work. -/
 model_fn internalRate (flows : vec) (base : num) : num :=
   let lo0 := -0.1
   let width := 0.3

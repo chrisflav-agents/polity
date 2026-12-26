@@ -6,9 +6,16 @@ import Polity.Models.Lang.Calc
 Every rule, rate and table the calculator uses, each with the law or publication it comes from and
 the date it applies from. The law is taken as it stands on 26 December 2026: the values of 2026,
 and the changes from 2027 that are already in the Federal Law Gazette (the full credit for
-children born before 1992, "Mütterrente III"). Changes that are only planned (the income tax
-tariff of 2027, a higher surcharge for the childless in the care insurance) are left out and named
-in the analysis.
+children born before 1992, "Mütterrente III"). Changes not yet in the Gazette are left out and
+named in the analysis: the income tax tariff of 2027, still in parliament, and the higher
+surcharge for the childless in the care insurance (0.9 points from 2027, Pflegeneuordnungsgesetz),
+passed by the Bundestag on 11 December 2026 and let through by the Bundesrat on 18 December 2026,
+but not promulgated by the Gazette of 23 December 2026.
+
+The future contribution rate and pension level are not the law of 2026 held fixed but the
+government's projection to 2040 (Rentenversicherungsbericht 2026), which applies the rules of
+the law in force: the rate set by § 158 SGB VI, the hold line of 48 % to 2031 and then the
+adjustment formula of § 68 with the sustainability factor. Beyond 2040 the values of 2040 are held.
 -/
 
 namespace Polity.PensionCalc
@@ -31,6 +38,11 @@ def contributionRate : Param :=
     description := "Contribution rate of the statutory pension insurance, 2026 and 2027",
     source := law "Beitragssatzbekanntmachung 2026 und 2027 (§ 158 SGB VI)"
       "rvbeitrsbek_2027/BJNR1770A0026.html" }
+
+def unemploymentRate : Param :=
+  { name := "unemploymentRate", value := 2.6, unit := "%",
+    description := "Contribution rate of the unemployment insurance, half paid by the employee",
+    source := law "§ 341 Abs. 2 SGB III" "sgb_3/__341.html" }
 
 def ceiling : Param :=
   { name := "ceiling", value := 101400, unit := " €",
@@ -83,6 +95,40 @@ def rateByYear : Table :=
     source := ratesSource, start := 1957, rows := rateRows.size, keys := #["year"],
     values := rateRows.map (·.2.1) }
 
+/-- The government's projection of the contribution rate and the pension level, 2026–2040, middle
+variant of wages and employment. -/
+def projectionSource : Link :=
+  ⟨"Rentenversicherungsbericht 2026, BT-Drs. 21/9300, Übersichten B 2.1 und B 2.3 \
+    (mittlere Lohn- und Beschäftigungsvariante)", "https://dserver.bundestag.de/btd/21/093/2109300.pdf"⟩
+
+/-- The contribution rate the government projects by year, 2026–2040, in %; later years take the
+rate of 2040. -/
+def projectedRate : Table :=
+  { name := "projectedRate",
+    description := "Contribution rate of the pension insurance projected by the government, in % \
+      (held at the value of 2040 after it)",
+    source := projectionSource, start := 2026, rows := 15, keys := #["year"],
+    values := #[18.6, 18.6, 19.8, 19.8, 19.9, 20.1, 20.4, 20.5, 20.7, 20.8, 20.9, 20.9, 20.9, 21.0,
+      21.0] }
+
+/-- The pension level before tax (Sicherungsniveau vor Steuern, § 154 Abs. 3a SGB VI) the
+government projects by year, 2026–2040, in %: 48 % to 2031 under the hold line, then falling with
+the sustainability factor; later years take the level of 2040. -/
+def pensionLevel : Table :=
+  { name := "pensionLevel",
+    description := "Pension level before tax (Sicherungsniveau vor Steuern) projected by the \
+      government, in % (held at the value of 2040 after it)",
+    source := projectionSource, start := 2026, rows := 15, keys := #["year"],
+    values := #[48.0, 48.0, 48.0, 48.0, 48.0, 48.0, 47.8, 47.5, 47.2, 46.9, 46.8, 46.6, 46.5, 46.5,
+      46.4] }
+
+def holdLineEnd : Param :=
+  { name := "holdLineEnd", value := 2031,
+    description := "Last year of the hold line, under which the pension level does not fall below 48 %",
+    source := ⟨"Gesetz zur Stabilisierung des Rentenniveaus und zur vollständigen \
+      Gleichstellung der Kindererziehungszeiten, BGBl. 2025 I Nr. 362 (§ 255e SGB VI)",
+      "https://www.recht.bund.de/bgbl/1/2025/362/VO.html"⟩ }
+
 /-- The contribution ceiling over average earnings by year, 1957–2026: the most earnings points a
 year of contributions can give. Years after 2026 take the ratio of 2026. -/
 def ceilingRatio : Table :=
@@ -102,6 +148,18 @@ def lateIncrease : Param :=
   { name := "lateIncrease", value := 0.005,
     description := "Increase of the access factor per month drawn after the normal age",
     source := law "§ 77 Abs. 2 Nr. 2 b SGB VI" "sgb_6/__77.html" }
+
+def longWaiting : Param :=
+  { name := "longWaiting", value := 35, unit := " years",
+    description := "Waiting period (Wartezeit) for the pension for long service (langjährig \
+      Versicherte), which can start before the Regelaltersgrenze",
+    source := law "§ 36 Satz 1 Nr. 2, § 51 Abs. 3 SGB VI" "sgb_6/__36.html" }
+
+def veryLongWaiting : Param :=
+  { name := "veryLongWaiting", value := 45, unit := " years",
+    description := "Waiting period for the pension for very long service (besonders langjährig \
+      Versicherte), without deductions from an earlier age",
+    source := law "§ 38 Nr. 2, § 51 Abs. 3a SGB VI" "sgb_6/__38.html" }
 
 def earliestAge : Param :=
   { name := "earliestAge", value := 756, unit := " months",
@@ -140,13 +198,36 @@ def widowShare : Param :=
 
 def smallWidowShare : Param :=
   { name := "smallWidowShare", value := 0.25,
-    description := "Kleine Witwen- or Witwerrente: share of the deceased's pension, for at most 24 months",
-    source := law "§ 46 Abs. 1, § 67 Nr. 5 SGB VI" "sgb_6/__46.html" }
+    description := "Kleine Witwen- or Witwerrente: share of the deceased's pension",
+    source := law "§ 67 Nr. 5 SGB VI" "sgb_6/__67.html" }
+
+def smallWidowMonths : Param :=
+  { name := "smallWidowMonths", value := 24, unit := " months",
+    description := "Months after the death for which the kleine Witwen- or Witwerrente is paid \
+      (without limit under the old law)",
+    source := law "§ 46 Abs. 1 Satz 2, § 242a Abs. 1 SGB VI" "sgb_6/__46.html" }
+
+def oldWidowShare : Param :=
+  { name := "oldWidowShare", value := 0.6,
+    description := "Große Witwen- or Witwerrente under the old law: share of the deceased's pension",
+    source := law "§ 255 Abs. 1 SGB VI" "sgb_6/__255.html" }
+
+def oldLawMarriage : Param :=
+  { name := "oldLawMarriage", value := 2002,
+    description := "The old law of survivors' pensions applies to marriages before this year, \
+      if one spouse was born before the year below",
+    source := law "§ 255 Abs. 1, § 242a Abs. 1 SGB VI" "sgb_6/__242a.html" }
+
+def oldLawBirth : Param :=
+  { name := "oldLawBirth", value := 1962,
+    description := "Birth year before which one spouse must be born for the old law (born before \
+      2 January 1962; those born on 1 January 1962 are counted with 1962)",
+    source := law "§ 255 Abs. 1, § 242a Abs. 1 SGB VI" "sgb_6/__242a.html" }
 
 def widowAge : Param :=
   { name := "widowAge", value := 47, unit := " years",
     description := "Age from which a survivor without a child under 18 gets the große Witwenrente \
-      (47 from 2029; 46 and a half in 2026)",
+      (46 and a half for deaths in 2026, rising to 47 for deaths from 2029; 47 is used for all years)",
     source := law "§ 46 Abs. 2, § 242a Abs. 5 SGB VI" "sgb_6/__242a.html" }
 
 def deathQuarter : Param :=
@@ -184,6 +265,25 @@ def taxableShare : Table :=
       if y ≤ 2020 then 50 + 2 * (y - 2005).toFloat
       else if y ≤ 2022 then 80 + (y - 2020).toFloat
       else 82.5 + 0.5 * (y - 2023).toFloat).toArray }
+
+/-- The share of the employee's contribution that was deductible, in percent, by year. From 2005
+the deductible amount is p % of both halves less the tax-free employer's half (§ 10 Abs. 3 Satz 4–6
+EStG), with p = 60 in 2005 rising by 2 points a year to 94 in 2022 and 100 from 2023; with equal
+halves this is (2 p − 100) % of the employee's half: 20 % in 2005, 88 % in 2022. Before 2005 the
+contributions fell under the Vorsorgehöchstbeträge of the old law, which an employee's health, care
+and unemployment contributions mostly used up: the model counts no relief then, an approximation.
+The more favourable comparison with the old law (§ 10 Abs. 4a EStG) is not applied. -/
+def deductibleShare : Table :=
+  { name := "deductibleShare",
+    description := "Share of the employee's pension contribution deductible from taxable income, \
+      in %: none before 2005 (an approximation), (2 p − 100) % from 2005, all from 2023",
+    source := law "§ 10 Abs. 3 Satz 4 bis 6 EStG" "estg/__10.html",
+    start := 2004, rows := 20, keys := #["year"],
+    values := ((List.range 20).map fun k =>
+      let y := 2004 + k
+      if y < 2005 then 0
+      else if y ≥ 2023 then 100
+      else 2 * (60 + 2 * (y - 2005).toFloat) - 100).toArray }
 
 def taxFree : Param :=
   { name := "taxFree", value := 12348, unit := " €",
@@ -259,13 +359,23 @@ def careRate : Param :=
 
 def childlessSurcharge : Param :=
   { name := "childlessSurcharge", value := 0.6, unit := "%",
-    description := "Surcharge on the care contribution for the childless (2026)",
+    description := "Surcharge on the care contribution for the childless (2026; 0.9 from 2027 under \
+      the Pflegeneuordnungsgesetz, not yet promulgated)",
     source := law "§ 55 Abs. 3 SGB XI" "sgb_11/__55.html" }
 
 def healthCeiling : Param :=
   { name := "healthCeiling", value := 69750, unit := " €",
     description := "Contribution ceiling of health and care insurance a year, 2026",
     source := law "Sozialversicherungs-Rechengrößenverordnung 2026, § 2" "svbezgrv_2026/BJNR1160A0025.html" }
+
+/-- The surcharge the Pflegeneuordnungsgesetz sets from 2027, not yet promulgated: named in the
+analysis, not used by the model. -/
+def childlessSurchargeNew : Param :=
+  { name := "childlessSurchargeNew", value := 0.9, unit := "%",
+    description := "Surcharge on the care contribution for the childless from 2027 under the \
+      Pflegeneuordnungsgesetz, passed by the Bundestag and the Bundesrat, not yet promulgated",
+    source := ⟨"Gesetz zur Neuordnung der Pflegeversicherung, Art. 1 Nr. 47 (§ 55 Abs. 3 SGB XI), \
+      BR-Drs. 727/26 (Beschluss) of 18 December 2026", "https://dserver.bundestag.de/brd/2026/0727-26B.pdf"⟩ }
 
 def averageTopUp : Param :=
   { name := "averageTopUp", value := 2.9, unit := "%",

@@ -38,6 +38,8 @@ structure Scheme where
   returnFullNet : Fn
   breakEvenEmployee : Fn
   breakEvenFull : Fn
+  /-- Whether the returns shown are an upper bound, for the calculator to say so. -/
+  upperBound : Fn
 
 /-- The functions of a scheme by the role the calculator gives them. -/
 def Scheme.roles (s : Scheme) : Array (String × Fn) :=
@@ -47,7 +49,8 @@ def Scheme.roles (s : Scheme) : Array (String × Fn) :=
     ("expectedLifetimeNet", s.expectedLifetimeNet), ("pensionWealth", s.pensionWealth),
     ("returnEmployee", s.returnEmployee), ("returnFull", s.returnFull),
     ("returnEmployeeNet", s.returnEmployeeNet), ("returnFullNet", s.returnFullNet),
-    ("breakEvenEmployee", s.breakEvenEmployee), ("breakEvenFull", s.breakEvenFull)]
+    ("breakEvenEmployee", s.breakEvenEmployee), ("breakEvenFull", s.breakEvenFull),
+    ("upperBound", s.upperBound)]
 
 def Scheme.module (s : Scheme) : Lang.Module :=
   { title := s!"The pension calculator: {s.name}", origin := "Polity/Models/PensionCalc",
@@ -69,7 +72,8 @@ def grv : Scheme :=
     expectedLifetimeNet := Grv.expectedLifetimeNet, pensionWealth := Grv.pensionWealth,
     returnEmployee := Grv.returnEmployee, returnFull := Grv.returnFull,
     returnEmployeeNet := Grv.returnEmployeeNet, returnFullNet := Grv.returnFullNet,
-    breakEvenEmployee := Grv.breakEvenEmployee, breakEvenFull := Grv.breakEvenFull }
+    breakEvenEmployee := Grv.breakEvenEmployee, breakEvenFull := Grv.breakEvenFull,
+    upperBound := Grv.upperBound }
 
 def schemes : Array Scheme := #[grv]
 
@@ -86,7 +90,8 @@ def inputsWith (s : Scheme) (changes : List (String × Float)) : Inputs :=
 /-! ## Golden cases
 
 Inputs with the results Lean computes, written next to the generated TypeScript; a test of the
-frontend (`pension.test.ts`) checks that the TypeScript gives the same. -/
+frontend (`pension.test.ts`) checks that the TypeScript gives the same. Besides the hand-picked
+cases, 40 input vectors drawn at random from a fixed seed, every input over its whole grid. -/
 
 /-- The cases: the defaults, and one or two inputs changed from them each. -/
 def goldenChanges : Array (String × List (String × Float)) :=
@@ -107,12 +112,46 @@ def goldenChanges : Array (String × List (String × Float)) :=
     ("low earnings", [("earnings", 0.5)]),
     ("35 years, start at 63", [("careerStart", 25), ("contributionYears", 38), ("startAge", 756)]),
     ("too few years for 63", [("careerStart", 30), ("contributionYears", 33), ("startAge", 756)]),
-    ("born 1958", [("birthYear", 1958), ("startAge", 792)]),
+    ("born 1963, start at 63 in 2026", [("birthYear", 1963), ("startAge", 756)]),
     ("born 1990", [("birthYear", 1990), ("careerStart", 22), ("contributionYears", 45)]),
+    ("born 1990, the law of 2026 held fixed",
+      [("birthYear", 1990), ("careerStart", 22), ("contributionYears", 45), ("projection", 0)]),
+    ("years without earnings for the 45 years",
+      [("contributionYears", 42), ("creditedYears", 3), ("startAge", 780)]),
+    ("survivor under the old law",
+      [("married", 1), ("marriedBefore2002", 1), ("spouseBirthYear", 1961), ("spousePension", 600)]),
     ("faster growth, higher discount rate", [("indexation", 1.5), ("discount", 3)])]
 
+/-- A seeded linear congruential generator (Knuth's MMIX constants): the next state. -/
+def lcgNext (x : UInt64) : UInt64 := x * 6364136223846793005 + 1442695040888963407
+
+/-- The values an input can take on the calculator's grid: its options, or `min, min + step, …`
+up to `max`. -/
+def inputGrid (i : Input) : Array Float :=
+  if i.ty == Ty.bool then #[0, 1]
+  else if i.options.size > 0 then i.options.map (·.1)
+  else
+    let n := ((i.max - i.min) / i.step + 1e-9).floor.toUInt64.toNat + 1
+    (List.range n).toArray.map fun k => i.min + k.toFloat * i.step
+
+/-- `n` random input vectors, every input drawn uniformly from its grid, from a fixed seed, so
+that the golden file stays the same from run to run. -/
+def randomChanges (s : Scheme) (n : Nat) (seed : UInt64 := 20261226) :
+    Array (String × List (String × Float)) := Id.run do
+  let mut x := seed
+  let mut out := #[]
+  for k in [0:n] do
+    let mut changes := []
+    for i in s.inputs do
+      x := lcgNext x
+      let grid := inputGrid i
+      let v := grid[((x >>> 33) % grid.size.toUInt64).toNat]!
+      changes := changes ++ [(i.name, v)]
+    out := out.push (s!"random {k + 1}", changes)
+  return out
+
 def goldenJson (s : Scheme) : Json := Id.run do
-  let cases := goldenChanges.map fun (name, changes) =>
+  let cases := (goldenChanges ++ randomChanges s 40).map fun (name, changes) =>
     let inp := inputsWith s changes
     let inputsJson := Json.mkObj (s.inputs.toList.map fun (i : Input) =>
       let v := (changes.lookup i.name).getD i.default

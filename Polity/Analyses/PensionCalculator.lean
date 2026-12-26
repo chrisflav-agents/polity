@@ -14,7 +14,7 @@ namespace Polity.Analyses.PensionCalculator
 
 open Polity Polity.Lang Polity.PensionCalc
 
-/-- The ages the worked exampleInputs starts the pension at, in months: 63, 65, 67 and 70. -/
+/-- The ages the worked example starts the pension at, in months: 63, 65, 67 and 70. -/
 def exampleStarts : Array Float := #[756, 780, 804, 840]
 
 /-- The ages of the figures: every quarter from 63 to 70, in months. -/
@@ -252,11 +252,23 @@ def bestReturnStart : Calc Quantity := do
     (best == (← bestStart Grv.expectedLifetime))
   return textQ (ageText best)
 
-def afterTaxHigher : Calc Quantity := do
+/-- Whether the return after tax is above or below the return before, and why: the text follows
+the model. -/
+def afterTaxComparison : Calc Quantity := do
   let gross ← evalAt Grv.returnEmployee 804
   let net ← evalAt Grv.returnEmployeeNet 804
-  holds "the return on the employee's half is higher after tax than before" (net > gross)
-  return textQ "higher"
+  Calc.cite ⟨s!"{deductibleShare.description}: {deductibleShare.source.label}", deductibleShare.source.url⟩
+  if net < gross then
+    Calc.step "Checked that the return on the employee's half is lower after tax than before."
+    return textQ "lower than before: the example's contributions saved little tax, none in the \
+      model before 2005 and only part of it up to 2022, while the pension is taxed on most of \
+      its amount; the taxable share below 100 % is the transition's compensation for the \
+      contributions that were not deductible"
+  else
+    Calc.step "Checked that the return on the employee's half is not lower after tax than before."
+    return textQ "higher than before: the contributions saved tax at the rate of a working life, \
+      and the pension is taxed at the lower rate of a smaller income"
+
 
 def coupleText : Calc Quantity := do
   let v (n : String) := ((couple.lookup n).getD 0)
@@ -269,6 +281,80 @@ def fastGrowthQ : Calc Quantity := do
   return { value := 1.5, decimals := 1, unit := "%" }
 
 def widowAgeQ : Calc Quantity := param widowAge 0 ""
+
+def oldWidowShareQ : Calc Quantity := param oldWidowShare 0 "%" 100
+
+/-- A year that a parameter gives, cited. -/
+def yearParam (p : Param) : Calc Quantity := do
+  Calc.cite ⟨s!"{p.description}: {p.source.label}", p.source.url⟩
+  return textQ (yearText p.value)
+
+def oldLawMarriageQ : Calc Quantity := yearParam oldLawMarriage
+def oldLawBirthQ : Calc Quantity := yearParam oldLawBirth
+def holdLineEndQ : Calc Quantity := yearParam holdLineEnd
+
+def firstBirthYearQ : Calc Quantity := do
+  Calc.step "The earliest birth year the calculator takes: a start at 63 is then in 2026 or later."
+  return textQ (yearText birthYear.min)
+
+/-! ## The projection of the rate and the pension level -/
+
+/-- A value of a table of the projection in a year, cited. -/
+def tableAt (t : Table) (year : Float) (decimals : Nat) (unit : String) : Calc Quantity := do
+  Calc.cite ⟨s!"{t.description}: {t.source.label}", t.source.url⟩
+  Calc.step s!"Looked up {t.name} in {yearText year}."
+  return { value := t.at #[year], decimals, unit }
+
+def rate2028Q : Calc Quantity := tableAt projectedRate 2028 1 "%"
+def rate2040Q : Calc Quantity := tableAt projectedRate 2040 1 "%"
+def level2040Q : Calc Quantity := tableAt pensionLevel 2040 1 "%"
+
+/-- The law of 2026 held fixed: the rate of 2026 and a Rentenwert that follows wages. -/
+def frozen : List (String × Float) := [("projection", 0)]
+
+/-- A person born in 1990 who works from 22 for 45 years. -/
+def young : List (String × Float) := [("birthYear", 1990), ("careerStart", 22), ("contributionYears", 45)]
+
+def returnEmployee67Fine : Calc Quantity := quantity Grv.returnEmployee 804 [] 2 "%"
+def returnEmployeeFrozen67 : Calc Quantity := quantity Grv.returnEmployee 804 frozen 2 "%"
+def returnFull67Fine : Calc Quantity := quantity Grv.returnFull 804 [] 2 "%"
+def returnFullFrozen67 : Calc Quantity := quantity Grv.returnFull 804 frozen 2 "%"
+def returnYoung : Calc Quantity := quantity Grv.returnEmployee 804 young 2 "%"
+def returnYoungFrozen : Calc Quantity := quantity Grv.returnEmployee 804 (young ++ frozen) 2 "%"
+def returnFullYoung : Calc Quantity := quantity Grv.returnFull 804 young 2 "%"
+def returnFullYoungFrozen : Calc Quantity := quantity Grv.returnFull 804 (young ++ frozen) 2 "%"
+
+/-- How the return of the person born in 1990 compares with the example's, under the projection. -/
+def youngComparison : Calc Quantity := do
+  let old ← evalAt Grv.returnEmployee 804
+  let new ← evalAt Grv.returnEmployee 804 young
+  Calc.step "Compared the two returns."
+  return textQ (if new < old then "lower than" else "higher than")
+
+/-- The year the example's pension starts, checked to be the last year of the hold line. -/
+def startYearHoldLineQ : Calc Quantity := do
+  let year := birthYear.default + normalAge.at #[birthYear.default] / 12
+  holds "the example's pension starts in the last year of the hold line" (year == holdLineEnd.value)
+  return textQ (yearText year)
+
+/-! ## Later starts, and a law not yet promulgated -/
+
+def aktivrenteQ : Calc Quantity := do
+  Calc.cite ⟨"Wages earned after the Regelaltersgrenze, tax-free up to 24 000 € a year (Aktivrente): \
+    § 3 Nr. 21 EStG", "https://www.gesetze-im-internet.de/estg/__3.html"⟩
+  return { value := 24000, decimals := 0, unit := " €" }
+
+def childlessNewQ : Calc Quantity := param childlessSurchargeNew 1 "%"
+
+/-- What the higher surcharge of the Pflegeneuordnungsgesetz would take from the example's
+pension a month from 67: 0.3 points of the gross. -/
+def childlessNewEffect : Calc Quantity := do
+  let g ← evalAt Grv.grossMonthly 804
+  Calc.cite ⟨s!"{childlessSurchargeNew.description}: {childlessSurchargeNew.source.label}",
+    childlessSurchargeNew.source.url⟩
+  Calc.step "The gross pension from 67 times the rise of the surcharge." (some "gross × (0.9 % − 0.6 %)")
+  return { value := (childlessSurchargeNew.value - childlessSurcharge.value) / 100 * g, decimals := 0,
+           unit := " €" }
 
 end Polity.Analyses.PensionCalculator
 
@@ -283,7 +369,7 @@ tags := #["pensions", "Germany", "calculator"]
 buildsOn := #["pensions"]
 %%%
 
-This analysis asks, for one person in Germany, how the statutory pension and what it is worth depend on the age at which it starts: what it pays a month, gross and net of health insurance and tax, how much it pays in expectation over the rest of a life, and the return it earns on the contributions. The calculator below answers this for a person the reader describes; the text works through one example, a man {value exampleText}[]. Everything is computed by the {model "pension-calculator"}[model of the statutory pension of one person], under the law as it stands at the end of 2026, in euros of 2026. The analysis {analysis "pensions"}[Pensions across countries] asks what a contribution earns for a whole country; this one asks it for a person.
+This analysis asks, for one person in Germany, how the statutory pension and what it is worth depend on the age at which it starts: what it pays a month, gross and net of health insurance and tax, how much it pays in expectation over the rest of a life, and the return it earns on the contributions. The calculator below answers this for a person the reader describes; the text works through one example, a man {value exampleText}[]. Everything is computed by the {model "pension-calculator"}[model of the statutory pension of one person], under the law as it stands at the end of 2026, in euros of 2026. Because it applies that law, the calculator covers people born in {value firstBirthYearQ}[] or later, whose pension starts in 2026 or later; pensions that started earlier were set under earlier law. The analysis {analysis "pensions"}[Pensions across countries] asks what a contribution earns for a whole country; this one asks it for a person.
 
 :::figure calculator
 The calculator: the inputs on the left, the results for the chosen start on the right, and below them the return and the expected pensions for every start from the earliest allowed to the latest. The table under the figure gives the worked example of the text.
@@ -291,17 +377,19 @@ The calculator: the inputs on the left, the results for the chosen start on the 
 
 # How the pension is computed
 
-A pension a month is the number of earnings points times the access factor times the Rentenwert, which is {value pensionValueQ}[] a month from July 2026. A year's contributions on the average earnings of all insured give one earnings point; on more, up to the contribution ceiling, more. Raising a child gives {value childPointsQ}[] points to one parent, for children born before 1992 too from 2027.
+A pension a month is the number of earnings points times the access factor times the Rentenwert, which is {value pensionValueQ}[] a month from July 2026. A year's contributions on the average earnings of all insured give one earnings point; on more, up to the contribution ceiling, more. Raising a child gives {value childPointsQ}[] points to one parent, for children born before 1992 too from 2027, but only as far as they and the earnings of the same years stay below the contribution ceiling: a parent who earns near the ceiling while raising a child gets fewer.
 
-The pension can start at the Regelaltersgrenze, which for the example is {value regularAge}[], or from {value earliestAgeQ}[] after 35 years of contributions. Each month before the Regelaltersgrenze lowers the access factor by {value earlyDeductionQ}[], for good; each month after it raises it by {value lateIncreaseQ}[]. After 45 years the deductions fall away from an earlier age, {value longServiceAgeQ}[] for the example. So the example, with 45 years by {value earliestAgeQ}[], has an access factor of {value factor63}[] if the pension starts then, none below one from {value longServiceAgeQ}[], and {value factor70}[] at {value latestAgeQ}[]. Starting at {value earliestAgeQ}[], the pension is {value gross63}[] a month, at {value longServiceAgeQ}[] {value gross65}[], at {value regularAge}[] {value gross67}[] and at {value latestAgeQ}[] {value gross70}[]. These amounts are in euros of 2026, and grow with the Rentenwert until the start: the model assumes wages and pensions rise {value indexationQ}[] a year faster than prices.
+The pension can start at the Regelaltersgrenze, which for the example is {value regularAge}[], or from {value earliestAgeQ}[] after 35 years of contributions. Each month before the Regelaltersgrenze lowers the access factor by {value earlyDeductionQ}[], for good; each month after it raises it by {value lateIncreaseQ}[]. After 45 years the deductions fall away from an earlier age, {value longServiceAgeQ}[] for the example. So the example, with 45 years by {value earliestAgeQ}[], has an access factor of {value factor63}[] if the pension starts then, none below one from {value longServiceAgeQ}[], and {value factor70}[] at {value latestAgeQ}[]. Starting at {value earliestAgeQ}[], the pension is {value gross63}[] a month, at {value longServiceAgeQ}[] {value gross65}[], at {value regularAge}[] {value gross67}[] and at {value latestAgeQ}[] {value gross70}[]. These amounts are in euros of 2026, and grow with the Rentenwert until the start.
 
-If the person dies, a spouse gets {value widowShareQ}[] of the pension (less, and for two years only, if younger than {value widowAgeQ}[]), less {value offsetQ}[] of the spouse's own income above an allowance.
+The Rentenwert and the contribution rate of the future are not set yet. The law sets the rate each year so that the reserve stays within its bounds (§ 158 SGB VI), and the Rentenwert with wages, but held to a pension level of at least 48 % until {value holdLineEndQ}[] and after that slowed by the sustainability factor when there are more pensioners per contributor (§§ 68, 255e SGB VI). The model follows the government's projection of what these rules give, in the middle variant of the Rentenversicherungsbericht 2026: the rate rises from 18.6 % to {value rate2028Q}[] in 2028 and {value rate2040Q}[] in 2040, and the pension level falls after {value holdLineEndQ}[] to {value level2040Q}[] in 2040. The projection ends in 2040, and the model holds both at their values of 2040 after it. Wages are assumed to rise {value indexationQ}[] a year faster than prices, and the Rentenwert with them, times the change of the pension level.
+
+If the person dies, a spouse gets {value widowShareQ}[] of the pension (less, and for two years only, if younger than {value widowAgeQ}[]), less {value offsetQ}[] of the spouse's own income above an allowance. For a marriage before {value oldLawMarriageQ}[] in which one spouse was born before {value oldLawBirthQ}[], the old law applies: {value oldWidowShareQ}[], and the smaller pension of a younger spouse without a time limit; the calculator asks for it.
 
 # From gross to net
 
 A pensioner in the statutory health insurance pays half its contribution, {value healthShareQ}[] of the pension at the average additional contribution, and the whole care contribution, {value careRateQ}[] plus {value childlessQ}[] for the childless. The pension insurance pays the other half of the health contribution; for a private insurance it pays a subsidy instead.
 
-Of a pension starting in {value startYearQ}[], the year the example reaches the Regelaltersgrenze, {value taxableShareQ}[] is taxable; the rest is fixed in euros, so that its share falls as the pension rises and as prices rise. The tax is that of 2026: the model assumes the tariff rises with prices. The contributions to the pension are deductible during the working life, and the employer's half is not taxed as wages; the model counts the tax they save when it computes the return after tax. For the example, the net pension is {value net63}[] a month if it starts at {value earliestAgeQ}[] and {value net67}[] at {value regularAge}[].
+Of a pension starting in {value startYearQ}[], the year the example reaches the Regelaltersgrenze, {value taxableShareQ}[] is taxable; the rest is fixed in euros, so that its share falls as the pension rises and as prices rise. The tax is that of 2026: the model assumes the tariff rises with prices. The employer's half of the contributions is not taxed as wages, and the employee's half is deductible from taxable income, in full only since 2023: from 2005 to 2022 a share rising from 20 % to 88 % of it (§ 10 Abs. 3 EStG), and before 2005 little, since the old caps on deductible insurance contributions were mostly taken up by health, care and unemployment insurance. The model counts no relief before 2005, an approximation, and the share of each year after it, when it computes the return after tax. For the example, the net pension is {value net63}[] a month if it starts at {value earliestAgeQ}[] and {value net67}[] at {value regularAge}[].
 
 # What a pension is worth
 
@@ -309,13 +397,13 @@ A pension is paid for as long as one lives, so what it is worth depends on how l
 
 Summed over these years, the example's expected pensions are {value lifetime67}[] gross and {value lifetimeNet67}[] net if the pension starts at {value regularAge}[], in euros of 2026, without discounting. Starting at {value longServiceAgeQ}[], they are {value lifetime65}[]; at {value latestAgeQ}[], {value lifetime70}[]. Of all starts from {value earliestAgeQ}[] to {value latestAgeQ}[], the expected sum is highest at {value bestLifetimeStart}[]. Discounted at {value discountQ}[] a year above prices, the pensions from {value regularAge}[] are worth {value wealth67}[] today.
 
-The return is the rate at which the expected pensions are worth as much as the expected contributions: the internal rate of return, above prices. It depends on what counts as the contribution. The employee pays {value employeeRateQ}[] of the wage; the employer pays as much again, and the total is {value contributionRateQ}[]. Seen from the employee's payslip, only the employee's half is paid. Seen as part of what the job costs the employer, the whole contribution is. The calculator shows both. For the example starting at {value regularAge}[], the return on the employee's half is {value returnEmployee67}[] a year before tax and {value returnEmployeeNet67}[] after; on the whole contribution, {value returnFull67}[] and {value returnFullNet67}[]. After tax the return is {value afterTaxHigher}[], because the contributions save tax at the rate of a working life and the pension is taxed at the lower rate of a smaller income, and only partly. A man who lives long enough gets his own half back by {value breakEven67}[] and the whole contribution by {value breakEvenFull67}[], in euros of 2026 and without discounting.
+The return is the rate at which the expected pensions are worth as much as the expected contributions: the internal rate of return, above prices. It depends on what counts as the contribution. The employee pays {value employeeRateQ}[] of the wage; the employer pays as much again, and the total is {value contributionRateQ}[]. Seen from the employee's payslip, only the employee's half is paid. Seen as part of what the job costs the employer, the whole contribution is. The calculator shows both. For the example starting at {value regularAge}[], the return on the employee's half is {value returnEmployee67}[] a year before tax and {value returnEmployeeNet67}[] after; on the whole contribution, {value returnFull67}[] and {value returnFullNet67}[]. After tax the return is {value afterTaxComparison}[]. The return is that of a man alive today: the contributions he has paid count as paid, and the pensions are weighted by his chance of living from today, not from the start of his working life; it is not the return his cohort could expect at 18. A man who lives long enough gets his own half back by {value breakEven67}[] and the whole contribution by {value breakEvenFull67}[], in euros of 2026 and without discounting.
 
 :::figure returnsByStart
 The internal rate of return of the example by the age the pension starts, above prices, for the employee's half and for the whole contribution, before and after tax and health insurance; and the return on the employee's half for a woman with the same working life.
 :::
 
-The example's return on his half is highest if the pension starts at {value bestReturnStart}[], the earliest age without deductions. Starting earlier costs {value earlyDeductionQ}[] a month for life; starting later gains {value lateIncreaseQ}[] a month, but for a man of this cohort the extra does not make up for the years forgone.
+The example's return on his half is highest if the pension starts at {value bestReturnStart}[], the earliest age without deductions. Starting earlier costs {value earlyDeductionQ}[] a month for life; starting later gains {value lateIncreaseQ}[] a month, but for a man of this cohort the extra does not make up for the years forgone. Working on past the Regelaltersgrenze has become more attractive in another way: since 2026, wages of up to {value aktivrenteQ}[] a year earned after it are free of income tax (the Aktivrente), whether or not the pension has started. That changes what working longer pays, not the pension, and the calculator, which models the pension only, leaves it out.
 
 :::figure sumsByStart
 The expected pensions of the example, own and a survivor's, by the age the pension starts: summed, gross and net, and their value today, gross.
@@ -329,19 +417,21 @@ A spouse adds the survivor's pension. Married to {value coupleText}[], the examp
 
 The return on the whole contribution depends on how fast wages and pensions grow, which the model assumes. With no real growth it is {value returnFullSlow}[]; with growth of {value fastGrowthQ}[] a year, {value returnFullFast}[].
 
+It also depends on the projection of the rate and the pension level. For the example, whose pension starts in {value startYearHoldLineQ}[], the last year of the hold line, the return on his half is {value returnEmployee67Fine}[] under the projection, and {value returnEmployeeFrozen67}[] if the law of 2026 were held fixed, with the rate of 2026 and a Rentenwert that follows wages for ever, which no law provides; on the whole contribution {value returnFull67Fine}[] against {value returnFullFrozen67}[]. For a man born in 1990 who works from 22 for 45 years, the return on his half is {value returnYoung}[] under the projection ({value returnYoungFrozen}[] with the law of 2026 held fixed), {value youngComparison}[] the example's; on the whole contribution {value returnFullYoung}[] ({value returnFullYoungFrozen}[]). His pension is paid almost entirely after 2040, where the projection ends and the model holds the rate and level of 2040, while the population keeps ageing. For pensions that start after {value holdLineEndQ}[] the returns shown are therefore an upper bound, and the calculator says so.
+
 :::figure exampleTable
 The worked example at four starts: the pension a month at the start, gross and net, in euros of 2026; the expected years of drawing it; the expected sum of pensions, own and a survivor's, undiscounted; its value today; and the internal rates of return.
 :::
 
 # What this shows, and what it does not
 
-For the example, a man {value exampleText}[], the pension a month is {value gross63}[] gross if it starts at {value earliestAgeQ}[] and {value gross70}[] at {value latestAgeQ}[]; net of health insurance and tax {value net63}[] and {value net67}[] at {value earliestAgeQ}[] and {value regularAge}[]. His expected pensions are highest if he starts at {value bestLifetimeStart}[], and so is his return ({value bestReturnStart}[]); starting later raises the pension a month but, for a man with the average life expectancy of his cohort, not what he gets in all. His return on his own half of the contributions is about {value returnEmployee67}[] a year above prices, on the whole contribution {value returnFull67}[], against the growth of wages and pensions of {value indexationQ}[] a year the model assumes.
+For the example, a man {value exampleText}[], the pension a month is {value gross63}[] gross if it starts at {value earliestAgeQ}[] and {value gross70}[] at {value latestAgeQ}[]; net of health insurance and tax {value net63}[] and {value net67}[] at {value earliestAgeQ}[] and {value regularAge}[]. His expected pensions are highest if he starts at {value bestLifetimeStart}[], and so is his return ({value bestReturnStart}[]); starting later raises the pension a month but, for a man with the average life expectancy of his cohort, not what he gets in all. His return on his own half of the contributions is about {value returnEmployee67}[] a year above prices, on the whole contribution {value returnFull67}[], given the growth of wages of {value indexationQ}[] a year the model assumes and the government's projection of the rate and the pension level. These are the numbers of his cohort; for younger cohorts, whose pensions are paid beyond the projection, the model's returns are upper bounds.
 
 What the calculator does not do is as important:
 
-1. It is not advice for a person. The pension of a person is set by the Deutsche Rentenversicherung from the insurance account; the Renteninformation and the Rentenauskunft are authoritative, and its advice centres answer questions about one's own case. The model's earnings points are a stylised working life, the same multiple of the average every year.
+1. It is not advice for a person. The pension of a person is set by the Deutsche Rentenversicherung from the insurance account; the Renteninformation and the Rentenauskunft are authoritative, and its advice centres answer questions about one's own case. The model's earnings points are a stylised working life, the same multiple of the average every year. It computes without the legal rounding steps (earnings points and factors to four decimals, § 121 SGB VI, amounts to cents, § 123 SGB VI), so its "gross pension a month" is close to, but not, the amount the Deutsche Rentenversicherung pays.
 2. Life expectancy is the average of a cohort and sex. Health, education, income and occupation make it differ from person to person, and the return with it. Survivors' pensions assume that the spouses die independently of each other.
-3. The model takes the law of 2026 as lasting: the contribution rate, the tax tariff (assumed to rise with prices), the rules of the start and of survivors. Changes already planned are left out, such as the higher surcharge for the childless in the care insurance and the income tax reform proposed for 2027, and so are those not yet foreseen. Wages and pensions are assumed to grow at one steady rate, without the factors that slow the Rentenwert when there are more pensioners per contributor.
-4. Left out are pensions for reduced earning capacity, orphans' pensions, survivors' pensions after a death before the start, the Grundrente, remarriage, income other than pensions in taxes and in a voluntary health insurance, and the cap of child-raising points at the contribution ceiling.
-5. The return compares expected money in and out. It does not price the insurance the scheme gives, against a long life, disability and the death of a spouse, nor the risk that the law changes.
+3. The model takes the rules of 2026 as lasting: the tax tariff (assumed to rise with prices) and the rules of the start and of survivors. The contribution rate and the pension level follow the government's projection to 2040 and keep its values of 2040 after it, which overstates the return for pensions paid long after 2040. Laws not yet in the Federal Law Gazette are left out: the income tax reform proposed for 2027, and the Pflegeneuordnungsgesetz, which the Bundestag passed and the Bundesrat let through in December 2026 but which has not been promulgated. It raises the surcharge for the childless to {value childlessNewQ}[] from 2027, which would take another {value childlessNewEffect}[] a month from the example's pension. The past is taxed with the tariff of 2026 in euros of 2026, and contributions before 2005 are counted without tax relief, an approximation of the old caps.
+4. Left out are pensions for reduced earning capacity, orphans' pensions, survivors' pensions after a death before the start, the Grundrente, remarriage, and income other than pensions in taxes and in a voluntary health insurance. The points for raising children are capped at the contribution ceiling on the assumption that the parent earned the stated multiple while raising them. The age from which a survivor without a child under 18 gets the larger pension is taken as 47 for all years, its value for deaths from 2029. A spouse's tax and health insurance are taken to be the person's.
+5. The return compares expected money in and out, for someone alive today, with the contributions already paid counted as paid. It does not price the insurance the scheme gives, against a long life, disability and the death of a spouse, nor the risk that the law changes.
 6. The model is written once and evaluated twice: in Lean for this text and in the browser for the calculator, from TypeScript generated from it. Tests check that both give the same numbers.

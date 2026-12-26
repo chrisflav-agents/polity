@@ -420,23 +420,30 @@ def pensionCalculator : Model where
     ceiling, and from raising children. The access factor is 0.3 % lower for each month drawn \
     before the Regelaltersgrenze of the birth year (unless 45 years entitle to a pension without \
     deductions from an age between 63 and 65) and 0.5 % higher for each month after it; the \
-    pension can start at 63 at the earliest, after 35 years.",
+    pension can start at 63 at the earliest, after 35 years. The points for raising children are \
+    capped at the contribution ceiling. The Rentenwert follows wages times the change of the \
+    pension level the government projects to 2040; the contribution rate follows the same \
+    projection. The model computes without the legal rounding steps (§§ 121, 123 SGB VI).",
     "The net pension is the gross less half the general health contribution and half the fund's \
     additional contribution, the whole care contribution (with the surcharge for the childless), \
     and the income tax, solidarity surcharge and church tax that the pension adds to the \
     household's: the taxable share fixed by the year the pension starts, the tax-free part fixed \
-    in euros and eroded by inflation, the tariff of 2026, joint assessment with the spouse while \
-    the spouse lives.",
+    in euros and eroded by inflation, the tariff of 2026, and, while the spouse lives, the joint \
+    tax on both incomes less the joint tax on the spouse's alone.",
     "Each year's payments are weighted by the probability of being alive, from the cohort life \
     tables of Destatis for the person's birth year and sex, given alive today. A spouse gets 55 % \
-    of the pension after the person's death (25 % for two years below 47), less 40 % of the \
+    of the pension after the person's death (25 % for two years below 47; 60 %, and 25 % without \
+    a time limit, under the old law for marriages before 2002), less 40 % of the \
     spouse's own net income above the allowance, weighted by the probability that the person \
     has died and the spouse lives, independently of each other.",
     "The internal rate of return is the real discount rate at which the expected pensions are \
     worth as much as the expected contributions: the employee's half, or the whole contribution, \
     which the employer pays as part of the cost of the wage. After tax, the contributions count \
-    net of the income tax their deduction saves (and the employer's half net of the tax it would \
-    bear as wages), the pensions net of health insurance and tax.",
+    net of the income tax their deduction saves, in the share of each year's law (none before \
+    2005, an approximation; 20 % rising to 88 % from 2005 to 2022; all from 2023), and the \
+    employer's half net of the tax it would bear as wages; the pensions net of health insurance \
+    and tax. The return is that of someone alive today, with the contributions paid counted as \
+    paid: it is conditional on having survived to today.",
     "The model is written once in the model language of polity (docs/model-language.md); the \
     analysis evaluates it in Lean, the website runs the TypeScript generated from it."]
   formulas := #[
@@ -446,14 +453,17 @@ def pensionCalculator : Model where
     "expected pensions = Σ_a ½ (S(a) + S(a + 1)) × pension(a)",
     "IRR: Σ_a (expected pensions(a) − expected contributions(a)) ÷ (1 + r)^(a + ½ − today) = 0"]
   assumptions := #[
-    "Wages and the Rentenwert rise at the same real rate, before and after the start, and the \
-    contribution rate stays at 18.6 % after 2027; the Rentenwert follows wages without the \
-    sustainability factor or the hold line of 48 %.",
+    "Wages rise at one real rate; the contribution rate and the pension level follow the \
+    government's projection (Rentenversicherungsbericht 2026, middle variant) to 2040 and keep \
+    their values of 2040 after it, so that returns on pensions paid long after 2040 are upper \
+    bounds.",
     "The person earns the same multiple of the average every year of contributions, and the \
     years are contiguous; the past is valued with the same real growth, at each year's \
     contribution rate and ceiling.",
     "The law of 2026 holds for life, including the tax tariff, which is assumed to rise with \
-    prices; the full credit for children born before 1992 (law of December 2025) applies.",
+    prices, and the calculator covers people born from 1963, whose pension starts in 2026 or \
+    later; the full credit for children born before 1992 (law of December 2025) applies; laws \
+    not yet promulgated (the income tax tariff of 2027, the Pflegeneuordnungsgesetz) do not.",
     "The cohort life tables (medium variant) describe the person and the spouse, who die \
     independently of each other; they are averages of a whole cohort, not of the person's health, \
     education or income, with which life expectancy rises.",
@@ -464,8 +474,10 @@ def pensionCalculator : Model where
       (fun acc g => g.body.reads acc) acc) (#[], #[])).1.map fun p =>
     (p.description, s!"{Lang.shortest p.value}{p.unit}")
   references := #[
-    "SGB VI §§ 35–38, 46, 56, 63–77, 97, 235–236b, 249; EStG §§ 9a, 10, 22, 32a; SolZG; \
-    SGB V §§ 241, 247, 249a; SGB XI §§ 55, 59 (gesetze-im-internet.de, 26 December 2026)",
+    "SGB VI §§ 35–38, 46, 51, 56, 63–77, 97, 158, 235–236b, 242a, 249, 255, 255e; EStG §§ 3, 9a, \
+    10, 22, 32a; SolZG; SGB III § 341; SGB V §§ 241, 247, 249a; SGB XI §§ 55, 59 \
+    (gesetze-im-internet.de, 26 December 2026)",
+    "Bundesregierung (2026): Rentenversicherungsbericht 2026, BT-Drs. 21/9300",
     "Destatis, Kohortensterbetafeln für Deutschland 1926–2026 (2026)",
     "Ohsmann, S. and Stolz, U. (2004): Entwicklung der Rendite in der gesetzlichen \
     Rentenversicherung. Die Angestelltenversicherung 51(2), 56–62"]
