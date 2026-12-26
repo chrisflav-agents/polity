@@ -1321,6 +1321,10 @@ def typeScript (s : Suite) : IO Unit := do
   let current ← if ← path.pathExists then IO.FS.readFile path else pure ""
   s.check "frontend types are current (run `lake exe polity gen-ts`)"
     (current == Api.typeScript)
+  for (file, contents) in PensionCalc.generatedFiles do
+    let path : System.FilePath := file
+    let current ← if ← path.pathExists then IO.FS.readFile path else pure ""
+    s.check s!"{file} is current (run `lake exe polity gen-ts`)" (current == contents)
 
 open Analyses.LivingStandards in
 /-- Living standards: the stretches between breaks, the guard on claims in words, and the

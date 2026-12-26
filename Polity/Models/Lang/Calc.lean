@@ -23,7 +23,10 @@ def stepValueText (v : Float) (unit : String) : String :=
 def Fn.calc (f : Fn) (inputs : Inputs) (args : Array Value := #[]) : Calc Value := do
   let (v, r) := f.eval inputs args
   let decls := (closureOf #[f]).flatMap fun g => g.body.steps.map (g.name, ·)
-  for s in r.steps do
+  -- A function called twice records its steps twice: keep the first.
+  let steps := r.steps.foldl (init := #[]) fun acc s =>
+    if acc.any (fun (t : StepValue) => t.fn == s.fn && t.name == s.name) then acc else acc.push s
+  for s in steps do
     let formula := (decls.find? fun (g, d) => g == s.fn && d.name == s.name).map
       fun (_, d) => s!"{s.name} = {d.expr.formula}"
     Calc.step s!"{s.description} ({s.fn}): {stepValueText s.value s.unit}" formula

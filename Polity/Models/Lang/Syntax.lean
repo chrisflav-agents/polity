@@ -40,12 +40,12 @@ open Lean Elab Command Term Meta
 
 declare_syntax_cat mexpr (behavior := both)
 
-syntax num : mexpr
-syntax scientific : mexpr
-syntax ident : mexpr
+syntax:max num : mexpr
+syntax:max scientific : mexpr
+syntax:max ident : mexpr
 syntax:max ident noWs "(" mexpr,* ")" : mexpr
 syntax:max ident noWs "[" mexpr,+ "]" : mexpr
-syntax "(" mexpr ")" : mexpr
+syntax:max "(" mexpr ")" : mexpr
 syntax:max "-" mexpr:max : mexpr
 syntax:max "!" mexpr:max : mexpr
 syntax:75 mexpr:76 " ^ " mexpr:75 : mexpr
