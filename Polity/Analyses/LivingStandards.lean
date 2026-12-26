@@ -467,6 +467,13 @@ def spreadRise : Calc Quantity := do
   return { value := (← Calc.need "the spread" (s.ratio d.fin)) -
                     (← Calc.need "the spread" (s.ratio d.start)), decimals := 2 }
 
+/-- Whether the largest rise without a break and the rise across the break add up to more than
+the whole rise of the spread. -/
+def jumpsAgainstRise : Calc Quantity := do
+  let rise := (← spreadRise).value
+  let parts := (← jumpSize).value + (← breakStep).value
+  return { value := parts - rise, text := if parts > rise then "more than" else "less than" }
+
 /-! ## The guaranteed minimum -/
 
 structure Minimum where
@@ -642,11 +649,16 @@ def housingStart : Nat := base + 1
 def housingShare : Calc Figure := do
   let f ← familyChart "Housing costs as a share of income" "housing-cost-share"
     "housing-cost-share" #["--seq-2", "--seq-5"] housingStart
+  let later ← Calc.series focus "housing-cost-share"
+  let ys := (later.observations.filter (·.period.year ≥ housingStart)).map (·.value)
+  let largest := (ys.zip (ys.extract 1 ys.size)).foldl (init := 0) fun m (a, b) =>
+    max m (b - a).abs
   if let (some a, some v) := (← published "housing-cost-share" base,
       ← published "housing-cost-share" housingStart) then
     Calc.note s!"The lines start in {housingStart}: from {base} to {housingStart} the share for \
       everyone jumps from {formatNumber a}% to {formatNumber v}%, in the second year of the \
-      survey and without a flag, which is more than any later change in a year."
+      survey and without a flag. The largest change in a year after it, the break included, is \
+      {formatNumber largest} points."
   return f
 
 def overburden : Calc Figure := do
@@ -709,7 +721,7 @@ Take-home pay of a single worker on the average wage, against the harmonised con
 
 After inflation, the median income was {value medianChange}[] higher in {value incomeFin}[] than in {value incomeStart}[]. Much of the rise came before {value silcBreak}[], and the survey changed in {value silcBreak}[], so the change across that year is uncertain. From {value incomeStart}[] to {value beforeEnd}[], within one survey, the median rose by {value medianBefore}[]; from {value afterStart}[] to {value incomeFin}[] it changed by {value medianAfter}[]. In {value silcBreak}[] itself the median as published changed by {value medianBreakRise}[] and in the year after by {value medianBreakFall}[]: the comparison leaves the break year out. The first year matters too: from {value incomeStart}[] to {value incomeNext}[] the median changed by {value medianFirstFall}[], and counted from {value incomeNext}[] its rise to {value incomeFin}[] is {value medianFromNext}[].
 
-At the bottom and the top, the 10th percentile changed by {value p10Change}[] over the whole span and the 90th by {value p90Change}[]; before the break by {value p10Before}[] and {value p90Before}[], after it by {value p10After}[] and {value p90After}[]. The 90th percentile was {value spreadStart}[] the 10th in {value incomeStart}[] and {value spreadFin}[] in {value incomeFin}[], a rise of {value spreadRise}[]. Of that, {value jumpSize}[] came from {value jumpFrom}[] to {value jumpTo}[] alone, a year without a flagged break, and {value breakStep}[] across the break of {value silcBreak}[].
+At the bottom and the top, the 10th percentile changed by {value p10Change}[] over the whole span and the 90th by {value p90Change}[]; before the break by {value p10Before}[] and {value p90Before}[], after it by {value p10After}[] and {value p90After}[]. The 90th percentile was {value spreadStart}[] the 10th in {value incomeStart}[] and {value spreadFin}[] in {value incomeFin}[], a rise of {value spreadRise}[] in all. From {value jumpFrom}[] to {value jumpTo}[] alone, a year without a flagged break, it rose by {value jumpSize}[], and across the break of {value silcBreak}[] by {value breakStep}[]: together {value jumpsAgainstRise}[] the whole rise.
 
 :::figure incomes
 Income after tax and benefits, adjusted for household size, in today's prices, from {value incomeStart}[]. Each line marks an income that a given share of people fall below: a tenth below the 10th percentile, half below the median, the middle value. The figures and the data also show the 95th and 99th percentiles. Years are survey years; incomes are those of the year before. EU-SILC breaks in {value incomeStart}[] (its first year) and {value silcBreak}[] (its move into the Mikrozensus); the figures above give the spread over the whole span and within the stretches between breaks.
@@ -742,15 +754,15 @@ The minimum income of a single adult without work, housing included, as a share 
 In {value housingFin}[] housing took {value shareAll}[] of the income of everyone, {value sharePoor}[] of the income of people at risk of poverty and {value shareOthers}[] of the income of people above the threshold. {value overburdenPoorest}[] of the poorest fifth spent more than 40% of their income on housing, against {value overburdenRichest}[] of the richest fifth and {value overburdenAll}[] of everyone.
 
 :::figure housingShare
-Rent or mortgage interest, heating, water and other housing costs, less housing benefit, as a share of household income after tax and benefits. The dashed line is everyone. The lines start the year after a jump without a flag, and they break in {value housingBreaks}[], when EU-SILC moved into the Mikrozensus: the fall that year is largely a change of method.
+Rent or mortgage interest, heating, water and other housing costs, less housing benefit, as a share of household income after tax and benefits. The dashed line is everyone. The lines start the year after a jump without a flag, and they break in {value housingBreaks}[], when EU-SILC moved into the Mikrozensus: the fall that year mixes real change with a change of method.
 :::
 
 :::figure overburden
-Share of people in each fifth of incomes, from the poorest to the richest, whose household spends more than 40% of its income after tax and benefits on housing. The dashed line is everyone. The series break in {value overburdenBreaks}[]; the fall in the first of these years is largely a change of method.
+Share of people in each fifth of incomes, from the poorest to the richest, whose household spends more than 40% of its income after tax and benefits on housing. The dashed line is everyone. The series break in {value overburdenBreaks}[]; a change across a break mixes real change with a change of method.
 :::
 
 # What this shows, and what it does not
 
 The standard of living rose, but not for everyone alike and not all the way. A single worker on the average wage could buy {value payAll}[] more with a year's take-home pay in {value payEnd}[] than in {value payStart}[], measured in all consumer prices; measured in rents the change was {value payRents}[], in food {value payFood}[] and in household energy {value payEnergy}[]. The median income after inflation rose by {value medianBefore}[] up to {value beforeEnd}[] and changed by {value medianAfter}[] from {value afterStart}[] to {value incomeFin}[]. Before the break, the 90th percentile gained {value p90Before}[] and the 10th {value p10Before}[]; after it, {value p90After}[] and {value p10After}[]. The guaranteed minimum with housing kept its value after inflation, changing by {value withHousingChange}[], while it fell from {value medianShareStart}[] to {value medianShareFin}[] of the median income. People at risk of poverty spend {value sharePoor}[] of their income on housing.
 
-The numbers carry the limits of their sources. Take-home pay breaks in {value payBreak}[], EU-SILC in {value incomeStart}[] and {value silcBreak}[], the housing overburden in {value overburdenBreaks}[], and the earnings survey covers all firms only from 2022: a change across a break mixes real change with a change of method, and much of the rise in the spread of incomes comes from one year, {value jumpFrom}[] to {value jumpTo}[], whose cause the data do not tell. EU-SILC asks about the income of the year before the survey, so its years lag a year behind those of prices and pay. One consumer price index converts all amounts, but households that spend more on rent, energy or food, as poorer ones do, faced prices that rose differently, as the comparison of pay shows. And the OECD's minimum incomes are those of model households, with an assumed rent and full take-up: they are not what claimants actually receive. The analysis does not compare Germany with other countries, and it does not say why incomes or prices moved as they did.
+The numbers carry the limits of their sources. Take-home pay breaks in {value payBreak}[], EU-SILC in {value incomeStart}[] and {value silcBreak}[], the housing overburden in {value overburdenBreaks}[], and the earnings survey covers all firms only from 2022: a change across a break mixes real change with a change of method, and a large part of the rise in the spread of incomes comes from one year, {value jumpFrom}[] to {value jumpTo}[], whose cause the data do not tell. EU-SILC asks about the income of the year before the survey, so its years lag a year behind those of prices and pay. One consumer price index converts all amounts, but households that spend more on rent, energy or food, as poorer ones do, faced prices that rose differently, as the comparison of pay shows. And the OECD's minimum incomes are those of model households, with an assumed rent and full take-up: they are not what claimants actually receive. The analysis does not compare Germany with other countries, and it does not say why incomes or prices moved as they did.
