@@ -380,4 +380,28 @@ def germanBaev : Translation where
       Krankenversicherung")]
   terms := germanTerms
 
+/-- Parameters and tables the analysis of the calculator cites that the models do not read, in
+German; and the labels of their sources that are partly English. -/
+def germanCited : Translation where
+  params := #[
+    ("contributionRate", "Beitragssatz der gesetzlichen Rentenversicherung, 2026 und 2027"),
+    ("technicalRate", "Rechnungszins, mit dem der Punktwert 2022 bis 2026 berechnet wurde"),
+    ("childlessSurchargeNew", "Kinderlosenzuschlag zum Pflegebeitrag ab 2027 nach dem \
+      Pflegeneuordnungsgesetz, von Bundestag und Bundesrat beschlossen, noch nicht verkündet"),
+    ("oldLawMarriage", "Das alte Hinterbliebenenrecht gilt für Ehen, die vor diesem Jahr \
+      geschlossen wurden, wenn ein Ehegatte vor dem unten genannten Jahr geboren ist")]
+  tables := #[
+    ("pointHistory", "Punktwert der Versorgungsanstalt ab 1. Juli jedes Jahres, in Euro")]
+  terms := germanTerms ++ #[
+    ("Versorgungsanstalt, VA-Aktuell 2/2000 to 2/2008, Versorgungsbriefe 2010 to June 2026 \
+      and the news of each 1 July (§ 28 Abs. 4 der Satzung)",
+      "Versorgungsanstalt, VA-Aktuell 2/2000 bis 2/2008, Versorgungsbriefe 2010 bis Juni 2026 \
+      und die Mitteilungen zum 1. Juli jedes Jahres (§ 28 Abs. 4 der Satzung)"),
+    ("Versorgungsanstalt, Versorgungsbrief Juni 2026, pp. 24 and 29",
+      "Versorgungsanstalt, Versorgungsbrief Juni 2026, S. 24 und 29"),
+    ("Gesetz zur Neuordnung der Pflegeversicherung, Art. 1 Nr. 47 Buchst. c (§ 55 Abs. 3 \
+      SGB XI), Gesetzesbeschluss des Bundestages of 11 December 2026, BR-Drs. 727/26, p. 37",
+      "Gesetz zur Neuordnung der Pflegeversicherung, Art. 1 Nr. 47 Buchst. c (§ 55 Abs. 3 \
+      SGB XI), Gesetzesbeschluss des Bundestages vom 11. Dezember 2026, BR-Drs. 727/26, S. 37")]
+
 end Polity.PensionCalc

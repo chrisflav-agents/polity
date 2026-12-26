@@ -29,7 +29,8 @@ def all : Array Site.Entry := #[
   { doc := Reforms.doc.toPart, source := source% Reforms.doc },
   { doc := Health.doc.toPart, source := source% Health.doc },
   { doc := AiLabour.doc.toPart, source := source% AiLabour.doc },
-  { doc := PensionCalculator.doc.toPart, source := source% PensionCalculator.doc },
+  { doc := PensionCalculator.doc.toPart, source := source% PensionCalculator.doc,
+    translations := #[(.de, PensionCalculator.docDe.toPart)] },
   { doc := Agenda2010.doc.toPart, source := source% Agenda2010.doc }] ++ Reforms.pages
 
 end Polity.Analyses
