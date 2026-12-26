@@ -38,6 +38,13 @@ def Series.withBreaks (s : Series) (breaks : Array SeriesBreak) : Series :=
 
 namespace Catalog
 
+/-- Destatis on the Mikrozensus of 2005, which became a survey spread over the whole year. -/
+def mikrozensus2005 : Link :=
+  { label := "Destatis, Das Mikrozensusgesetz 2005 und der Übergang zur Unterjährigkeit, \
+      Wirtschaft und Statistik 1/2007",
+    url := "https://www.destatis.de/DE/Methoden/WISTA-Wirtschaft-und-Statistik/2007/01/\
+      mikrozensus-2005-012007.html" }
+
 /-- The breaks recorded in the catalog. -/
 def seriesBreaks : Array SeriesBreak := #[
   { country := "DE", indicator := "population", period := .annual 2011,
@@ -49,7 +56,40 @@ def seriesBreaks : Array SeriesBreak := #[
   { country := "DE", indicator := "poverty-risk-rate", period := .annual 2005,
     reason := "EU-SILC replaced the European Community Household Panel",
     source := { label := "Eurostat, EU statistics on income and living conditions, metadata",
-                url := "https://ec.europa.eu/eurostat/cache/metadata/en/ilc_sieusilc.htm" } }]
+                url := "https://ec.europa.eu/eurostat/cache/metadata/en/ilc_sieusilc.htm" } },
+  { country := "DE", indicator := "poverty-rate-unemployed", period := .annual 2005,
+    reason := "EU-SILC replaced the European Community Household Panel",
+    source := { label := "Eurostat, EU statistics on income and living conditions, metadata",
+                url := "https://ec.europa.eu/eurostat/cache/metadata/en/ilc_sieusilc.htm" } },
+  { country := "DE", indicator := "registered-unemployed", period := .annual 2005,
+    reason := "Arbeitslosengeld II merged unemployment assistance and social assistance, and \
+      the recipients of social assistance able to work, most of them not registered before, \
+      were counted as unemployed; the municipal job centres began to report as well",
+    source := { label := "Statistisches Bundesamt, Qualitätsbericht Arbeitsmarktstatistik der \
+                  Bundesagentur für Arbeit, 2005",
+                url := "https://www.statistischebibliothek.de/mir/servlets/MCRFileNodeServlet/\
+                  DEMonografie_derivate_00000836/Qualitaetsbericht.Arbeitsmarktstatistik.BA.\
+                  2005.pdf" } },
+  { country := "DE", indicator := "unemployment-rate-lfs", period := .annual 2005,
+    reason := "the Mikrozensus became a survey spread over the whole year instead of one \
+      reference week in spring",
+    source := mikrozensus2005 },
+  { country := "DE", indicator := "employment-rate-lfs", period := .annual 2005,
+    reason := "the Mikrozensus became a survey spread over the whole year instead of one \
+      reference week in spring",
+    source := mikrozensus2005 },
+  { country := "DE", indicator := "long-term-unemployment-share", period := .annual 2005,
+    reason := "the Mikrozensus became a survey spread over the whole year instead of one \
+      reference week in spring",
+    source := mikrozensus2005 },
+  { country := "DE", indicator := "agency-workers", period := .annual 2013,
+    reason := "the employment statistics, which flag each agency worker, replaced the agencies' \
+      own half-yearly reports",
+    source := { label := "Statistik der Bundesagentur für Arbeit, Beschäftigung von \
+                  Leiharbeitnehmenden, Deutschland",
+                url := "https://statistik.arbeitsagentur.de/Statistikdaten/Detail/202512/iiia6/\
+                  anue-beschaeftigung-leiharbeitnehmende/\
+                  beschaeftigung-leiharbeitnehmende-d-0-202512-xlsx.xlsx?__blob=publicationFile&v=1" } }]
 
 /-- The recorded break of a series at a period, if there is one. -/
 def seriesBreak? (country indicator : String) (period : Period) : Option SeriesBreak :=
