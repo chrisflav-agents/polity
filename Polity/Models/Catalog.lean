@@ -168,7 +168,9 @@ def crisisRules : Model where
     same year: crises that overlap weigh differently from crises that follow one another.",
     "One event can be a crisis in several domains: a war that drives out refugees, a pandemic \
     that brings a recession. Such a crisis is recorded with the crisis it follows from, and the \
-    count once per event leaves it out.",
+    count once per event leaves it out. An economic crisis takes the link of the events that name \
+    it, those of its first year or the year before; an event later in the run cannot have caused \
+    its first years.",
     "A decade not yet over has fewer years: crises a year compare decades of different length. \
     A decade in which a domain can be counted only from a later year is counted from that \
     year, in every domain."]
@@ -196,8 +198,12 @@ def crisesAtRandom : Model where
     number in a span of years would follow a Poisson distribution with mean rate × years. The \
     range it falls in nine times out of ten shows how far decades can differ by chance alone.",
     "A count outside the range is unusual for a constant rate; a count inside it does not show \
-    that the rate was constant."]
-  formulas := #["P(k) = e^(−λ) λ^k ÷ k!, λ = rate × years"]
+    that the rate was constant.",
+    "A decade picked because it was the busiest is not one picked in advance: of several \
+    decades, one is likely to fall outside its range. The fairer check is the chance that the \
+    busiest of all of them reaches the rate observed."]
+  formulas := #["P(k) = e^(−λ) λ^k ÷ k!, λ = rate × years",
+    "P(busiest ≥ r) = 1 − Π_i P(X_i < r × years_i)"]
   assumptions := #[
     "Crises are independent: crises that follow from one another make counts vary more.",
     "The rate is the average over all decades counted."]

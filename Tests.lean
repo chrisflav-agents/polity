@@ -608,6 +608,12 @@ def crises (s : Suite) : IO Unit := do
     Crises.economic (some growth) (some inflation) 5 #[shock]
   s.check "an economic crisis takes the link of its event"
     ((linked.find? (·.id == "economy-2001")).any (·.linkedTo == some "war"))
+  -- An event later in the run does not lend it its link.
+  let laterShock : Reform := { later with
+    crisis := some { domain := .economy, linkedTo := some "war", basis := "" } }
+  s.check "an economic crisis takes no link from a later event"
+    ((Crises.economic (some growth) (some inflation) 5 #[laterShock])[0]?.any
+      (·.linkedTo == none))
   match (Crises.byDecade linked (Crises.byYear linked 2000 2009) 2000 2009 fun _ => 2000)[0]? with
   | none => s.check "a decade" false
   | some d =>
@@ -626,6 +632,16 @@ def crises (s : Suite) : IO Unit := do
     s!"{Crises.poissonRange 6 0.9}"
   s.check "Poisson range of a mean of 3.6" (Crises.poissonRange 3.6 0.9 == (1, 7))
     s!"{Crises.poissonRange 3.6 0.9}"
+  -- The busiest of two spans of 2 years at 0.5 a year: P(X < 2 | λ = 1) = 2/e, so the chance
+  -- that one of them brings 2 or more is 1 − (2/e)² = 0.4587.
+  s.check "chance of the busiest span"
+    ((Crises.busiestChance 0.5 #[2, 2] 2 2 - 0.4587).abs < 0.0001)
+    s!"{Crises.busiestChance 0.5 #[2, 2] 2 2}"
+  -- Spans of unequal length: 3 in 2 years asks for 3 in 2 years and 5 (4.5) in 3.
+  s.check "chance of the busiest span, unequal spans"
+    ((Crises.busiestChance 0.5 #[2, 3] 3 2 -
+      (1 - Crises.poissonBelow 1 3 * Crises.poissonBelow 1.5 5)).abs < 1e-9)
+  s.check "Poisson below" ((Crises.poissonBelow 1 2 - 2 / Float.exp 1).abs < 1e-9)
   -- Ties of the decades with the most or fewest crises a year are all reported.
   let dec (d n y : Nat) : CrisisDecade :=
     { decade := d, fromYear := d + 10 - y, throughYear := d + 9, counts := #[], total := n,
@@ -636,7 +652,7 @@ def crises (s : Suite) : IO Unit := do
   s.check "the most crises a year, a part decade"
     ((Analyses.Crises.extremes ds (·.total) true).map (·.decade) == #[2020])
   s.check "a part decade is named by its years"
-    (Analyses.Crises.decadeName (dec 2020 6 5) == "2025–2029" &&
+    (Analyses.Crises.decadeName { dec 2020 8 10 with throughYear := 2025 } == "2020–2025" &&
       Analyses.Crises.decadeName (dec 1990 9 10) == "the 1990s")
   let (store, _) ← Store.load "data"
   let reply := Api.handle store ["countries", "DE", "crises"] fun _ => none

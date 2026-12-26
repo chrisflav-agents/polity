@@ -35,7 +35,8 @@ structure CrisisEpisode where
   /-- The catalogued events it is, or for an economic crisis the events that name it. -/
   events : Array String
   /-- The crisis of another domain it follows from (`Crisis.linkedTo`); for an economic crisis,
-  that of the first of its events that has one. -/
+  that of the first of the events that name it that has one: an event later in the run cannot
+  have caused its first years. -/
   linkedTo : Option String := none
   deriving Repr, Inhabited, ToJson, FromJson
 
@@ -113,8 +114,8 @@ def economicYear (growth inflation : Option Float) (threshold : Float) : Option 
 /-- The economic crises in the series: runs of consecutive years in which real GDP fell or
 consumer prices rose by `threshold` percent or more. The catalogued economic events from the year
 before such a run to its end are its events. It is named after those of them that fall in its
-first year or the year before; an event that comes later in the run is only mentioned, for it
-cannot have caused the years before it. -/
+first year or the year before, and takes their link to a crisis of another domain; an event that
+comes later in the run is only mentioned, for it cannot have caused the years before it. -/
 def economic (growth inflation : Option Series) (threshold : Float) (reforms : Array Reform) :
     Array CrisisEpisode := Id.run do
   let years : Array Nat := (growth.toArray ++ inflation.toArray).flatMap fun s =>
@@ -149,7 +150,7 @@ def economic (growth inflation : Option Series) (threshold : Float) (reforms : A
                           lastYear := b, ongoing := false,
                           basis := "; ".intercalate (run.map fun (y, w) => s!"{y}: {w}").toList,
                           events := during.map (·.id),
-                          linkedTo := during.findSome? (·.crisis.bind (·.linkedTo)) }
+                          linkedTo := named.findSome? (·.crisis.bind (·.linkedTo)) }
       run := #[]
   return out
 
@@ -205,6 +206,24 @@ def poissonRange (mean coverage : Float) : Nat × Nat := Id.run do
     p := p * mean / k.toFloat
     cdf := cdf + p
   return (lo.getD 0, k)
+
+/-- The probability that a Poisson count with mean `mean` is below `k`. -/
+def poissonBelow (mean : Float) (k : Nat) : Float := Id.run do
+  let mut p := Float.exp (-mean)
+  let mut cdf : Float := 0
+  for i in [0:k] do
+    cdf := cdf + p
+    p := p * mean / (i + 1).toFloat
+  return cdf
+
+/-- The probability that, if crises came independently at `rate` a year, the busiest of spans
+of `years` would bring `n` crises in `m` years or more a year: one minus the probability that
+every span stays below that rate. The rates are compared as fractions, as `count × m < n × y`. -/
+def busiestChance (rate : Float) (years : Array Nat) (n m : Nat) : Float :=
+  1 - years.foldl (init := 1) fun acc y =>
+    -- The smallest count of a span of `y` years that reaches `n` in `m` a year.
+    let k := (n * y + m - 1) / m
+    acc * poissonBelow (rate * y.toFloat) k
 
 end Crises
 

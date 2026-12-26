@@ -92,8 +92,9 @@ def crisisCriteria : Array CrisisCriterion := #[
       yet report first applications apart from follow-up ones, all applications.",
     excludes := "Germans from the East: the expellees after the war and the refugees from the \
       GDR, who did not apply for asylum and are not in its statistics. This also leaves out \
-      1989 and 1990: 343,854 people came from the GDR in 1989 and 238,384 in the first half of \
-      1990, and 377,055 and 397,073 ethnic Germans (Aussiedler) from Eastern Europe.",
+      1989 and 1990: 343,854 people came from the GDR in 1989 by the West German count, and \
+      238,384 in the first half of 1990 by the East German count (which gives 203,116 for 1989), \
+      and 377,055 and 397,073 ethnic Germans (Aussiedler) from Eastern Europe.",
     sources := #[bamf,
       { label := "GHDI, East-West German immigration statistics 1961–1990 (after Judt, DDR-Geschichte \
           in Dokumenten, pp. 545–46)",

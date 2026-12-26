@@ -291,6 +291,29 @@ def partDistinctAgainstChance : Calc Quantity := do
   Calc.step "Compared the count once per event of the decade with the range."
   return { value := d.distinct.toFloat, text := against d.distinct r }
 
+def decadeCount : Calc Quantity := return count (← counted).size
+
+/-- The chance that, if crises came at random at the average rate, the busiest of the decades
+counted would bring as many crises a year as the busiest did. -/
+def busiest : Calc Float := do
+  let ds ← counted
+  let m ← meanRate
+  let some d := (← best (·.total) true "crises")[0]? | throw "no decade"
+  Calc.uses Models.crisesAtRandom s!"Took the chance that, at {formatNumber m.value 2} crises a \
+    year, the busiest of the {ds.size} decades would bring {d.total} crises in {yearsOf d} years \
+    or more a year." (some "P(busiest ≥ r) = 1 − Π_i P(X_i < r × years_i)")
+  return Crises.busiestChance m.value (ds.map yearsOf) d.total (yearsOf d)
+
+def busiestChanceQ : Calc Quantity := return { value := 100 * (← busiest), decimals := 0, unit := "%" }
+
+/-- Whether the busiest decade is unusual for chance alone: whether chance brings its rate less
+often than the share left outside the range. -/
+def busiestVerdict : Calc Quantity := do
+  let p ← busiest
+  Calc.step s!"Compared the chance with {formatNumber (100 * (1 - chanceCoverage)) 0}%."
+  return { value := p, text := if p < 1 - chanceCoverage then "unusual for chance alone"
+    else "within what chance alone would bring" }
+
 /-- The years with the most domains in crisis at once. -/
 def overlap : Calc (Nat × Array Nat) := do
   let c ← overview
@@ -333,6 +356,16 @@ def economicCount : Calc Quantity := economicAt Catalog.inflationThreshold
 def economicLow : Calc Quantity := economicAt thresholdLow
 def economicHigh : Calc Quantity := economicAt thresholdHigh
 def economicHigher : Calc Quantity := economicAt thresholdHigher
+
+/-- Whether the economic count is the same at the lower, the chosen and the higher threshold. -/
+def economicSame : Calc Quantity := do
+  let a ← economicLow
+  let b ← economicCount
+  let c ← economicHigh
+  Calc.step "Compared the counts at the three thresholds."
+  let same := a.value == b.value && b.value == c.value
+  return { value := if same then 1 else 0,
+           text := if same then "is the same" else "changes" }
 
 /-- The year the movement from the GDR and of ethnic Germans came to a head. -/
 def gdrYear : Nat := 1989
@@ -505,7 +538,7 @@ Every crisis over the years it lasted, and below how many domains were in crisis
 
 The counts weigh every crisis the same, and they count one event in several domains: a war that drives out refugees is a war and a refugee movement. In all, {value linkedCount}[] crises follow from another crisis counted, in another domain. Counted once per event, Germany saw {value distinctMeanRate}[] crises a year; the most came in {value distinctMost}[], with {value distinctMostRate}[] a year, and the next most in {value distinctNextName}[], with {value distinctNextRate}[]. Measured by the share of years in which some crisis was going on, the decades with the most were {value shareMostNames}[], with {value shareMostValue}[] of their years.
 
-Decades also differ by chance. If crises came independently at the average rate, a full decade would bring {value chanceTen}[] of them with a probability of {value coverageQ}[] ({model "crises-at-random"}[crises at random]), and the {value partYears}[] years of {value partName}[] would bring {value chancePart}[]. Of the full decades, {value fullAgainstChance}[] outside that range. The {value partTotal}[] crises of {value partName}[] lie {value partAgainstChance}[] it. Counted once per event, its {value partDistinct}[] crises lie {value partDistinctAgainstChance}[] the range for that count, {value chancePartDistinct}[].
+Decades also differ by chance. If crises came independently at the average rate, a full decade would bring {value chanceTen}[] of them with a probability of {value coverageQ}[] ({model "crises-at-random"}[crises at random]), and the {value partYears}[] years of {value partName}[] would bring {value chancePart}[]. Of the full decades, {value fullAgainstChance}[] outside that range. The {value partTotal}[] crises of {value partName}[] lie {value partAgainstChance}[] it. Counted once per event, its {value partDistinct}[] crises lie {value partDistinctAgainstChance}[] the range for that count, {value chancePartDistinct}[]. But {value partName}[] is looked at because it is the busiest of {value decadeCount}[] decades, and of so many one is likely to fall outside its range: the fairer check is how often the busiest of {value decadeCount}[] decades would reach {value mostRate}[] crises a year by chance alone. It would in {value busiestChanceQ}[] of cases, which is {value busiestVerdict}[].
 
 The rule for economic crises sets a threshold of {value threshold}[] inflation. It finds {value economicCount}[] economic crises; a threshold of {value thresholdLowQ}[] or {value thresholdHighQ}[] would find {value economicLow}[] and {value economicHigh}[], and one of {value thresholdHigherQ}[] {value economicHigher}[].
 
@@ -539,17 +572,17 @@ The share of young people who see the future of society with confidence, in the 
 Suicides of people aged 15 to 24 per 100,000 of that age (WHO), West Germany until {value westUntil}[], to {value suicideLastYear}[]. A measure that does not depend on how often people seek help, though it changes with how causes of death are coded and with access to means.
 :::
 
-Two of the series run against a reading of more crises, more distress. Suicides among the young were highest in {value suicidePeakYear}[], at {value suicidePeak}[] per 100,000, and {value suicideLast}[] in {value suicideLastYear}[]. Among 12- to 25-year-olds, the share confident about the future of society was {value confidenceFirst}[] in {value confidenceFirstYear}[] and {value confidenceLast}[] in {value confidenceLastYear}[]; among the young of the West it lay between {value westLow}[] and {value westHigh}[]. Neither series shows how the crises were felt, and neither is caused by them alone.
+Two of the series bear on distress among the young. Suicides among the young were highest in {value suicidePeakYear}[], at {value suicidePeak}[] per 100,000, and {value suicideLast}[] in {value suicideLastYear}[]. Among 12- to 25-year-olds, the share confident about the future of society was {value confidenceFirst}[] in {value confidenceFirstYear}[] and {value confidenceLast}[] in {value confidenceLastYear}[]; among the young of the West it lay between {value westLow}[] and {value westHigh}[]. Neither series shows how the crises were felt, and neither is caused by them alone.
 
 # What this shows, and what it does not
 
-Did Germans live through more crises in some decades than in others, and are there more now? By the count of crises a year, {value mostDecade}[] had the most and {value fewestDecade}[] the fewest, and the {value partTotal}[] crises of {value partName}[] lie {value partAgainstChance}[] the range that chance alone would bring at the average rate. But that count rests on {value partYears}[] years, and part of it is one event counted in several domains. Once per event its {value partDistinct}[] crises lie {value partDistinctAgainstChance}[] the range, and {value distinctMost}[] lead {value distinctNextName}[] by {value distinctMostRate}[] to {value distinctNextRate}[] crises a year. By the share of years in which some crisis was going on, {value shareMostNames}[] lead. So the recent years have been full of crises, but only the full count puts them beyond what chance would bring; counted once per event, or by the years in crisis, they are close to the busiest decades before them, and by chance alone one decade can differ from another by several crises.
+Did Germans live through more crises in some decades than in others, and are there more now? By the count of crises a year, {value mostDecade}[] had the most and {value fewestDecade}[] the fewest, and the {value partTotal}[] crises of {value partName}[] lie {value partAgainstChance}[] the range that chance alone would bring at the average rate. As the busiest of {value decadeCount}[] decades, a rate as high as theirs would come by chance in {value busiestChanceQ}[] of cases. That count also rests on {value partYears}[] years, and part of it is one event counted in several domains. Once per event its {value partDistinct}[] crises lie {value partDistinctAgainstChance}[] the range, and {value distinctMost}[] lead {value distinctNextName}[] by {value distinctMostRate}[] to {value distinctNextRate}[] crises a year. By the share of years in which some crisis was going on, {value shareMostNames}[] lead. So the recent years have been full of crises, and by the full count they are {value busiestVerdict}[]; counted once per event, or by the years in crisis, their margins are those just quoted, and by chance alone a full decade would bring anywhere from {value chanceTen}[] crises.
 
 What the counts do not show:
 
 * How large a crisis was. A single attack counts as much as a war of many years or a long inflation; weighting crises by deaths, years or cost would rank the decades differently.
 * Crises that follow from one another. A war, the refugees it drives out and the price shock it brings are three crises in the full count; the count once per event is a check, not the answer, and its links are a judgement recorded with each crisis.
 * How the rules were chosen. They were written knowing the events, and a clause can be written for a single event, as the one on NATO and the Warsaw Pact was for the Berlin crisis. Other reasonable rules would move single crises: counting the movement from the GDR and of ethnic Germans when the Wall fell as a refugee crisis would lift {value gdrDecade}[] to {value withGdr}[] crises a year.
-* The threshold for inflation. The economic count is the same from {value thresholdLowQ}[] to {value thresholdHighQ}[], but a threshold is a choice.
+* The threshold for inflation. The economic count {value economicSame}[] from {value thresholdLowQ}[] to {value thresholdHighQ}[] ({value economicLow}[], {value economicCount}[] and {value economicHigh}[] crises), but a threshold is a choice.
 * The country. Until {value westUntil}[] the series and the counts are those of West Germany; after it, of a larger country. Nothing here compares Germany with other countries.
-* How the crises were felt. The series around the crises show unemployment, spending on defence, the confidence and the suicides of the young, and these do not follow the counts of crises.
+* How the crises were felt. The series around the crises show unemployment, spending on defence, the confidence and the suicides of the young; none of them measures how the crises themselves were felt.
