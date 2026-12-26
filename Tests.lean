@@ -1359,6 +1359,10 @@ def typeScript (s : Suite) : IO Unit := do
   let current ← if ← path.pathExists then IO.FS.readFile path else pure ""
   s.check "frontend types are current (run `lake exe polity gen-ts`)"
     (current == Api.typeScript)
+  for (file, contents) in PensionCalc.generatedFiles do
+    let path : System.FilePath := file
+    let current ← if ← path.pathExists then IO.FS.readFile path else pure ""
+    s.check s!"{file} is current (run `lake exe polity gen-ts`)" (current == contents)
 
 open Analyses.LivingStandards in
 /-- Living standards: the stretches between breaks, the guard on claims in words, and the
@@ -1509,6 +1513,205 @@ def figureHelpers (s : Suite) : IO Unit := do
   let csv := "entity,code,year,v\nGermany,DEU,1944,0.07\nWest Germany,OWID_GFR,1949,0.79\n"
   s.check "parse an entity of Our World in Data"
     ((Ingest.Owid.parse csv "OWID_GFR" "v").toOption.map (·.map (·.value)) == some #[0.79])
+
+section ModelLanguage
+open Polity.Lang
+
+/-- A function of the model language for the tests: a scan, a sum over it, a lookup, a call. -/
+model_fn testSurvivalSum (q : num) : num :=
+  let alive := scan s := 1 for i in [0 : 4] => s * (1 - q)
+  sum i in [0 : len(alive)] => alive[i]
+
+model_fn testCall (x : num) : num :=
+  step doubled "twice x" := 2 * x
+  testSurvivalSum(0.5) + doubled + (if x > 1 && !(x == 2) then 100 else 0)
+
+end ModelLanguage
+
+open Polity.Lang in
+/-- The model language: the evaluator on hand-computed cases, the semantics it shares with the
+generated TypeScript, exact number printing, and the generated code. -/
+def modelLanguage (s : Suite) : IO Unit := do
+  let num (f : Fn) (args : Array Value) : Float := (f.eval [] args).1.toFloat
+  -- 0.5 + 0.25 + 0.125 + 0.0625
+  s.check "scan and sum" (approx (num testSurvivalSum #[.num 0.5]) 0.9375 1e-15)
+  s.check "a call, a step and a short-circuit" (approx (num testCall #[.num 3]) (0.9375 + 6 + 100) 1e-12)
+  s.check "the condition is false at 2" (approx (num testCall #[.num 2]) (0.9375 + 4) 1e-12)
+  let (_, r) := testCall.eval [] #[.num 3]
+  s.check "a step is recorded with its value" (r.steps.map (·.name) == #["doubled"] &&
+    r.steps.all (approx ·.value 6))
+  s.check "steps inside loops are not recorded" (testSurvivalSum.eval [] #[.num 0.5]).2.steps.isEmpty
+  s.check "rounding half away from zero" (fround 2.5 == 3 && fround (-2.5) == -3 && fround 0.49 == 0)
+  s.check "min and max as the TypeScript twins" (fmin (0 / 0) 1 == 1 && fmax 2 3 == 3)
+  s.check "indices are held within the table"
+    (clampIndex (-3) 0 5 == 0 && clampIndex 2.7 0 5 == 2 && clampIndex 99 0 5 == 4 &&
+      clampIndex (0 / 0) 0 5 == 0 && clampIndex 1966 1964 3 == 2)
+  s.check "loops count whole steps" (loopCount 0 3 == 3 && loopCount 0 2.5 == 3 && loopCount 3 0 == 0
+    && loopCount 0 (0 / 0) == 0)
+  s.check "shortest numbers" (shortest 0.1 == "0.1" && shortest 40.79 == "40.79" &&
+    shortest 1e-7 == "1e-7" && shortest (1 / 3) == "0.3333333333333333" && shortest 100 == "100" &&
+    shortest (-2.5) == "-2.5" && shortest 1e20 == "100000000000000000000" && shortest 1e22 == "1e22")
+  s.check "decimals parse exactly" (parseDecimal "0.06969" == some 0.06969 &&
+    parseDecimal "1.5e-05" == some 1.5e-05 && parseDecimal "-4" == some (-4) &&
+    (parseDecimal "x").isNone)
+  s.check "formulas print as written" ((Expr.bin .mul (.bin .add (.num 1) (.var "x")) (.num 2)).formula
+    == "(1 + x) * 2")
+  s.check "an ill-typed function is refused"
+    ((Fn.mk "bad" "" #[("x", .num)] .num (.ite (.var "x") (.num 1) (.num 2)) "").check matches .error _)
+  let ts := ({ title := "t", origin := "o", inputs := #[], entries := #[testCall] } : Lang.Module).typeScript
+  s.check "the generated TypeScript has the function and its callee"
+    ((ts.splitOn "export function testCall(inp: Inputs, x: number, trace?: TraceStep[]): number").length == 2
+      && (ts.splitOn "export function testSurvivalSum(").length == 2)
+  s.check "the generated TypeScript pushes the step" ((ts.splitOn "trace?.push({ fn: \"testCall\", name: \"doubled\"").length == 2)
+
+open Polity.Lang Polity.PensionCalc in
+/-- The pension calculator's model against the law and hand-computed answers. -/
+def pensionCalc (s : Suite) : IO Unit := do
+  let eval (f : Fn) (changes : List (String × Float)) : Float := (f.eval (inputsWith grv changes)).1.toFloat
+  -- The Regelaltersgrenze by birth year (§ 235 SGB VI), in months.
+  for (year, months) in [(1940, 780), (1946, 780), (1947, 781), (1957, 791), (1958, 792), (1959, 794),
+      (1963, 802), (1964, 804), (2000, 804)] do
+    s.check s!"Regelaltersgrenze {year}" (normalAge.at #[year] == months)
+  -- 45 years: 63 before 1953, 64 for 1958, 65 from 1964 (§ 236b).
+  for (year, months) in [(1952, 756), (1953, 758), (1958, 768), (1964, 780)] do
+    s.check s!"age after 45 years, {year}" (longServiceAge.at #[year] == months)
+  -- The Besteuerungsanteil (§ 22 EStG).
+  for (year, share) in [(2000, 50), (2005, 50), (2020, 80), (2021, 81), (2022, 82), (2023, 82.5),
+      (2026, 84), (2040, 91), (2058, 100), (2070, 100)] do
+    s.check s!"Besteuerungsanteil {year}" (taxableShare.at #[year] == share)
+  -- The access factor at the boundary months (§ 77 SGB VI), born 1964 with 45 years from 18.
+  for (start, factor) in [(804, 1.0), (805, 1.005), (840, 1.18), (780, 1.0), (779, 0.925), (756, 0.856)] do
+    s.check s!"Rentenzugangsfaktor at {start} months" (approx (eval Grv.accessFactor [("startAge", start)]) factor 1e-12)
+  -- 38 years by 63: the pension for long service, 48 months early.
+  s.check "35 years: 14.4 % less at 63" (approx (eval Grv.accessFactor
+    [("careerStart", 25), ("contributionYears", 38), ("startAge", 756)]) 0.856 1e-12)
+  s.check "33 years: no pension at 63" ((Grv.startAllowed.eval (inputsWith grv
+    [("careerStart", 30), ("contributionYears", 33), ("startAge", 756)])).1.toBool == false)
+  s.check "33 years: earliest at the Regelaltersgrenze"
+    (eval Grv.earliestStart [("careerStart", 30), ("contributionYears", 33)] == 804)
+  -- The Standardrente: 45 points at the Rentenwert of July 2026, 45 × 42.52 € = 1 913.40 €.
+  s.check "Standardrente" (approx (eval Grv.grossMonthly [("birthYear", 1959), ("careerStart", 21),
+    ("startAge", 794), ("indexation", 0)]) 1913.40 1e-9)
+  s.check "earnings capped at the ceiling of each year"
+    (approx (eval Grv.points [("earnings", 5)]) (Id.run do
+      let mut t := 0
+      for a in [18:63] do t := t + ceilingRatio.at #[1964 + a.toFloat]
+      return t) 1e-9)
+  -- Three children at 3 points each, but on average earnings only 101 400 / 51 944 − 1 points a
+  -- year are left below the ceiling (§ 70 Abs. 2 SGB VI).
+  s.check "points for children, up to the ceiling" (approx (eval Grv.points [("childrenBefore1992", 1),
+    ("childrenSince1992", 2)]) (45 + 9 * (101400 / 51944 - 1)) 1e-9)
+  s.check "no points for children above the ceiling" (eval Grv.points [("earnings", 2.3),
+    ("childrenSince1992", 1)] == eval Grv.points [("earnings", 2.3)])
+  -- Years without earnings count for the 45 years, but earn no points.
+  s.check "credited years open the start without deductions" (approx (eval Grv.accessFactor
+    [("contributionYears", 42), ("creditedYears", 3), ("startAge", 780)]) 1 1e-12 &&
+    approx (eval Grv.accessFactor [("contributionYears", 42), ("startAge", 780)]) 0.928 1e-12)
+  s.check "credited years earn no points" (eval Grv.points [("contributionYears", 42),
+    ("creditedYears", 3)] == eval Grv.points [("contributionYears", 42)])
+  s.check "no points for children credited to the other parent" (approx (eval Grv.points
+    [("childrenSince1992", 2), ("childCredit", 0)]) 45 1e-9)
+  -- The tariff of 2026 (§ 32a EStG), computed by hand from its formula.
+  let tax (x : Float) : Float := (incomeTax.eval [] #[.num x]).1.toFloat
+  for (x, t) in [(12348, 0), (15000, 435), (17799, 1034), (17800, 1035), (30000, 4217), (69878, 18213),
+      (69879, 18213), (100000, 30864), (277826, 105551), (400000, 160529)] do
+    s.check s!"income tax on {x}" (tax x == t) s!"{tax x}"
+  let taxes (x : Float) (joint : Bool) : Float :=
+    (taxes.eval (inputsWith grv []) #[.num x, .bool joint]).1.toFloat
+  s.check "splitting is twice the tax on half" (taxes 60000 true == 8434)
+  s.check "no solidarity surcharge below the exemption" (taxes 69878 false == 18213)
+  -- Above it: 5.5 % of the tax, at most 11.9 % of the excess.
+  s.check "the solidarity surcharge phases in" (approx (taxes 100000 false)
+    (30864 + min (0.055 * 30864) (0.119 * (30864 - 20350))) 1e-9)
+  -- A hand-computed internal rate of return: −1 now and 1.1 a year later return 10 %.
+  let irr := (internalRate.eval [] #[.vec #[-1, 1.1], .num 0.5]).1.toFloat
+  s.check "internal rate of return of −1 and 1.1" (approx irr 10 1e-9) s!"{irr}"
+  let pv := (presentValue.eval [] #[.vec #[1, 1], .num 0.1, .num 0.5]).1.toFloat
+  s.check "present value" (approx pv (1 + 1 / 1.1) 1e-12)
+  s.check "no rate of return without a change of sign"
+    (internalRate.eval [] #[.vec #[1, 1], .num 0.5]).1.toFloat.isNaN
+  -- Remaining life expectancy at 65 of the cohort 1960 against Destatis (12621-b09/b10: 18.92
+  -- and 22.27); the open age group is counted as half a year, which makes it a little lower.
+  let e65 (female : Bool) : Float :=
+    let alive := (survival.eval [] #[.num 1960, .bool female, .num 65]).1.toVec
+    (List.range 36).foldl (fun acc k => acc + (alive[65 + k]! + alive[66 + k]!) / 2) 0
+  s.check "life expectancy at 65, men of 1960" (approx (e65 false) 18.92 0.05) s!"{e65 false}"
+  s.check "life expectancy at 65, women of 1960" (approx (e65 true) 22.27 0.1) s!"{e65 true}"
+  let alive := (survival.eval [] #[.num 1964, .bool false, .num 62]).1.toVec
+  s.check "survival is 1 up to the condition age and 0 after the open age group"
+    (alive.size == 102 && alive[62]! == 1 && alive[101]! == 0 &&
+      (List.range 101).all fun a => decide (alive[a + 1]! ≤ alive[a]!))
+  -- A survivor's pension adds to the expected pensions; tax after the deductions saves.
+  s.check "a spouse adds a survivor's pension" (eval Grv.expectedLifetime [("married", 1)] >
+    eval Grv.expectedLifetime [])
+  s.check "net is below gross" (eval Grv.netMonthly [] < eval Grv.grossMonthly [])
+  s.check "the subsidy to a private insurance raises the pension" (eval Grv.netMonthly
+    [("insurance", 2)] > eval Grv.netMonthly [])
+  s.check "women live longer" (eval Grv.expectedYears [("female", 1)] > eval Grv.expectedYears [])
+  -- The net pension a month, by hand: born 1964, single, 45 points, start at 67 in 2031.
+  -- Gross 45 × 42.52 € × 1.005^4.5 (growth to mid-2030). Health and care 7.3 + 1.45 + 3.6 + 0.6
+  -- = 12.95 %. Tax in the first full year: taxable share 86.5 % (2031), the tax-free 13.5 % deflated
+  -- by 1.5 years of 2 % inflation, less 102 € and 36 € and the health contributions: 17 225 €, in
+  -- the first zone of § 32a: 900 €, no solidarity surcharge.
+  let g := 45 * 42.52 * Float.pow 1.005 4.5
+  let zve := 12 * g - 0.135 * 12 * g / Float.pow 1.02 1.5 - 102 - 0.1295 * 12 * g - 36
+  let y := (zve.floor - 12348) / 10000
+  let tax67 := ((914.51 * y + 1400) * y).floor
+  s.check "the taxable income of the example by hand" (zve.floor == 17225 && tax67 == 900)
+  s.check "net pension by hand" (approx (eval Grv.netMonthly []) (g - 0.1295 * g - tax67 / 12) 1e-9)
+    s!"{eval Grv.netMonthly []}"
+  -- Married to a spouse born 1964 with 2 000 € a month: the pension adds the joint tax on both
+  -- incomes less the joint tax on the spouse's alone, both by splitting. The spouse's pension has
+  -- grown to the person's 68th year (1.005^6), taxable at 86.5 %, less 102 €, the health
+  -- contributions and 36 €.
+  let spouseZve := 12 * 2000 * Float.pow 1.005 6 * 0.865 - 102
+    - 12 * 2000 * Float.pow 1.005 6 * 0.1295 - 36
+  let joint (x : Float) := 2 * ((incomeTax.eval [] #[.num (x / 2)]).1.toFloat)
+  let added := joint (spouseZve + zve) - joint spouseZve
+  s.check "net pension of a married person by hand" (approx (eval Grv.netMonthly [("married", 1),
+    ("spousePension", 2000)]) (g - 0.1295 * g - added / 12) 1e-9) s!"{added}"
+  -- A survivor's pension with the income offset (§ 97 SGB VI), at no growth and the law of 2026:
+  -- 55 % of 24 000 € less 40 % of (86 % of the spouse's 24 000 € less 12 × 26.4 × 42.52 €).
+  let surv (changes : List (String × Float)) (share : Float) : Float :=
+    (Grv.survivorPension.eval (inputsWith grv ([("married", 1), ("indexation", 0), ("projection", 0)]
+      ++ changes)) #[.num 2000, .num 70, .num share]).1.toFloat
+  s.check "survivor's pension with the income offset" (approx (surv [("spousePension", 2000)] 0.55)
+    (0.55 * 24000 - 0.4 * (0.86 * 24000 - 12 * 26.4 * 42.52)) 1e-9)
+  s.check "survivor's pension below the allowance" (approx (surv [("spousePension", 1000)] 0.55)
+    13200 1e-9)
+  s.check "the old law: married before 2002 to a spouse born before 1962"
+    ((Grv.oldLaw.eval (inputsWith grv [("married", 1), ("marriedBefore2002", 1),
+      ("spouseBirthYear", 1961)])).1.toBool &&
+    !(Grv.oldLaw.eval (inputsWith grv [("married", 1), ("marriedBefore2002", 1),
+      ("spouseBirthYear", 1962)])).1.toBool)
+  s.check "the old law pays more" (eval Grv.expectedLifetime [("married", 1), ("marriedBefore2002", 1),
+    ("spouseBirthYear", 1961)] > eval Grv.expectedLifetime [("married", 1), ("spouseBirthYear", 1961)])
+  -- The break-even age by hand: born 2000, 41 years from 26 on average earnings, at no growth.
+  -- The employee pays half the projected rate of each year 2026–2040 and 21.0 % after, on
+  -- 51 944 €: 220 736.03 € in all. The pension is 41 × 42.52 € × 46.4 / 48 = 1 685.21 € a month,
+  -- 20 222.51 € a year from 67: 11 years reach the half (at 78), 22 the whole (at 89).
+  let rates : List Float := [18.6, 18.6, 19.8, 19.8, 19.9, 20.1, 20.4, 20.5, 20.7, 20.8, 20.9, 20.9,
+    20.9, 21.0, 21.0]
+  let paid := (rates.foldl (· + ·) 0 + 26 * 21.0) / 200 * 51944
+  let yearly := 12 * 41 * 42.52 * 46.4 / 48
+  let late := [("birthYear", 2000), ("careerStart", 26), ("contributionYears", 41), ("indexation", 0)]
+  s.check "the contributions by hand" (approx paid 220736.028 1e-6)
+  s.check "break-even of the employee's half by hand"
+    (eval Grv.breakEvenEmployee late == 67 + (paid / yearly).ceil) s!"{eval Grv.breakEvenEmployee late}"
+  s.check "break-even of the whole contribution by hand"
+    (eval Grv.breakEvenFull late == 67 + (2 * paid / yearly).ceil) s!"{eval Grv.breakEvenFull late}"
+  s.check "the pension of the break-even case by hand" (approx (12 * eval Grv.grossMonthly late) yearly 1e-9)
+  -- The deductible share of the employee's half (§ 10 Abs. 3 EStG).
+  for (year, share) in [(1990, 0), (2004, 0), (2005, 20), (2013, 52), (2022, 88), (2023, 100), (2030, 100)] do
+    s.check s!"deductible share {year}" (approx (deductibleShare.at #[year]) share 1e-9)
+  -- The projection: 2026's rate and level, the rate of 2040 held after it.
+  s.check "the projected rate" (Grv.rateAt.eval (inputsWith grv []) #[.num 2050] |>.1.toFloat |> (· == 21.0))
+  s.check "the rate of 2026 without the projection"
+    ((Grv.rateAt.eval (inputsWith grv [("projection", 0)]) #[.num 2050]).1.toFloat == 18.6)
+  s.check "the returns are upper bounds after the hold line"
+    (!(Grv.upperBound.eval (inputsWith grv [])).1.toBool &&
+      (Grv.upperBound.eval (inputsWith grv [("startAge", 840)])).1.toBool)
+  s.check "every input the model reads is declared" (TypeScript.undeclaredInputs grv.module).isEmpty
 
 /-- The synthetic control: the projection onto the simplex, weights recovered where they are
 known, donors left out for want of data, the gap, placebos and the difference-in-differences. -/
@@ -1730,6 +1933,8 @@ def main : IO UInt32 := do
   site s
   figureHelpers s
   typeScript s
+  modelLanguage s
+  pensionCalc s
   syntheticControl s
   let failed ← s.failed.get
   for f in failed do IO.eprintln s!"FAIL {f}"
