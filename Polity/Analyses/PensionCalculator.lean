@@ -759,7 +759,7 @@ def comparisonRow (sc : Scheme) (start : Float) (changes : List (String × Float
   let v (f : Fn) := (f.eval i).1.toFloat
   let cell (x : Float) (d : Nat) : Cell :=
     if x.isNaN then { text := "none" } else { text := formatNumber x d, value := some x }
-  let name := if variant.isEmpty then sc.shortName else s!"{sc.shortName}, {variant}"
+  let name := if variant.isEmpty then sc.shortName.en else s!"{sc.shortName.en}, {variant}"
   let head : Array Cell := #[{ text := ageText start }, { text := name }]
   if !(sc.startAllowed.eval i).1.toBool then
     head ++ #[{ text := s!"cannot start before {ageText (v sc.earliestStart)}" }] ++

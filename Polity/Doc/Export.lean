@@ -99,7 +99,8 @@ structure ExportState where
   seriesRefs : Array (String × String) := #[]
   errors : Array String := #[]
 
-abbrev ExportM := ReaderT Store (StateM ExportState)
+/-- The export reads the store and the language the page is written in. -/
+abbrev ExportM := ReaderT Calc.Env (StateM ExportState)
 
 private def addError (msg : String) : ExportM Unit :=
   modify fun s => { s with errors := s.errors.push msg }
@@ -116,7 +117,8 @@ private def keepSeries (t : Trace) : ExportM Trace := do
 private def addFigure (f : FigureRef) : ExportM Unit := do
   let name := f.name.toString
   if (← get).figures.any (·.name == name) then return
-  match f.run.run (← read) with
+  let env ← read
+  match f.run.run env.store env.locale with
   | .ok (figure, trace) => do
     let trace ← keepSeries trace
     modify fun s => { s with figures := s.figures.push { name, source := f.source, figure, trace } }
@@ -125,7 +127,8 @@ private def addFigure (f : FigureRef) : ExportM Unit := do
 private def addValue (v : ValueRef) : ExportM Unit := do
   let name := v.name.toString
   if (← get).values.any (·.name == name) then return
-  match v.run.run (← read) with
+  let env ← read
+  match v.run.run env.store env.locale with
   | .ok (quantity, trace) => do
     let trace ← keepSeries trace
     modify fun s => { s with values := s.values.push { name, source := v.source, quantity, trace } }
@@ -194,14 +197,15 @@ partial def exportSection (p : Doc.Part Analysis) : ExportM Section := do
   pure { title := p.titleString, anchor := anchorOf p.metadata p.titleString,
          content := ← p.content.mapM exportBlock, sections := ← p.subParts.mapM exportSection }
 
-/-- An analysis as a page, with what it refers to, or the errors that keep it from being one. -/
-def exportPage (store : Store) (doc : Doc.Part Analysis) (source : String) :
-    Except (Array String) (Page × ExportState) :=
+/-- An analysis as a page in a language, with what it refers to, or the errors that keep it from
+being one. -/
+def exportPage (store : Store) (doc : Doc.Part Analysis) (source : String)
+    (locale : Locale := .en) : Except (Array String) (Page × ExportState) :=
   let md := doc.metadata.getD {}
   let ((content, sections), st) := (do
       let c ← doc.content.mapM exportBlock
       let s ← doc.subParts.mapM exportSection
-      pure (c, s) : ExportM _).run store |>.run {}
+      pure (c, s) : ExportM _).run { store, locale } |>.run {}
   let errors := st.errors ++
     (if md.slug.isEmpty then #[s!"{source}: the analysis has no slug"] else #[]) ++
     (if md.summary.isEmpty then #[s!"{source}: the analysis has no summary"] else #[])

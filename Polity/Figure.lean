@@ -46,6 +46,9 @@ structure Model where
   fallback : Option Bool := none
   deriving Repr, Inhabited, ToJson, FromJson
 
+instance (priority := high) : ToJson Model :=
+  ⟨fun m => Json.withoutNulls ["fallback"] (instToJsonModel.toJson m)⟩
+
 /-- One series a computation read. -/
 structure SeriesUse where
   country : String
@@ -61,6 +64,9 @@ structure SeriesUse where
   yet translated; absent in English. -/
   fallback : Option Bool := none
   deriving Repr, Inhabited, ToJson, FromJson
+
+instance (priority := high) : ToJson SeriesUse :=
+  ⟨fun u => Json.withoutNulls ["fallback"] (instToJsonSeriesUse.toJson u)⟩
 
 /-- A series by country and indicator. -/
 structure SeriesKey where
@@ -81,6 +87,9 @@ structure Step where
   fallback : Option Bool := none
   deriving Repr, Inhabited, ToJson, FromJson
 
+instance (priority := high) : ToJson Step :=
+  ⟨fun s => Json.withoutNulls ["fallback"] (instToJsonStep.toJson s)⟩
+
 /-- Everything a computation read and did, in order. -/
 structure Trace where
   /-- The series read, by key. -/
@@ -99,12 +108,6 @@ structure Trace where
   fallback : Option Bool := none
   deriving Repr, Inhabited, ToJson, FromJson
 
-instance (priority := high) : ToJson Model :=
-  ⟨fun m => Json.withoutNulls ["fallback"] (instToJsonModel.toJson m)⟩
-instance (priority := high) : ToJson SeriesUse :=
-  ⟨fun u => Json.withoutNulls ["fallback"] (instToJsonSeriesUse.toJson u)⟩
-instance (priority := high) : ToJson Step :=
-  ⟨fun s => Json.withoutNulls ["fallback"] (instToJsonStep.toJson s)⟩
 instance (priority := high) : ToJson Trace :=
   ⟨fun t => Json.withoutNulls ["fallback"] (instToJsonTrace.toJson t)⟩
 

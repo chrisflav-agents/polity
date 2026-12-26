@@ -1,5 +1,6 @@
 import Polity.Doc.Export
 import Polity.Api.Handlers
+import Polity.Models.Translations
 
 /-!
 # The static site
@@ -15,16 +16,35 @@ served by any static file server and every number on it is fixed when it is buil
 
 The build fails, writing nothing, if a figure or number cannot be computed, or if an analysis
 refers to an analysis, a model or a series that does not exist.
+
+Each language other than English (`Locale.all`) has its own files below `<code>/`, such as
+`de/analyses.json`:
+
+* `analyses/<slug>.json` for each analysis written in the language, from its document there
+  (`Entry.translations`), computed in the language. Its figures and numbers must be those of the
+  English page: the same, and with the same values; only the words may differ. An analysis not
+  written in the language has no file there: the website shows the English one, marked.
+* `analyses.json`, every analysis, in the language where it is written in it and otherwise in
+  English with `fallback` set;
+* `models.json` and `catalog.json`, with the words of each model, indicator and country in the
+  language where they are translated (`Polity.Models.localize`, `Polity.Catalog.localize`), and
+  otherwise in English with `fallback` set.
+
+The data browser's files of countries and series hold no words to translate, and are shared.
 -/
 
 namespace Polity.Site
 
 open Lean Doc
 
-/-- An analysis to publish: its document and the file it is written in. -/
+/-- An analysis to publish: its document, the file it is written in, and its documents in other
+languages. -/
 structure Entry where
   doc : Verso.Doc.Part Analysis
   source : String
+  /-- The analysis in each language it is written in besides English: the same slug, the same
+  figures and numbers, its own words. -/
+  translations : Array (Locale × Verso.Doc.Part Analysis) := #[]
 
 /-- An analysis in the list of analyses. -/
 structure Summary where
@@ -36,7 +56,13 @@ structure Summary where
   buildsOn : Array String
   usedBy : Array String
   figures : Nat
+  /-- Set in a language other than English when the analysis is not written in it, so that its
+  title and summary are the English ones; absent in English. -/
+  fallback : Option Bool := none
   deriving Repr, Inhabited, ToJson, FromJson
+
+instance (priority := high) : ToJson Summary :=
+  ⟨fun s => Json.withoutNulls ["fallback"] (instToJsonSummary.toJson s)⟩
 
 /-- A model with the analyses that use it. -/
 structure ModelPage where
@@ -116,23 +142,107 @@ def dataFiles (store : Store) : Array File := Id.run do
           files := files.push (path, j)
   return files
 
+/-- The summary of a page in the list of analyses. -/
+def Summary.ofPage (p : Page) : Summary :=
+  { slug := p.slug, title := p.title, date := p.date, summary := p.summary, tags := p.tags,
+    buildsOn := p.buildsOn, usedBy := p.usedBy, figures := p.figures.size }
+
+/-- A value with every text left out: what must be the same in every language. -/
+partial def numbersOf : Json → Json
+  | .str _ => .str ""
+  | .arr xs => .arr (xs.map numbersOf)
+  | .obj kvs => Json.mkObj (kvs.toList.map fun (k, v) => (k, numbersOf v))
+  | j => j
+
+/-- How a page in another language differs from the English one in its figures and numbers:
+each must be in both, with the same values. -/
+def numbersDiffer (en other : Page) : Array String := Id.run do
+  let mut out := #[]
+  let where_ := s!"{other.slug}"
+  for f in en.figures do
+    match other.figures.find? (·.name == f.name) with
+    | none => out := out.push s!"{where_}: the translation has no figure {f.name}"
+    | some g =>
+      if (numbersOf (toJson f.figure)).compress != (numbersOf (toJson g.figure)).compress then
+        out := out.push s!"{where_}: figure {f.name} has other numbers than in English"
+  for v in en.values do
+    match other.values.find? (·.name == v.name) with
+    | none => out := out.push s!"{where_}: the translation has no value {v.name}"
+    | some w =>
+      if (numbersOf (toJson v.quantity)).compress != (numbersOf (toJson w.quantity)).compress then
+        out := out.push s!"{where_}: value {v.name} is {v.quantity.value} in English but \
+          {w.quantity.value} in the translation"
+  for f in other.figures do
+    unless en.figures.any (·.name == f.name) do
+      out := out.push s!"{where_}: figure {f.name} is not in the English page"
+  for v in other.values do
+    unless en.values.any (·.name == v.name) do
+      out := out.push s!"{where_}: value {v.name} is not in the English page"
+  return out
+
+/-- The pages of the analyses written in a language, from their documents there, each checked
+against its English page, with the problems that keep them from being published. -/
+def translatedPages (store : Store) (entries : Array Entry) (english : Array Page)
+    (l : Locale) : Array Page × Array String := Id.run do
+  let mut pages := #[]
+  let mut problems := #[]
+  for e in entries do
+    let some (_, doc) := e.translations.find? (·.1 == l) | continue
+    let some en := english.find? (·.slug == (e.doc.metadata.getD {}).slug)
+      | problems := problems.push s!"{e.source}: the {l} document has no English page"; continue
+    match exportPage store doc e.source l with
+    | .error es => problems := problems ++ es.map (s!"{l}: " ++ ·)
+    | .ok (p, st) =>
+      if p.slug != en.slug then
+        problems := problems.push s!"{e.source}: the {l} document has the slug {p.slug}, not {en.slug}"
+      problems := problems ++ numbersDiffer en p
+      for s in st.analysisRefs do
+        unless english.any (·.slug == s) do problems := problems.push s!"{p.slug} ({l}): no analysis {s}"
+      for s in p.buildsOn do
+        unless english.any (·.slug == s) do
+          problems := problems.push s!"{p.slug} ({l}): builds on no analysis {s}"
+      pages := pages.push { p with usedBy := en.usedBy }
+  return (pages, problems)
+
+/-- The files of a language other than English, below its code: the analyses written in it, the
+list of analyses, the models and the catalog. -/
+def localeFiles (english : Array Page) (translated : Array Page)
+    (modelPages : Array ModelPage) (l : Locale) : Array File :=
+  let dir := System.FilePath.mk l.code
+  let summaries := ((english.filter (·.listed)).map fun en =>
+    match translated.find? (·.slug == en.slug) with
+    | some p => Summary.ofPage p
+    | none => { Summary.ofPage en with fallback := some true }).qsort (·.date > ·.date)
+  let models : Array ModelPage := modelPages.map fun mp =>
+    { mp with model := Models.localize l mp.model }
+  let catalog : Api.CatalogResponse :=
+    { countries := Catalog.countries.map (Catalog.localizeCountry l),
+      indicators := Catalog.indicators.map (Catalog.localize l · |>.1),
+      families := Catalog.families }
+  #[(dir / "analyses.json", toJson summaries), (dir / "models.json", toJson models),
+    (dir / "catalog.json", toJson catalog)] ++
+    translated.map fun p => (dir / "analyses" / s!"{p.slug}.json", toJson p)
+
 /-- Every file of the site, or the problems that keep it from being built. -/
 def build (store : Store) (entries : Array Entry) (models : Array Model) :
     Except (Array String) (Array File) := do
   let (pages, problems) := pages store entries models
   if !problems.isEmpty then throw problems
-  let summaries : Array Summary := (pages.filter (·.listed)).map fun p =>
-    { slug := p.slug, title := p.title, date := p.date, summary := p.summary, tags := p.tags,
-      buildsOn := p.buildsOn, usedBy := p.usedBy, figures := p.figures.size }
+  let summaries : Array Summary := (pages.filter (·.listed)).map Summary.ofPage
   -- Newest first.
   let summaries := summaries.qsort (·.date > ·.date)
   let modelPages : Array ModelPage := models.map fun m =>
     { model := m, usedBy := (pages.filter (modelsOf · |>.contains m.id)).map (·.slug) }
   let index : Array File :=
     #[("analyses.json", toJson summaries), ("models.json", toJson modelPages)]
+  let mut others : Array File := #[]
+  for l in Locale.all.filter (· != .en) do
+    let (translated, problems) := translatedPages store entries pages l
+    if !problems.isEmpty then throw problems
+    others := others ++ localeFiles pages translated modelPages l
   return index ++
     pages.map (fun p => (System.FilePath.mk "analyses" / s!"{p.slug}.json", toJson p)) ++
-    dataFiles store
+    dataFiles store ++ others
 
 /-- Write the files below `out`, replacing what was there. -/
 def write (out : System.FilePath) (files : Array File) : IO Unit := do
