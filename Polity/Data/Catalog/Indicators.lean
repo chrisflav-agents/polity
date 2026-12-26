@@ -478,10 +478,11 @@ def indicators : Array Indicator := #[
     category := .publicFinance, unit := "% of GDP", measure := .share, polarity := .neutral,
     sources := #[es "gov_10a_main" [("na_item", "TE"), ("sector", "S13"),
       ("unit", "PC_GDP")]] },
-  { id := "tax-revenue", name := "Tax revenue",
-    description := "Taxes paid to central government, as a share of GDP, without social \
-      contributions.",
-    category := .publicFinance, unit := "% of GDP", measure := .share, polarity := .neutral,
+  { id := "tax-revenue", name := "Central government tax revenue",
+    description := "Taxes paid to central government, as a share of GDP: without the taxes of \
+      states and municipalities and without social contributions, so far below the tax ratio of \
+      the whole state.",
+    category := .publicFinance, unit := "% of GDP, central government only", measure := .share, polarity := .neutral,
     sources := #[wb "GC.TAX.TOTL.GD.ZS"] },
   -- Demography
   { id := "population", name := "Population",
@@ -500,9 +501,13 @@ def indicators : Array Indicator := #[
     polarity := .neutral,
     sources := #[wb "SP.POP.DPND.OL"] },
   { id := "net-migration", name := "Net migration",
-    description := "Immigrants minus emigrants in the year.",
+    description := "Immigrants minus emigrants in the year, plus statistical adjustment: the \
+      change of the population less births and deaths, as the national statistical offices \
+      count it (Eurostat). For countries Eurostat does not cover, the World Bank's figure, which \
+      for recent years is an estimate of the UN World Population Prospects.",
     category := .demography, unit := "persons", measure := .balance, decimals := 0,
-    polarity := .neutral, sources := #[wb "SM.POP.NETM"] },
+    polarity := .neutral,
+    sources := #[es "demo_gind" [("indic_de", "CNMIGRAT")], wb "SM.POP.NETM"] },
   -- Health
   { id := "life-expectancy", name := "Life expectancy at birth",
     description := "Years a newborn would live if this year's death rate at each age held \
