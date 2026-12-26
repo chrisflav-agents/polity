@@ -939,15 +939,17 @@ def latestAll (id : String) : Calc (Array (String × Nat × Float)) := do
       newest figure: {andList (stale.map fun (c, y, _) => s!"{nameOf c} ({y})")}."
   return vals.filter (·.2.1 + 3 ≥ newest)
 
-/-- The years in which Germany's own series of a measure is marked as broken (flag `b`) within the
-three years before its latest value, the same window as the one that leaves stale values out. A
-break in that window means Germany's latest value was measured differently from its values of a
-few years before, and the other countries' values. -/
+/-- The year before Germany's survey moved into the Mikrozensus, in 2020. -/
+def beforeMikrozensus : Nat := 2019
+
+/-- The years since the move of Germany's survey into the Mikrozensus in which its own series of a
+measure is marked as broken (flag `b`). Such a break means Germany's latest value was measured
+differently from its values before 2020, and from the other countries' values; it does not age, so
+the rule does not depend on how long ago the break was. -/
 def recentBreaks (id : String) : Calc (Array Nat) := do
   let some s ← Calc.series? focus id | return #[]
-  let some last := s.observations.back? | return #[]
   let breaks := s.observations.filter fun o =>
-    o.period.year + 3 ≥ last.period.year && (o.flag.map (·.contains 'b')).getD false
+    o.period.year > beforeMikrozensus && (o.flag.map (·.contains 'b')).getD false
   return breaks.map (·.period.year)
 
 /-- A short name of a measure, for prose. -/
@@ -963,7 +965,9 @@ def metricLabel (id : String) : String := match id with
 /-- Germany on one measure: its latest value and year, the median, its rank from the best (none
 for a neutral measure) and the count of countries, how far it lies from the line of the measure
 against spending, in PPS and in wages, signed so that positive is better than spending predicts,
-and the years of breaks in Germany's own series near its latest value. -/
+the years of breaks in Germany's own series since the move into the Mikrozensus, and, where there
+are such breaks, the check with its value of 2019: that value, its rank, the count of countries and
+whether it is better than the median. -/
 structure MetricRow where
   id : String
   value : Float
@@ -974,6 +978,7 @@ structure MetricRow where
   residualPps : Option Float
   residualWages : Option Float
   breaks : Array Nat
+  preBreak : Option (Float × Nat × Nat × Bool) := none
   deriving Inhabited
 
 /-- Germany's distance from the line, signed so that positive is better than spending predicts. -/
@@ -993,15 +998,31 @@ def rankFromBest (id : String) (vals : Array (String × Nat × Float)) : Option 
   let sign := if lowerIsBetter id then -1.0 else 1.0
   rank? (vals.map fun (c, _, v) => (c, sign * v)) focus
 
+/-- The value of a series in one year, if reported. -/
+def valueIn (c id : String) (year : Nat) : Calc (Option Float) := do
+  return (← Calc.series? c id).bind (·.annualValue? year)
+
+/-- Germany's rank on a measure from the best and whether it is better than the median, had its
+value of 2019, before the survey moved into the Mikrozensus, stood in for its latest one, the other
+countries keeping theirs: a check of how much the breaks move it. -/
+def preBreak (id : String) : Calc (Option (Float × Nat × Nat × Bool)) := do
+  let vals ← latestAll id
+  let some v ← valueIn focus id beforeMikrozensus | return none
+  let vals := vals.map fun (c, y, x) => if c == focus then (c, beforeMikrozensus, v) else (c, y, x)
+  let some m := median? (vals.map (·.2.2)) | return none
+  let some rank := rankFromBest id vals | return none
+  Calc.step s!"Put Germany's {indicatorName id} of {beforeMikrozensus}, before the survey moved \
+    into the Mikrozensus, in place of its latest value, kept the other countries' latest values, \
+    and ranked again from the best." (some "rank = 1 + countries better than Germany's value of 2019")
+  let better := if lowerIsBetter id then v < m else v > m
+  return some (v, rank, vals.size, better)
+
 def metricRow (id : String) : Calc MetricRow := do
   let vals ← latestAll id
   let (_, year, value) ← Calc.need s!"{id} for {focus}" (vals.find? (·.1 == focus))
   Calc.uses Models.median s!"Took the median of the {indicatorName id} over the countries."
   let median ← Calc.need "median" (median? (vals.map (·.2.2)))
   let breaks ← recentBreaks id
-  unless breaks.isEmpty do
-    Calc.note s!"Germany's series of {metricLabel id} has a break in \
-      {andList (breaks.map toString)}: its latest value is not comparable with the others."
   if !directed id then
     Calc.note s!"{(metricLabel id).capitalize} is shown for context: a lower or a higher value is \
       not better in itself, so it is not ranked from the best and not set against the line."
@@ -1010,13 +1031,37 @@ def metricRow (id : String) : Calc MetricRow := do
   Calc.step s!"Ranked the countries from the best {indicatorName id}."
     (some "rank = 1 + countries better than Germany")
   let rank ← Calc.need "rank" (rankFromBest id vals)
+  let pre ← if breaks.isEmpty then pure none else preBreak id
+  unless breaks.isEmpty do
+    let better := if lowerIsBetter id then value < median else value > median
+    let agrees := pre.any (·.2.2.2 == better)
+    Calc.step s!"Germany's series of {metricLabel id} breaks in {andList (breaks.map toString)}, \
+      after the move into the Mikrozensus: the measure counts only if Germany's value of \
+      {beforeMikrozensus} lies on the same side of the median as its latest value."
+      (some "comparable = (latest better than the median) = (value of 2019 better than the median)")
+    Calc.note (if agrees then s!"Germany's series of {metricLabel id} has a break in \
+        {andList (breaks.map toString)}; its value of {beforeMikrozensus}, before the move into the \
+        Mikrozensus, lies on the same side of the median as its latest value, so the measure is \
+        compared."
+      else s!"Germany's series of {metricLabel id} has a break in \
+        {andList (breaks.map toString)}, and its value of {beforeMikrozensus}, before the move into \
+        the Mikrozensus, lies on the other side of the median from its latest value: the measure is \
+        not compared for Germany.")
   return { id, value, year, median, rank := some rank, count := vals.size,
            residualPps := ← betterThanLine id .pps, residualWages := ← betterThanLine id .wages,
-           breaks }
+           breaks, preBreak := pre }
 
-/-- Whether a measure can be compared for Germany: it points one way, and Germany's series does
-not break near its latest value. -/
-def MetricRow.comparable (r : MetricRow) : Bool := directed r.id && r.breaks.isEmpty
+/-- Whether Germany does better than the median on a measure; none for a neutral one. -/
+def MetricRow.better (r : MetricRow) : Option Bool :=
+  if !directed r.id then none
+  else some (if lowerIsBetter r.id then r.value < r.median else r.value > r.median)
+
+/-- Whether a measure can be compared for Germany: it points one way, and either Germany's series
+does not break after the move into the Mikrozensus, or its value of 2019, from before the move,
+lies on the same side of the median as its latest value, so that the break cannot decide whether
+Germany does better or worse. -/
+def MetricRow.comparable (r : MetricRow) : Bool :=
+  directed r.id && (r.breaks.isEmpty || (r.preBreak.map (some ·.2.2.2)) == some r.better)
 
 /-- The measures of performance compared, in order. -/
 def metrics : Array String := #[treatableId, "preventable-mortality", lifeId,
@@ -1046,44 +1091,16 @@ def metricsProse (rows : Array MetricRow) : String :=
 def resultCount (rows : Array MetricRow) : Nat :=
   (rows.filter (!isAccess ·.id)).size + (if rows.any (isAccess ·.id) then 1 else 0)
 
-/-- Whether Germany does better than the median on a measure; none for a neutral one. -/
-def MetricRow.better (r : MetricRow) : Option Bool :=
-  if !directed r.id then none
-  else some (if lowerIsBetter r.id then r.value < r.median else r.value > r.median)
-
 /-- The rows of the measures for which Germany has a value. -/
 def metricRows : Calc (Array MetricRow) :=
   metrics.filterMapM fun id => do
     if (Catalog.indicator? id).isNone || (← latest focus id).isNone then return none
     return some (← metricRow id)
 
-/-- The value of a series in one year, if reported. -/
-def valueIn (c id : String) (year : Nat) : Calc (Option Float) := do
-  return (← Calc.series? c id).bind (·.annualValue? year)
-
-/-- The year before Germany's survey moved into the Mikrozensus, in 2020. -/
-def beforeMikrozensus : Nat := 2019
-
-/-- Germany's rank on a measure from the best and whether it is better than the median, had its
-value of 2019, before the survey moved into the Mikrozensus, stood in for its latest one, the other
-countries keeping theirs: a check of how much the breaks move it. -/
-def preBreak (id : String) : Calc (Option (Float × Nat × Nat × Bool)) := do
-  let vals ← latestAll id
-  let some v ← valueIn focus id beforeMikrozensus | return none
-  let vals := vals.map fun (c, y, x) => if c == focus then (c, beforeMikrozensus, v) else (c, y, x)
-  let some m := median? (vals.map (·.2.2)) | return none
-  let some rank := rankFromBest id vals | return none
-  Calc.step s!"Put Germany's {indicatorName id} of {beforeMikrozensus}, before the survey moved \
-    into the Mikrozensus, in place of its latest value, kept the other countries' latest values, \
-    and ranked again from the best." (some "rank = 1 + countries better than Germany's value of 2019")
-  let better := if lowerIsBetter id then v < m else v > m
-  return some (v, rank, vals.size, better)
-
 /-- Germany on every measure: its value, the median, its rank from the best, how far it lies from
 what its spending predicts, and whether it can be compared. -/
 def scorecard : Calc Figure := do
   let rows ← metricRows
-  let pre ← rows.mapM fun r => if r.breaks.isEmpty then pure none else preBreak r.id
   let line (v : Option Float) (d : Nat) : Cell := match v with
     | some v =>
       let t := formatNumber v d
@@ -1093,17 +1110,18 @@ def scorecard : Calc Figure := do
     title := "Germany on each measure", kind := .table,
     columns := #["", "Germany", "Median", "Germany's rank from the best",
       "Against spending in PPS", "Against spending in wages", "Comparable for Germany"],
-    cells := (rows.zip pre).map fun (r, pre) =>
+    cells := rows.map fun r =>
       let ind := (Catalog.indicator? r.id).get!
       let remark := if !directed r.id then "Context only: a low figure is not better in itself"
         else if r.breaks.isEmpty then "Yes"
         else
-          let preText := match pre with
-            | some (v, rank, n, _) =>
-              s!"; with its value of {beforeMikrozensus}, {formatNumber v ind.decimals}, it would \
-                rank {ordinal rank} of {n}"
-            | none => ""
-          s!"No: break in {andList (r.breaks.map toString)}{preText}"
+          let preText := match r.preBreak with
+            | some (v, rank, n, better) =>
+              s!"with its value of {beforeMikrozensus}, {formatNumber v ind.decimals}, it would \
+                rank {ordinal rank} of {n}, {if better then "better" else "worse"} than the median"
+            | none => s!"no value of {beforeMikrozensus}"
+          s!"{if r.comparable then "Yes" else "No"}: break in {andList (r.breaks.map toString)}; \
+            {preText}"
       #[{ text := s!"{ind.name} ({ind.unit})" },
         { text := s!"{formatNumber r.value ind.decimals} ({r.year})", value := some r.value },
         { text := formatNumber r.median ind.decimals, value := some r.median },
@@ -1189,10 +1207,21 @@ def metricsWhere (better : Bool) : Calc Quantity := do
 def metricsSetAside (neutral : Bool) : Calc Quantity := do
   let rows ← metricRows
   Calc.step (if neutral then "Took the measures shown for context, on which neither more nor less \
-    is better." else "Took the measures on which Germany's own series breaks within three years \
-    before its latest value.")
-  let sel := rows.filter fun r => if neutral then !directed r.id else directed r.id && !r.breaks.isEmpty
+    is better." else "Took the measures on which Germany's own series breaks after the move into \
+    the Mikrozensus and its value of 2019 lies on the other side of the median from its latest \
+    value.")
+  let sel := rows.filter fun r => if neutral then !directed r.id else directed r.id && !r.comparable
   return { value := sel.size.toFloat, text := andList (sel.map (metricLabel ·.id)) }
+
+/-- The measures whose series breaks after the move into the Mikrozensus but which are compared,
+because Germany's value of 2019 lies on the same side of the median as its latest value. -/
+def metricsBreakKept : Calc Quantity := do
+  let rows ← metricRows
+  Calc.step "Took the measures on which Germany's own series breaks after the move into the \
+    Mikrozensus and its value of 2019 lies on the same side of the median as its latest value, \
+    counting the measures of access, which overlap, as one."
+  let sel := rows.filter fun r => r.comparable && !r.breaks.isEmpty
+  return { value := (resultCount sel).toFloat, text := metricsProse sel }
 
 /-- On which of the comparable measures Germany beats the line of a lens, and on how many it can
 be placed. -/
@@ -1202,9 +1231,12 @@ def metricsAboveLine (lens : Lens) : Calc Quantity := do
     (if lens == Lens.pps then r.residualPps else r.residualWages).map (r, ·)
   Calc.step "Counted the comparable measures on which Germany does better than its spending \
     predicts." (some "count of distance > 0")
+  Calc.step "Counted the measures of access, which overlap, as one result."
   let above := (ds.filter (·.2 > 0)).map (·.1)
-  return { value := above.size.toFloat,
-           text := s!"{above.size} of {ds.size} ({andList (above.map (metricLabel ·.id))})" }
+  let n := resultCount above
+  return { value := n.toFloat,
+           text := s!"{countWord n} of {countWord (resultCount (ds.map (·.1)))} \
+             ({metricsProse above})" }
 
 /-- Germany's distance from the line of a measure, in its unit, signed so that positive is better. -/
 def lineDistance (id : String) (lens : Lens) (unit := "") : Calc Quantity := do
