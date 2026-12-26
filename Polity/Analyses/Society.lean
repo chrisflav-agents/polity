@@ -369,6 +369,70 @@ def breakCount : Calc Quantity := do
   return { value := broken.size.toFloat,
            text := s!"{broken.size} of the {found.size}" }
 
+/-! ## The answer -/
+
+/-- Whether a change counts as an improvement, by the direction the catalog gives the indicator
+(`polarity`): `none` for an indicator with no better direction, or a change that rounds to zero. -/
+def improved (p : Polarity) (change : Float) (decimals : Nat) : Option Bool :=
+  if (change.abs * (10 : Float) ^ decimals.toFloat).round == 0 then none
+  else match p with
+    | .neutral => none
+    | .higherIsBetter => some (change > 0)
+    | .lowerIsBetter => some (change < 0)
+
+def polarityText : Polarity → String
+  | .higherIsBetter => "higher is better"
+  | .lowerIsBetter => "lower is better"
+  | .neutral => "neither direction is better"
+
+/-- The one-sentence answer, from the trends that got better, those that got worse and those
+counted neither way. -/
+def answerText (better worse neither : Array String) : String :=
+  let main := match better.isEmpty, worse.isEmpty with
+    | false, false => s!"The trends do not point the same way: {wordList better} got better, \
+        while {wordList worse} got worse."
+    | false, true => s!"The trends point the same way: {wordList better} got better."
+    | true, false => s!"The trends point the same way: {wordList worse} got worse."
+    | true, true => "None of the trends counts as better or worse."
+  if neither.isEmpty then main
+  else main ++ s!" Not counted either way: {wordList neither}."
+
+/-- The trends the closing weighs, by indicator, with their names in the answer and how each
+moved. The share of new businesses is left out: its change crosses breaks in the series. -/
+def closingTrends : Array (String × String × Calc Quantity) :=
+  #[("pisa-low-maths", "the share of 15-year-olds below the basic level in mathematics",
+      lowMathsMove),
+    ("tertiary-attainment", "the share of young adults with higher education", tertiaryMove),
+    ("electoral-democracy", "V-Dem's electoral democracy index", electoralMove),
+    ("corruption-perceptions", "the index of perceived corruption, where higher means cleaner",
+      cpiMove),
+    ("recorded-burglary", "recorded burglaries", burglaryMove),
+    ("recorded-assault", "recorded serious assaults", assaultMove),
+    ("homicide-rate", "the homicide rate", homicideMove),
+    ("poll-afd", "the AfD's share in the polls", afdMove)]
+
+/-- The answer to the question, computed from how the trends moved and which direction the
+catalog counts as better for each. -/
+def trendAnswer : Calc Quantity := do
+  let mut better := #[]
+  let mut worse := #[]
+  let mut neither := #[]
+  for (id, name, q) in closingTrends do
+    let ind ← Calc.need s!"indicator {id}" (Catalog.indicator? id)
+    let named := s!"{name} ({polarityText ind.polarity})"
+    let r ← q
+    match improved ind.polarity r.value r.decimals with
+    | some true => better := better.push named
+    | some false => worse := worse.push named
+    | none => neither := neither.push named
+  Calc.step "Counted each change as better or worse by the direction the catalog gives the \
+    indicator, and set aside those without a better direction."
+  return { value := better.size.toFloat, text := answerText better worse neither }
+
+/-- The years in which Eurostat marks a break in the share of new businesses, in the ten years to
+its latest observation. -/
+def birthRateBreaks : Calc Quantity := tenYearBreaks #["business-birth-rate"]
+
 end Polity.Analyses.Society
 
 open Polity Polity.Doc Polity.Analyses.Society
@@ -394,7 +458,7 @@ Businesses started each year as a share of all active ones, and the share of tho
 :::
 
 :::figure businessTable
-The number of businesses started, and the European Commission's economic sentiment indicator, compared with the same month ten years before. Eurostat marks breaks between the two years compared in the number of businesses started: see the notes.
+The number of businesses started, and the European Commission's economic sentiment indicator, compared with the same year, or for the monthly indicator the same month, ten years before. Eurostat marks breaks between the two years compared in the number of businesses started: see the notes.
 :::
 
 :::figure confidence
@@ -457,6 +521,8 @@ Offences the police recorded per 100,000 people.
 
 # What this shows, and what it does not
 
-The trends do not point the same way. In schooling, the share of 15-year-olds below the basic level in mathematics {value lowMathsMove}[], while the share of young adults with higher education {value tertiaryMove}[]. V-Dem's electoral democracy index {value electoralMove}[] and the index of perceived corruption {value cpiMove}[]. The share of new businesses {value birthMove}[]. Of recorded crime, burglaries {value burglaryMove}[], while serious assaults {value assaultMove}[]; the homicide rate {value homicideMove}[]. In the polls, the AfD's share {value afdMove}[].
+{value trendAnswer}[]
+
+In schooling, the share of 15-year-olds below the basic level in mathematics {value lowMathsMove}[], while the share of young adults with higher education {value tertiaryMove}[]. V-Dem's electoral democracy index {value electoralMove}[] and the index of perceived corruption {value cpiMove}[]. Of recorded crime, burglaries {value burglaryMove}[], while serious assaults {value assaultMove}[]; the homicide rate {value homicideMove}[]. In the polls, the AfD's share {value afdMove}[]. The share of new businesses {value birthMove}[], but Eurostat marks breaks in that series in {value birthRateBreaks}[], so the change is left out of the trends.
 
 The figures show what changed, not why, and these limits weigh on them. Breaks: Eurostat marks a break in the last ten years in {value breakCount}[] Eurostat series used here, from new surveys and new sources, so a change across them mixes what happened with how it was counted. Recorded crime follows the law and the willingness to report: recorded sexual violence {value sexualMove}[], and the law was widened in {value sexualReform}[], so more acts count than before. Polls are snapshots of intentions, averaged over institutes that count small parties differently. And Germany is shown alone: whether a change is German or shared by its neighbours cannot be told from these figures.

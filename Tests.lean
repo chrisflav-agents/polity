@@ -917,7 +917,8 @@ def figureHelpers (s : Suite) : IO Unit := do
   let line (pts : List (Nat × Float)) : Line := Line.ofSeries (annualSeries "x" pts) "x" (gaps := true)
   s.check "no gap in an annual series"
     (line [(2018, 1), (2019, 2), (2020, 3)]).breaks.isEmpty
-  s.check "one missing year is no gap" (line [(2018, 1), (2020, 2), (2021, 3)]).breaks.isEmpty
+  s.check "one missing year breaks the line"
+    ((line [(2018, 1), (2020, 2), (2021, 3)]).breaks == #[2020.5])
   s.check "a gap of three years breaks the line"
     ((line [(2019, 1), (2020, 2), (2024, 3)]).breaks == #[2024.5])
   s.check "triennial rounds with one of four years are no gap"
@@ -948,6 +949,27 @@ def figureHelpers (s : Suite) : IO Unit := do
     s.check "a break between the periods compared is noted"
       (t.notes.size == 1 && t.notes.all (·.contains "2018 and 2024"))
   | .error e => s.check "latest table" false e
+  -- A change counts as better or worse by the direction the catalog gives the indicator.
+  s.check "a fall is better where lower is better"
+    (Analyses.Society.improved .lowerIsBetter (-1) 1 == some true
+      && Analyses.Society.improved .higherIsBetter (-1) 1 == some false)
+  s.check "no better direction, or no change, counts neither way"
+    (Analyses.Society.improved .neutral 5 1 == none
+      && Analyses.Society.improved .higherIsBetter 0.04 1 == none)
+  s.check "every trend of the closing but the polls has a better direction"
+    (Analyses.Society.closingTrends.all fun (id, _, _) =>
+      ((Catalog.indicator? id).map fun i => (i.polarity == .neutral) == id.startsWith "poll-")
+        == some true)
+  s.check "the answer says which trends got better and which worse"
+    (Analyses.Society.answerText #["a"] #["b", "c"] #["d"] == "The trends do not point the same \
+      way: a got better, while b and c got worse. Not counted either way: d.")
+  let (data, _) ← Store.load "data"
+  match Analyses.Society.trendAnswer.run data with
+  | .ok (q, _) =>
+    s.check "the answer is computed from the stored series"
+      (q.text.startsWith "The trends do not point the same way: the share of young adults with \
+        higher education (higher is better)") q.text
+  | .error e => s.check "the answer runs" false e
   -- A source of Our World in Data can read another entity for one country.
   let gfr : SourceSpec :=
     { provider := .owid, dataset := "electoral-democracy-index",

@@ -364,9 +364,10 @@ def formatNumber (v : Float) (decimals : Nat := 1) : String :=
 def formatOpt (v : Option Float) (decimals : Nat := 1) : String :=
   (v.map (formatNumber · decimals)).getD "–"
 
-/-- The times of the points that follow a gap: a step from the point before more than twice the
-median step between points (the lower of two middle ones). Observations every three years (PISA)
-are no gap, a year missing from an annual series is not either, but two missing years are. -/
+/-- The times of the points that follow a gap: a step from the point before more than one and a
+half times the median step between points (the lower of two middle ones). A year missing from an
+annual series is a gap, as `missingRuns` in the captions counts it, but one round of four years
+among rounds every three years (PISA) is not. -/
 def gapsOf (points : Array LinePoint) : Array Float := Id.run do
   let steps : Array Float := (points.zip (points.extract 1 points.size)).map fun (a, b) =>
     b.t - a.t
@@ -375,7 +376,7 @@ def gapsOf (points : Array LinePoint) : Array Float := Id.run do
   let median : Float := sorted[(sorted.size - 1) / 2]!
   let mut out : Array Float := #[]
   for i in [0:steps.size] do
-    if steps[i]! > 2 * median then out := out.push points[i + 1]!.t
+    if steps[i]! > 1.5 * median then out := out.push points[i + 1]!.t
   return out
 
 /-- The line of a series, its observations as points, from the year `since` if given. With
