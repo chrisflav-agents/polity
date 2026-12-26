@@ -1,0 +1,13 @@
+{"provenance":
+ {"url": "https://www.obsan.admin.ch/sites/default/files/2025-08/obsan_07_2025_bericht.pdf",
+  "updated": null,
+  "retrievedAt": "2026-12-25T20:02:21Z",
+  "provider": "Obsan",
+  "label":
+  "Monitoring der psychologischen Psychotherapie, Obsan Bericht 07/2025, Tabelle T 7.3 (2024 hochgerechnet)",
+  "dataset": "data/sources/{country}/psychotherapy-okp.csv"},
+ "observations":
+ [{"value": 811, "period": "2023", "flag": null}, {"value": 922, "period": "2024", "flag": null}],
+ "indicator": "psychotherapy-public",
+ "frequency": "annual",
+ "country": "CH"}
