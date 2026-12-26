@@ -443,9 +443,12 @@ def Calc.seriesFigure (title country : String) (series : Array (String × String
   let found ← series.filterMapM fun (id, name) => do
     return (← Calc.series? country id).map (·, name)
   if found.isEmpty then throw s!"no series of {title} for {country}"
-  Calc.step (if gaps then "Drew the series as published, broken where observations are missing."
-    else "Drew the series as published.")
-  let unit := yUnit.getD (((Catalog.indicator? found[0]!.1.indicator).map (·.unit)).getD "")
+  Calc.step (if gaps then tr "Drew the series as published, broken where observations are missing."
+      "Die Reihen wie veröffentlicht gezeichnet, unterbrochen, wo Beobachtungen fehlen."
+    else tr "Drew the series as published." "Die Reihen wie veröffentlicht gezeichnet.")
+  let l ← Calc.locale
+  let unit := yUnit.getD (((Catalog.indicator? found[0]!.1.indicator).map
+    fun i => (Catalog.localize l i).1.unit).getD "")
   let several := found.size > 1
   return { title, kind := .line, decimals, yUnit := unit,
            lines := found.zipIdx.map fun ((s, name), i) =>
