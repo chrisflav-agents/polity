@@ -153,7 +153,8 @@ private def lowAchievers (id subject field : String) : Indicator :=
       what they learnt in simple everyday situations.",
     category := .education, unit := "%", measure := .share, bounded := true,
     polarity := .lowerIsBetter,
-    sources := #[es "educ_outc_pisa" [("field", field), ("sex", "T"), ("unit", "PC")]] }
+    sources := #[es "educ_outc_pisa" [("levels", "LOW"), ("field", field), ("sex", "T"),
+      ("unit", "PC")]] }
 
 /-- A party's share in the polls for the Bundestag, as the mean of the polls of each month. -/
 private def poll (id party partyId : String) : Indicator :=
