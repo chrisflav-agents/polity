@@ -141,8 +141,15 @@ export function Explorer({
               <p class="source">
                 Source: {s.provenance.provider},{" "}
                 <a href={s.provenance.url}>{s.provenance.label || s.provenance.dataset}</a>
-                {s.provenance.updated && <> (updated {s.provenance.updated.slice(0, 10)})</>}. Circles above the chart
-                mark reforms; select one to see how the series moved around it.
+                {s.provenance.updated && <> (updated {s.provenance.updated.slice(0, 10)})</>}
+                {s.provenance.less && (
+                  <>
+                    {" "}
+                    less <a href={s.provenance.less.url}>{s.provenance.less.label}</a>
+                    {s.provenance.less.updated && <> (updated {s.provenance.less.updated.slice(0, 10)})</>}
+                  </>
+                )}
+                . Circles above the chart mark reforms; select one to see how the series moved around it.
               </p>
               {(() => {
                 const breaks = shown.filter((p) =>

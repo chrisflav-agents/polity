@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { SeriesView } from "../api/client";
+import type { SourceLink } from "../api/client";
 import { DataTable } from "./DataTable";
 import { LineChart, lineColor } from "./LineChart";
 import type { Line, Span } from "./LineChart";
@@ -59,7 +60,7 @@ function commonLabel(labels: string[]): string {
 }
 
 /** One citation per dataset, however many of the series come from it. */
-function sourcesOf(views: SeriesView[]): { provider: string; label: string; url: string }[] {
+function sourcesOf(views: SeriesView[]): { provider: string; label: string; url: string; less: SourceLink | null }[] {
   const groups = new Map<string, SeriesView[]>();
   for (const v of views) {
     const k = `${v.provenance.provider} ${v.provenance.dataset}`;
@@ -67,7 +68,12 @@ function sourcesOf(views: SeriesView[]): { provider: string; label: string; url:
   }
   return [...groups.values()].map((g) => {
     const p = g[0].provenance;
-    return { provider: p.provider, url: p.url, label: commonLabel(g.map((v) => v.provenance.label)) || p.dataset };
+    return {
+      provider: p.provider,
+      url: p.url,
+      label: commonLabel(g.map((v) => v.provenance.label)) || p.dataset,
+      less: p.less ?? null,
+    };
   });
 }
 
@@ -119,6 +125,12 @@ export function ChartPanel({
           <span key={p.url}>
             {k > 0 && "; "}
             {p.provider}, <a href={p.url}>{p.label}</a>
+            {p.less && (
+              <>
+                {" "}
+                less <a href={p.less.url}>{p.less.label}</a>
+              </>
+            )}
           </span>
         ))}
         .

@@ -18,6 +18,16 @@ structure Observation where
   flag : Option String := none
   deriving Repr, Inhabited, ToJson, FromJson
 
+/-- A dataset a series is computed from, besides the one `Provenance` names. -/
+structure SourceLink where
+  /-- The provider's own title of the dataset. -/
+  label : String
+  /-- The URL the observations were fetched from. -/
+  url : String
+  /-- When the provider last updated the dataset, as the provider reports it. -/
+  updated : Option String := none
+  deriving Repr, Inhabited, BEq, ToJson, FromJson
+
 /-- Where a series came from. -/
 structure Provenance where
   provider : String
@@ -30,6 +40,9 @@ structure Provenance where
   updated : Option String := none
   /-- When the series was fetched (ISO 8601, UTC). -/
   retrievedAt : String
+  /-- For a series that is one dataset less another: the dataset subtracted. `label`, `url` and
+  `updated` are those of the first. -/
+  less : Option SourceLink := none
   deriving Repr, Inhabited, ToJson, FromJson
 
 structure Series where

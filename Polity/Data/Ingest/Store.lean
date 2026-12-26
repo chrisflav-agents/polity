@@ -109,6 +109,8 @@ structure Fetched where
   updated : Option String
   observations : Array Observation
   url : String
+  /-- The dataset subtracted from this one, if any. -/
+  less : Option SourceLink := none
 
 def _root_.Polity.Provider.name : Provider → String
   | .worldBank => "World Bank"
@@ -212,9 +214,9 @@ def fetchSource (country : Country) (spec : SourceSpec) : IO (Option Fetched) :=
     | none => pure fetched
     | some other =>
       let some sub ← fetchDataset country { spec with dataset := other } | return none
-      pure { fetched with label := s!"{fetched.label} less {sub.label}",
-                          observations := subtractObservations fetched.observations
-                            sub.observations }
+      pure { fetched with
+               less := some { label := sub.label, url := sub.url, updated := sub.updated },
+               observations := subtractObservations fetched.observations sub.observations }
   let obs := fetched.observations.filter fun o => spec.fromYear.all (o.period.year ≥ ·)
   let obs := obs.map fun o => { o with value := o.value * spec.scale }
   return some { fetched with observations := obs }
@@ -255,7 +257,7 @@ def fetchSeries (country : Country) (indicator : Indicator) : IO Series := do
            observations := obs,
            provenance := { provider := providerName spec, dataset := datasets,
                            label := first.label, url := first.url, updated := first.updated,
-                           retrievedAt := ← nowIso } }
+                           retrievedAt := ← nowIso, less := first.less } }
 
 /-- Whether an indicator is fetched from the OECD alone, and so can be fetched for many countries
 in one request (`fetchOecdBatch`). -/

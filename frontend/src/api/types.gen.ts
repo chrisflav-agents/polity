@@ -131,6 +131,16 @@ export interface Observation {
   flag: string | null;
 }
 
+/** A dataset a series is computed from, besides the one `Provenance` names. */
+export interface SourceLink {
+  /** The provider's own title of the dataset. */
+  label: string;
+  /** The URL the observations were fetched from. */
+  url: string;
+  /** When the provider last updated the dataset, as the provider reports it. */
+  updated: string | null;
+}
+
 /** Where a series came from. */
 export interface Provenance {
   provider: string;
@@ -143,6 +153,11 @@ export interface Provenance {
   updated: string | null;
   /** When the series was fetched (ISO 8601, UTC). */
   retrievedAt: string;
+  /**
+   * For a series that is one dataset less another: the dataset subtracted. `label`, `url` and
+   * `updated` are those of the first.
+   */
+  less: SourceLink | null;
 }
 
 export interface Series {

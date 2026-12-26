@@ -137,6 +137,15 @@ def evaluation (r : Reform) (id : String) : Calc Evaluation := do
           had ended by then, to fit a {trendName e.model} to, and found \
           {(e.pre.map (·.n)).getD 0}: too few for a trend."
     for n in e.notes do Calc.note n
+    -- A period that holds the date counts as after, even where most of it came before the date:
+    -- counted before, it would put part of what the reform brought into the reference.
+    if let some p := (e.points.find? (·.post)).map (·.period) then
+      let start := p.endpoint - p.months.toFloat / 12
+      if start + p.months.toFloat / 24 < e.effectiveAt then
+        Calc.note s!"Most of {p} came before the {noun r}, which took effect on {r.date}; {p} \
+          still counts as after it, as it ends after it, and the {trendName e.model} rests only \
+          on periods that ended before it. Counted before, {p} would put part of what the \
+          {noun r} brought into the reference."
     -- A series that ends years before the others of the country says how old it is.
     let lastYear (s : Series) : Nat := (s.observations.back?.map (·.period.year)).getD 0
     let latest := (← read).store.series.fold (init := 0) fun m k s =>

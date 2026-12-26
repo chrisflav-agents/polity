@@ -559,15 +559,38 @@ def Row.better? (r : Row) : Option Bool :=
     | .percent => Society.improved r.indicator.polarity r.rankKey 1
     | _ => Society.improved r.indicator.polarity (r.change.getD 0) r.indicator.decimals
 
-/-- How many changes went the better way and how many the worse, as a sentence. -/
+/-- Groups of indicators that measure nearly the same thing, so that their rows overlap: each still
+counts once in `betterCount`, which names the groups. -/
+def overlapGroups : Array (String × Array String) := #[
+  ("rows of GDP and national income",
+    #["gdp-current", "gdp-per-capita", "gdp-per-capita-ppp", "gni-current"]),
+  ("unemployment rates", #["unemployment-rate", "unemployment-rate-long",
+    "youth-unemployment-rate", "youth-unemployment-long"]),
+  ("indices of democracy", #["electoral-democracy", "liberal-democracy"])]
+
+/-- The groups of `overlapGroups` with at least two of `rows`, as "4 rows of GDP and national
+income". -/
+def overlapsAmong (rows : Array Row) : Array String :=
+  overlapGroups.filterMap fun (label, ids) =>
+    let n := (rows.filter (ids.contains ·.indicator.id)).size
+    if n ≥ 2 then some s!"{n} {label}" else none
+
+/-- How many changes went the better way and how many the worse, as a sentence that names the
+rows measuring nearly the same thing. -/
 def betterCount : Calc Quantity := do
   let rows ← allRows
-  let judged := rows.filterMap (·.better?)
+  let judgedRows := rows.filter (·.better?.isSome)
+  let judged := judgedRows.filterMap (·.better?)
   let better := (judged.filter id).size
   Calc.step "Counted the changes of indicators for which the catalog names a better direction \
-    (higher or lower), by the direction they went: after inflation where there is one."
+    (higher or lower), by the direction they went: after inflation where there is one. Each row \
+    counts once."
+  let overlaps := overlapsAmong judgedRows
+  let caveat := if overlaps.isEmpty then "" else
+    s!". Each row counts once, though some measure nearly the same thing ({andList overlaps}), \
+      so the tally is not a weighting"
   let text := s!"Of the {judged.size} changes in indicators where the catalog calls higher or \
-    lower better, {better} went the better way and {judged.size - better} the worse"
+    lower better, {better} went the better way and {judged.size - better} the worse{caveat}"
   return { value := better.toFloat, decimals := 0, text }
 
 def growthTo : Calc Quantity := do
