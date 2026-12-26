@@ -765,6 +765,59 @@ def health (s : Suite) : IO Unit := do
   | .ok (none, _) => s.check "ambulatory split" false "no split"
   | .error e => s.check "ambulatory split runs" false e
 
+open Analyses.ThenAndNow in
+def thenAndNow (s : Suite) : IO Unit := do
+  let some de := Catalog.country? "DE" | s.check "country DE" false
+  -- 100 → 150 with consumer prices 100 → 120: +50% in money, +25% after inflation.
+  let store := storeOf [annualSeries "net-earnings" [(2000, 100), (2001, 150)],
+    annualSeries "cpi" [(2000, 100), (2001, 120)],
+    annualSeries "unemployment-rate" [(2000, 8), (2001, 6)],
+    annualSeries "population" [(1990, 1), (2000, 2)]]
+  let rows := Api.compare store de 2000 2001
+  let row (id : String) := rows.find? (·.indicator == id)
+  s.check "compare: change in percent"
+    ((row "net-earnings").bind (·.pctChange) |>.any (approx · 50))
+  s.check "compare: change after inflation"
+    ((row "net-earnings").bind (·.realPctChange) |>.any (approx · 25))
+  s.check "compare: a rate changes in points"
+    ((row "unemployment-rate").any fun r => r.pctChange.isNone && r.change.any (approx · (-2)))
+  let rate := annualSeries "unemployment-rate" [(1996, 8), (2001, 6)]
+  s.check "nearest year: the series starts later" (Api.nearestYear rate 1995 2 == some 1996)
+  s.check "nearest year: the later one on a tie"
+    (Api.nearestYear (annualSeries "x" [(1994, 1), (1996, 2)]) 1995 2 == some 1996)
+  s.check "nearest year: none beyond the slack"
+    (Api.nearestYear (annualSeries "x" [(1990, 1), (2000, 2)]) 1995 2).isNone
+  s.check "compare: no value across a gap of more than the slack"
+    ((Api.compare store de 1995 2000).find? (·.indicator == "population")
+      |>.any fun r => r.fromValue.isNone && r.toValue.isSome && r.change.isNone)
+  -- Then and now: breaks, means and changes from the rounded values.
+  let flagged : Series := { annualSeries "median-income" [(1995, 10), (2005, 20), (2024, 30)] with
+    observations := #[{ period := .annual 1995, value := 10 },
+      { period := .annual 2005, value := 20, flag := some "b" },
+      { period := .annual 2024, value := 30 }] }
+  s.check "breaks between two years" (breaksBetween flagged 1995 2024 == #[2005])
+  s.check "no break at the first year" (breaksBetween flagged 2005 2024).isEmpty
+  s.check "mean of five years"
+    ((meanUpTo (annualSeries "x" [(2019, 9), (2020, 1), (2021, 2), (2022, 3), (2024, 6)]) 2024)
+      |>.any fun (m, f, l) => approx m 3 && f == 2020 && l == 2024)
+  s.check "no mean of too few years"
+    (meanUpTo (annualSeries "x" [(2023, 1), (2024, 2)]) 2024).isNone
+  let some median := Catalog.indicator? "median-income" | s.check "median-income" false
+  let some assets := Catalog.indicator? "pension-assets" | s.check "pension-assets" false
+  let some life := Catalog.indicator? "life-expectancy" | s.check "life-expectancy" false
+  let cmp (a b : Float) : Api.YearComparison :=
+    { indicator := "", fromYear := some 1995, fromValue := some a, toYear := some 2024,
+      toValue := some b, change := some (b - a), pctChange := some ((b / a - 1) * 100) }
+  s.check "no change across a break"
+    ((Row.of median flagged (cmp 10 30)).withheld == some .break)
+  let plain (id : String) := annualSeries id [(1995, 1), (2024, 2)]
+  s.check "a change in points from the rounded values"
+    ((Row.of assets (plain "pension-assets") (cmp 2.676 6.361)).change.any (approx · 3))
+  s.check "life expectancy changes in years"
+    ((Row.of life (plain "life-expectancy") (cmp 76.44 80.81)).change.any (approx · 4.4 1e-9))
+  s.check "no change in percent from a small start"
+    ((Row.of median (plain "median-income") (cmp 5 30)).withheld == some .small)
+
 def typeScript (s : Suite) : IO Unit := do
   let path : System.FilePath := "frontend/src/api/types.gen.ts"
   let current ← if ← path.pathExists then IO.FS.readFile path else pure ""
@@ -785,6 +838,7 @@ def main : IO UInt32 := do
   aiLabour s
 
   health s
+  thenAndNow s
   site s
   typeScript s
   let failed ← s.failed.get
