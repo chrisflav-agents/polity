@@ -1,6 +1,7 @@
 import Polity.Doc.Genre
 import Polity.Models.Catalog
 import Polity.Api.Handlers
+import Polity.Analyses.Society
 
 /-!
 # Then and now
@@ -46,20 +47,26 @@ def categoryName : Category → String
 def categoryOrder : Array Category := #[.economy, .income, .socialProtection, .labour, .prices,
   .housing, .publicFinance, .demography, .health, .education, .politics, .safety, .environment]
 
-/-- Health spending in PPS that the *Health* table keeps: the total and its split by function.
-The split by provider and the items within a function count the same money again, and are
-broken down in the analysis *Health*. -/
-def healthKept : Array String := #["health-spending-pps", "health-inpatient-pps",
-  "health-day-care-pps", "health-outpatient-pps", "health-home-care-pps",
-  "health-long-term-care-pps", "health-ancillary-pps", "health-pharmaceuticals-pps",
-  "health-appliances-pps", "health-prevention-pps", "health-administration-pps"]
+/-- The codes of the health accounts' split by function (`icha11_hc`) that the *Health* table
+keeps: the total and the main functions. The split by provider (`icha11_hp`) and the items
+within a function count the same money again, and are broken down in the analysis *Health*. -/
+def mainFunctions : Array String := #["TOT_HC", "HC11_21", "HC12_22", "HC13_23", "HC14_24", "HC3",
+  "HC4", "HC51", "HC52", "HC6", "HC7"]
+
+/-- Health spending from other sources that is an item within a function: what public insurance
+pays for psychotherapy and for remedies. -/
+def healthItems : Array String := #["psychotherapy-public", "remedies-public"]
 
 /-- Indicators that describe only a part of the country, and are left out. -/
 def partOfCountry : Array String := #["youth-confidence"]
 
 def inPps (i : Indicator) : Bool := i.unit.startsWith "PPS"
 
-def healthDetail (i : Indicator) : Bool := inPps i && !healthKept.contains i.id
+/-- Whether an indicator is a provider or an item within a function of health spending, in
+whatever unit: by the dimension its source reads, not by its unit. -/
+def healthDetail (i : Indicator) : Bool :=
+  healthItems.contains i.id || i.sources.any fun s => s.filters.any fun f =>
+    f.key == "icha11_hp" || (f.key == "icha11_hc" && !mainFunctions.contains f.value)
 
 /-- The indicators of a category that the table considers. -/
 def indicatorsOf (cat : Category) : Array Indicator :=
@@ -70,6 +77,10 @@ def indicatorsOf (cat : Category) : Array Indicator :=
 change, balances of answers and flows, and the government's budget balance. -/
 def cyclical (i : Indicator) : Bool :=
   i.measure == .growth || i.measure == .balance || i.id == "government-balance"
+
+/-- Flows of people, averaged as the cyclical indicators are, but for a reason of their own: they
+swing from year to year with wars and refugee movements more than with the business cycle. -/
+def flows : Array String := #["net-migration"]
 
 /-- Indicators whose change reads best in their own unit (years, rates per population), although
 they are amounts. -/
@@ -85,6 +96,14 @@ def pointSuffix (i : Indicator) : String :=
   if i.unit.startsWith "%" then " pp"
   else if i.unit == "years" || i.unit == "days" || i.unit == "persons" then " " ++ i.unit
   else ""
+
+/-- The unit written after a change in the unit, with its space: ` pp`, ` years`,
+` per 100,000`. -/
+def unitSuffix (i : Indicator) : String :=
+  let p := pointSuffix i
+  if !p.isEmpty then p
+  else if i.unit.startsWith "index" || i.unit.endsWith "points" then " points"
+  else " " ++ i.unit
 
 def roundTo (x : Float) (d : Nat) : Float :=
   let k := Float.pow 10 d.toFloat
@@ -208,6 +227,42 @@ def changeCell (r : Row) : Cell :=
   | none, some .break => { text := s!"break ({yearList r.breaks})" }
   | _, _ => { text := "–" }
 
+/-- The year an event of the catalog began. -/
+def eventYear (r : Reform) : Option Nat := (r.date.take 4).toString.toNat?
+
+/-- A title in the middle of a sentence: `Energy price shock` becomes `energy price shock`, while
+`COVID-19 pandemic` stays. -/
+def inSentence (title : String) : String :=
+  match title.toList with
+  | c :: d :: rest => if d.isLower then String.ofList (c.toLower :: d :: rest) else title
+  | _ => title
+
+/-- The crises of the economy and the pandemics of the catalog that began in the `meanYears`
+years up to `y`, without those that follow from another of them, as prose. -/
+def shocksBefore (y : Nat) : Calc Quantity := do
+  let lo := y + 1 - meanYears
+  let inWindow := (Catalog.reformsOf focus).filter fun r =>
+    (eventYear r).any (fun t => lo ≤ t && t ≤ y) &&
+      r.crisis.any fun c => c.domain == .economy || c.domain == .pandemic
+  let ids := inWindow.map (·.id)
+  let kept := inWindow.filter fun r => !(r.crisis.bind (·.linkedTo)).any ids.contains
+  Calc.step s!"Listed the economic crises and pandemics of the catalog that began from {lo} to \
+    {y}, without those that follow from another of them."
+  let names := kept.map fun r =>
+    s!"the {inSentence r.title}{((eventYear r).map fun t => s!" of {t}").getD ""}"
+  return { value := kept.size.toFloat, decimals := 0,
+           text := if kept.isEmpty then "no crisis of the catalog" else andList names }
+
+/-- The years of the `meanYears` up to `y` in which GDP fell, as a clause. -/
+def fallsBefore (y : Nat) : Calc Quantity := do
+  let s ← Calc.series focus Catalog.gdpGrowthId
+  let ys := ((List.range meanYears).map (y + 1 - meanYears + ·)).filter fun t =>
+    (s.annualValue? t).any (· < 0)
+  Calc.step s!"Listed the years from {y + 1 - meanYears} to {y} in which GDP growth was below zero."
+  return { value := ys.length.toFloat, decimals := 0,
+           text := if ys.isEmpty then "GDP grew in each of them"
+             else s!"GDP fell in {andList (ys.toArray.map toString)}" }
+
 /-- The notes of a table: which rows show no change and why, and which indicators are absent. -/
 def notesOf (cat : Category) (all : Array Row) : Calc Unit := do
   let name (r : Row) := r.indicator.name
@@ -232,10 +287,19 @@ def notesOf (cat : Category) (all : Array Row) : Calc Unit := do
     Calc.note s!"No change in percent is shown from a starting value below \
       {formatNumber smallStart 0}: {andList (small.map name)}."
   let means := all.filter fun r => cyclical r.indicator && (r.fromValue.isSome || r.toValue.isSome)
-  unless means.isEmpty do
-    Calc.note s!"{andList (means.map name)}: the mean of the {meanYears} years up to each year \
+  let cycle := means.filter (!flows.contains ·.indicator.id)
+  unless cycle.isEmpty do
+    let shocks ← shocksBefore toYear
+    let fell ← fallsBefore toYear
+    Calc.note s!"{andList (cycle.map name)}: the mean of the {meanYears} years up to each year \
       (of at least {meanMinYears} with data), as a single year depends on where the business \
-      cycle stood."
+      cycle stood. The years {toYear + 1 - meanYears}–{toYear} include {shocks.text}, and \
+      {fell.text}: their means average over these shocks rather than take out the cycle."
+  let flowRows := means.filter (flows.contains ·.indicator.id)
+  unless flowRows.isEmpty do
+    Calc.note s!"{andList (flowRows.map name)}: the mean of the {meanYears} years up to each year \
+      (of at least {meanMinYears} with data), as flows of people swing from year to year with \
+      wars and refugee movements."
   let fromOnly := all.filter fun r => r.fromValue.isSome && r.toValue.isNone
   unless fromOnly.isEmpty do
     Calc.note s!"No value for {toYear}: \
@@ -253,10 +317,13 @@ def notesOf (cat : Category) (all : Array Row) : Calc Unit := do
   let stored := all.map (·.indicator.id)
   let absent := (indicatorsOf cat).filter fun i => !stored.contains i.id
   unless absent.isEmpty do
-    Calc.note s!"No series for Germany: {andList (absent.map (·.name))}."
+    let country ← Calc.need s!"country {focus}" (Catalog.country? focus)
+    Calc.note s!"No series for {country.name}: {andList (absent.map (·.name))}."
   if cat == .health then
     Calc.note "Health spending by provider, and the items within each function, count the same \
-      money as the split by function and are left out here; the analysis Health breaks them down."
+      money as the split by function and are left out here, whatever their unit, as are the \
+      amounts public insurance pays for psychotherapy and remedies; the analysis Health breaks \
+      them down."
   for id in partOfCountry do
     if let some i := Catalog.indicator? id then
       if i.category == cat then
@@ -281,36 +348,75 @@ def table (cat : Category) : Calc Figure := do
         valueCell r.toValue r.toYears toYear i.decimals, changeCell r,
         { text := (r.real.map fun x => signed x 1 ++ "%").getD "–", value := r.real }] }
 
+/-- The kinds of change a row can show. -/
+inductive ChangeKind where
+  /-- In percent, after inflation where there is one. -/
+  | percent
+  /-- In percentage points. -/
+  | points
+  /-- In the indicator's own unit: years, per 100,000, per 100 of working age. -/
+  | unit
+  deriving BEq, Repr, Inhabited
+
+def Row.kind (r : Row) : ChangeKind :=
+  if relative r.indicator then .percent
+  else if r.indicator.unit.startsWith "%" then .points
+  else .unit
+
+/-- The size by which changes of a kind are ranked: the change in percent after inflation where
+there is one; the change in points; a change in the unit relative to the starting value, as
+units differ. A balance of answers is not ranked in the unit: it is above or below zero, and
+relative to a start near zero any change would be large. -/
+def Row.rankKey (r : Row) : Float :=
+  match r.kind with
+  | .percent => r.real.getD (r.change.getD 0)
+  | .points => r.change.getD 0
+  | .unit =>
+    let a := (r.fromValue.map (roundTo · r.indicator.decimals)).getD 0
+    if a == 0 || r.indicator.measure == .balance then 0 else r.change.getD 0 / a
+
+/-- The change of a row as written in a sentence: `+18.6% after inflation`, `−4.8 pp`,
+`+4.4 years`. -/
+def Row.changeText (r : Row) : String :=
+  let x := r.change.getD 0
+  match r.kind with
+  | .percent => s!"{signed r.rankKey 1}%{if r.real.isSome then " after inflation" else ""}"
+  | _ => signed x r.indicator.decimals ++ unitSuffix r.indicator
+
+/-- The row with the largest change of a kind, by `Row.rankKey`. -/
+def largestOf (rows : Array Row) (k : ChangeKind) : Option Row :=
+  (rows.filter fun r => r.change.isSome && r.kind == k && r.rankKey != 0).foldl (init := none)
+    fun acc r =>
+    match acc with
+    | some b => if r.rankKey.abs > b.rankKey.abs then some r else acc
+    | none => some r
+
+def rankStep : Calc Unit :=
+  Calc.step "Picked the largest change in percent (after inflation where there is one), the \
+    largest in percentage points, and the largest in the unit relative to its starting value \
+    (not for balances of answers), by size." (some "size in the unit = |round(b) − round(a)| ÷ |round(a)|")
+
 /-- The largest changes of a category, as a sentence: the largest in percent (after inflation
-where there is one) and the largest in percentage points. -/
+where there is one), in percentage points, and in the unit. -/
 def highlight (cat : Category) : Calc Quantity := do
   let all ← rowsOf cat
   let rows := all.filter fun r => r.fromValue.isSome || r.toValue.isSome
   let shown := rows.filter (·.change.isSome)
-  Calc.step "Picked the largest change in percent, after inflation where there is one, and the \
-    largest change in percentage points, by size."
-  let largest (rs : Array Row) (key : Row → Float) : Option Row :=
-    rs.foldl (init := none) fun acc r => match acc with
-      | some b => if (key r).abs > (key b).abs then some r else acc
-      | none => some r
-  let relKey (r : Row) := r.real.getD (r.change.getD 0)
-  let pctPart := (largest (shown.filter (relative ·.indicator)) relKey).map fun r =>
-    s!"in {r.indicator.name} \
-      ({signed (relKey r) 1}%{if r.real.isSome then " after inflation" else ""})"
-  let pts := shown.filter fun r => !relative r.indicator && r.indicator.unit.startsWith "%"
-  let ptPart := (largest pts (·.change.getD 0)).map fun r =>
-    s!"in {r.indicator.name} ({signed (r.change.getD 0) r.indicator.decimals} pp)"
+  rankStep
+  let part (k : ChangeKind) (label : String) := (largestOf shown k).map fun r =>
+    s!"{label} {r.indicator.name} ({r.changeText})"
+  let parts := #[part .percent "in percent in", part .points "in percentage points in",
+    part .unit "in the unit in"].filterMap id
   let count := s!"{shown.size} of the {rows.size} rows {if shown.size == 1 then "shows" else "show"} \
     a change."
-  let text := match pctPart, ptPart with
-    | some a, some b =>
-      s!"{count} The largest change in percent is {a}, the largest in percentage points {b}."
-    | some a, none => s!"{count} The largest change in percent is {a}."
-    | none, some b => s!"{count} The largest change in percentage points is {b}."
-    | none, none =>
-      if shown.isEmpty then
-        s!"No row of this table shows a change: the notes below it say why."
-      else count
+  let text :=
+    if shown.isEmpty then s!"No row of this table shows a change: the notes below it say why."
+    else if shown.size == 1 then
+      match shown[0]? with
+      | some r => s!"{count} It is in {r.indicator.name} ({r.changeText})."
+      | none => count
+    else if parts.isEmpty then count
+    else s!"{count} The largest change is {andList parts}."
   return { value := shown.size.toFloat, decimals := 0, text }
 
 def economy : Calc Figure := table .economy
@@ -366,7 +472,8 @@ def focusSeries : Calc (Array Series) := do
 
 def seriesCount : Calc Quantity := do
   let ss ← focusSeries
-  Calc.step "Counted the indicators of the catalog with a series for Germany."
+  let country ← Calc.need s!"country {focus}" (Catalog.country? focus)
+  Calc.step s!"Counted the indicators of the catalog with a series for {country.name}."
   return { value := ss.size.toFloat, decimals := 0 }
 
 def catalogCount : Calc Quantity := do
@@ -423,6 +530,38 @@ def changeCount : Calc Quantity := do
   Calc.step "Counted the rows with a change."
   return { value := (rows.filter (·.change.isSome)).size.toFloat, decimals := 0 }
 
+/-- The largest change of each kind over all tables, as a sentence: the same rule as each
+table's sentence, applied to every row. -/
+def mainChanges : Calc Quantity := do
+  let rows ← allRows
+  rankStep
+  let part (k : ChangeKind) (label : String) := (largestOf rows k).map fun r =>
+    s!"{label} {r.indicator.name} ({r.changeText})"
+  let parts := #[part .percent "in percent is in", part .points "in percentage points in",
+    part .unit "in the unit, relative to where it started, in"].filterMap id
+  let text := if parts.isEmpty then "No row of the tables shows a change."
+    else s!"Over all tables, the largest change {andList parts}."
+  return { value := parts.size.toFloat, decimals := 0, text }
+
+/-- Whether a row's change went the way the catalog calls better (`some true`), worse
+(`some false`), or neither: no change, or an indicator without a better direction. -/
+def Row.better? (r : Row) : Option Bool :=
+  if r.change.isNone then none
+  else match r.kind with
+    | .percent => Society.improved r.indicator.polarity r.rankKey 1
+    | _ => Society.improved r.indicator.polarity (r.change.getD 0) r.indicator.decimals
+
+/-- How many changes went the better way and how many the worse, as a sentence. -/
+def betterCount : Calc Quantity := do
+  let rows ← allRows
+  let judged := rows.filterMap (·.better?)
+  let better := (judged.filter id).size
+  Calc.step "Counted the changes of indicators for which the catalog names a better direction \
+    (higher or lower), by the direction they went: after inflation where there is one."
+  let text := s!"Of the {judged.size} changes in indicators where the catalog calls higher or \
+    lower better, {better} went the better way and {judged.size - better} the worse"
+  return { value := better.toFloat, decimals := 0, text }
+
 def growthTo : Calc Quantity := do
   let s ← Calc.series focus Catalog.gdpGrowthId
   let v ← Calc.need s!"GDP growth in {toYear}" (s.annualValue? toYear)
@@ -445,11 +584,11 @@ summary := "Germany a few years after reunification and today, side by side, on 
 tags := #["overview", "Germany"]
 %%%
 
-How has {value countryName}[] changed between {value fromYearValue}[], a few years after reunification, and {value toYearValue}[], on every indicator polity tracks? The tables below set the two years side by side for one country. They cover the {value seriesCount}[] of the catalog's {value catalogCount}[] indicators that have a series for Germany; the others are named under each table. {value fromYearValue}[] is the start of many series for unified Germany: {value eurostatStart}[]. {value toYearValue}[] is the latest year with broad coverage: {value toYearCoverage}[] of the German series have a value for it, only {value nextYearCoverage}[] for {value nextYearValue}[]. Where a year has no figure, a table uses the nearest year within {value slackValue}[] and shows which.
+How has {value countryName}[] changed between {value fromYearValue}[], a few years after reunification, and {value toYearValue}[], on every indicator polity tracks? The tables below set the two years side by side for one country. They cover the {value seriesCount}[] of the catalog's {value catalogCount}[] indicators that have a series for {value countryName}[]; the others are named under each table. {value fromYearValue}[] is the start of many series for unified Germany: {value eurostatStart}[]. {value toYearValue}[] is the latest year with broad coverage: {value toYearCoverage}[] of the German series have a value for it, only {value nextYearCoverage}[] for {value nextYearValue}[]. Where a year has no figure, a table uses the nearest year within {value slackValue}[] and shows which.
 
 # How to read the tables
 
-A change is given in percent for amounts and index numbers, such as income or prices, and in percentage points (pp) for shares and rates, such as the unemployment rate: a change in points is the difference of the two rates, while a change in percent would be that difference relative to the first rate. Life expectancy, rates per population and other quantities whose natural change is in their own unit change in that unit. Growth rates, balances of answers (the share of firms or households expecting better times less the share expecting worse) and the budget balance move with the business cycle, so for them each year stands for the mean of the {value meanYearsValue}[] up to it.
+A change is given in percent for amounts and index numbers, such as income or prices, and in percentage points (pp) for shares and rates, such as the unemployment rate: a change in points is the difference of the two rates, while a change in percent would be that difference relative to the first rate. Life expectancy, rates per population and other quantities whose natural change is in their own unit change in that unit. Growth rates, balances of answers (the share of firms or households expecting better times less the share expecting worse) and the budget balance move with the business cycle, and net migration swings with wars and refugee movements, so for them each year stands for the mean of the {value meanYearsValue}[] up to it.
 
 The column *After inflation* is given for amounts in current euros or national currency: it is the change {model "real-prices"}[after deflating by consumer prices] of the two years. Amounts in constant prices are already real, and amounts in purchasing power standards (PPS) are shown without it: a PPS is a unit that buys the same basket of goods in every country of a year, made for comparing countries, not years. Where the provider flags a break in a series between the two years, such as a new survey, the table shows no change. Each series can be followed year by year in the {series "DE" "cpi"}[data].
 
@@ -558,6 +697,8 @@ The column *After inflation* is given for amounts in current euros or national c
 :::
 
 # What this shows, and what it does not
+
+The main changes are chosen here by one rule, the one each table's sentence follows: the largest change in percent (after inflation where there is one), in percentage points, and in the unit relative to where it started. {value mainChanges}[] {value betterCount}[].
 
 The tables show how much each indicator moved between the two years, and which way: {value changeCount}[] of the {value rowCount}[] rows have a change. They describe change, not its causes: a table cannot tell what was the work of policy, of the economy, of an ageing population or of the world outside.
 
