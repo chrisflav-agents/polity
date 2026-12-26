@@ -36,6 +36,19 @@ the sustainability factor once the hold line ends (always 1 if the projection is
 model_fn levelFactor (year : num) : num :=
   if projection then pensionLevel[year] / pensionLevel[baseYear] else 1
 
+/-- The real growth of the Rentenwert a year from 2000 to 2025, in %: its own record, deflated by
+consumer prices. -/
+model_fn historyGrowth : num :=
+  100 * ((pensionValue2025 / pensionValue2000) ^ (1 / 25) / (1 + priceGrowthHistory / 100) - 1)
+
+/-- The Rentenwert in the year of age `a` (of calendar year `year`) over that of 2026, real: by
+default with wages times the projected pension level; or at its real growth of 2000 to 2025, or
+with prices, as the reader chooses. -/
+model_fn valueFactor (a : num) (year : num) : num :=
+  if rentenwertPath == 1 then (1 + historyGrowth() / 100) ^ (birthYear + a - baseYear)
+  else if rentenwertPath == 2 then 1
+  else growth(a) * levelFactor(year)
+
 /-- The year the pension starts. -/
 model_fn startYear : num :=
   birthYear + startAge / 12
@@ -106,12 +119,13 @@ model_fn points : num :=
   work + children
 
 /-- The gross pension a month at the start, in euros of 2026: points × access factor ×
-Rentenwert, the Rentenwert grown to the start with wages and the projected pension level. -/
+Rentenwert, the Rentenwert grown to the start with wages and the projected pension level (or
+as the reader chooses). -/
 model_fn grossMonthly : num :=
   step ep "Earnings points" "EP" := points()
   step zf "Rentenzugangsfaktor" := accessFactor()
   step value "Rentenwert at the start, in euros of 2026" "€" :=
-    pensionValue * growth(startAge / 12 - 0.5) * levelFactor(startYear())
+    pensionValue * valueFactor(startAge / 12 - 0.5, startYear())
   step monthly "Gross pension a month at the start" "€" := ep * zf * value
   monthly
 
@@ -121,8 +135,8 @@ model_fn paidShare (a : num) : num :=
 
 /-- The gross pension in the year of age `a`, in euros of 2026, if the person is alive. -/
 model_fn grossAt (monthly : num) (a : num) : num :=
-  12 * monthly * paidShare(a) * growth(a) / growth(startAge / 12 - 0.5)
-    * levelFactor(birthYear + a) / levelFactor(startYear())
+  12 * monthly * paidShare(a) * valueFactor(a, birthYear + a)
+    / valueFactor(startAge / 12 - 0.5, startYear())
 
 /-- The taxable part of the own pension of a year: the pension less the allowance fixed in euros
 at the start, worth less each year by inflation. -/
@@ -134,12 +148,15 @@ model_fn taxablePart (monthly : num) (gross : num) (a : num) : num :=
 
 /-- The tax the own pension adds in the year of age `a`: while the spouse is alive, the joint tax
 on both incomes less the joint tax on the spouse's alone (a married couple is assessed jointly
-with or without the pension); after the spouse's death, the tax on the pension alone. -/
+with or without the pension); after the spouse's death, the tax on the pension alone. A private
+premium is deductible with or without the pension, less the tax-free subsidy (in the health cost);
+the spouse's own premium is left out. -/
 model_fn ownTax (monthly : num) (gross : num) (a : num) (spouseAlive : num) : num :=
   let own := max(0, taxablePart(monthly, gross, a) - pensionAllowance - healthCost(gross)) - specialAllowance
   let partner := spouseTaxable(a) - specialAllowance
-  let alone := taxes(max(0, own), false)
-  let together := taxes(max(0, own + partner), true) - taxes(max(0, partner), true)
+  let premium := premiumDeduction()
+  let alone := taxes(max(0, own - premium), false)
+  let together := taxes(max(0, own + partner - premium), true) - taxes(max(0, partner - premium), true)
   if married then spouseAlive * together + (1 - spouseAlive) * alone else alone
 
 /-! ## Benefits and contributions by age -/
@@ -167,7 +184,7 @@ under the old law), less 40 % of the survivor's income above the allowance. -/
 model_fn survivorPension (monthly : num) (a : num) (share : num) : num :=
   let gross := grossAt(monthly, a) / max(paidShare(a), 0.000001)
   let income := pensionNetShare * spouseGross(a)
-  let allowance := 12 * survivorAllowance * pensionValue * growth(a) * levelFactor(birthYear + a)
+  let allowance := 12 * survivorAllowance * pensionValue * valueFactor(a, birthYear + a)
   max(0, share * gross - survivorOffset * max(0, income - allowance))
 
 /-- The expected survivor's pension by the deceased's age, gross or net, from deaths after the
@@ -293,9 +310,10 @@ after 2040, where the projection ends. -/
 model_fn afterHoldLine : bool :=
   projection && startYear() > holdLineEnd
 
-/-- Whether the law of 2026 is held fixed instead of the projection. -/
+/-- Whether the law of 2026 is held fixed instead of the projection, with a Rentenwert that
+follows wages. -/
 model_fn frozenLaw : bool :=
-  !projection
+  !projection && rentenwertPath == 0
 
 /-- The internal rate of return on the employee's half of the contributions, gross. -/
 model_fn returnEmployee : num :=

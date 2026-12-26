@@ -44,6 +44,12 @@ def minLevy : Param :=
       statutory pension would charge",
     source := satzung "§ 23 Abs. 2 a" }
 
+def reducedLevy : Param :=
+  { name := "reducedLevy", value := 0.1,
+    description := "Reduced levy of a member who does not practise, on application, as a multiple \
+      of the Durchschnittsabgabe (without the application the Mindestabgabe)",
+    source := satzung "§ 23 Abs. 3, § 22 Abs. 1, 3" }
+
 def maxLevy : Param :=
   { name := "maxLevy", value := 1.7,
     description := "Höchstabgabe, as a multiple of the Durchschnittsabgabe",

@@ -20,8 +20,16 @@ euros of 2026, real: wages and contributions grow with `indexation`, the Punktwe
 no indexation. The contribution rate of the statutory pension, which sets an employee's levy,
 follows the government's projection if it is chosen.
 
+A pension before the Altersgrenze is computed only for a member who gives up practising for good;
+without that, only a partial pension could start early, which the model does not compute. Between
+the end of work and the start, a member owes a levy while no full pension can be claimed
+(§ 22 Abs. 1, 3): the model charges the reduced levy of a member who no longer practises, 10 % of
+the Durchschnittsabgabe (§ 23 Abs. 3), up to the vorgezogene Altersgrenze, and credits its
+Jahresleistungszahl.
+
 Left out: the Berufsunfähigkeitsrente, orphans' pensions and the Kinderzuschlag, voluntary extra
-contributions, partial pensions, and the cut of a survivor's pension for a spouse more than 15
+contributions, partial pensions, the Öffnungsklausel of the income tax (§ 22 Nr. 1 Satz 3 a bb
+Satz 2 EStG), and the cut of a survivor's pension for a spouse more than 15
 years younger without a child of the marriage (§ 27 Abs. 3).
 -/
 
@@ -30,6 +38,19 @@ namespace Polity.PensionCalc.Baev
 open Polity Polity.Lang
 
 /-! ## The inputs of this scheme only -/
+
+/-- The earnings, with the range of this scheme: in the Versorgungsanstalt the whole income from
+the profession counts, up to the Höchstabgabe. -/
+def earnings : Input :=
+  let hoechst := maxLevy.value * averageLevyFactor.value * ceiling.value / (levyRate.value / 100) / averageEarnings.value
+  { PensionCalc.earnings with
+    max := 5.5,
+    description := s!"Gross income from the profession as a multiple of the average earnings of all \
+      insured ({formatNumber averageEarnings.value 0} € in 2026). In the Versorgungsanstalt all of it \
+      counts: the levy is {formatNumber levyRate.value 0} % of it, for an employee at least the \
+      statutory contribution, up to the Höchstabgabe, which {formatNumber hoechst 1} times the \
+      average reaches in 2026. The statutory pension counts earnings only up to its contribution \
+      ceiling, {formatNumber (ceiling.value / averageEarnings.value) 2} times the average in 2026." }
 
 def selfEmployed : Input :=
   { name := "selfEmployed", ty := .bool, label := "Self-employed", default := 0,
@@ -41,8 +62,9 @@ def giveUpPractice : Input :=
   { name := "giveUpPractice", ty := .bool, label := "Gives up practising for good at the start",
     default := 1,
     description := "In the Versorgungsanstalt: a full pension before the Altersgrenze needs this, \
-      and is then cut by 0.34 % a month (born from 1961). Without it the cut is 0.45 % a month, and \
-      early, only a partial pension is paid; the model applies the cut to the whole." }
+      and is then cut by 0.34 % a month (born from 1961). Without it, only a partial pension can \
+      start before the Altersgrenze, which the calculator does not compute: the pension then starts \
+      at the Altersgrenze at the earliest." }
 
 def pointGrowth : Input :=
   { name := "pointGrowth", label := "Real growth of the Punktwert a year", default := -0.9,
@@ -62,8 +84,8 @@ def startAge : Input :=
 def inputs : Array Input :=
   #[birthYear, female, earnings, careerStart, contributionYears, selfEmployed, childrenBefore1992,
     childrenSince1992, startAge, giveUpPractice, married, spouseBirthYear, spouseFemale,
-    spousePension, insurance, topUp, churchTax, churchRate, projection, indexation, pointGrowth,
-    inflation, discount]
+    spousePension, insurance, topUp, privatePremium, churchTax, churchRate, projection, indexation,
+    pointGrowth, inflation, discount]
 
 /-! ## Contributions and Jahresleistungszahlen -/
 
@@ -75,8 +97,11 @@ model_fn averageLevy (year : num) : num :=
 /-- The levy of a year over its Durchschnittsabgabe: the Jahresleistungszahl of a full year
 (1 is 100 %). The levy is 12 % of the income, for an employee at least the contribution the
 statutory pension would charge on the wage up to the ceiling, never below the Mindestabgabe or
-above the Höchstabgabe. The income is that of the same year (the Satzung takes the year before
-last, which in a steady career changes only the euros, not the ratio). -/
+above the Höchstabgabe. The income is that of the same year. The Satzung takes the income of the
+year before last (§ 23 Abs. 1) but sets the levy against the Durchschnittsabgabe of the year
+itself (§ 28 Abs. 3), which moves with that year's ceiling: for a member whose levy is 12 % of the
+income, the model's points are higher by about two years' nominal wage growth, some 5 %, and so is
+the levy; for an employee whose levy is the statutory contribution of the year, nothing changes. -/
 model_fn yearPoints (year : num) : num :=
   let income := earnings * averageByYear[year]
   let average := averageLevy(year)
@@ -84,36 +109,60 @@ model_fn yearPoints (year : num) : num :=
   let levy := max(max(levyRate / 100 * income, statutory), minLevy * average)
   min(levy, maxLevy * average) / average
 
-/-- The levy in the year of age `a`, in euros of 2026: the year's points times the Durchschnittsabgabe,
-valued like wages. -/
-model_fn levyAt (a : num) : num :=
+/-- The levy on the work in the year of age `a`, in euros of 2026: the year's points times the
+Durchschnittsabgabe, valued like wages. -/
+model_fn workLevyAt (a : num) : num :=
   let year := birthYear + a
   yearPoints(year) * averageLevy(year) / averageByYear[year] * averageEarnings * growth(a)
     * Grv.contributionShare(a)
+
+/-- The share of the year of age `a` after the end of work and before the start in which a levy is
+owed, because no full pension can yet be claimed: up to the vorgezogene Altersgrenze (§ 22
+Abs. 1, 3). Reading the Satzung, a member past it who has given up practising can claim a full
+pension, cut for the months before the Altersgrenze, and so owes none; the model takes this
+reading. -/
+model_fn gapShare (a : num) : num :=
+  let ended := careerStart + contributionYears
+  let stop := min(startAge, baevEarlyAge[birthYear]) / 12
+  if a < careerStart then 0 else max(0, min(a + 1, stop) - max(a, ended))
+
+/-- The levy of the year of age `a` between the end of work and the start, in euros of 2026: the
+reduced levy of a member who does not practise, on application (§ 23 Abs. 3), paid alone. -/
+model_fn gapLevyAt (a : num) : num :=
+  let year := birthYear + a
+  gapShare(a) * reducedLevy * averageLevy(year) / averageByYear[year] * averageEarnings * growth(a)
+
+/-- The whole levy in the year of age `a`, in euros of 2026. -/
+model_fn levyAt (a : num) : num :=
+  workLevyAt(a) + gapLevyAt(a)
 
 /-- The employer's part in the year of age `a`: half the contribution the statutory pension would
 charge (§ 172a SGB VI), none for the self-employed. -/
 model_fn employerAt (a : num) : num :=
   if selfEmployed then 0 else Grv.halfContribution(a)
 
-/-- The sum of the Jahresleistungszahlen from contributions (1 is 100 %). -/
+/-- The sum of the Jahresleistungszahlen from contributions, of the work and of the years between
+the end of work and the start (1 is 100 %). -/
 model_fn points : num :=
-  sum a in [0 : 102] => Grv.contributionShare(a) * yearPoints(birthYear + a)
+  sum a in [0 : 102] => Grv.contributionShare(a) * yearPoints(birthYear + a) + gapShare(a) * reducedLevy
 
 /-! ## When the pension starts, and how much it is -/
 
-/-- The age, in months, the pension can start from: the vorgezogene Altersgrenze, but not before
-2026, the year of the rules. -/
+/-- The age, in months, the pension can start from: the vorgezogene Altersgrenze for a member who
+gives up practising for good, else the Altersgrenze (before it, only a partial pension, which the
+model does not compute); but not before 2026, the year of the rules. -/
 model_fn earliestStart : num :=
-  max(baevEarlyAge[birthYear], 12 * (baseYear - birthYear))
+  let first := if giveUpPractice then baevEarlyAge[birthYear] else baevNormalAge[birthYear]
+  max(first, 12 * (baseYear - birthYear))
 
 /-- Whether the pension can start at `startAge`. There is no waiting period and no upper age. -/
 model_fn startAllowed : bool :=
   startAge >= earliestStart()
 
 /-- The factor on the sum of the Jahresleistungszahlen: cut for each month before the Altersgrenze,
-0.34 % after giving up practising (born from 1961) or else 0.45 %, and 0.45 % more for each month
-after it. -/
+0.34 % after giving up practising (born from 1961), and 0.45 % more for each month after it. (The
+cut of 0.45 % for a member still practising applies to a partial pension, which the model does not
+start before the Altersgrenze.) -/
 model_fn accessFactor : num :=
   step normal "Altersgrenze of the Versorgungsanstalt" "months" := baevNormalAge[birthYear]
   step early "Months drawn before the Altersgrenze" "months" := max(0, normal - startAge)
@@ -167,12 +216,15 @@ model_fn spouseIncome (a : num) : num :=
 
 /-- The tax the pension adds in the year of age `a`, as for the statutory pension: the same
 taxable share by the year of the start (§ 22 Nr. 1 Satz 3 a aa EStG), jointly assessed while the
-spouse lives. -/
+spouse lives; a private premium is deductible, and the scheme pays no subsidy to subtract from it
+(§ 10 Abs. 1 Nr. 3 EStG). The Öffnungsklausel, which taxes the part of a pension from levies above
+the statutory maximum paid for ten years before 2005 at the lower Ertragsanteil, is left out. -/
 model_fn ownTax (monthly : num) (gross : num) (a : num) (spouseAlive : num) : num :=
   let own := max(0, Grv.taxablePart(monthly, gross, a) - pensionAllowance - memberHealthCost(gross)) - specialAllowance
   let partner := spouseIncome(a) - specialAllowance
-  let alone := taxes(max(0, own), false)
-  let together := taxes(max(0, own + partner), true) - taxes(max(0, partner), true)
+  let premium := premiumDeduction()
+  let alone := taxes(max(0, own - premium), false)
+  let together := taxes(max(0, own + partner - premium), true) - taxes(max(0, partner - premium), true)
   if married then spouseAlive * together + (1 - spouseAlive) * alone else alone
 
 /-! ## Benefits and contributions by age -/
@@ -190,7 +242,9 @@ model_fn ownFlows (net : bool) : vec :=
     midYear(alive, a) * value
 
 /-- The expected survivor's pension by the deceased's age: 60 % of the pension from the month
-after the death, at any age of the spouse and without an income test, and the Sterbegeld of two
+after the death (of the pension as cut or raised for its start: the Satzung says 60 % "der Summe
+der Jahresleistungszahlen", § 28 Abs. 2, and the scheme's website "des zugrundeliegenden
+Ruhegeldes"; the model's reading is an assumption), at any age of the spouse and without an income test, and the Sterbegeld of two
 monthly pensions in the year of death; for deaths after the start, of a marriage made before it
 (one made while drawing the pension gives no survivor's pension, § 27 Abs. 2 Nr. 2). The tax is
 that the pension adds to the spouse's own, at the deceased's taxable share. -/
@@ -215,7 +269,8 @@ model_fn survivorFlows (net : bool) : vec :=
 the statutory contribution) or the whole levy, before or after the income tax. The levy is
 deductible as a basic pension contribution in the share of each year's law, less the tax-free
 employer's part (§ 10 Abs. 1 Nr. 2 a, Abs. 3 EStG; none before 2005 in the model's approximation);
-the employer's part would be taxed as wages if paid out. The tax is that of 2026 on the income
+the employer's part would be taxed as wages if paid out. The levy between the end of work and the
+start is paid alone, from no income, and saves no tax. The tax is that of 2026 on the income
 less the lump sums and the employee's health, care and (if employed) unemployment contributions. -/
 model_fn contributionFlows (full : bool) (net : bool) : vec :=
   let alive := ownSurvival()
@@ -223,7 +278,7 @@ model_fn contributionFlows (full : bool) (net : bool) : vec :=
   tabulate a in [0 : 102] =>
     let year := birthYear + a
     let share := Grv.contributionShare(a)
-    let total := levyAt(a) / max(share, 0.000001)
+    let total := workLevyAt(a) / max(share, 0.000001)
     let employer := employerAt(a) / max(share, 0.000001)
     let wage := earnings * averageEarnings * growth(a)
     let insured := min(earnings, ceilingRatio[year]) * averageEarnings * growth(a)
@@ -237,7 +292,7 @@ model_fn contributionFlows (full : bool) (net : bool) : vec :=
     let wageTax := taxes(income + employer, false) - taxes(income, false)
     let paid := if full then (if net then total - saved - wageTax else total)
       else (if net then total - employer - saved else total - employer)
-    if share > 0 then midYear(alive, a) * share * paid else 0
+    midYear(alive, a) * ((if share > 0 then share * paid else 0) + gapLevyAt(a))
 
 /-! ## Statistics -/
 
@@ -297,11 +352,6 @@ model_fn upperBound : bool := false
 
 /-- Always: the Punktwert after 2026 is an assumption. -/
 model_fn always : bool := true
-
-/-- Whether the pension starts before the Altersgrenze without giving up practising: then only a
-partial pension is paid. -/
-model_fn partialEarly : bool :=
-  !giveUpPractice && startAge < baevNormalAge[birthYear]
 
 model_fn returnEmployee : num :=
   step irr "Internal rate of return on the member's part of the levy, gross" "%" :=

@@ -48,6 +48,8 @@ structure Scheme where
   /-- Notes the calculator shows under the results: each when its function (of type `bool`)
   holds for the inputs. -/
   notes : Array (Fn × String) := #[]
+  /-- A note the calculator shows when this scheme is shown side by side with another. -/
+  comparisonNote : String := ""
   /-- Hand-picked golden cases: a name and the inputs changed from the defaults. -/
   golden : Array (String × List (String × Float)) := #[]
 
@@ -71,6 +73,7 @@ def Scheme.typeScript (s : Scheme) : String :=
   s.module.typeScript ++ "\n/** The scheme, its functions by the role the calculator gives them. */\n" ++
     s!"export const scheme = \{\n  id: {TypeScript.jsonString s.id},\n  name: {TypeScript.jsonString s.name},\n" ++
     s!"  shortName: {TypeScript.jsonString s.shortName},\n  startRule: {TypeScript.jsonString s.startRule},\n" ++
+    s!"  comparisonNote: {TypeScript.jsonString s.comparisonNote},\n" ++
     "  notes: [\n" ++ String.join (s.notes.toList.map fun (f, t) =>
       s!"    \{ when: {f.name}, text: {TypeScript.jsonString t} },\n") ++ "  ],\n" ++
     String.join (s.roles.toList.map fun (r, f) => s!"  {r}: {f.name},\n") ++ "};\n"
@@ -90,6 +93,9 @@ def grvGolden : Array (String × List (String × Float)) :=
         ("spousePension", 0)]),
     ("children before and after 1992", [("childrenBefore1992", 1), ("childrenSince1992", 2)]),
     ("private health insurance", [("insurance", 2), ("privatePremium", 650)]),
+    ("Rentenwert at its real growth of 2000 to 2025", [("rentenwertPath", 1)]),
+    ("Rentenwert with prices, married", [("rentenwertPath", 2), ("married", 1), ("spousePension", 300)]),
+    ("Rentenwert with prices, the law of 2026 held fixed", [("rentenwertPath", 2), ("projection", 0)]),
     ("church tax at 8 %", [("churchTax", 1), ("churchRate", 8)]),
     ("earnings above the ceiling", [("earnings", 2.3)]),
     ("low earnings", [("earnings", 0.5)]),
@@ -137,7 +143,8 @@ changed from the defaults each. -/
 def baevGolden : Array (String × List (String × Float)) :=
   #[("defaults", []),
     ("start at 62", [("startAge", 744)]),
-    ("start at 62, still practising", [("startAge", 744), ("giveUpPractice", 0)]),
+    ("start at 62, still practising: not allowed", [("startAge", 744), ("giveUpPractice", 0)]),
+    ("start at 67, still practising", [("giveUpPractice", 0)]),
     ("start at 65", [("startAge", 780)]),
     ("start at 70", [("startAge", 840)]),
     ("born 1963, too late for 62", [("birthYear", 1963), ("startAge", 744)]),
@@ -145,8 +152,12 @@ def baevGolden : Array (String × List (String × Float)) :=
       [("birthYear", 1975), ("earnings", 2), ("careerStart", 30), ("contributionYears", 35),
         ("insurance", 2)]),
     ("self-employed", [("selfEmployed", 1), ("earnings", 2.5)]),
+    ("self-employed at the Höchstabgabe", [("selfEmployed", 1), ("earnings", 5)]),
     ("self-employed on low income", [("selfEmployed", 1), ("earnings", 0.3)]),
-    ("employed above 1.55 times the ceiling", [("earnings", 2.5)]),
+    ("employed above 1.55 times the ceiling", [("earnings", 3.2)]),
+    ("employed at the Höchstabgabe", [("earnings", 5.5)]),
+    ("work ends at 50, levy to 62", [("careerStart", 25), ("contributionYears", 25)]),
+    ("private insurance with a higher premium", [("insurance", 2), ("privatePremium", 1100)]),
     ("a woman", [("female", 1)]),
     ("married", [("married", 1), ("spouseBirthYear", 1967), ("spousePension", 900)]),
     ("voluntary statutory health insurance", [("insurance", 1)]),
@@ -170,15 +181,21 @@ def baev : Scheme :=
     breakEvenEmployee := Baev.breakEvenEmployee, breakEvenFull := Baev.breakEvenFull,
     upperBound := Baev.upperBound,
     startRule := s!"it can start from the vorgezogene Altersgrenze, \
-      {formatNumber (baevEarlyAge.at #[1961] / 12) 0} for those born from 1961, and the \
-      calculator takes pensions that start in {formatNumber baseYear.value 0} or later.",
+      {formatNumber (baevEarlyAge.at #[1961] / 12) 0} for those born from 1961, for a member who \
+      gives up practising for good; otherwise before the Altersgrenze only a partial pension of \
+      30, 50 or 70 %, which the calculator does not compute. It takes pensions that start in \
+      {formatNumber baseYear.value 0} or later.",
+    comparisonNote := "A doctor usually cannot choose between these schemes. Membership of the \
+      Versorgungsanstalt follows from the profession, with the membership of a chamber in \
+      Baden-Württemberg, and an employed doctor is \
+      exempted from the statutory pension on application (§ 6 Abs. 1 Nr. 1 SGB VI); a \
+      self-employed doctor is not in the statutory pension at all. The columns show what the same \
+      contributions buy in each, not two options.",
     notes := #[
       (Baev.always, "The Punktwert after 2026 is an assumption, set under the assumptions: the \
         Versorgungsanstalt sets it each year from its accounts and promises no indexation. Its \
-        rules can change for pensions already running too (§ 9 Abs. 3 of its Gesetz)."),
-      (Baev.partialEarly, s!"Before the Altersgrenze a full pension needs giving up practising for \
-        good; otherwise only a partial pension of 30, 50 or 70 % is paid. The cut of \
-        {formatNumber practiceDeduction.value 2} % a month is applied here to the whole.")],
+        rules can change for pensions already running too (§ 9 Abs. 3 of its Gesetz). Its \
+        yearly statement of entitlements is authoritative for a member.")],
     golden := baevGolden }
 
 def schemes : Array Scheme := #[grv, baev]
