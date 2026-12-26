@@ -438,7 +438,8 @@ export interface CrisisEpisode {
   events: Array<string>;
   /**
    * The crisis of another domain it follows from (`Crisis.linkedTo`); for an economic crisis,
-   * that of the first of its events that has one.
+   * that of the first of the events that name it that has one: an event later in the run cannot
+   * have caused its first years.
    */
   linkedTo: string | null;
 }
