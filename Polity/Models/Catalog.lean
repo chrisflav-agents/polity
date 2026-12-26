@@ -425,18 +425,27 @@ def syntheticControl : Model where
     squared gap after the reform is divided by that before, so that a country its twin follows \
     badly before does not count as a large effect. The treated country's rank among these \
     ratios, divided by the number of countries, is a permutation p-value: the chance of a ratio \
-    at least as large if the reform had been given to a country at random.",
+    at least as large if the reform had been given to a country at random. A placebo whose twin \
+    followed it badly before is a poor comparison, and its ratio is large or small by chance; \
+    the rank is also given among only the placebos whose misfit before is at most a few times \
+    the treated country's, a screen of Abadie, Diamond and Hainmueller (2010). The ratio is \
+    large for a gap in either direction.",
     "The same comparison with equal weights on every donor is a difference-in-differences: the \
     change in the gap between the country and the mean of the others from the years before to \
     the years after.",
-    "The weights are found by accelerated projected gradient descent on the simplex. The problem \
-    is convex, so the smallest misfit is found, to many digits in a few thousand steps; where \
-    donors move much alike, other weights can fit almost as well, which the leave-one-out fits \
-    show."]
+    "The weights are found by accelerated projected gradient descent on the simplex, whose \
+    momentum restarts when a step goes against it. The problem is convex, so the smallest misfit \
+    is found. Where donors move much alike, the misfit is nearly flat: it settles within a few \
+    thousand steps, the weights, and the gaps after that depend on them, only much later. The \
+    descent therefore stops only when no weight changes by more than 10⁻¹² in a step, which \
+    takes up to some tens of thousands of steps. Where there are more donors than years before, \
+    several sets of weights can fit equally well, and the one found is one of them; the \
+    leave-one-out fits show how much the result depends on it."]
   formulas := #[
     "w = argmin Σₜ₍before₎ (yₜ − Σⱼ wⱼ xⱼₜ)²  subject to wⱼ ≥ 0, Σⱼ wⱼ = 1",
     "synthetic(t) = Σⱼ wⱼ xⱼₜ;  gap(t) = y(t) − synthetic(t)",
     "ratio = √(mean gap² after) ÷ √(mean gap² before);  p = rank of the ratio ÷ number of countries",
+    "screened p = rank among the placebos with misfit before ≤ k × the treated country's ÷ their number + 1",
     "difference-in-differences = mean gap after − mean gap before, with wⱼ = 1 ÷ number of donors"]
   assumptions := #[
     "No donor had a reform or shock of its own after the reform year that moved the outcome: a \
@@ -463,7 +472,9 @@ def syntheticControl : Model where
     "Beck, A. and M. Teboulle (2009), A Fast Iterative Shrinkage-Thresholding Algorithm for \
     Linear Inverse Problems, SIAM Journal on Imaging Sciences 2(1).",
     "Duchi, J., S. Shalev-Shwartz, Y. Singer and T. Chandra (2008), Efficient Projections onto \
-    the l1-Ball for Learning in High Dimensions, ICML."]
+    the l1-Ball for Learning in High Dimensions, ICML.",
+    "O'Donoghue, B. and E. Candès (2015), Adaptive Restart for Accelerated Gradient Schemes, \
+    Foundations of Computational Mathematics 15(3)."]
   implementation := "Polity.SyntheticControl.fit"
   source := source% Polity.SyntheticControl.fit
 

@@ -27,13 +27,17 @@ structure SeriesBreak where
   source : Link
   deriving Repr, Inhabited, ToJson, FromJson
 
-/-- Flag the observation of each break in `breaks` that belongs to `s` as a break (`b`). -/
+/-- Flag, for each break in `breaks` that belongs to `s`, the first observation measured the new
+way as a break (`b`): the observation of the break's period or, where the series has none for it,
+the first one after it, so that a break in a gap of the series still separates the observations
+on either side. -/
 def Series.withBreaks (s : Series) (breaks : Array SeriesBreak) : Series :=
   let ps := (breaks.filter fun b => b.country == s.country && b.indicator == s.indicator).map
     (·.period)
   if ps.isEmpty then s else
+  let firsts := ps.filterMap fun p => (s.observations.find? fun o => !(o.period < p)).map (·.period)
   { s with observations := s.observations.map fun o =>
-      if !ps.contains o.period || o.flag.any (·.contains 'b') then o
+      if !firsts.contains o.period || o.flag.any (·.contains 'b') then o
       else { o with flag := some ((o.flag.getD "") ++ "b") } }
 
 namespace Catalog
@@ -44,6 +48,18 @@ def mikrozensus2005 : Link :=
       Wirtschaft und Statistik 1/2007",
     url := "https://www.destatis.de/DE/Methoden/WISTA-Wirtschaft-und-Statistik/2007/01/\
       mikrozensus-2005-012007.html" }
+
+/-- What the registered count of the unemployed took in from 2005. -/
+def alg2Reason : String :=
+  "Arbeitslosengeld II merged unemployment assistance and social assistance, and the recipients \
+    of social assistance able to work, most of them not registered before, were counted as \
+    unemployed; the municipal job centres began to report as well"
+
+def alg2Source : Link :=
+  { label := "Statistisches Bundesamt, Qualitätsbericht Arbeitsmarktstatistik der Bundesagentur \
+      für Arbeit, 2005",
+    url := "https://www.statistischebibliothek.de/mir/servlets/MCRFileNodeServlet/\
+      DEMonografie_derivate_00000836/Qualitaetsbericht.Arbeitsmarktstatistik.BA.2005.pdf" }
 
 /-- The breaks recorded in the catalog. -/
 def seriesBreaks : Array SeriesBreak := #[
@@ -62,17 +78,16 @@ def seriesBreaks : Array SeriesBreak := #[
     source := { label := "Eurostat, EU statistics on income and living conditions, metadata",
                 url := "https://ec.europa.eu/eurostat/cache/metadata/en/ilc_sieusilc.htm" } },
   { country := "DE", indicator := "registered-unemployed", period := .annual 2005,
-    reason := "Arbeitslosengeld II merged unemployment assistance and social assistance, and \
-      the recipients of social assistance able to work, most of them not registered before, \
-      were counted as unemployed; the municipal job centres began to report as well",
-    source := { label := "Statistisches Bundesamt, Qualitätsbericht Arbeitsmarktstatistik der \
-                  Bundesagentur für Arbeit, 2005",
-                url := "https://www.statistischebibliothek.de/mir/servlets/MCRFileNodeServlet/\
-                  DEMonografie_derivate_00000836/Qualitaetsbericht.Arbeitsmarktstatistik.BA.\
-                  2005.pdf" } },
+    reason := alg2Reason, source := alg2Source },
+  { country := "DE", indicator := "unemployment-rate-long", period := .annual 2005,
+    reason := alg2Reason, source := alg2Source },
   { country := "DE", indicator := "unemployment-rate-lfs", period := .annual 2005,
     reason := "the Mikrozensus became a survey spread over the whole year instead of one \
       reference week in spring",
+    source := mikrozensus2005 },
+  { country := "DE", indicator := "unemployment-rate", period := .annual 2005,
+    reason := "the Mikrozensus, the labour force survey from which the ILO estimates Germany's \
+      rate, became a survey spread over the whole year instead of one reference week in spring",
     source := mikrozensus2005 },
   { country := "DE", indicator := "employment-rate-lfs", period := .annual 2005,
     reason := "the Mikrozensus became a survey spread over the whole year instead of one \

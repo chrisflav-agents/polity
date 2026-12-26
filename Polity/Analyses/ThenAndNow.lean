@@ -567,6 +567,9 @@ def overlapGroups : Array (String × Array String) := #[
   ("unemployment rates", #["unemployment-rate", "unemployment-rate-long",
     "unemployment-rate-lfs", "youth-unemployment-rate", "youth-unemployment-long"]),
   ("employment rates", #["employment-rate", "employment-rate-lfs"]),
+  ("average wages", #["average-wage", "real-average-wage"]),
+  ("ratios of the earnings deciles", #["earnings-p90-p10", "earnings-p50-p10", "earnings-p90-p50"]),
+  ("shares of low pay", #["low-pay-incidence", "low-wage-share"]),
   ("indices of democracy", #["electoral-democracy", "liberal-democracy"])]
 
 /-- The groups of `overlapGroups` with at least two of `rows`, as "4 rows of GDP and national

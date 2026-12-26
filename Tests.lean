@@ -230,6 +230,15 @@ def evaluation (s : Suite) : IO Unit := do
   let marked := census.withBreaks #[census2011]
   s.check "a recorded break is flagged"
     (marked.observations.map (·.isBreak) == #[false, true, false])
+  -- A break in 2005 of a series with no observation from 2002 to 2008: the first one after it,
+  -- 2009, is flagged, so that the years on either side are not read as comparable.
+  let gapped := annualSeries "population" [(2001, 34), (2009, 61.9), (2015, 69)]
+  let inGap : SeriesBreak := ⟨"DE", "population", .annual 2005, "", source⟩
+  s.check "a break in a gap of the series flags the first observation after it"
+    ((gapped.withBreaks #[inGap]).observations.map (·.isBreak) == #[false, true, false])
+  let after : SeriesBreak := ⟨"DE", "population", .annual 2016, "", source⟩
+  s.check "a break after the last observation flags none"
+    ((gapped.withBreaks #[after]).observations.map (·.isBreak) == #[false, false, false])
   -- Steady growth of 5% a year: on track for constant growth, above a straight line.
   let growing := yearly fun y => 100 * Float.pow 1.05 (y - 2010).toFloat
   match eval growing .exponential, eval growing .linear with
@@ -1500,6 +1509,17 @@ def syntheticControl (s : Suite) : IO Unit := do
   s.check "a country above every donor gets the highest donor"
     (close (SyntheticControl.fitWeights above #[a, b, high]) #[0, 0, 1])
   s.check "weights of one donor" (SyntheticControl.fitWeights a #[b] == #[1])
+  -- Nearly collinear donors: `a` and a copy of it moved by a thousandth. The misfit is nearly flat
+  -- along them, and four thousand steps leave the weight split between the two; descending until
+  -- the weights stop changing recovers the exact mix.
+  let d : Array Float := #[2, -1, 0, 1, -2, 1]
+  let nearA := (a.zip d).map fun (x, e) => x + 1e-3 * e
+  let target := (a.zip b).map fun (x, y) => 0.2 * x + 0.8 * y
+  let (w, steps) := SyntheticControl.fitWeightsSteps target #[a, b, nearA]
+  s.check "nearly collinear donors: the weights converge to the exact mix"
+    (close w #[0.2, 0.8, 0] 1e-6 && steps < 100000) s!"{w} after {steps} steps"
+  s.check "nearly collinear donors: four thousand steps do not settle the weights"
+    (!close (SyntheticControl.fitWeights target #[a, b, nearA] 4000 0) #[0.2, 0.8, 0] 1e-2)
   -- A panel: the treated country is half A and half B before, and two points higher after.
   let yrs := SyntheticControl.years 2000 2009
   let unit (id : String) (f : Nat → Float) : SyntheticControl.Outcome :=
@@ -1530,6 +1550,25 @@ def syntheticControl (s : Suite) : IO Unit := do
     s.check "a placebo per donor" (ps.size == 4)
     let (k, p) := SyntheticControl.rank r ps
     s.check "the treated country's ratio ranks first" (k == 1 && approx p (1 / 5))
+    -- A misfit before of zero: no placebo is within any multiple of it but those fitted exactly.
+    let (k', n', p') := SyntheticControl.rankScreened r ps 5
+    s.check "the screen keeps only placebos fitted about as well before"
+      (n' == 1 + (ps.filter (·.preRmspe ≤ 5 * r.preRmspe)).size && k' == 1 && approx p' (1 / n'.toFloat))
+    let wide := SyntheticControl.rankScreened r ps 1e12
+    s.check "a wide screen keeps every placebo" (wide == (k, ps.size + 1, p))
+    -- Hand-made placebos against a treated ratio of 10 from a misfit before of 1.
+    let treated := { r with preRmspe := 1, postRmspe := 10, meanPostGap := 2 }
+    let made : Array SyntheticControl.Placebo := #[
+      { unit := "P", ratio := 20, meanPostGap := 3, preRmspe := 10 },
+      { unit := "Q", ratio := 5, meanPostGap := -5, preRmspe := 1 },
+      { unit := "R", ratio := 12, meanPostGap := 1, preRmspe := 2 }]
+    s.check "unscreened, two placebos rank above" (SyntheticControl.rank treated made == (3, 0.75))
+    s.check "a screen of 5× drops the placebo fitted badly before"
+      (SyntheticControl.rankScreened treated made 5 == (2, 3, 2 / 3))
+    s.check "a screen of 1.5× keeps only the placebo fitted as well"
+      (SyntheticControl.rankScreened treated made 1.5 == (1, 2, 0.5))
+    s.check "by the signed gap one placebo ranks above"
+      (SyntheticControl.rankByGap treated made == 2)
     let loo := SyntheticControl.leaveOneOut units r
     s.check "one fit without each main donor" (loo.size == 2)
   s.check "no fit without the treated country's years"

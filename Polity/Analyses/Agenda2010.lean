@@ -180,6 +180,15 @@ def lineFigure (title yUnit : String) (lines : Array Line) (decimals : Nat := 1)
            markers := reformMarkers ++ extra,
            xDomain := some (since.toFloat, ((← latestYearOf employmentId) + 1).toFloat) }
 
+/-- The years from `a` to `b` in which the provider flags a break in a series of the focus
+country. -/
+def flaggedBreaks (id : String) (a b : Nat) : Calc (Array Nat) := do
+  let s ← Calc.series focus id
+  Calc.step s!"Took the years from {a} to {b} in which the provider flags a break in \
+    {indicatorName id}."
+  return (s.observations.filter fun o =>
+    o.period.year ≥ a && o.period.year ≤ b && o.flag.any (·.contains 'b')).map (·.period.year)
+
 def breakMarker (id : String) (y : Nat) : Marker :=
   { id := s!"break-{id}", t := y.toFloat, title := s!"Break in {indicatorName id}, {y}" }
 
@@ -258,7 +267,9 @@ def measures : Array Measure := #[
   { date := "2005-07-01", title := "Pension sustainability factor",
     nativeTitle := "RV-Nachhaltigkeitsgesetz",
     what := "Pensions rise more slowly when the number of pensioners grows faster than the number \
-      of contributors; first applied to the adjustment of July 2005.",
+      of contributors; first applied to the adjustment of July 2005. From 2006 the earliest age \
+      for the pension after unemployment or partial retirement rose step by step from 60 to 63 \
+      (§ 237 SGB VI).",
     source := bgbl "BGBl. I 2004, p. 1791" "04" "1791" },
   { date := "2006-02-01", title := "Shorter unemployment benefit",
     nativeTitle := "Gesetz zu Reformen am Arbeitsmarkt",
@@ -285,7 +296,7 @@ def measureCount : Calc Quantity := do
 def unemploymentFigure : Calc Figure := do
   let lfs ← focusLine unemploymentId "By the labour force survey (ILO)" preFrom
   let reg ← focusLine "unemployment-rate-long" "Registered (Bundesagentur für Arbeit)" preFrom
-  breakNotes #[unemploymentId, "registered-unemployed"]
+  breakNotes #[unemploymentId, "unemployment-rate-long"]
   Calc.note "The registered rate counts those registered with the employment agency, from 2005 \
     with the recipients of Arbeitslosengeld II able to work; the survey counts those without \
     work who looked for it and could start, whether registered or not."
@@ -486,8 +497,19 @@ def povertyFigure : Calc Figure := do
   breakNotes #["poverty-risk-rate", "poverty-rate-unemployed"]
   Calc.note "Eurostat publishes the poverty rate of the unemployed in Germany for 1995–2001, 2009 \
     and from 2015 only."
+  let later ← flaggedBreaks "poverty-risk-rate" 2006 (← latestYearOf "poverty-risk-rate")
+  let laterUne ← flaggedBreaks "poverty-rate-unemployed" 2010
+    (← latestYearOf "poverty-rate-unemployed")
+  let both := (later ++ laterUne).foldl (init := #[]) fun acc y =>
+    if acc.contains y then acc else acc.push y
+  unless both.isEmpty do
+    Calc.note s!"Eurostat flags a later break in both series, in {wordList (both.map toString)}, \
+      when EU-SILC in Germany became part of the Mikrozensus; the years before and after are not \
+      comparable either."
   lineFigure "At risk of poverty in Germany" "%" #[all, une] (since := 1995)
-    (extra := #[breakMarker "poverty-risk-rate" 2005])
+    (extra := #[breakMarker "poverty-risk-rate" 2005] ++
+      later.map fun y => { breakMarker "poverty-risk-rate" y with
+        id := s!"break-poverty-{y}", title := s!"Break in both poverty rates, {y}" })
 
 def povertyUnemployedEchp : Calc Quantity := valueAt "poverty-rate-unemployed" 2001
 def povertyAllEchp : Calc Quantity := valueAt "poverty-risk-rate" 2001
@@ -565,12 +587,13 @@ def outcomes (id : String) (cs : Array String) : Calc (Array Outcome) :=
       if acc.contains o.period.year then acc else acc.push o.period.year
     return some { id := c, values := ys.filterMap fun y => (s.annualValue? y).map (y, ·) }
 
-def iterations : Nat := 4000
+/-- The most steps of the descent that fits the weights; it stops earlier when they settle. -/
+def maxIterations : Nat := 100000
 
 /-- The synthetic control of an outcome for a variant. -/
 def synth (id : String) (v : Variant) : Calc Result := do
   let units ← outcomes id (#[focus] ++ v.pool)
-  let some r := fit units v.spec iterations | throw s!"no synthetic control of {id} for {v.label}"
+  let some r := fit units v.spec maxIterations | throw s!"no synthetic control of {id} for {v.label}"
   Calc.uses Models.syntheticControl s!"Fitted weights on the donors ({v.label}) so that their \
     weighted average follows {indicatorName id} in Germany as closely as possible from \
     {v.preFrom} to {v.preTo}, and carried the weighted average on to {v.postTo}."
@@ -588,7 +611,7 @@ def synthPlacebos (id : String) (v : Variant) : Calc (Result × Array Placebo) :
     had had the reform, from the other donors; and ranked Germany's ratio of the root mean \
     squared gap after the reform to that before among all of them."
     (some "p = rank ÷ number of countries")
-  return (r, placebos units r iterations)
+  return (r, placebos units r maxIterations)
 
 /-- The weights of the donors that carry weight, in words. -/
 def weightsText (r : Result) : String :=
@@ -695,6 +718,103 @@ def smallestP : Calc Quantity := do
   return { value := 1 / (r.donors.size + 1).toFloat, decimals := 2 }
 
 def employmentRankEarly : Calc Quantity := rankText employmentId variants[1]!
+
+/-- The pool of all countries of the catalog. -/
+def allPool : Variant := variants[4]!
+
+def employmentWeightsAll : Calc Quantity := do
+  let r ← synth employmentId allPool
+  Calc.step "Listed the donors with a weight of at least 1%."
+  return textQuantity (weightsText r)
+
+def employmentMisfitAll : Calc Quantity := do
+  let r ← synth employmentId allPool
+  Calc.step "Took the root mean squared gap of the years the weights are fitted to."
+  return { value := r.preRmspe, decimals := 2, unit := " percentage points" }
+
+def donorCountAll : Calc Quantity := do
+  let r ← synth employmentId allPool
+  Calc.step "Counted the donors of the synthetic control over all countries of the catalog."
+  return { value := r.donors.size.toFloat, decimals := 0 }
+
+def preYearCount : Calc Quantity := do
+  Calc.step "Counted the years the weights are fitted to."
+  return { value := (years preFrom preTo).size.toFloat, decimals := 0 }
+
+/-- Germany's rank among the placebos whose misfit before is at most `factor` times its own. -/
+def screenedRank (id : String) (v : Variant) (factor : Float) : Calc (Nat × Nat × Float) := do
+  let (r, ps) ← synthPlacebos id v
+  Calc.uses Models.syntheticControl s!"Kept the placebos whose misfit before is at most \
+    {formatNumber factor 0} times Germany's, and ranked Germany's ratio among them."
+    (some "screened p = rank ÷ number of countries kept")
+  return rankScreened r ps factor
+
+def screenedRankText (factor : Float) : Calc Quantity := do
+  let (k, n, _) ← screenedRank employmentId allPool factor
+  return { value := k.toFloat, decimals := 0, text := s!"{k} of {n}" }
+
+def screenedP (factor : Float) : Calc Quantity := do
+  let (_, _, p) ← screenedRank employmentId allPool factor
+  return { value := p, decimals := 2 }
+
+def employmentRankAll5 : Calc Quantity := screenedRankText 5
+def employmentPAll5 : Calc Quantity := screenedP 5
+def employmentRankAll2 : Calc Quantity := screenedRankText 2
+def employmentPAll2 : Calc Quantity := screenedP 2
+
+/-- A placebo in words: the country, its ratio, its misfit before and its mean gap after. -/
+def placeboText (p : Placebo) : String :=
+  s!"{countryName p.unit} (a ratio of {formatNumber p.ratio 1}, from a misfit before of \
+    {formatNumber p.preRmspe 2} and a mean gap after of {signed p.meanPostGap} points)"
+where
+  signed (x : Float) : String := (if x > 0 then "+" else "") ++ formatNumber x 1
+
+/-- The placebos of the main synthetic control of employment whose ratio is at least Germany's. -/
+def employmentAbove : Calc Quantity := do
+  let (r, ps) ← synthPlacebos employmentId main
+  Calc.step "Listed the placebos whose ratio is at least Germany's, largest first, with the \
+    misfit before and the mean gap after that make it."
+  let above := (ps.filter (·.ratio ≥ r.ratio)).qsort (·.ratio > ·.ratio)
+  return { value := above.size.toFloat, decimals := 0,
+           text := if above.isEmpty then "no placebo" else wordList (above.map placeboText) }
+
+/-- The two placebos of the main synthetic control of employment ranked next below Germany. -/
+def employmentBelow : Calc Quantity := do
+  let (r, ps) ← synthPlacebos employmentId main
+  Calc.step "Listed the two placebos whose ratio comes next below Germany's."
+  let below := ((ps.filter (·.ratio < r.ratio)).qsort (·.ratio > ·.ratio)).extract 0 2
+  return textQuantity (wordList (below.map placeboText))
+
+/-- Germany's own ratio, misfit before and mean gap after in the main synthetic control of
+employment, in the words of `placeboText`. -/
+def employmentOwn : Calc Quantity := do
+  let r ← synth employmentId main
+  Calc.step "Took Germany's ratio, its misfit before and its mean gap from 2003 to 2019."
+  return { value := r.ratio, decimals := 1,
+           text := s!"a ratio of {formatNumber r.ratio 1}, from a misfit before of \
+             {formatNumber r.preRmspe 2} and a mean gap after of \
+             {placeboText.signed r.meanPostGap} points" }
+
+/-- Germany's rank by the mean gap after itself, signed, among the EU-15 placebos. -/
+def employmentGapRank : Calc Quantity := do
+  let (r, ps) ← synthPlacebos employmentId main
+  Calc.step "Ranked Germany's mean gap from 2003 to 2019, largest first, among its own and the \
+    placebos'."
+  let k := rankByGap r ps
+  return { value := k.toFloat, decimals := 0, text := s!"{k} of {ps.size + 1}" }
+
+/-- The smallest and largest p-value of employment over the choices of the table that read the
+EU-15, or part of it, up to 2019. -/
+def employmentPRangeEu15 : Calc Quantity := do
+  let vs := variants.filter fun v => v.postTo == longTo && v.pool.all eu15.contains
+  let ps ← vs.mapM fun v => do return (← rankOf employmentId v).2.2
+  Calc.step "Took the smallest and largest p-value of employment over the choices of donors and \
+    years within the EU-15 read up to 2019."
+  let lo := ps.foldl min (ps[0]?.getD 0)
+  let hi := ps.foldl max (ps[0]?.getD 0)
+  return textQuantity s!"{formatNumber lo 2} to {formatNumber hi 2}"
+
+def unemploymentSilcYear : Calc Quantity := valueAt unemploymentId 2009
 def unemploymentRankEarly : Calc Quantity := rankText unemploymentId variants[1]!
 
 /-- The placebo ratios of the main synthetic control of employment, Germany highlighted. -/
@@ -759,7 +879,7 @@ def employmentGapRange : Calc Quantity := do
     return (← synth employmentId v).meanPostGap
   let r ← synth employmentId main
   let units ← outcomes employmentId (#[focus] ++ main.pool)
-  let loo := (leaveOneOut units r 0.01 iterations).map (·.2.meanPostGap)
+  let loo := (leaveOneOut units r 0.01 maxIterations).map (·.2.meanPostGap)
   Calc.uses Models.syntheticControl "Took the smallest and largest mean gap from 2003 to 2019 over \
     the choices of donors and years and the fits that leave out one donor of weight at a time."
   let all := gs ++ loo
@@ -829,10 +949,30 @@ def workingAgeMedianChange : Calc Quantity := do
   Calc.step s!"Subtracted the median of {preTo} from that of {longTo}."
   return { value := a.value - b.value, unit := " percentage points" }
 
-/-- The share of the change in the employment rate that came from people of 55 to 64: their
-employment rose most when early retirement was closed off, besides the reforms. -/
+/-- The employment rate of people of 60 to 64 in 2005 and in 2019: it rose most as early
+retirement was closed off, partly by the reforms' own measures. -/
 def olderWorkersBefore : Calc Quantity := valueAt "employment-rate-60-64" 2005
 def olderWorkersLong : Calc Quantity := valueAt "employment-rate-60-64" longTo
+
+/-- The years after 2005 up to 2019 in which Eurostat flags a break in the employment rate of
+people of 60 to 64, which the comparison of the two years spans. -/
+def olderWorkersBreaks : Calc Quantity := do
+  let ys ← flaggedBreaks "employment-rate-60-64" 2006 longTo
+  Calc.note s!"{indicatorName "employment-rate-60-64"}: Eurostat flags breaks in the series in \
+    {wordList (ys.map toString)}, between the years compared."
+  return textQuantity (wordList (ys.map toString))
+
+/-- The pension reforms that raised the ages of early retirement before the Agenda. -/
+def pensionReform1992 : Link := bgbl "Rentenreformgesetz 1992, BGBl. I 1989, p. 2261" "89" "2261"
+def pensionReform1996 : Link :=
+  bgbl "Wachstums- und Beschäftigungsförderungsgesetz, BGBl. I 1996, p. 1461" "96" "1461"
+
+def earlierPensionReforms : Calc Quantity := do
+  Calc.cite pensionReform1992
+  Calc.cite pensionReform1996
+  Calc.step "Named the pension reforms that raised the ages at which early pensions are drawn \
+    without a deduction, from 1997 on."
+  return textQuantity "1992 and 1996"
 
 /-! ## The literature -/
 
@@ -1035,13 +1175,13 @@ The unemployed who had been unemployed for a year or more, as a share of all une
 
 # What happened to employment?
 
-The share of people of working age in work was {value employmentBefore}[] in 2002, {value employmentPreCrisis}[] in 2008 and {value employmentLong}[] in 2019; the EU-15 median went from {value employmentMedianBefore}[] to {value employmentMedianLong}[]. Not all of the new work was full-time: hours worked per worker fell from {value hoursBefore}[] a year in 2002 to {value hoursLong}[] in 2019, as more people worked part time.
+The share of people of working age in work was {value employmentBefore}[] in 2002, {value employmentPreCrisis}[] in 2008 and {value employmentLong}[] in 2019; the EU-15 median went from {value employmentMedianBefore}[] to {value employmentMedianLong}[]. Not all of the new work was full-time: hours worked per worker fell from {value hoursBefore}[] a year in 2002 to {value hoursLong}[] in 2019, which more part-time work would bring about, though hours per worker alone do not show how much more of it there was.
 
 :::figure employmentFigure
 People of 15 to 64 in work as a share of all people that age, in Germany and the median of the EU-15 without Germany. Anyone who worked an hour in the reference week counts.
 :::
 
-Two kinds of work the reforms opened up grew fast. In June 2003, after mini-jobs were widened in April, {value minijobsFirst}[] people had a mini-job as their only job; a year later {value minijobsNext}[], and {value minijobsLong}[] in 2019. Agency work grew from {value agencyBefore}[] workers in 2002 to {value agencyPreCrisis}[] in 2008, {value agencyShare2008}[] of the jobs with social insurance. Those jobs, the regular ones with full social contributions, fell to {value socialJobsLow}[] in 2005 from {value socialJobsBefore}[] in 2002, and then rose to {value socialJobsLong}[] in 2019.
+Two kinds of work the reforms opened up grew, one of them only at first. In June 2003, after mini-jobs were widened in April, {value minijobsFirst}[] people had a mini-job as their only job; a year later {value minijobsNext}[], and {value minijobsLong}[] in 2019: mini-jobs as the only job grew in the first year and not after. Agency work grew from {value agencyBefore}[] workers in 2002 to {value agencyPreCrisis}[] in 2008, {value agencyShare2008}[] of the jobs with social insurance. Those jobs, the regular ones with full social contributions, fell to {value socialJobsLow}[] in 2005 from {value socialJobsBefore}[] in 2002, and then rose to {value socialJobsLong}[] in 2019.
 
 :::figure jobsFigure
 People whose only job is a mini-job, and agency workers, in Germany, at the end of June. The table of mini-jobs begins in 2003; the count of agency workers changes source in 2013, marked.
@@ -1078,7 +1218,7 @@ The average gross wage per full-time equivalent employee after inflation, as an 
 The share of people at risk of poverty, with less than 60% of the median income, cannot be followed across the reforms: until 2001 it comes from the European Community Household Panel, from 2005 from EU-SILC, and the two surveys differ. Within each, the unemployed are much more often poor. In 2001, {value povertyUnemployedEchp}[] of the unemployed were at risk of poverty, against {value povertyAllEchp}[] of everyone. In 2009, by the new survey, {value povertyUnemployedSilc}[] against {value povertyAllSilc}[]; in 2019, {value povertyUnemployedLong}[] against {value povertyAllLong}[]. The median of the EU-15 for the unemployed in 2019 was {value povertyUnemployedMedianLong}[]; {value povertyUnemployedHigher}[] had a higher rate than Germany.
 
 :::figure povertyFigure
-The share at risk of poverty in Germany, of everyone and of the unemployed. The surveys change in 2005, marked; Eurostat publishes no rate of the unemployed for Germany for 2002–2008 and 2010–2014.
+The share at risk of poverty in Germany, of everyone and of the unemployed. The surveys change in 2005, and in 2020, when EU-SILC in Germany became part of the Mikrozensus, both marked; Eurostat publishes no rate of the unemployed for Germany for 2002–2008 and 2010–2014.
 :::
 
 Part-time work can be chosen or taken for want of a full-time job. Of the part-time workers in Germany, {value involuntaryBefore}[] wanted a full-time job in 2002; the share peaked at {value involuntaryPeak}[] in {value involuntaryPeakYear}[] and was {value involuntaryLong}[] in 2019.
@@ -1103,7 +1243,9 @@ For unemployment the twin is built from {value unemploymentWeights}[], with a mi
 The unemployment rate of Germany and of its synthetic twin, a weighted average of EU-15 countries fitted to 1991–2002.
 :::
 
-Is a gap like Germany's unusual? Each donor in turn is given a twin of its own from the others, as if it had had the reforms. Measured by the gap after the reforms against the misfit before, largest first, Germany's employment ranks {value employmentRank}[] over 2003–2019, a permutation p-value of {value employmentP}[]: some EU-15 countries without the reforms leave their twins as far. Among all countries of the catalog it ranks {value employmentRankAll}[], a p-value of {value employmentPAll}[]: unusual by the wider pool, not by the narrower one. Its unemployment ranks {value unemploymentRank}[], a p-value of {value unemploymentP}[], but that is the euro crisis of the donors its twin is made of, as the next paragraph shows. Up to 2008 alone, employment ranks {value employmentRankEarly}[] and unemployment {value unemploymentRankEarly}[]: in the first years after the reforms, Germany's gaps are of a size seen in countries without them.
+Is a gap like Germany's unusual? Each donor in turn is given a twin of its own from the others, as if it had had the reforms. Measured by the gap after the reforms against the misfit before, largest first, Germany's employment ranks {value employmentRank}[] over 2003–2019, a permutation p-value of {value employmentP}[], with {value employmentOwn}[]. Above it are {value employmentAbove}[]. A ratio is large where the gap after is large, or where the twin followed the country closely before: a country whose twin fitted it better than Germany's needs a smaller gap for the same ratio. The ratio is also large for a gap in either direction: next below Germany come {value employmentBelow}[]. By the mean gap itself, signed, Germany's employment ranks {value employmentGapRank}[]; but that measure ignores how well each twin followed its country before, and is no stronger evidence than the ratio. Under the choices of the table that read the EU-15, or the part of it outside the programme countries, up to 2019, the p-value runs from {value employmentPRangeEu15}[].
+
+Among all countries of the catalog Germany's employment ranks {value employmentRankAll}[], a p-value of {value employmentPAll}[]. But that twin is made of {value employmentWeightsAll}[], and it has {value donorCountAll}[] donors for {value preYearCount}[] years before: so many can follow almost any country closely. Its misfit before is {value employmentMisfitAll}[], against {value employmentMisfit}[] in the EU-15, and a small misfit makes a large ratio. The same pool gives some placebos twins that follow them badly, which makes their ratios small. Kept to the placebos whose misfit before is at most five times Germany's, as Abadie, Diamond and Hainmueller do, Germany ranks {value employmentRankAll5}[] (p-value {value employmentPAll5}[]); at most twice, {value employmentRankAll2}[] ({value employmentPAll2}[]). The wider and less similar pool makes the gap look unusual, but not robustly so. Its unemployment ranks {value unemploymentRank}[], a p-value of {value unemploymentP}[], but that is the euro crisis of the donors its twin is made of, as the next paragraph shows. Up to 2008 alone, employment ranks {value employmentRankEarly}[] and unemployment {value unemploymentRankEarly}[]: in the first years after the reforms, Germany's gaps are of a size seen in countries without them.
 
 :::figure placeboEmployment
 For Germany and every donor treated as if it had had the reforms: the root mean squared gap to its twin over 2003–2019 divided by that over 1991–2002. Germany highlighted.
@@ -1133,7 +1275,7 @@ The euro and the export boom. Exports were {value exportsEarly}[] of GDP in 1995
 Exports of goods and services as a share of GDP, Germany and the median of the EU-15 without Germany.
 :::
 
-The age of the population. People of working age were {value workingAgeBefore}[] of Germany's population in 2002 and {value workingAgeLong}[] in 2019, while the EU-15 median changed by {value workingAgeMedianChange}[]: the share of working age does not set Germany apart. What changed more in Germany was work at older ages: the employment rate of people of 60 to 64 rose from {value olderWorkersBefore}[] in 2005 to {value olderWorkersLong}[] in 2019 as early retirement was closed off and the retirement age rose: changes outside the Agenda's labour-market laws that raise the employment rate the synthetic control compares.
+The age of the population. People of working age were {value workingAgeBefore}[] of Germany's population in 2002 and {value workingAgeLong}[] in 2019, while the EU-15 median changed by {value workingAgeMedianChange}[]: the share of working age does not set Germany apart. What changed more in Germany was work at older ages: the employment rate of people of 60 to 64 rose from {value olderWorkersBefore}[] in 2005 to {value olderWorkersLong}[] in 2019, though Eurostat flags breaks in the series in {value olderWorkersBreaks}[], so the rise is not measured the same way throughout. Early retirement was closed off in steps. The pension reforms of {value earlierPensionReforms}[], outside the Agenda, raised from 1997 on the ages at which early pensions could be drawn without a deduction. Two of the Agenda's own measures, in the table above, closed the route through unemployment: unemployment benefit for older workers was cut from up to 32 months to 18, and the RV-Nachhaltigkeitsgesetz raised the earliest age for the pension after unemployment or partial retirement from 60 to 63, from 2006 on. Both raise the employment rate the synthetic control compares. So this explanation overlaps with the reforms: part of the rise at older ages is theirs, through benefit and pension rules rather than placement and agency work, and part is the earlier pension reforms.
 
 Short-time work in 2008–09. In the recession Germany kept people in work by cutting hours: with short-time work paid by the employment agency and, as Burda and Hunt find, more with working-time accounts; employers' restraint in hiring during the boom before explains {value burdaHuntHiring}[] of the employment that was not lost. Rinne and Zimmermann count the earlier reforms among the reasons for the mild response too. This is why the years from 2009 cannot be read as the reforms alone, in Germany or against its twin.
 
@@ -1155,11 +1297,11 @@ A normative question, not a finding: whether more people in work, many of them i
 
 # What this shows, and what it does not
 
-Germany's unemployment rose to {value unemploymentPeak}[] in {value unemploymentPeakYear}[] and fell to {value unemploymentLong}[] by 2019; the employment rate rose from {value employmentBefore}[] in 2002 to {value employmentLong}[]. Against a synthetic Germany made of EU-15 countries, the years up to 2008 show no gap of unusual size: employment was on average {value employmentGapEarly}[] off its twin, unemployment {value unemploymentGapEarly}[] above it. From 2009 to 2019 Germany's employment rate was on average {value employmentGapLate}[] above its twin. The mean gap over 2003–2019 holds up under other donors and years, {value employmentGapRange}[], and the placebos single it out among all countries of the catalog, where it ranks {value employmentRankAll}[] (p-value {value employmentPAll}[]), but not among the EU-15, where it ranks {value employmentRank}[] (p-value {value employmentP}[]). The fall of unemployment against its twin depends on the donors: much of it is the euro crisis of the countries it is built from.
+Germany's unemployment rose to {value unemploymentPeak}[] in {value unemploymentPeakYear}[] and fell to {value unemploymentLong}[] by 2019; the employment rate rose from {value employmentBefore}[] in 2002 to {value employmentLong}[]. Against a synthetic Germany made of EU-15 countries, the years up to 2008 show no gap of unusual size: employment was on average {value employmentGapEarly}[] off its twin, unemployment {value unemploymentGapEarly}[] above it. From 2009 to 2019 Germany's employment rate was on average {value employmentGapLate}[] above its twin. The mean gap over 2003–2019 holds up under other donors and years, {value employmentGapRange}[]. Whether it is unusual is less clear. Among the EU-15 it ranks {value employmentRank}[] among the placebos (p-value {value employmentP}[], and {value employmentPRangeEu15}[] under the other choices). Among all countries of the catalog it ranks {value employmentRankAll}[] (p-value {value employmentPAll}[]), but against a twin of many dissimilar donors, and {value employmentRankAll5}[] (p-value {value employmentPAll5}[]) among the placebos fitted about as well before. It is unusual only in the wider and less similar pool, and not robustly there. The fall of unemployment against its twin depends on the donors: much of it is the euro crisis of the countries it is built from.
 
 What the comparison cannot show is as important:
 
-1. The gap is what set Germany apart from its twin, not what the reforms did. The wage restraint that began in the mid-1990s, the export boom, the closing of early retirement and the ageing of the population worked in the same years, and the twin does not take them out.
+1. The gap is what set Germany apart from its twin, not what the reforms did. The wage restraint that began in the mid-1990s, the export boom, the earlier pension reforms and the ageing of the population worked in the same years, and the twin does not take them out. The closing of early retirement is partly the Agenda's own, through the shorter benefit for older workers and the later pension after unemployment: in so far as it raised employment, it belongs to the reforms, not to the other causes, though not to their labour-market laws.
 2. The gap grows from 2009, years after the reforms, in the financial crisis that Germany met with short-time work and working-time accounts and its donors with layoffs, and in the euro crisis of some donors. A late effect of the reforms and these other causes cannot be told apart in these data.
 3. In the first years after the reforms the gaps are of a size the placebos and the placebo in time show without any reform: a synthetic control of one country with a handful of donors cannot detect a small or slow effect. And with {value placeboCountries}[] countries in the EU-15 pool, a p-value cannot be smaller than {value smallestP}[].
 4. The labour force survey of Germany breaks in 2005, the year of Hartz IV, and the registered count of the unemployed breaks with it. A part of the gap of 2005 and after may be measurement.
@@ -1167,4 +1309,4 @@ What the comparison cannot show is as important:
 6. The earnings ratios count full-time employees only, and the mini-jobs table begins after the mini-job reform: the bottom of the distribution, where the reforms acted most, is the part these data see least.
 7. The studies that put a number on the effect use models whose assumptions differ, and their estimates differ by more than an order of magnitude.
 
-So the answer to the question is limited. The reforms changed the rules for benefits, placement, agency work and mini-jobs, and what followed was more work, more of it low-paid or part-time, and poorer unemployed. A comparison with other countries points to a rise in employment, from 2009 on, beyond what the donors did, of a size that countries without the reforms also show against their twins, and it cannot separate the reforms from the wage restraint, the export boom and the crisis policies of the same years, and the studies that model the reforms disagree on how much was theirs.
+So the answer to the question is limited. The reforms changed the rules for benefits, placement, agency work and mini-jobs, and what followed was more work, more of it low-paid or part-time. The risk of poverty of the unemployed cannot be compared across the reforms; within the survey after them it rose, from {value povertyUnemployedSilc}[] in 2009 to {value povertyUnemployedLong}[] in 2019, while the unemployed became fewer, from {value unemploymentSilcYear}[] of the labour force to {value unemploymentLong}[]. A comparison with other countries points to a rise in employment, from 2009 on, beyond what the donors did. It is unusual only against the wider and less similar pool of the catalog, and not robustly there; and it cannot separate the reforms from the wage restraint, the export boom and the crisis policies of the same years, and the studies that model the reforms disagree on how much was theirs.
