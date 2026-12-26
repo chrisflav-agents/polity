@@ -26,6 +26,17 @@ def andList (names : Array String) (empty : String := "none") : String :=
   | [a] => a
   | last :: rest => ", ".intercalate rest.reverse ++ " and " ++ last
 
+/-- A small count in words. -/
+def countWord (n : Nat) : String :=
+  (#["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    "eleven", "twelve"][n]?).getD (toString n)
+
+/-- "1st", "2nd", "3rd", "4th". -/
+def ordinal (n : Nat) : String :=
+  let suffix := if n % 100 ∈ [11, 12, 13] then "th"
+    else match n % 10 with | 1 => "st" | 2 => "nd" | 3 => "rd" | _ => "th"
+  s!"{n}{suffix}"
+
 def spendingId : String := "health-spending-pps"
 def treatableId : String := "treatable-mortality"
 def lifeId : String := "life-expectancy"
@@ -190,6 +201,20 @@ def performerCount : Calc Quantity := do
   let ps ← performers
   return { value := ps.size.toFloat, decimals := 0 }
 
+/-- The high performers' spending per person as a share of Germany's, from the lowest to the
+highest: "57–59%". -/
+def performerSpendingShare : Calc Quantity := do
+  let ps ← performers
+  let de ← Calc.need focus ((← points treatableId).find? (·.country == focus))
+  Calc.step "Divided each high performer's spending per person by Germany's, each in its year of \
+    the comparison." (some "share = spending ÷ Germany's spending × 100")
+  let shares := ps.map (·.spending / de.spending * 100)
+  let lo := shares.foldl min (shares[0]?.getD 0)
+  let hi := shares.foldl max 0
+  let text := if formatNumber lo 0 == formatNumber hi 0 then s!"{formatNumber lo 0}%"
+    else s!"{formatNumber lo 0}–{formatNumber hi 0}%"
+  return { value := hi, decimals := 0, unit := "%", text }
+
 def focusPoint (outcomeId : String) : Calc Point := do
   let pts ← points outcomeId
   Calc.need s!"figures for {focus}" (pts.find? (·.country == focus))
@@ -227,6 +252,56 @@ def slopeDoubling : Calc Quantity := do
   Calc.uses Models.healthRegression "Took the slope of the line times ln 2: the change in \
     treatable mortality when spending doubles." (some "b · ln 2")
   return { value := (f.slope * Float.log 2).abs, decimals := 0 }
+
+/-- The countries compared: those with spending and treatable mortality in a recent year, out of the
+countries of the catalog that Eurostat covers. Countries left out are named in a note. -/
+def countryCount : Calc Quantity := do
+  let pts ← points treatableId
+  let missing := countries.filter fun c => !pts.any (·.country == c)
+  unless missing.isEmpty do
+    Calc.note s!"Without health spending and treatable mortality in a recent year: \
+      {andList (missing.map nameOf)}."
+  Calc.step "Counted the countries compared." (some "count of countries with both figures")
+  return { value := pts.size.toFloat, decimals := 0 }
+
+/-- The countries that spent more per person than Germany, in the year of the comparison, as a
+clause: "only Switzerland spent more". -/
+def higherSpenders : Calc Quantity := do
+  let pts ← points treatableId
+  let p ← Calc.need focus (pts.find? (·.country == focus))
+  let above := (pts.filter (·.spending > p.spending)).qsort (·.spending > ·.spending)
+  Calc.step "Took the countries that spent more per person than Germany."
+    (some "spending > Germany's spending")
+  let text := match above.size with
+    | 0 => "no country compared spent more"
+    | 1 | 2 | 3 => s!"only {andList (above.map (nameOf ·.country))} spent more"
+    | n => s!"{countWord n} countries spent more"
+  return { value := above.size.toFloat, text }
+
+/-- Germany's rank in spending per person among the countries compared, as "2nd of 25". -/
+def focusSpendingRank : Calc Quantity := do
+  let pts ← points treatableId
+  Calc.step "Ranked the countries by spending per person, from the highest."
+    (some "rank = 1 + countries that spent more")
+  let k ← Calc.need "rank" (rank? (pts.map fun p => (p.country, p.spending)) focus)
+  return { value := k.toFloat, text := s!"{ordinal k} of {pts.size}" }
+
+/-- The countries that lie further above the line of treatable mortality than Germany, as a clause:
+"only Latvia and Lithuania lie further above it". -/
+def furtherAbove : Calc Quantity := do
+  let pts ← points treatableId
+  let f ← Calc.need "a regression line" (fit? pts)
+  let p ← Calc.need focus (pts.find? (·.country == focus))
+  let r := residual f p
+  Calc.uses Models.healthRegression "Took the countries whose treatable mortality lies further \
+    above the line than Germany's." (some "residual > Germany's residual")
+  let above := ((pts.filter (residual f · > r)).qsort (residual f · > residual f ·))
+  let text := match above.size with
+    | 0 => "no country lies further above it"
+    | 1 | 2 | 3 => s!"only {andList (above.map (nameOf ·.country))} lie{if above.size == 1 then "s" else ""} \
+      further above it"
+    | n => s!"{countWord n} countries lie further above it"
+  return { value := above.size.toFloat, text }
 
 def rSquared : Calc Quantity := do
   let pts ← points treatableId
@@ -332,6 +407,16 @@ def gapOf (name : String) : Calc Quantity := do
   return { value := gap, decimals := 0, unit := " PPS" }
 
 def totalGap : Calc Quantity := gapOf "All"
+
+/-- The year of Germany's spending in the comparison with the high performers: the latest year of
+its total. -/
+def gapYear : Calc Quantity := do
+  let (y, _, _) ← Calc.need s!"spending of {focus}" (← split focus functions)
+  let ys ← (← performers).filterMapM fun p => do return (← split p.country functions).map (·.1)
+  unless ys.all (· == y) do
+    Calc.note s!"The high performers are compared in their own latest years: \
+      {andList (ys.map toString)}."
+  return { value := y.toFloat, text := toString y }
 def inpatientGap : Calc Quantity := gapOf "Inpatient care"
 def medicinesGap : Calc Quantity := gapOf "Medicines"
 def administrationGap : Calc Quantity := gapOf "Administration"
@@ -392,6 +477,35 @@ def overTime (title id : String) (since : Nat := 2000) : Calc Figure := do
 
 def mortalityOverTime : Calc Figure :=
   overTime "Treatable mortality since 2011" treatableId
+
+/-- How treatable mortality moved since 2011 in Germany and the high performers, as a sentence for
+the caption: in how many it fell, where least, and Germany's lowest year. -/
+def mortalityTrend : Calc Quantity := do
+  let perf ← performers
+  let cs := #[focus] ++ perf.map (·.country)
+  let changes ← cs.filterMapM fun c => do
+    let some s ← Calc.series? c treatableId | return none
+    let some a := s.annualValue? 2011 | return none
+    let some b := s.observations.back? | return none
+    return some (c, b.value - a)
+  Calc.step "Took the change of treatable mortality from 2011 to the latest year in Germany and \
+    each high performer." (some "change = latest − 2011")
+  let fell := changes.filter (·.2 < 0)
+  let least ← Calc.need "a change" (changes.foldl (init := none) fun a x =>
+    match a with | some y => if x.2 > y.2 then some x else a | none => some x)
+  let de ← Calc.series focus treatableId
+  let low ← Calc.need "a value" (de.observations.foldl (init := none) fun a o =>
+    match a with | some (b : Observation) => if o.value ≤ b.value then some o else a | none => some o)
+  let lastYear := (de.observations.back?.map (·.period.year)).getD 0
+  let fellText := if fell.size == changes.size then
+      s!"Treatable mortality has fallen in all {countWord changes.size} countries since 2011"
+    else s!"Treatable mortality has fallen since 2011 in {countWord fell.size} of the \
+      {countWord changes.size} countries"
+  let leastText := s!"{if least.2 < 0 then "least" else "not at all"} in {nameOf least.1}"
+  let lowText := if least.1 == focus && low.period.year < lastYear then
+      s!", where it has not fallen since {low.period.year}"
+    else ""
+  return { value := fell.size.toFloat, text := s!"{fellText}, {leastText}{lowText}." }
 
 def spendingOverTime : Calc Figure :=
   overTime "Health spending per person" spendingId
@@ -495,12 +609,6 @@ def performerStay : Calc Quantity := performerMean "hospital-stay" 1 " days"
 
 def costMortalityWages : Calc Figure :=
   costOutcome "Spending in wages and treatable mortality" treatableId true .wages
-
-/-- "1st", "2nd", "3rd", "4th". -/
-def ordinal (n : Nat) : String :=
-  let suffix := if n % 100 ∈ [11, 12, 13] then "th"
-    else match n % 10 with | 1 => "st" | 2 => "nd" | 3 => "rd" | _ => "th"
-  s!"{n}{suffix}"
 
 /-- Each country's spending in both lenses, with its rank in each (1 spends most), for the
 countries both cover. -/
@@ -939,6 +1047,35 @@ def latestAll (id : String) : Calc (Array (String × Nat × Float)) := do
       newest figure: {andList (stale.map fun (c, y, _) => s!"{nameOf c} ({y})")}."
   return vals.filter (·.2.1 + 3 ≥ newest)
 
+/-- Germany's place in hospital beds per 100,000 people, from the most, as a clause. -/
+def bedsRank : Calc Quantity := do
+  let vals ← latestAll "hospital-beds"
+  Calc.step "Ranked the countries by hospital beds per 100,000 people, from the most."
+    (some "rank = 1 + countries with more beds")
+  let k ← Calc.need "rank" (rank? (vals.map fun (c, _, v) => (c, v)) focus)
+  return { value := k.toFloat,
+           text := if k == 1 then s!"more than any other of the {vals.size} countries compared"
+             else s!"{ordinal k} of {vals.size} from the most" }
+
+/-- Whether Germany has more beds and longer stays than each high performer, as a clause. -/
+def hospitalBeyondPerformers : Calc Quantity := do
+  let perf ← performers
+  let de (id : String) : Calc Float := do return (← Calc.need id (← latest focus id)).2
+  let beds ← de "hospital-beds"
+  let stay ← de "hospital-stay"
+  let more (id : String) (v : Float) : Calc Nat := do
+    let vs ← perf.filterMapM fun p => do return (← latest p.country id).map (·.2)
+    return (vs.filter (· < v)).size
+  let b ← more "hospital-beds" beds
+  let st ← more "hospital-stay" stay
+  Calc.step "Counted the high performers with fewer beds per 100,000 people, and with shorter \
+    stays, than Germany, each in its latest year."
+  let n := perf.size
+  let text := if b == n && st == n then "more beds and keeps patients longer than any of them"
+    else s!"more beds than {countWord b} of the {countWord n} and keeps patients longer than \
+      {countWord st} of them"
+  return { value := (min b st).toFloat, text }
+
 /-- The year before Germany's survey moved into the Mikrozensus, in 2020. -/
 def beforeMikrozensus : Nat := 2019
 
@@ -1072,11 +1209,6 @@ def metrics : Array String := #[treatableId, "preventable-mortality", lifeId,
 They overlap, because the overall share contains the other two. -/
 def isAccess (id : String) : Bool := id.startsWith "unmet-medical"
 
-/-- A small count in words. -/
-def countWord (n : Nat) : String :=
-  (#["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
-    "eleven", "twelve"][n]?).getD (toString n)
-
 /-- Measures as prose, the measures of access taken together as one result. -/
 def metricsProse (rows : Array MetricRow) : String :=
   let access := rows.filter (isAccess ·.id)
@@ -1135,13 +1267,13 @@ def scorecard : Calc Figure := do
 def metricValue (id : String) (unit := "") : Calc Quantity := do
   let r ← metricRow id
   let d := ((Catalog.indicator? id).map (·.decimals)).getD 1
-  return { value := r.value, decimals := d, unit }
+  return { value := r.value, decimals := d, unit, text := formatNumber r.value d ++ unit }
 
 /-- The median of a measure. -/
 def metricMedian (id : String) (unit := "") : Calc Quantity := do
   let r ← metricRow id
   let d := ((Catalog.indicator? id).map (·.decimals)).getD 1
-  return { value := r.median, decimals := d, unit }
+  return { value := r.median, decimals := d, unit, text := formatNumber r.median d ++ unit }
 
 /-- Germany's rank on a measure from the best, as "17th of 25". -/
 def metricRank (id : String) : Calc Quantity := do
@@ -1312,17 +1444,20 @@ def unreliableYears : Calc Quantity := do
   return { value := (found.foldl (fun a (x : String × Array Nat) => a + x.2.size) 0).toFloat,
            text := andList (found.map fun (w, ys) => s!"{w} in {yearRuns ys}") }
 
-/-- How Germany's unmet need for the wait moved in the last two years of its series. -/
-def waitingRecent : Calc Quantity := do
-  let s ← Calc.series focus "unmet-medical-waiting"
+/-- How Germany's share of unmet need moved in the last two years of its series. -/
+def recentOf (id : String) : Calc Quantity := do
+  let s ← Calc.series focus id
   let last ← Calc.need "latest value" s.observations.back?
   let y := last.period.year - 2
   let a ← Calc.need "value two years before" (s.annualValue? y)
-  Calc.step "Took Germany's unmet need for the wait two years before its latest value, and the \
-    latest value."
+  Calc.step s!"Took Germany's {metricLabel id} two years before its latest value, and the latest \
+    value."
   return { value := last.value - a,
            text := s!"{formatNumber a 1}% in {y} to {formatNumber last.value 1}% in \
              {last.period.year}" }
+
+def waitingRecent : Calc Quantity := recentOf "unmet-medical-waiting"
+def unmetRecent : Calc Quantity := recentOf "unmet-medical-needs"
 
 def hly65Focus : Calc Quantity := metricValue "healthy-life-years-65" " years"
 def hly65Median : Calc Quantity := metricMedian "healthy-life-years-65" " years"
@@ -1392,6 +1527,42 @@ def sickLeaveStep (year : Nat) : Calc Quantity := do
     {formatNumber b 1} in {year}" }
 
 def sickLeave2023 : Calc Quantity := sickLeaveStep 2023
+
+/-- How sick leave moved from 2022 to 2023 in the other countries with figures for both years: how
+many fell, and the median change. -/
+def sickLeaveOthers2023 : Calc Quantity := do
+  let changes ← (countries.filter (· != focus)).filterMapM fun c => do
+    let some a ← valueIn c "sick-leave" 2022 | return none
+    let some b ← valueIn c "sick-leave" 2023 | return none
+    return some (b - a)
+  Calc.step "Took the change of sick leave from 2022 to 2023 in every other country with figures \
+    for both years, and counted those in which it fell." (some "change = 2023 − 2022")
+  Calc.uses Models.median "Took the median of the changes."
+  let fell := (changes.filter (· < 0)).size
+  let m ← Calc.need "median" (median? changes)
+  return { value := fell.toFloat,
+           text := s!"{fell} of the {changes.size} other countries with figures for both years, by \
+             a median of {formatNumber m.abs 2} weeks" ++
+             (if m < 0 then "" else s!" (the median change is {formatNumber m 2})") }
+
+/-- Germany's sick leave before the gap in its series, from 2015, and from 2023 on, as ranges. -/
+def sickLeaveLevels : Calc Quantity := do
+  let s ← Calc.series focus "sick-leave"
+  let range (sel : Nat → Bool) : Option (Nat × Nat × Float × Float) := do
+    let os := s.observations.filter (sel ·.period.year)
+    let a ← os[0]?
+    let b ← os.back?
+    let vs := os.map (·.value)
+    return (a.period.year, b.period.year, vs.foldl min a.value, vs.foldl max a.value)
+  let (y₁, y₂, lo₁, hi₁) ← Calc.need "values of 2015 to 2019"
+    (range fun y => 2015 ≤ y && y ≤ beforeMikrozensus)
+  let (y₃, y₄, lo₂, hi₂) ← Calc.need "values since 2023" (range (· ≥ 2023))
+  Calc.step "Took the lowest and the highest of Germany's sick leave in 2015 to 2019, before the \
+    gap in its series, and since 2023."
+  let r (lo hi : Float) := if formatNumber lo 1 == formatNumber hi 1 then formatNumber lo 1
+    else s!"{formatNumber lo 1} to {formatNumber hi 1}"
+  return { value := hi₂ - hi₁,
+           text := s!"{r lo₂ hi₂} weeks in {y₃} to {y₄}, against {r lo₁ hi₁} in {y₁} to {y₂}" }
 
 def metricsBetter : Calc Quantity := metricsWhere true
 def metricsWorse : Calc Quantity := metricsWhere false
@@ -1483,6 +1654,10 @@ def psychotherapyTable : Calc Figure := do
         { text := s!"{formatNumber share 0}%", value := some share },
         { text := psychotherapyScope c }] }
 
+/-- The first reporting year of Destatis's revised accounts, which split the account 04003 by who
+gave the care. -/
+def splitRevisionYear : Nat := 2018
+
 /-- Germany's spending on other practitioners split, year by year, into psychotherapy and remedies
 paid by statutory insurance and the rest, as shares. -/
 def psychotherapySplit : Calc Figure := do
@@ -1492,9 +1667,14 @@ def psychotherapySplit : Calc Figure := do
   let rem ← Calc.series focus remediesId
   let rows := other.observations.filterMap fun o => do
     let y := o.period.year
+    guard (y ≥ splitRevisionYear)
     let p ← psy.annualValue? y
     let r ← rem.annualValue? y
     return (y, o.value, p / o.value * 100, r / o.value * 100)
+  if other.observations.any (·.period.year < splitRevisionYear) then
+    Calc.note s!"Shown from {splitRevisionYear}, the first year Destatis splits the account 04003 \
+      by who gave the care: whether the years before were revised back is not said, so in them \
+      psychotherapy might be set against spending at other practitioners that did not contain it."
   Calc.step "Divided what statutory insurance pays for psychotherapy and for remedies by Germany's \
     spending on the practices of other health practitioners, year by year; the rest is what \
     other payers spend there and what statutory insurance pays midwives and other practitioners."
@@ -1697,7 +1877,9 @@ summary := "What Europe's health systems cost, in purchasing power and in wages,
 tags := #["health", "Germany", "Europe"]
 %%%
 
-In {value focusYear}[], the latest year with both figures, Germany spent {value focusSpending}[] per person on health, counted in purchasing power standards (PPS) so that a unit buys about the same in every country. The median of the European countries compared was {value medianSpending}[]; only Switzerland spent more. For the money, Germans died of treatable causes at a rate of {value focusTreatable}[] per 100,000 before the age of 75; the median was {value medianTreatable}[].
+In {value focusYear}[], the latest year with both figures, Germany spent {value focusSpending}[] per person on health, counted in purchasing power standards (PPS) so that a unit buys about the same in every country. The median of the European countries compared was {value medianSpending}[]; {value higherSpenders}[]. For the money, Germans died of treatable causes at a rate of {value focusTreatable}[] per 100,000 before the age of 75; the median was {value medianTreatable}[].
+
+This analysis asks what Germany gets for its health spending, compared with the other European countries, and where the money goes. It compares {value countryCount}[] countries: every country of the catalog that Eurostat's health accounts cover, each in its latest year with figures for both spending and treatable mortality.
 
 Treatable mortality counts deaths that timely and effective care could have avoided: from appendicitis, from cancers found early enough, from heart attacks treated in time. It is the outcome closest to what a health system does, and Eurostat counts it the same way in every country.
 
@@ -1707,7 +1889,7 @@ Treatable mortality counts deaths that timely and effective care could have avoi
 Each dot is a country. The dashed curve is the {model "health-regression"}[least-squares line] of mortality against the logarithm of spending; the dashed straight lines are the medians. The step line joins the countries no other country beats on both spending and mortality.
 :::
 
-Across countries, spending accounts for {value rSquared}[] of the spread in treatable mortality, and doubling it goes with {value slopeDoubling}[] fewer deaths per 100,000. Much of that is wealth: rich countries spend more and their people live healthier lives. Germany lies {value focusResidual}[] deaths per 100,000 above the line: of all the countries, only Latvia and Lithuania lie further above it.
+Across countries, spending accounts for {value rSquared}[] of the spread in treatable mortality, and doubling it goes with {value slopeDoubling}[] fewer deaths per 100,000. Much of that is wealth: rich countries spend more and their people live healthier lives. Germany lies {value focusResidual}[] deaths per 100,000 above the line: of all the countries, {value furtherAbove}[].
 
 :::figure costLife
 The same for life expectancy at birth, which depends on far more than care: on smoking, diet, drink and income.
@@ -1739,18 +1921,18 @@ Which lens is right depends on the question. To ask how much of its means a coun
 
 # The high performers
 
-The {model "high-performers"}[high performers] are the countries that spend less than the median and have lower treatable mortality than the median. The rule finds {value performerCount}[]: {value performerNames}[]. Each spends little more than half of what Germany spends, and loses fewer people to treatable causes.
+The {model "high-performers"}[high performers] are the countries that spend less than the median and have lower treatable mortality than the median. The rule finds {value performerCount}[]: {value performerNames}[]. Each spends {value performerSpendingShare}[] of what Germany spends, and loses fewer people to treatable causes.
 
 :::figure sideBySide
 The latest value of each series, with its year, and the median of all countries compared. Unmet need counts people who needed a medical examination but did not get one because it cost too much, was too far, or the wait was too long.
 :::
 
 :::figure mortalityOverTime
-Treatable mortality has fallen in all four countries since 2011, least in Germany, where it has not fallen since 2019.
+{value mortalityTrend}[]
 :::
 
 :::figure spendingOverTime
-Spending per person in purchasing power standards.
+Spending per person in purchasing power standards, at current prices: the rise includes inflation.
 :::
 
 # Where Germany's money goes
@@ -1759,9 +1941,9 @@ Spending per person in purchasing power standards.
 Spending per person by what it pays for, in each country's latest year.
 :::
 
-Germany spends {value totalGap}[] more per person than the mean of the high performers. The largest part of the difference, {value longTermGap}[] or {value longTermShare}[], is long-term care: nursing for the old and the chronically ill. That part must be read with care. Eurostat warns that countries record it differently, and in Spain and Italy much of such care is given by families, unpaid and uncounted.
+In {value gapYear}[], Germany spent {value totalGap}[] more per person than the mean of the high performers. The largest part of the difference, {value longTermGap}[] or {value longTermShare}[], is long-term care: nursing for the old and the chronically ill. That part must be read with care. Eurostat warns that countries record it differently, and in Spain and Italy much of such care is given by families, unpaid and uncounted.
 
-Inpatient care, the treatment of patients who stay in hospital overnight, accounts for {value inpatientGap}[], or {value inpatientShare}[] of the difference. Medicines bought outside hospital account for {value medicinesGap}[], or {value medicinesShare}[]. Administration costs Germany {value focusAdministration}[] per person against {value performerAdministration}[]: Germany's money passes through some hundred health insurers, Spain's, Italy's and Slovenia's mostly through one national system.
+Inpatient care, the treatment of patients who stay in hospital overnight, accounts for {value inpatientGap}[], or {value inpatientShare}[] of the difference. Medicines bought outside hospital account for {value medicinesGap}[], or {value medicinesShare}[]. Administration costs Germany {value focusAdministration}[] per person against {value performerAdministration}[]: Germany's money passes through many statutory health insurers that compete for members (the [GKV-Spitzenverband lists them](https://www.gkv-spitzenverband.de/service/krankenkassenliste/krankenkassen.jsp)), that of {value performerNames}[] mostly through one national system each.
 
 :::figure functionGap
 Germany's spending per person on each function less the mean of the high performers.
@@ -1779,7 +1961,7 @@ Germany's spending per person at each kind of provider less the mean of the high
 
 # Hospitals
 
-Germany has {value focusBeds}[] hospital beds per 100,000 people, more than any other country compared; the high performers have {value performerBeds}[] on average. A German patient stays {value focusStay}[] on average, against {value performerStay}[]. Germany also employs {value focusNurses}[] nurses per 100,000 people against {value performerNurses}[], but spread over many more beds and patients.
+Germany has {value focusBeds}[] hospital beds per 100,000 people, {value bedsRank}[]; the high performers have {value performerBeds}[] on average. A German patient stays {value focusStay}[] on average, against {value performerStay}[]. Germany also employs {value focusNurses}[] nurses per 100,000 people against {value performerNurses}[], but spread over many more beds and patients.
 
 :::figure beds
 Beds in hospitals per 100,000 people. The dashed line is the median.
@@ -1801,7 +1983,7 @@ Care outside hospital is what doctors, dentists and other practitioners do in th
 Spending per person on care outside hospital by function, in each country's latest year: outpatient care, care at home, ancillary services and medical goods. Nursing at home is left out: it is long-term care, counted above. {value unsplitFunctions}[]
 :::
 
-Where Germany spends more than the median, it is less on doctors than on what surrounds them. Prescribed medicines cost {value prescribedFocus}[] per person against a median of {value prescribedMedian}[], the most of the countries that report them ({value prescribedRank}[]). Dentists cost {value dentistsFocus}[] against {value dentistsMedian}[], again the most of the countries that report them ({value dentistsRank}[]). Physiotherapists, psychotherapists and other practitioners with outpatient rehabilitation cost {value otherFocus}[] against {value otherMedian}[]; hearing aids, glasses, wheelchairs and other appliances {value appliancesFocus}[] against {value appliancesMedian}[]; ambulances and other patient transport {value transportFocus}[] against {value transportMedian}[]; laboratories and imaging {value labFocus}[] against {value labMedian}[]. The care of doctors itself costs less than the median, as far as countries classify it alike: general practice {value gpFocus}[] against {value gpMedian}[], specialists {value specialistsFocus}[] against {value specialistsMedian}[].
+Where Germany spends more than the median, it is less on doctors than on what surrounds them. Prescribed medicines cost {value prescribedFocus}[] per person against a median of {value prescribedMedian}[], {value prescribedRank}[] from the highest of the countries that report them. Dentists cost {value dentistsFocus}[] against {value dentistsMedian}[], {value dentistsRank}[] from the highest. Physiotherapists, psychotherapists and other practitioners with outpatient rehabilitation cost {value otherFocus}[] against {value otherMedian}[]; hearing aids, glasses, wheelchairs and other appliances {value appliancesFocus}[] against {value appliancesMedian}[]; ambulances and other patient transport {value transportFocus}[] against {value transportMedian}[]; laboratories and imaging {value labFocus}[] against {value labMedian}[]. The care of doctors itself costs less than the median, as far as countries classify it alike: general practice {value gpFocus}[] against {value gpMedian}[], specialists {value specialistsFocus}[] against {value specialistsMedian}[].
 
 :::figure outsideHospitalGap
 Germany's spending per person on each item less the median of the countries that report it.
@@ -1811,7 +1993,7 @@ Germany's spending per person on each item less the median of the countries that
 Each item for Germany, its median and Germany's rank among the countries that report it, and the country that spends most on it.
 :::
 
-The largest item is the one the wage lens says least about. Medicine prices do not follow local wages: they are set by the maker and by each country's negotiations, and they differ a lot between countries; German list prices are among the highest. In Germany a new medicine is sold for its first months at the price its maker asks, before the price negotiated with the health insurers applies.
+The largest item is the one the wage lens says least about. Medicine prices do not follow local wages: they are set by the maker and by each country's negotiations, and they differ a lot between countries. In Germany a new medicine is sold for its first months at the price its maker asks, before the price negotiated with the health insurers applies.
 
 Split by who receives the money, the picture of the doctors turns round. Germany's medical practices receive {value practicesFocus}[] per person against a median of {value practicesMedian}[], because in Germany specialists treat outpatients in practices of their own, where in most other countries they work in the outpatient departments of hospitals or in ambulatory centres. Germany's ambulatory centres receive {value centresFocus}[] per person, against a median of {value centresMedian}[]. Pharmacies receive {value pharmaciesFocus}[] against {value pharmaciesMedian}[]. Services that nurse people at home receive {value homeServicesFocus}[] against {value homeServicesMedian}[], mostly for nursing people who depend on help, which the split by function counts as long-term care.
 
@@ -1827,16 +2009,16 @@ Each provider for Germany, its median and Germany's rank, and the country whose 
 
 # Psychotherapy among the other practitioners
 
-The health accounts count the practices of psychotherapists, physiotherapists, midwives and other practitioners who are not doctors as one provider, and the outpatient care they give as one function: no country's accounts say how much of it is psychotherapy. National sources fill part of the gap, Germany's best. Its statutory health insurance pays psychotherapy from an account of its own, outside the doctors' budgets, and the amount grew from {value psyGrowth}[]. In {value psyFocusYear}[] it came to {value psyFocusShare}[] of all that Germany spent at the practices of other practitioners, or {value psyFocusPps}[] per person.
+The health accounts count the practices of psychotherapists, physiotherapists, midwives and other practitioners who are not doctors as one provider, and the outpatient care they give as one function: no country's accounts say how much of it is psychotherapy. National sources fill part of the gap, Germany's best. Its statutory health insurance pays psychotherapy from an account of its own, outside the doctors' budgets, and the amount, in current prices, grew from {value psyGrowth}[]. In {value psyFocusYear}[] it came to {value psyFocusShare}[] of all that Germany spent at the practices of other practitioners, or {value psyFocusPps}[] per person.
 
 The account also pays doctors who give psychotherapy, and their practices are counted with the doctors. In 2018 {value nonPhysicianPercent}[] of the fees went to psychological and child psychotherapists, so psychotherapy is nearer {value psyFocusShareNonPhysician}[] of the spending at other practitioners. Physiotherapy, occupational and speech therapy and the other remedies that doctors prescribe and statutory insurance pays take {value remediesShare}[]. The rest is what statutory insurance pays midwives and the other practitioners, and what private insurers, patients and other payers spend at all of these practices. The account counts only the psychotherapy paid outside the doctors' budgets; what is paid within them is missing. The share is therefore too high in that the account includes doctors, whose practices are not among the other practitioners, and too low in that it leaves out what private insurers and patients pay for psychotherapy and what is paid within the doctors' budgets. Psychiatrists are doctors: their care, and the psychotherapy they give, is counted with the medical practices.
 
 :::figure psychotherapySplit
-Germany's spending at the practices of other health practitioners, from the health accounts, and what statutory health insurance pays out of it for psychotherapy (its account 04003) and for physiotherapy and other remedies, year by year. Destatis, which compiles Germany's accounts, splits the account 04003 by who gives the care since the revision of its accounts with the reporting year 2018: the psychotherapy of psychological psychotherapists is counted with the other practitioners, that of doctors with the medical practices (its description of methods, 2020).
+Germany's spending at the practices of other health practitioners, from the health accounts, and what statutory health insurance pays out of it for psychotherapy (its account 04003) and for physiotherapy and other remedies, year by year. Destatis, which compiles Germany's accounts, splits the account 04003 by who gives the care since the revision of its accounts with the reporting year 2018, and the figure starts in that year: the psychotherapy of psychological psychotherapists is counted with the other practitioners, that of doctors with the medical practices (its description of methods, 2020).
 :::
 
 :::figure psychotherapyOverTime
-What Germany's statutory health insurance pays for outpatient psychotherapy and for remedies, in millions of euros, from its final accounts (KJ1).
+What Germany's statutory health insurance pays for outpatient psychotherapy and for remedies, in millions of euros at current prices, from its final accounts (KJ1).
 :::
 
 Other countries publish less, and what they publish counts different things. In Switzerland psychologists have billed compulsory health insurance themselves, on a doctor's order, since 2022, and no longer as employees of a doctor; the change was complete in 2023, when the Swiss spending at other practitioners jumped. Psychotherapy made up {value psySwissShare}[] of it in 2024, {value psySwissPps}[] per person. The amount is what was billed under compulsory insurance, including what patients pay themselves as cost-sharing; the amount for 2024 is estimated; and it includes the psychotherapy of hospitals' outpatient departments, which billed {value swissHospitalPercent}[] of it and which the accounts count with the hospitals. Counting only what psychotherapists billed from their own practices, the share is about {value psySwissSharePractices}[]. Austria's social insurers spent, by a single figure of the psychotherapists' association whose scope is not clear, {value psyAustriaShare}[] of what Austria spent at other practitioners on psychotherapy in 2022, {value psyAustriaPps}[] per person; Austrians pay much of their psychotherapy themselves, with a subsidy from their insurer. For the others no comparable series exists. In the Netherlands the basic mental health care of psychologists ceased to be counted apart in 2022, when the way care is paid for changed; France's scheme of reimbursed sessions with psychologists reports only its totals since 2022; England's talking therapies are services of the National Health Service, not practices; and for the Nordic countries no such figures were found. The table is therefore a rough guide, not a ranking.
@@ -1865,10 +2047,10 @@ Germans rarely go without for either reason: {value unmetCostFocus}[] for the co
 
 # Beyond treatable mortality
 
-Treatable mortality measures one thing a health system does. Other measures look at how long people live in good health, at how many are limited by their health, and at how much work illness costs. Each comes from a source of its own and has weaknesses of its own, and none is a verdict alone. Two weaknesses matter most for Germany: the survey behind healthy life years and limitation moved into the Mikrozensus in 2020, and Germany's series of them break near their latest values; and sick leave is not better for being low.
+Treatable mortality measures one thing a health system does. Other measures look at how long people live in good health, at how many are limited by their health, and at how much work illness costs. Each comes from a source of its own and has weaknesses of its own, and none is a verdict alone. Two weaknesses matter most for Germany. The survey behind healthy life years, limitation, health as people rate it and unmet need moved into the Mikrozensus in 2020, and Eurostat marks breaks in Germany's series since then. Such a break does not age, so a measure with one is compared only where Germany's value of 2019, before the move, lies on the same side of the median as its latest value, and the break cannot decide whether Germany does better or worse: {value metricsBreakKept}[] pass this check, {value metricsBroken}[] do not. And sick leave is not better for being low.
 
 :::figure scorecard
-Germany's latest value of each measure, the median of the countries compared, and its rank from the best. The next two columns give how far Germany lies from the least-squares line of the measure against spending per person, in PPS and in wages, with the sign turned so that a positive number is better than spending predicts. The last column says whether the measure can be compared for Germany. It cannot where Germany's own series breaks within three years before its latest value; the rank Germany would have with its value of 2019, before the move into the Mikrozensus, is given as a check. Sick leave is shown for context only.
+Germany's latest value of each measure, the median of the countries compared, and its rank from the best. The next two columns give how far Germany lies from the least-squares line of the measure against spending per person, in PPS and in wages, with the sign turned so that a positive number is better than spending predicts. The last column says whether the measure can be compared for Germany. Where Germany's own series breaks after the move of the survey into the Mikrozensus in 2020, the rank Germany would have with its value of 2019, before the move, is given as a check; the measure is compared only if that value lies on the same side of the median as the latest one. Sick leave is shown for context only.
 :::
 
 Germans live {value lifeFocus}[] at birth, against a median of {value lifeMedian}[] ({value lifeRank}[]). Preventable mortality, the deaths that public health and prevention could have avoided, puts Germany {value preventableRank}[] from the best; treatable mortality puts it {value treatableRank}[]. These three are computed from the registers of deaths, by the same rules in every country.
@@ -1905,9 +2087,9 @@ Spending and limitation in everyday activities.
 
 # Sick leave
 
-The OECD counts the weeks of sick leave per full-time employee from labour force surveys: what employees say about their absence in the week the survey asks about, full and part weeks together. It is not the record of what insurers or employers pay. German employees took {value sickLeaveFocus}[] a year, about {value sickLeaveDays}[], against a median of {value sickLeaveMedian}[]: {value sickLeavePlace}[] from the fewest. Germany's series has a gap where its labour force survey moved into the Mikrozensus: {value sickLeaveGap}[], a drop that the change of the survey explains better than a change in health. It then went from {value sickLeave2023}[]. The waves of influenza, RSV and COVID-19 of 2022 and 2023 explain that more plausibly than the electronic certificate of incapacity introduced in 2023, on which an answer to a survey does not depend.
+The OECD counts the weeks of sick leave per full-time employee from labour force surveys: what employees say about their absence in the week the survey asks about, full and part weeks together. It is not the record of what insurers or employers pay. German employees took {value sickLeaveFocus}[] a year, about {value sickLeaveDays}[], against a median of {value sickLeaveMedian}[]: {value sickLeavePlace}[] from the fewest. Germany's series has a gap where its labour force survey moved into the Mikrozensus: {value sickLeaveGap}[], a drop that the change of the survey explains better than a change in health. It then went from {value sickLeave2023}[]. In the other countries sick leave mostly fell from 2022 to 2023: it fell in {value sickLeaveOthers2023}[]. Germany's has since come to {value sickLeaveLevels}[], the last years before the gap. Whether the low values of 2021 and 2022 belong to the first years of the Mikrozensus rather than to health cannot be told from the series. The electronic certificate of incapacity of 2023 does not explain the rise, as an answer to the survey does not depend on it.
 
-Sick leave measures the rules of the labour market and its customs as much as health. In Germany employers pay full wages for the first six weeks of an illness, from the first day; where sick pay starts only after waiting days, or pays less, more people go to work while ill. That changes how much leave they take, not how the survey counts it. A low figure is not better in itself: people who work while ill are not healthier for it. Sick leave is therefore shown for context: it is placed from the fewest, not ranked from the best, it is not set against spending, and it does not count among the measures on which Germany does better or worse.
+Sick leave measures the rules of the labour market and its customs as much as health. In Germany employers pay full wages for up to six weeks of an illness, without waiting days, once a job has lasted four weeks ([§ 3](https://www.gesetze-im-internet.de/entgfg/__3.html) and [§ 4](https://www.gesetze-im-internet.de/entgfg/__4.html) of the Entgeltfortzahlungsgesetz); where sick pay starts only after waiting days, or pays less, more people go to work while ill. That changes how much leave they take, not how the survey counts it. A low figure is not better in itself: people who work while ill are not healthier for it. Sick leave is therefore shown for context: it is placed from the fewest, not ranked from the best, it is not set against spending, and it does not count among the measures on which Germany does better or worse.
 
 :::figure sickLeaveRanking
 Weeks of sick leave per full-time employee and year, from labour force surveys.
@@ -1929,14 +2111,14 @@ Functioning before and after outpatient psychotherapy, rated by the therapists o
 
 # Does the money buy results?
 
-Of the measures compared, {value metricsContext}[] is shown for context, and Germany's series of {value metricsBroken}[] break near their latest values; these are left out of the count. On the rest, Germany does better than the median on {value metricsBetter}[], and worse on {value metricsWorse}[]. Set against what its spending predicts, it does better on {value metricsAboveLinePps}[] counted in PPS and {value metricsAboveLineWages}[] counted in wages.
+Of the measures compared, {value metricsContext}[] is shown for context, and on {value metricsBroken}[] Germany's value of 2019, before its survey moved into the Mikrozensus, lies on the other side of the median from its latest value; these are left out of the count. On the rest, Germany does better than the median on {value metricsBetter}[], and worse on {value metricsWorse}[]. Set against what its spending predicts, it does better on {value metricsAboveLinePps}[] counted in PPS and {value metricsAboveLineWages}[] counted in wages.
 
-This is a comparison across countries, each in one year, and it shows what goes together, not what Germany's money does. Mortality follows how people live as much as their care: smoking, drinking and diet differ between countries, and preventable mortality is by its definition mostly a matter of prevention and of how people live, not of what is spent on treatment. The advantage in access is real but small, and less certain than its rank suggests. {value unmetCostFocus}[] of Germans went without care for its cost, against a median of {value unmetCostMedian}[]: a fraction of a percentage point. Set against spending in PPS, Germany's unmet need for cost lies {value unmetCostLinePps}[] from the line, almost on it, and {value unmetCostLineWages}[] in wages. The shares are so small that Eurostat marks some of Germany's as of low reliability, and unmet need for the wait went from {value waitingRecent}[]. What the comparison does support is narrower, and rests on the registers of deaths: Germany spends among the most, its people live {value lifeFocus}[] against a median of {value lifeMedian}[], and it ranks {value treatableRank}[] on treatable and {value preventableRank}[] on preventable mortality.
+This is a comparison across countries, each in one year, and it shows what goes together, not what Germany's money does. Mortality follows how people live as much as their care: smoking, drinking and diet differ between countries, and preventable mortality is by its definition mostly a matter of prevention and of how people live, not of what is spent on treatment. The advantage in access is real but small, and less certain than its rank suggests. {value unmetCostFocus}[] of Germans went without care for its cost, against a median of {value unmetCostMedian}[]: a fraction of a percentage point. Set against spending in PPS, Germany's unmet need for cost lies {value unmetCostLinePps}[] from the line, almost on it, and {value unmetCostLineWages}[] in wages. The shares are so small that Eurostat marks some of Germany's as of low reliability; unmet need for the wait went from {value waitingRecent}[], and unmet need for any reason from {value unmetRecent}[]. What the comparison does support is narrower, and rests on the registers of deaths: Germany ranks {value focusSpendingRank}[] in spending per person, its people live {value lifeFocus}[] against a median of {value lifeMedian}[], and it ranks {value treatableRank}[] on treatable and {value preventableRank}[] on preventable mortality.
 
 # What this shows, and what it does not
 
-Germany pays more for health than any country compared but Switzerland, and its people die of treatable causes more often than in Spain, Italy and Slovenia, which spend little more than half as much. Of the difference in money, the largest parts are long-term care, which is counted unevenly, and care in hospital, where Germany keeps more beds and keeps patients longer than any of them. Medicines and administration add a smaller part each. In return Germans wait less and pay less at the point of care. Counted in wages rather than in purchasing power, the picture keeps its shape: Germany still spends among the most and still lies above the line. Outside hospital, what Germany spends beyond the median goes above all to {value gapItems}[], not to the care of doctors.
+Germany ranks {value focusSpendingRank}[] in health spending per person, and its people die of treatable causes more often than in {value performerNames}[], which spend {value performerSpendingShare}[] as much. Of the difference in money, the largest parts are long-term care, which is counted unevenly, and care in hospital, where Germany keeps {value hospitalBeyondPerformers}[]. Medicines and administration add a smaller part each. In return Germans wait less and pay less at the point of care. Counted in wages rather than in purchasing power, the picture keeps its shape: Germany ranks {value focusRankWages}[] in spending and still lies {value focusResidualWages}[] deaths per 100,000 above the line. Outside hospital, what Germany spends beyond the median goes above all to {value gapItems}[], not to the care of doctors.
 
-The comparison does not show that cutting hospitals would save lives. Treatable mortality depends on more than care: on how early people seek it, and on the health they bring. Preventable mortality, the deaths that prevention and public health could have avoided, is {value focusPreventable}[] per 100,000 in Germany against {value performerPreventable}[] in the high performers. That gap points to how people live, not only to how they are treated. What the comparison does show is that the countries that do better spend less, and spend it differently.
+The comparison does not show that cutting hospitals would save lives. Treatable mortality depends on more than care: on how early people seek it, and on the health they bring. Preventable mortality, the deaths that prevention and public health could have avoided, is {value focusPreventable}[] per 100,000 in Germany against {value performerPreventable}[] in the high performers. That gap points to how people live, not only to how they are treated. What the comparison does show is that lower treatable mortality than Germany's is reached elsewhere with {value performerSpendingShare}[] of its spending, spent differently, although across all countries more spending goes with lower mortality.
 
 The further measures leave this picture as it was. Of those that can be compared for Germany, it does worse than the median on {value metricsWorse}[]. Whether Germans also spend more years limited by their health cannot be told while Germany's series of the survey breaks; and sick leave says more about the rules of sick pay than about health. Germany does better on {value metricsBetter}[], by a small margin. How much of the spending outside hospital goes to psychotherapy the health accounts do not say; in Germany it is about {value psyFocusShareNonPhysician}[] of what is spent at the practices of other practitioners. The one German study of functioning found patients better at the end of therapy than at its start, without a comparison that would say how much of that the therapy did.
