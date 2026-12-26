@@ -2118,6 +2118,8 @@ def i18n (s : Suite) : IO Unit := do
     formatNumber 1234.5 1 == formatNumberIn .en 1234.5 1)
   s.check "German per cent" (unitIn .de "%" == " %" && unitIn .en "%" == "%" &&
     unitIn .de " €" == " €")
+  s.check "years are not grouped" (formatYear 2026 == "2026" && isYear "" 1962 &&
+    !isYear "" 1962.5 && !isYear " €" 2026 && !isYear "" 45)
   s.check "German word list" (wordListIn .de #["a", "b", "c"] == "a, b und c")
   -- A text falls back to English where it has no German, and says so.
   let t : LText := tr "pension" "Rente"
@@ -2144,6 +2146,51 @@ def i18n (s : Suite) : IO Unit := do
     s.check "the mark is in German JSON"
       (((toJson t.steps[1]!).getObjVal? "fallback") matches .ok (Json.bool true))
   | _, _ => s.check "words compute" false
+  -- The numbers of a text, as each language writes them.
+  s.check "numbers of a German text" (numbersIn .de "1.643 € im Monat, 3,13 % und −0,01; 2031" ==
+    #["1643", "3.13", "−0.01", "2031"])
+  s.check "numbers of an English text" (numbersIn .en "1 643 € a month, 3.13% and −0.01; 2 031" ==
+    #["1643", "3.13", "−0.01", "2031"])
+  s.check "English groups by a comma too" (numbersIn .en "€24,000 a year, aged 63, 65" ==
+    #["24000", "63", "65"])
+  s.check "a German date and a sentence end are no groups" (numbersIn .de "26. Dezember 2026. 45" ==
+    #["26", "2026", "45"])
+  s.check "a year is not grouped in German" (numbersIn .de "Jahrgang 1964" == #["1964"])
+  s.check "the German formatter's numbers read back" ((#[0.5, 1234.5, 98765432.1, -2.25].map fun v =>
+    numbersIn .de (formatNumberIn .de v 2)) == (#[0.5, 1234.5, 98765432.1, -2.25].map fun v =>
+    numbersIn .en (formatNumberIn .en v 2)))
+  -- A German page must carry the English numbers in its texts, not only in its values.
+  let textPage (text cell step : String) : Doc.Page :=
+    let value : Doc.ValueEntry :=
+      { name := "exampleText", source := "A.lean:1", quantity := { value := 0, text := text },
+        trace := { steps := #[{ description := step }] } }
+    let table : Figure :=
+      { title := "t", kind := .table, columns := #["age", "pension"],
+        cells := #[#[{ text := "63", value := some 63 }, { text := cell, value := some 1642.6 }]] }
+    { slug := "p", title := "t", date := "2026-12-26", summary := "", tags := #[], buildsOn := #[],
+      content := #[], sections := #[], series := #[], source := "", values := #[value],
+      figures := #[{ name := "table", source := "A.lean:2", trace := {}, figure := table }] }
+  let enPage := textPage "born in 1964 who works for 45 years" "1 643" "Looked up for 1961 or later."
+  let goodDe := { textPage "geboren 1964, der 45 Jahre arbeitet" "1.643"
+    "Den Wert für die Geburtsjahrgänge ab 1961 nachgeschlagen." with source := "B.lean" }
+  s.check "a German page with the English numbers in its texts"
+    (Site.numbersDiffer .de enPage goodDe).isEmpty (toString (Site.numbersDiffer .de enPage goodDe).toList)
+  let wrongText := textPage "geboren 1964, der 40 Jahre arbeitet" "1.643" "Ab 1961 nachgeschlagen."
+  s.check "a German text value with another number fails" ((Site.numbersDiffer .de enPage wrongText).size == 1)
+  let wrongCell := textPage "geboren 1964, der 45 Jahre arbeitet" "3.286" "Ab 1961 nachgeschlagen."
+  s.check "a German table cell with another number fails" ((Site.numbersDiffer .de enPage wrongCell).size == 1)
+  let wrongStep := textPage "geboren 1964, der 45 Jahre arbeitet" "1.643" "Ab 1962 nachgeschlagen."
+  s.check "a German step with another number fails" ((Site.numbersDiffer .de enPage wrongStep).size == 1)
+  let englishSyntax := textPage "geboren 1964, der 45 Jahre arbeitet" "rund 1 643"
+    "Den Wert für die Geburtsjahrgänge ab 1961 nachgeschlagen."
+  s.check "a German cell written as English fails" ((Site.numbersDiffer .de enPage englishSyntax).size == 1)
+  let cited (step : String) := { enPage with values := enPage.values.map fun v =>
+    { v with trace := { steps := #[{ description := step }] } } }
+  s.check "a citation copied into both languages keeps its numbers"
+    (Site.numbersDiffer .de (cited "Level, in % (Übersichten B 2.1 und B 2.3, zum 01.07.2026)")
+      (cited "Niveau, in % (Übersichten B 2.1 und B 2.3, zum 01.07.2026)")).isEmpty
+  s.check "a copied number does not hide another"
+    ((Site.numbersDiffer .de (cited "Level 2.1 of 2026") (cited "Niveau 2.1 von 2027")).size == 1)
   match (Calc.text "only English" : Calc String).run store .de with
   | .ok (_, t) => s.check "an untranslated text marks the trace" (t.fallback == some true)
   | .error e => s.check "text computes" false e
@@ -2183,7 +2230,7 @@ def i18n (s : Suite) : IO Unit := do
     | s.check "the pension calculator is written in German" false
   match Doc.exportPage data entry.doc entry.source, Doc.exportPage data docDe entry.source .de with
   | .ok (en, _), .ok (de, _) =>
-    let differ := Site.numbersDiffer en de
+    let differ := Site.numbersDiffer .de en de
     s.check "the German pension page has the English numbers" differ.isEmpty
       (toString (differ.toList.take 5))
     s.check "the German pension page has every value" (de.values.size == en.values.size &&

@@ -401,7 +401,7 @@ structure Quantity where
   text : String := ""
   deriving Repr, Inhabited, ToJson, FromJson
 
-/-- A number with a fixed count of decimals, a minus sign for negatives and a thin space between
+/-- A number with a fixed count of decimals, a minus sign for negatives and a space (U+0020) between
 thousands, as the website writes numbers: `formatNumber 12345.678 1 = "12 345.7"`. -/
 def formatNumber (v : Float) (decimals : Nat := 1) : String :=
   formatNumberIn .en v decimals

@@ -200,7 +200,7 @@ def lifeTableDe (what : String) : String :=
 def germanTables : Array (String × String) := #[
   ("rateByYear", "Beitragssatz der Rentenversicherung nach Jahr, in %"),
   ("projectedRate", "Beitragssatz der Rentenversicherung nach der Vorausberechnung der \
-    Bundesregierung, in % (nach 2040 auf dem Wert von 2040 gehalten)"),
+    Bundesregierung, in % (danach auf dem Wert von 2040 gehalten)"),
   ("ceilingRatio", "Beitragsbemessungsgrenze (West) im Verhältnis zum Durchschnittsentgelt nach \
     Jahr: die höchstens erreichbaren Entgeltpunkte eines Jahres"),
   ("normalAge", "Regelaltersgrenze nach Geburtsjahr, in Lebensmonaten"),
@@ -211,7 +211,7 @@ def germanTables : Array (String × String) := #[
 /-- The tables of the statutory pension only. -/
 def germanGrvTables : Array (String × String) := #[
   ("pensionLevel", "Sicherungsniveau vor Steuern nach der Vorausberechnung der Bundesregierung, \
-    in % (nach 2040 auf dem Wert von 2040 gehalten)"),
+    in % (danach auf dem Wert von 2040 gehalten)"),
   ("longServiceAge", "Alter ohne Abschläge nach 45 Jahren (besonders langjährig Versicherte) nach \
     Geburtsjahr, in Lebensmonaten"),
   ("deductibleShare", "Vom zu versteuernden Einkommen abziehbarer Anteil des Arbeitnehmerbeitrags \

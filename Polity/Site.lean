@@ -22,7 +22,9 @@ Each language other than English (`Locale.all`) has its own files below `<code>/
 
 * `analyses/<slug>.json` for each analysis written in the language, from its document there
   (`Entry.translations`), computed in the language. Its figures and numbers must be those of the
-  English page: the same, and with the same values; only the words may differ. An analysis not
+  English page: the same, and with the same values; only the words may differ, and every text
+  Lean writes into a figure or a trace (a table cell, a text value, a step, a note) must carry the
+  same numbers, as the language writes them (`numbersDiffer`). An analysis not
   written in the language has no file there: the website shows the English one, marked.
 * `analyses.json`, every analysis, in the language where it is written in it and otherwise in
   English with `fallback` set;
@@ -147,31 +149,92 @@ def Summary.ofPage (p : Page) : Summary :=
   { slug := p.slug, title := p.title, date := p.date, summary := p.summary, tags := p.tags,
     buildsOn := p.buildsOn, usedBy := p.usedBy, figures := p.figures.size }
 
-/-- A value with every text left out: what must be the same in every language. -/
-partial def numbersOf : Json → Json
-  | .str _ => .str ""
-  | .arr xs => .arr (xs.map numbersOf)
-  | .obj kvs => Json.mkObj (kvs.toList.map fun (k, v) => (k, numbersOf v))
-  | j => j
+/-- The pieces of a text: runs of digits joined by `.` or `,` (`2.1`, `01.07.2026`), marked, and the
+text between them. -/
+private def numberPieces (s : String) : Array (Bool × String) := Id.run do
+  let cs := s.toList.toArray
+  let digit (i : Nat) : Bool := (cs[i]?.map Char.isDigit).getD false
+  let mut out := #[]
+  let mut cur := ""
+  let mut i := 0
+  while i < cs.size do
+    if digit i then
+      let mut j := i
+      let mut joined := false
+      while digit j || ((cs[j]? == some '.' || cs[j]? == some ',') && digit (j + 1)) do
+        if !digit j then joined := true
+        j := j + 1
+      let piece := String.ofList (cs.extract i j).toList
+      if joined then
+        out := out.push (false, cur) |>.push (true, piece)
+        cur := ""
+      else cur := cur ++ piece
+      i := j
+    else
+      cur := cur.push cs[i]!
+      i := i + 1
+  return out.push (false, cur)
+
+/-- Two texts without the numbers written in the same characters in both, as often in each:
+text copied between the languages, such as a German citation in the English page
+(`Übersichten B 2.1 und B 2.3`, `zum 01.07.2026`), carries its numbers as they are. Only numbers
+with a `.` or a `,` are taken out, which the two languages would read differently; a number
+grouped by a space, as English writes it, is left in, so a German text that writes it so fails. -/
+def withoutCopiedNumbers (a b : String) : String × String :=
+  let pa := numberPieces a
+  let pb := numberPieces b
+  let marked (ps : Array (Bool × String)) := ps.filterMap fun (m, t) => if m then some t else none
+  let (ma, mb) := (marked pa, marked pb)
+  let count (xs : Array String) (t : String) := (xs.filter (· == t)).size
+  let keep (ps : Array (Bool × String)) : String := String.join <| ps.toList.map fun (m, t) =>
+    if m && count ma t == count mb t then " " else t
+  (keep pa, keep pb)
+
+/-- How the JSON of a figure or value in another language differs from the English in its
+numbers: every number, list and key must be the same, except the marks of untranslated text
+(`fallback`); and every text must write the same numbers, each as its language writes them, in
+any order (`numbersIn`), apart from numbers copied as they are (`withoutCopiedNumbers`). So a table cell, a text value, a step, a note or a label that Lean
+writes in German must carry exactly the numbers of the English one. -/
+partial def jsonNumbersDiffer (l : Locale) (path : String) : Json → Json → Array String
+  | .str a, .str b =>
+    if a == b then #[] else
+      let (a', b') := withoutCopiedNumbers a b
+      let x := (numbersIn .en a').qsort (· < ·)
+      let y := (numbersIn l b').qsort (· < ·)
+      if x == y then #[] else
+        #[s!"{path}: \"{a}\" has the numbers {x.toList} in English, but \"{b}\" has {y.toList}"]
+  | .arr xs, .arr ys =>
+    if xs.size != ys.size then
+      #[s!"{path}: {xs.size} items in English, {ys.size} in the translation"]
+    else
+      (xs.zip ys).zipIdx.flatMap fun ((x, y), i) => jsonNumbersDiffer l s!"{path}[{i}]" x y
+  | .obj a, .obj b =>
+    let keys := (a.toList.map (·.1) ++ (b.toList.map (·.1)).filter fun k => !a.contains k)
+      |>.filter (· != "fallback")
+    keys.toArray.flatMap fun k =>
+      jsonNumbersDiffer l s!"{path}.{k}" ((a.get? k).getD .null) ((b.get? k).getD .null)
+  | x, y =>
+    if x.compress == y.compress then #[] else
+      #[s!"{path} is {x.compress} in English but {y.compress} in the translation"]
 
 /-- How a page in another language differs from the English one in its figures and numbers:
-each must be in both, with the same values. -/
-def numbersDiffer (en other : Page) : Array String := Id.run do
+each must be in both, with the same values, and its texts with the same numbers
+(`jsonNumbersDiffer`). -/
+def numbersDiffer (l : Locale) (en other : Page) : Array String := Id.run do
   let mut out := #[]
   let where_ := s!"{other.slug}"
   for f in en.figures do
     match other.figures.find? (·.name == f.name) with
     | none => out := out.push s!"{where_}: the translation has no figure {f.name}"
     | some g =>
-      if (numbersOf (toJson f.figure)).compress != (numbersOf (toJson g.figure)).compress then
-        out := out.push s!"{where_}: figure {f.name} has other numbers than in English"
+      out := out ++ jsonNumbersDiffer l s!"{where_}: figure {f.name}"
+        (toJson { f with source := "" }) (toJson { g with source := "" })
   for v in en.values do
     match other.values.find? (·.name == v.name) with
     | none => out := out.push s!"{where_}: the translation has no value {v.name}"
     | some w =>
-      if (numbersOf (toJson v.quantity)).compress != (numbersOf (toJson w.quantity)).compress then
-        out := out.push s!"{where_}: value {v.name} is {v.quantity.value} in English but \
-          {w.quantity.value} in the translation"
+      out := out ++ jsonNumbersDiffer l s!"{where_}: value {v.name}"
+        (toJson { v with source := "" }) (toJson { w with source := "" })
   for f in other.figures do
     unless en.figures.any (·.name == f.name) do
       out := out.push s!"{where_}: figure {f.name} is not in the English page"
@@ -195,7 +258,7 @@ def translatedPages (store : Store) (entries : Array Entry) (english : Array Pag
     | .ok (p, st) =>
       if p.slug != en.slug then
         problems := problems.push s!"{e.source}: the {l} document has the slug {p.slug}, not {en.slug}"
-      problems := problems ++ numbersDiffer en p
+      problems := problems ++ numbersDiffer l en p
       for s in st.analysisRefs do
         unless english.any (·.slug == s) do problems := problems.push s!"{p.slug} ({l}): no analysis {s}"
       for s in p.buildsOn do
