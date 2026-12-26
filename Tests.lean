@@ -1104,7 +1104,27 @@ def health (s : Suite) : IO Unit := do
       (pps.value == (Analyses.Health.resultCount (above false)).toFloat) pps.text
     s.check "line comparison in wages counts access once"
       (wages.value == (Analyses.Health.resultCount (above true)).toFloat) wages.text
+    let nested (t : String) := (t.splitOn "(").length > 2
+    s.check "line comparison has no nested parentheses" (!nested pps.text && !nested wages.text)
+      pps.text
   | _, _, _ => s.check "line comparison runs" false "error"
+  -- The side of the line is computed, and the clause on the countries further out follows it.
+  s.check "a residual above the line says above"
+    ((Analyses.Health.lineSide 28.6).text == "29 deaths per 100,000 above the line")
+  s.check "a residual below the line says below"
+    ((Analyses.Health.lineSide (-3.2)).text == "3 deaths per 100,000 below the line")
+  s.check "four countries further out are counted, not named"
+    (Analyses.Health.furtherText "above" #["A", "B", "C", "D"] == "four countries lie further above it")
+  s.check "three countries further out are named"
+    (Analyses.Health.furtherText "above" #["A", "B", "C"] ==
+      "of all the countries, only A, B and C lie further above it")
+  match Analyses.Health.focusResidual.run data, Analyses.Health.furtherAbove.run data with
+  | .ok (r, _), .ok (f, _) =>
+    let side := if r.value > 0 then "above" else "below"
+    s.check "Germany's side of the line is named" ((r.text.splitOn side).length > 1) r.text
+    s.check "the countries further out are on Germany's side"
+      ((f.text.splitOn s!"further {side} it").length > 1) f.text
+  | _, _ => s.check "distance from the line runs" false "error"
   match Analyses.Health.performerNames.run data, Analyses.Health.performerCount.run data with
   | .ok (n, _), .ok (c, _) =>
     s.check "the high performers are Spain, Italy and Slovenia"

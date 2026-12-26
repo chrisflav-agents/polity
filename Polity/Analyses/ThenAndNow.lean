@@ -375,12 +375,20 @@ def Row.rankKey (r : Row) : Float :=
     let a := (r.fromValue.map (roundTo · r.indicator.decimals)).getD 0
     if a == 0 || r.indicator.measure == .balance then 0 else r.change.getD 0 / a
 
-/-- The change of a row as written in a sentence: `+18.6% after inflation`, `−4.8 pp`,
-`+4.4 years`. -/
+/-- Whether an indicator is an index of prices, whose change in percent is before inflation. -/
+def priceIndex (i : Indicator) : Bool :=
+  i.measure == .index && (i.category == .prices || i.category == .housing) &&
+    i.id != Catalog.deflatorId
+
+/-- The change of a row as written in a sentence: `+18.6% after inflation`, `+232.2% before
+inflation` for an index of prices, `−4.8 pp`, `+4.4 years`. -/
 def Row.changeText (r : Row) : String :=
   let x := r.change.getD 0
   match r.kind with
-  | .percent => s!"{signed r.rankKey 1}%{if r.real.isSome then " after inflation" else ""}"
+  | .percent =>
+    let what := if r.real.isSome then " after inflation"
+      else if priceIndex r.indicator then " before inflation" else ""
+    s!"{signed r.rankKey 1}%{what}"
   | _ => signed x r.indicator.decimals ++ unitSuffix r.indicator
 
 /-- The row with the largest change of a kind, by `Row.rankKey`. -/

@@ -189,22 +189,43 @@ def headline (r : Reform) (id : String) : Calc Quantity := do
 def evaluationFigure (r : Reform) (id : String) : Calc Figure := do
   let e ← evaluation r id
   let d := ((Catalog.indicator? id).map (·.decimals)).getD 1
-  let actual := e.points.map fun p =>
-    ({ t := p.t, v := p.actual, period := toString p.period } : LinePoint)
+  -- The reading ends at the first break after the years the trend is fitted to: from it on, the
+  -- observations are drawn apart and greyed, and neither the trend nor its range is drawn.
+  let cut := if e.fittedAcross.isEmpty then e.breaks[0]? else none
+  let readable (t : Float) : Bool := match cut with
+    | some b => t < b.midpoint
+    | none => true
+  -- The trend is drawn only over the years it was fitted to and those it is carried forward to:
+  -- the last `n` observations up to the last period fitted.
+  let fittedTo := (e.dataUntil.map (·.endpoint)).getD e.fittedBefore
+  let upTo := e.points.filter (·.period.endpoint ≤ fittedTo)
+  let fittedFrom : Float := match e.preTrend with
+    | some f => (upTo[upTo.size - f.fit.n]?.map (·.t)).getD 0
+    | none => 0
+  let point (p : EvalPoint) : LinePoint := { t := p.t, v := p.actual, period := toString p.period }
+  let actual := (e.points.filter (readable ·.t)).map point
+  let unread := (e.points.filter (!readable ·.t)).map point
   let trend := (e.points.filterMap fun p => p.trend.map fun v =>
       ({ t := p.t, v, period := toString p.period } : LinePoint)) ++
     e.projection.map fun p => { t := p.t, v := p.trend, period := toString p.t.floor.toUInt64 }
+  let trend := trend.filter fun p => fittedFrom ≤ p.t && readable p.t
   let band := (e.points.filterMap fun p => do
       return ({ t := p.t, lo := ← p.lower, hi := ← p.upper } : BandPoint)) ++
     e.projection.map fun p => { t := p.t, lo := p.lower, hi := p.upper }
+  let band := band.filter (readable ·.t)
+  let breakMarker : Array Marker := match cut with
+    | some b => #[{ id := "break", t := b.endpoint - b.months.toFloat / 12,
+                    title := s!"Break in the series, {b}: not read from here" }]
+    | none => #[]
   let others := e.overlapping.filterMap (Catalog.reform? r.country)
   let markers : Array Marker :=
     #[{ id := r.id, t := e.effectiveAt, title := r.title, href := hrefOf r, emphasis := true }] ++
     (if e.fittedBefore < e.effectiveAt then
       #[{ id := "announced", t := e.fittedBefore, title := s!"Announced, {r.announced.getD ""}" }]
     else #[]) ++
-    others.map fun o => { id := o.id, t := (fractionalYearOfDate? o.date).getD 0,
-                          title := s!"{o.title}, {(o.date.take 4).toString}", href := hrefOf o }
+    (others.map fun o => { id := o.id, t := (fractionalYearOfDate? o.date).getD 0,
+                           title := s!"{o.title}, {(o.date.take 4).toString}", href := hrefOf o }) ++
+    breakMarker
   let stat (label : String) (v : Option Float) (dec : Nat) (unit := "") : Option Stat :=
     v.map fun value => { label, value, decimals := dec, unit }
   -- A gap as a percentage of the trend only means something for amounts, not for shares or rates.
@@ -223,6 +244,9 @@ def evaluationFigure (r : Reform) (id : String) : Calc Figure := do
   return {
     title := nameOf r id, kind := .line, decimals := d, yUnit := e.unit,
     lines := #[{ id := "actual", name := "Observed", points := actual }] ++
+      (if unread.isEmpty then #[] else
+        #[{ id := "unread", name := "Observed after the break, not read", color := some "--muted",
+            points := unread }]) ++
       (if trend.isEmpty then #[] else
         #[{ id := "trend", kind := .trend, points := trend,
             name := if e.model == .level then "Average before" else "Trend before the reform" }]),
@@ -488,6 +512,35 @@ def refrozenCount : Calc Quantity := do
   Calc.step "Counted the frozen trends that replace one fitted across a break."
   return { value := (bs.filter (·.refrozenAcross.isSome)).size.toFloat, decimals := 0 }
 
+/-- The series of the reforms to come for which no trend could be frozen, because too few of
+their observations before the reform come after a break, with their names. -/
+def unfrozenAfterBreak : Calc Quantity := do
+  let store := (← read).store
+  let mut names := #[]
+  for r in Catalog.reformsOf focus do
+    let stored := store.baselines.getD (focus, r.id) #[]
+    if stored.isEmpty then continue
+    let some known := r.knownFrom? | continue
+    for id in r.indicators ++ r.comparisons.map (·.id) do
+      if stored.any (·.indicator == id) then continue
+      let some e ← tryCatch (some <$> evaluation r id) fun _ => pure none | continue
+      if e.preTrend.isSome then continue
+      let mut broken := false
+      for i in seriesIds r id do
+        if let some s ← Calc.series? focus i then
+          broken := broken || s.observations.any fun o => o.isBreak &&
+            known - (window + 8).toFloat ≤ o.period.midpoint && o.period.endpoint ≤ known
+      if broken then names := names.push (inSentence (nameOf r id))
+  Calc.step "Counted the series of the reforms to come for which no trend was frozen, because a \
+    break leaves too few observations before the reform for one."
+  let n := names.size
+  let count := (#["No", "One", "Two", "Three", "Four", "Five", "Six"][n]?).getD (toString n)
+  return { value := n.toFloat, decimals := 0,
+           text := if n == 0 then "No series of the reforms to come lacks a trend for a break."
+             else s!"{count} series of the reforms to come \
+               {if n == 1 then "has" else "have"} too few observations since a break for a trend \
+               at all: {andList names}." }
+
 /-- Fewer observations than this make a trend uncertain (`Polity.evaluate` notes it). -/
 def thin : Nat := 5
 
@@ -548,6 +601,6 @@ Every reform with the number of its series that left the range of the trend afte
 
 Of the {value readTotal}[] series of these reforms that can be read against a trend, {value offTotal}[] left their range at least once in the years after; they belong to {value reformsOff}[] of the {value reformsRead}[] reforms with a series read. Had no reform changed anything and the years scattered independently around their trends, about {value expectedOff}[] would have done so by chance. Another {value notComparableTotal}[] are left out because their series break after the years the trend is fitted to but before the first year after the reform.
 
-Those counts are not a count of effects. A change in how a series is measured looks like one: the poverty rate around Hartz IV in 2005 compares the European Community Household Panel of the years before with EU-SILC after, and the gap between the two surveys would read as a move after the reform. Such readings are left out here, but only where the provider or the catalogue marks the break. A break that comes later costs the years from it on: {value shortenedTotal}[] of the series read are read only up to a break after the reform, and the {value notComparableTotal}[] left out lose the whole reading, since their break comes before any year after the reform. Of the trends frozen for the reforms to come, {value refrozenCount}[] had been fixed across a break; they were fixed again from the break on, before any data after their reform were published, and each page says so. The two series of net earnings have too few observations since their break for a trend at all. Annual data cannot place a reform within its year: a year counts as after a reform once it ends after the reform took effect, so the year of the refugee arrivals of September 2015 counts as after them, though most of it came before. The windows overlap: the financial crisis of 2008 falls in the window of {value crisisWindows}[] of the reforms, and a departure in those years is counted for each of them. The range assumes that the years scatter independently around the trend, but most of these series move in long swings, so that the range is too narrow and departures are found too often. Of the {value frozenCount}[] trends frozen for the reforms to come, {value frozenThin}[] rest on fewer than {value thinLimit}[] observations, the fewest on {value frozenFewest}[], all from the Structure of Earnings Survey, held every few years. Those of the minimum wage of 2026 run through its introduction in 2015, and the rise to €12 in October 2022 and the further rises of 2024 and 2025 fall between their last wave and the next, so that the next wave will show all the rises since 2022 at once. And the catalogue is a selection, so that the reforms it holds are those that were discussed, not a sample of all.
+Those counts are not a count of effects. A change in how a series is measured looks like one: the poverty rate around Hartz IV in 2005 compares the European Community Household Panel of the years before with EU-SILC after, and the gap between the two surveys would read as a move after the reform. Such readings are left out here, but only where the provider or the catalogue marks the break. A break that comes later costs the years from it on: {value shortenedTotal}[] of the series read are read only up to a break after the reform, and the {value notComparableTotal}[] left out lose the whole reading, since their break comes before any year after the reform. Of the trends frozen for the reforms to come, {value refrozenCount}[] had been fixed across a break; they were fixed again from the break on, before any data after their reform were published, and each page says so. {value unfrozenAfterBreak}[] Annual data cannot place a reform within its year: a year counts as after a reform once it ends after the reform took effect, so the year of the refugee arrivals of September 2015 counts as after them, though most of it came before. The windows overlap: the financial crisis of 2008 falls in the window of {value crisisWindows}[] of the reforms, and a departure in those years is counted for each of them. The range assumes that the years scatter independently around the trend, but most of these series move in long swings, so that the range is too narrow and departures are found too often. Of the {value frozenCount}[] trends frozen for the reforms to come, {value frozenThin}[] rest on fewer than {value thinLimit}[] observations, the fewest on {value frozenFewest}[], all from the Structure of Earnings Survey, held every few years. Those of the minimum wage of 2026 run through its introduction in 2015, and the rise to €12 in October 2022 and the further rises of 2024 and 2025 fall between their last wave and the next, so that the next wave will show all the rises since 2022 at once. And the catalogue is a selection, so that the reforms it holds are those that were discussed, not a sample of all.
 
 No reading on these pages is an estimate of what a reform did. Each says how far a series moved from its own past, and names the catalogued reforms and events that may have moved it too. The step that would come closer to an effect is a comparison with countries the reform did not reach, a difference-in-differences against a control group, once the catalogue holds their reforms and series.
