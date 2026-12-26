@@ -489,6 +489,21 @@ def pensions (s : Suite) : IO Unit := do
     s.check "real growth rate" (approx g ((Float.pow 2 (1 / 20) - 1) * 100))
   | none => s.check "real growth" false "none"
   s.check "real growth needs the years" (Pensions.realGrowth doubled flat 30).isNone
+  -- Ending in 2010 takes the levels of 1990 and 2010: 1990 is missing, so ten years fit.
+  match Pensions.realGrowth doubled flat 10 (some 2010) with
+  | some (a, b, g) =>
+    s.check "real growth up to an end year" (a == 2000 && b == 2010)
+    s.check "real growth rate up to an end year" (approx g ((Float.pow 2 (1 / 20) - 1) * 100))
+  | none => s.check "real growth up to an end year" false "none"
+  s.check "real growth, end year too early" (Pensions.realGrowth doubled flat 20 (some 2010)).isNone
+  s.check "real growth between two years"
+    ((Pensions.realGrowthBetween doubled flat 2000 2020).any (approx · ((Float.pow 2 (1 / 20) - 1) * 100)))
+  s.check "real growth between, reversed" (Pensions.realGrowthBetween doubled flat 2020 2000).isNone
+  -- Recomputed independently: 26.93% at 1% with 25 years of retirement, 20.85% at 1.754%.
+  let longer := Pensions.LifeCycle.longerRetirement
+  s.check "longer retirement at 1%" (approx (longer.contributionRate 1) 26.93 0.01)
+    s!"{longer.contributionRate 1}"
+  s.check "longer retirement at 1.754%" (approx (longer.contributionRate 1.754) 20.85 0.01)
   s.check "median odd" (Pensions.median #[3, 1, 2] == some 2)
   s.check "median even" (Pensions.median #[4, 1, 3, 2] == some 2.5)
   s.check "median empty" (Pensions.median #[]).isNone
@@ -516,6 +531,24 @@ def pensions (s : Suite) : IO Unit := do
   s.check "no wage bill, no return" r.wageBillReturn.isNone
   s.check "median income of the old, in a year both have"
     (r.medianIncome.any fun d => d.year == 2022 && approx d.value 90)
+  -- The four sources of income, all of one year: 2022 lacks work, so 2021 is taken.
+  let sources : List (String × Series) :=
+    [("old-age-income-public", annualSeries "a" [(2021, 60), (2022, 61)]),
+     ("old-age-income-occupational", annualSeries "b" [(2021, 10), (2022, 11)]),
+     ("old-age-income-capital", annualSeries "c" [(2021, 10), (2022, 9)]),
+     ("old-age-income-work", annualSeries "d" [(2020, 21), (2021, 20)])]
+  let withSources := Pensions.countryPensions c
+    (fun id => ((series ++ sources).find? (·.1 == id)).map (·.2)) #[]
+  s.check "income sources of one year"
+    (withSources.incomeSources.any fun i => i.year == 2021 && i.shares == #[60, 10, 10, 20])
+  s.check "no income sources without all four" r.incomeSources.isNone
+  let comp := annualSeries "w" ((List.range 21).map fun i => (2004 + i, Float.pow 2 (i.toFloat / 20)))
+  let cpi := annualSeries "cpi" ((List.range 22).map fun i => (2004 + i, 100))
+  let withWages := Pensions.countryPensions c
+    (fun id => if id == "compensation-of-employees" then some comp
+      else if id == "cpi" then some cpi else none) #[] (wageBillEnd := some 2024)
+  s.check "wage-bill period names the years of growth"
+    (withWages.wageBillReturn.any (·.period == "2005–2024"))
 
 def catalogIntegrity (s : Suite) : IO Unit := do
   let ids := Catalog.indicators.map (·.id)
@@ -591,6 +624,72 @@ def crises (s : Suite) : IO Unit := do
     s.check "years in crisis" (d.yearsInCrisis == 8) s!"{d.yearsInCrisis}"
     s.check "most domains at once" (d.mostConcurrent == 2)
     s.check "a domain counted late is incomplete" (d.incomplete == #[.economy])
+    s.check "a decade is counted from the year every domain is" (d.fromYear == 2001)
+    s.check "no crisis follows from another" (d.distinct == d.total)
+  -- An event of the run's first year names it; a later one is only mentioned.
+  let later : Reform := { named with id := "later", title := "Later", date := "2002-06-01" }
+  let eps2 := Crises.economic (some growth) (some inflation) 5 #[later]
+  s.check "a later event does not name an economic crisis"
+    (eps2[0]?.map (·.title) == some "Recession and inflation 2001–2003 (Later in 2002)")
+      s!"{eps2.map (·.title)}"
+  s.check "a later event is still among the crisis' events"
+    (eps2[0]?.map (·.events) == some #["later"])
+  -- A crisis that follows from another of another domain is counted once per event.
+  let refugees : Reform := { named with
+    id := "refugees", date := "2003-01-01", category := .demography,
+    crisis := some { domain := .refugees, linkedTo := some "war", basis := "" } }
+  let shock : Reform := { named with
+    crisis := some { domain := .economy, linkedTo := some "war", basis := "" } }
+  let linked := Crises.catalogued #[war, refugees] 2008 ++
+    Crises.economic (some growth) (some inflation) 5 #[shock]
+  s.check "an economic crisis takes the link of its event"
+    ((linked.find? (·.id == "economy-2001")).any (·.linkedTo == some "war"))
+  -- An event later in the run does not lend it its link.
+  let laterShock : Reform := { later with
+    crisis := some { domain := .economy, linkedTo := some "war", basis := "" } }
+  s.check "an economic crisis takes no link from a later event"
+    ((Crises.economic (some growth) (some inflation) 5 #[laterShock])[0]?.any
+      (·.linkedTo == none))
+  match (Crises.byDecade linked (Crises.byYear linked 2000 2009) 2000 2009 fun _ => 2000)[0]? with
+  | none => s.check "a decade" false
+  | some d =>
+    s.check "linked crises are counted once per event" (d.total == 4 && d.distinct == 2)
+      s!"{d.total} {d.distinct}"
+  s.check "a link to a crisis not counted counts on its own"
+    ((Crises.byDecade (Crises.catalogued #[refugees] 2008) #[] 2000 2009 fun _ => 2000)[0]?.any
+      (·.distinct == 1))
+  s.check "a war counts from its first qualifying year"
+    ((Crises.catalogued #[{ war with
+        crisis := some { domain := .war, firstYear := some 2003, lastYear := some 2004,
+                         basis := "" } }] 2008)[0]?.any (·.firstYear == 2003))
+  -- The Poisson range: for a mean of 6, P(X ≤ 1) = 0.017, P(X ≤ 2) = 0.062, P(X ≤ 9) = 0.916,
+  -- P(X ≤ 10) = 0.957.
+  s.check "Poisson range of a mean of 6" (Crises.poissonRange 6 0.9 == (2, 10))
+    s!"{Crises.poissonRange 6 0.9}"
+  s.check "Poisson range of a mean of 3.6" (Crises.poissonRange 3.6 0.9 == (1, 7))
+    s!"{Crises.poissonRange 3.6 0.9}"
+  -- The busiest of two spans of 2 years at 0.5 a year: P(X < 2 | λ = 1) = 2/e, so the chance
+  -- that one of them brings 2 or more is 1 − (2/e)² = 0.4587.
+  s.check "chance of the busiest span"
+    ((Crises.busiestChance 0.5 #[2, 2] 2 2 - 0.4587).abs < 0.0001)
+    s!"{Crises.busiestChance 0.5 #[2, 2] 2 2}"
+  -- Spans of unequal length: 3 in 2 years asks for 3 in 2 years and 5 (4.5) in 3.
+  s.check "chance of the busiest span, unequal spans"
+    ((Crises.busiestChance 0.5 #[2, 3] 3 2 -
+      (1 - Crises.poissonBelow 1 3 * Crises.poissonBelow 1.5 5)).abs < 1e-9)
+  s.check "Poisson below" ((Crises.poissonBelow 1 2 - 2 / Float.exp 1).abs < 1e-9)
+  -- Ties of the decades with the most or fewest crises a year are all reported.
+  let dec (d n y : Nat) : CrisisDecade :=
+    { decade := d, fromYear := d + 10 - y, throughYear := d + 9, counts := #[], total := n,
+      distinct := n, yearsInCrisis := 0, mostConcurrent := 0, incomplete := #[] }
+  let ds := #[dec 1950 3 10, dec 1960 6 10, dec 1980 3 10, dec 1990 9 10, dec 2020 6 5]
+  s.check "the fewest crises a year, with ties"
+    ((Analyses.Crises.extremes ds (·.total) false).map (·.decade) == #[1950, 1980])
+  s.check "the most crises a year, a part decade"
+    ((Analyses.Crises.extremes ds (·.total) true).map (·.decade) == #[2020])
+  s.check "a part decade is named by its years"
+    (Analyses.Crises.decadeName { dec 2020 8 10 with throughYear := 2025 } == "2020–2025" &&
+      Analyses.Crises.decadeName (dec 1990 9 10) == "the 1990s")
   let (store, _) ← Store.load "data"
   let reply := Api.handle store ["countries", "DE", "crises"] fun _ => none
   match fromJson? (α := Api.CrisisOverview) reply.body with
@@ -609,6 +708,12 @@ def crises (s : Suite) : IO Unit := do
       s.check s!"crisis {r.id} is an event" (r.kind == .event)
       s.check s!"crisis {r.id} ends after it begins"
         (c.lastYear.all fun l => (Crises.yearOf? r.date).any (· ≤ l))
+      s.check s!"crisis {r.id} qualifies within its span"
+        (c.firstYear.all fun f => (Crises.yearOf? r.date).any (· ≤ f) &&
+          c.lastYear.all (f ≤ ·))
+      s.check s!"crisis {r.id} follows from a crisis of another domain"
+        (c.linkedTo.all fun l => Catalog.reforms.any fun o =>
+          o.id == l && o.crisis.any (·.domain != c.domain))
 
 def site (s : Suite) : IO Unit := do
   s.check "format thousands" (formatNumber 12345.678 1 == "12 345.7")
@@ -682,9 +787,24 @@ def aiLabour (s : Suite) : IO Unit := do
       (approx r.laborShare ls 1e-6 && approx r.unemploymentRate u 1e-6 &&
         approx (r.gdpPerAdult / y) 1 1e-6)
       s!"{r.laborShare} {r.unemploymentRate} {r.gdpPerAdult}"
+  -- The variants of the analysis that the study also runs: the unemployment peaks of fast AI
+  -- for other values of displacement and retraining, as its `docs/calibration.md` §3 gives them
+  -- (to one decimal).
+  for v in Analyses.AiLabour.variants do
+    s.check s!"variant {v.id} is valid" v.params.validate.isEmpty (toString v.params.validate)
+  let sensitivity : List (String × Float) := [("fast-displacement-low", 8.4),
+    ("fast-displacement-high", 16.9), ("fast-retraining-slow", 17.7), ("fast-retraining-fast", 9.6)]
+  for (id, peak) in sensitivity do
+    match Analyses.AiLabour.variants.find? (·.id == id) with
+    | none => s.check s!"variant {id} exists" false
+    | some v =>
+      let r := AiLabour.simulate v.params
+      let pk := r.records.foldl (fun m x => max m x.unemploymentRate) 0 * 100
+      s.check s!"variant {id} reproduces the study's peak" (approx pk peak 0.05) s!"{pk}"
   let paths := AiLabour.scenarios.map (fun sc => (sc.id, sc.params)) ++
     #[("computerisation", AiLabour.computerisation),
-      ("computerisation-sbtc", AiLabour.computerisationSkillBias)]
+      ("computerisation-sbtc", AiLabour.computerisationSkillBias)] ++
+    Analyses.AiLabour.variants.map (fun v => (v.id, v.params))
   for (id, p) in paths do
     let run := AiLabour.simulate p
     let worst (f : AiLabour.Flows → Float) : Float :=
@@ -800,12 +920,192 @@ def health (s : Suite) : IO Unit := do
       (missing == #["health-home-care-pps", "health-ancillary-pps", "health-appliances-pps"])
   | .ok (none, _) => s.check "ambulatory split" false "no split"
   | .error e => s.check "ambulatory split runs" false e
+  -- Psychotherapy is set against other practitioners in the latest year with both, and turned
+  -- into PPS per person by the share.
+  let store := storeOf [countrySeries "DE" "psychotherapy-public" [(2023, 30), (2024, 40), (2025, 50)],
+    countrySeries "DE" "health-other-practitioners-nac" [(2023, 150), (2024, 200)],
+    countrySeries "DE" "health-other-practitioners-pps" [(2023, 100), (2024, 120)]]
+  match (Analyses.Health.psychotherapyShare "DE").run store with
+  | .ok (some (y, share, pps), _) =>
+    s.check "psychotherapy year" (y == 2024)
+    s.check "psychotherapy share" (approx share 20)
+    s.check "psychotherapy in PPS" (approx pps 24)
+  | .ok (none, _) => s.check "psychotherapy share" false "none"
+  | .error e => s.check "psychotherapy share runs" false e
+  s.check "no psychotherapy share without the series"
+    ((Analyses.Health.psychotherapyShare "FR").run store matches .ok (none, _))
+  -- A measure on which lower is better ranks from the lowest, leaves out stale values, and turns
+  -- the distance from the line so that positive is better.
+  let spending := [countrySeries "DE" "health-spending-pps" [(2023, 4000)],
+    countrySeries "FR" "health-spending-pps" [(2023, 3000)],
+    countrySeries "ES" "health-spending-pps" [(2023, 2000)],
+    countrySeries "IT" "health-spending-pps" [(2018, 2500), (2023, 2500)]]
+  let store := storeOf (spending ++ [
+    countrySeries "DE" "treatable-mortality" [(2023, 80)],
+    countrySeries "FR" "treatable-mortality" [(2023, 60)],
+    countrySeries "ES" "treatable-mortality" [(2023, 70)],
+    countrySeries "IT" "treatable-mortality" [(2018, 10)]])
+  match (Analyses.Health.metricRow "treatable-mortality").run store with
+  | .ok (r, _) =>
+    s.check "metric leaves out a stale value" (r.count == 3)
+    s.check "metric ranks lower as better" (r.rank == some 3)
+    s.check "metric median" (approx r.median 70)
+    s.check "metric is worse than the median" (r.better == some false)
+    s.check "metric without breaks is comparable" r.comparable
+    -- Germany lies above the line of mortality, which is worse: the distance is negative.
+    s.check "metric distance is negative when worse than the line"
+      (r.residualPps.isSome && r.residualPps.all (· < 0))
+    s.check "metric has no distance in wages without wages" r.residualWages.isNone
+  | .error e => s.check "metric row runs" false e
+  -- The stale value is left out of the line too. With Italy's 10 of 2018 the line would fall
+  -- steeply from Spain to Germany and Germany would lie below it; without it, the line through
+  -- Spain, France and Germany is fitted on the three fresh points alone.
+  match (Analyses.Health.points "treatable-mortality").run store with
+  | .ok (pts, t) =>
+    s.check "stale point left out of the line" (pts.size == 3 && !pts.any (·.country == "IT"))
+    s.check "stale point named in a note" (t.notes.any fun n => (n.splitOn "Italy (2018)").length > 1)
+  | .error e => s.check "points run" false e
+  let fresh := storeOf (spending.take 3 ++ [
+    countrySeries "DE" "treatable-mortality" [(2023, 80)],
+    countrySeries "FR" "treatable-mortality" [(2023, 60)],
+    countrySeries "ES" "treatable-mortality" [(2023, 70)]])
+  match (Analyses.Health.betterThanLine "treatable-mortality" .pps).run store,
+      (Analyses.Health.betterThanLine "treatable-mortality" .pps).run fresh with
+  | .ok (some a, _), .ok (some b, _) => s.check "line distance ignores the stale point" (approx a b)
+  | _, _ => s.check "line distance runs" false "no distance"
+  -- Sick leave is neutral: no rank from the best, no distance from the line, and no place in the
+  -- tallies of better and worse.
+  s.check "sick leave is neutral" (!Analyses.Health.directed "sick-leave")
+  let sick := storeOf (spending ++ [countrySeries "DE" "sick-leave" [(2023, 3.5)],
+    countrySeries "FR" "sick-leave" [(2023, 4)], countrySeries "ES" "sick-leave" [(2023, 5)]])
+  match (Analyses.Health.metricRow "sick-leave").run sick with
+  | .ok (r, _) =>
+    s.check "sick leave has no rank" r.rank.isNone
+    s.check "sick leave has no distance" (r.residualPps.isNone && r.residualWages.isNone)
+    s.check "sick leave is neither better nor worse" r.better.isNone
+    s.check "sick leave is not comparable" (!r.comparable)
+  | .error e => s.check "sick leave row runs" false e
+  match (Analyses.Health.metricsWhere true).run sick, (Analyses.Health.metricsWhere false).run sick,
+      (Analyses.Health.metricsSetAside true).run sick with
+  | .ok (b, _), .ok (w, _), .ok (c, _) =>
+    s.check "sick leave is not counted as better or worse"
+      ((b.text.splitOn "sick leave").length == 1 && (w.text.splitOn "sick leave").length == 1)
+    s.check "sick leave is set aside as context" (c.text == "sick leave")
+  | _, _, _ => s.check "tallies run" false "error"
+  -- The sick leave placed from the fewest: Germany has the fewest weeks.
+  match (Analyses.Health.metricRankFromLowest "sick-leave").run sick with
+  | .ok (q, _) => s.check "sick leave placed from the fewest" (q.value == 1)
+  | .error e => s.check "sick leave place runs" false e
+  -- A break in Germany's series near its latest value makes the measure not comparable; the
+  -- value of 2019 stands in as a check.
+  let broken := { countrySeries "DE" "activity-limitation" [(2019, 20), (2021, 22), (2022, 30), (2023, 30)] with
+    observations := (obs [(.annual 2019, 20), (.annual 2021, 22), (.annual 2022, 30), (.annual 2023, 30)]).modify 2
+      fun o => { o with flag := some "b" } }
+  let store := storeOf [broken, countrySeries "FR" "activity-limitation" [(2023, 25)],
+    countrySeries "ES" "activity-limitation" [(2023, 27)]]
+  match (Analyses.Health.metricRow "activity-limitation").run store,
+      (Analyses.Health.preBreak "activity-limitation").run store with
+  | .ok (r, _), .ok (some (v, rank, n, better), _) =>
+    s.check "break found" (r.breaks == #[2022])
+    s.check "broken measure not comparable" (!r.comparable)
+    s.check "broken measure ranked on its latest value" (r.rank == some 3)
+    s.check "value before the break" (approx v 20 && rank == 1 && n == 3 && better)
+  | _, _ => s.check "break runs" false "error"
+  -- The measures of access overlap and count as one result.
+  let rows : Array Analyses.Health.MetricRow := #["unmet-medical-needs", "unmet-medical-cost",
+    "treatable-mortality"].map fun id => { (default : Analyses.Health.MetricRow) with id }
+  s.check "access counted once" (Analyses.Health.resultCount rows == 2)
+  -- The share able to work is averaged over its own counts, not over those of the GAF.
+  match Analyses.Health.gafPatients.run (storeOf []), Analyses.Health.ablePatients.run (storeOf []),
+      Analyses.Health.gafChange.run (storeOf []) with
+  | .ok (g, _), .ok (a, _), .ok (c, _) =>
+    s.check "GAF and work have their own counts" (g.value != a.value)
+    let changes := Analyses.Health.gafGroups.map fun x => x.after - x.before
+    s.check "GAF change lies between the groups'"
+      (changes.any (· ≤ c.value) && changes.any (· ≥ c.value))
+  | _, _, _ => s.check "GAF runs" false "error"
+  -- A note is recorded once.
+  match (do Calc.note "a"; Calc.note "a" : Calc Unit).run (storeOf []) with
+  | .ok (_, t) => s.check "a note is recorded once" (t.notes.size == 1)
+  | .error e => s.check "notes run" false e
 
 def typeScript (s : Suite) : IO Unit := do
   let path : System.FilePath := "frontend/src/api/types.gen.ts"
   let current ← if ← path.pathExists then IO.FS.readFile path else pure ""
   s.check "frontend types are current (run `lake exe polity gen-ts`)"
     (current == Api.typeScript)
+
+/-- Lines broken at gaps, comparisons with the same period ten years before, and breaks. -/
+def figureHelpers (s : Suite) : IO Unit := do
+  let line (pts : List (Nat × Float)) : Line := Line.ofSeries (annualSeries "x" pts) "x" (gaps := true)
+  s.check "no gap in an annual series"
+    (line [(2018, 1), (2019, 2), (2020, 3)]).breaks.isEmpty
+  s.check "one missing year breaks the line"
+    ((line [(2018, 1), (2020, 2), (2021, 3)]).breaks == #[2020.5])
+  s.check "a gap of three years breaks the line"
+    ((line [(2019, 1), (2020, 2), (2024, 3)]).breaks == #[2024.5])
+  s.check "triennial rounds with one of four years are no gap"
+    (line [(2009, 1), (2012, 2), (2015, 3), (2018, 4), (2022, 5)]).breaks.isEmpty
+  s.check "lines are not broken unless asked"
+    (Line.ofSeries (annualSeries "x" [(1944, 1), (1991, 2), (1992, 3)]) "x").breaks.isEmpty
+  s.check "ten years before a month" (Period.yearsBefore (.month 2026 10) 10 == .month 2016 10)
+  let plain := annualSeries "x" []
+  let flags : Array Observation := #[{ period := .annual 2014, value := 1, flag := some "b" },
+    { period := .annual 2018, value := 2, flag := some "b" },
+    { period := .annual 2024, value := 3, flag := some "bp" }]
+  let flagged : Series := { plain with observations := flags }
+  s.check "breaks after the start and up to the end"
+    (flagged.breaksBetween (.annual 2014) (.annual 2024) == #[2018, 2024])
+  s.check "year lists" (yearList #[2018] == "2018" && yearList #[2018, 2024] == "2018 and 2024"
+    && yearList #[2020, 2021, 2024] == "2020, 2021 and 2024")
+  -- The table compares a monthly series with the same month ten years before.
+  let base := annualSeries "economic-sentiment" []
+  let months : Array Observation := #[{ period := .month 2016 9, value := 100 },
+    { period := .month 2016 10, value := 110 }, { period := .month 2026 10, value := 94 }]
+  let monthly : Series := { base with frequency := .monthly, observations := months }
+  let stored := (({} : Std.HashMap _ _).insert ("DE", "economic-sentiment") monthly).insert
+    ("DE", "x") flagged
+  let store : Store := { series := stored }
+  match (Calc.latestTable "t" "DE" #["economic-sentiment", "x"]).run store with
+  | .ok (f, t) =>
+    s.check "same month ten years before" ((f.cells[0]?.bind (·[4]?)).bind (·.value) == some 110)
+    s.check "a break between the periods compared is noted"
+      (t.notes.size == 1 && t.notes.all (·.contains "2018 and 2024"))
+  | .error e => s.check "latest table" false e
+  -- A change counts as better or worse by the direction the catalog gives the indicator.
+  s.check "a fall is better where lower is better"
+    (Analyses.Society.improved .lowerIsBetter (-1) 1 == some true
+      && Analyses.Society.improved .higherIsBetter (-1) 1 == some false)
+  s.check "no better direction, or no change, counts neither way"
+    (Analyses.Society.improved .neutral 5 1 == none
+      && Analyses.Society.improved .higherIsBetter 0.04 1 == none)
+  s.check "every trend of the closing but the polls has a better direction"
+    (Analyses.Society.closingTrends.all fun (id, _, _) =>
+      ((Catalog.indicator? id).map fun i => (i.polarity == .neutral) == id.startsWith "poll-")
+        == some true)
+  s.check "the answer says which trends got better and which worse"
+    (Analyses.Society.answerText #["a"] #["b", "c"] #["d"] == "The trends do not point the same \
+      way: a got better, while b and c got worse. Not counted either way: d.")
+  let (data, _) ← Store.load "data"
+  match Analyses.Society.trendAnswer.run data with
+  | .ok (q, _) =>
+    s.check "the answer is computed from the stored series"
+      (q.text.startsWith "The trends do not point the same way: the share of young adults with \
+        higher education (higher is better)") q.text
+  | .error e => s.check "the answer runs" false e
+  -- A source of Our World in Data can read another entity for one country.
+  let gfr : SourceSpec :=
+    { provider := .owid, dataset := "electoral-democracy-index",
+      filters := #[{ key := "column", value := "v" }, { key := "country", value := "DE" },
+        { key := "entity", value := "OWID_GFR" }] }
+  s.check "an entity source covers its country only"
+    (Ingest.Owid.covers gfr "DE" && !Ingest.Owid.covers gfr "AT")
+  s.check "an entity source names the entity" (Ingest.Owid.entity gfr == some "OWID_GFR")
+  s.check "entity and country are not sent to Our World in Data"
+    (!(Ingest.Owid.url gfr).contains "OWID_GFR" && !(Ingest.Owid.url gfr).contains "country")
+  let csv := "entity,code,year,v\nGermany,DEU,1944,0.07\nWest Germany,OWID_GFR,1949,0.79\n"
+  s.check "parse an entity of Our World in Data"
+    ((Ingest.Owid.parse csv "OWID_GFR" "v").toOption.map (·.map (·.value)) == some #[0.79])
 
 def main : IO UInt32 := do
   let s : Suite := { passed := ← IO.mkRef 0, failed := ← IO.mkRef #[] }
@@ -822,6 +1122,7 @@ def main : IO UInt32 := do
 
   health s
   site s
+  figureHelpers s
   typeScript s
   let failed ← s.failed.get
   for f in failed do IO.eprintln s!"FAIL {f}"

@@ -134,6 +134,7 @@ def compare (store : Store) (country : Country) (fromYear toYear : Nat) : Array 
 def pensions (store : Store) (country : Country) : Pensions.PensionComparison :=
   Pensions.compare country.code Catalog.countries store.find? Catalog.contributionRates
     Catalog.realReturns Catalog.taxFinancing Catalog.pensionAccounts
+    (wageBillEnd := some Catalog.pmfLastYear)
 
 /-- The transforms an evaluation applies by default: nominal series are deflated first. -/
 def defaultTransforms (i : Indicator) : String := if i.nominal then "real" else ""

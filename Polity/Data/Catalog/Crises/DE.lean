@@ -9,8 +9,13 @@ are economic crises is decided by the data. Three of the catalog's events are cr
 say so where they are recorded (`refugee-arrivals-2015`, `covid-19-2020`,
 `energy-price-shock-2022`).
 
-The wars on European soil are those with at least 1,000 battle deaths in a year in the UCDP/PRIO
-Armed Conflict Dataset 25.1, read for locations in Europe and for Germany as a party.
+The wars are those with at least 1,000 battle deaths in a year in the UCDP/PRIO Armed Conflict
+Dataset 25.1 that were fought in a country of its region 1 (Europe) or in which German troops
+fought; the matches the rule leaves out are named in its `excludes`. A war counts from the first
+year that meets the rule (`Crisis.firstYear`) to the last.
+
+A crisis that follows from a crisis of another domain says so (`Crisis.linkedTo`): the refugees
+of a war, the recession of a pandemic, the price shock of an invasion.
 -/
 
 namespace Polity.Catalog.DE
@@ -26,10 +31,11 @@ private def crisis (id title nativeTitle date : String) (category : Category) (s
   { id, country := "DE", title, nativeTitle, date, kind := .event, category, summary, indicators,
     crisis := some c }
 
-private def economic (id title nativeTitle date summary : String) (indicators : Array String) :
-    Reform :=
+private def economic (id title nativeTitle date summary : String) (indicators : Array String)
+    (linkedTo : Option String := none) : Reform :=
   { crisis id title nativeTitle date .economy summary
-      { domain := .economy, basis := "Names the economic crisis the series show around it." }
+      { domain := .economy, basis := "Names the economic crisis the series show around it.",
+        linkedTo }
       indicators with economyWide := true }
 
 /-- The BAMF's yearly statistics, which give the asylum applications of earlier years too. -/
@@ -72,13 +78,16 @@ def crises : Array Reform := #[
         1995" },
   crisis "karabakh-war-1991" "First Nagorno-Karabakh War" "Erster Bergkarabachkrieg" "1991-12-29"
     .politics "Armenia and Azerbaijan fought over Nagorno-Karabakh until a ceasefire in 1994."
-    { domain := .war, lastYear := some 1994, basis := ucdp "Azerbaijan from 1992 to 1994" },
+    { domain := .war, firstYear := some 1992, lastYear := some 1994,
+      basis := ucdp "Azerbaijan from 1992 to 1994" },
   crisis "abkhazia-war-1992" "War in Abkhazia" "Abchasienkrieg" "1992-08-14" .politics
     "Abkhazia broke away from Georgia in a war that drove out most of its Georgian population."
-    { domain := .war, lastYear := some 1993, basis := ucdp "Georgia in 1993" },
+    { domain := .war, firstYear := some 1993, lastYear := some 1993,
+      basis := ucdp "Georgia in 1993" },
   crisis "chechen-war-1994" "First Chechen War" "Erster Tschetschenienkrieg" "1994-12-11" .politics
     "Russian troops invaded Chechnya, which had declared its independence, and withdrew in 1996."
-    { domain := .war, lastYear := some 1996, basis := ucdp "Russia in 1995 and 1996" },
+    { domain := .war, firstYear := some 1995, lastYear := some 1996,
+      basis := ucdp "Russia in 1995 and 1996" },
   crisis "kosovo-war-1999" "Kosovo War" "Kosovokrieg" "1999-03-24" .politics
     "NATO bombed Yugoslavia to end the expulsion of the Albanians of Kosovo; the Bundeswehr \
       fought in a war for the first time."
@@ -94,7 +103,7 @@ def crises : Array Reform := #[
       DEFCON 3." },
   crisis "afghanistan-2001" "War in Afghanistan" "Afghanistan-Einsatz der Bundeswehr" "2001-12-22"
     .politics "The Bundestag sent the Bundeswehr to Afghanistan, where it stayed until 2021."
-    { domain := .war, lastYear := some 2014,
+    { domain := .war, firstYear := some 2005, lastYear := some 2014,
       basis := ucdp "Afghanistan from 2005 to 2014, with Germany fighting on the government's \
         side" },
   crisis "donbas-war-2014" "Annexation of Crimea and war in Donbas"
@@ -113,7 +122,7 @@ def crises : Array Reform := #[
   economic "oil-crisis-1973" "First oil crisis" "Erste Ölkrise" "1973-10-17"
     "The Arab oil producers cut supplies to the West; the price of oil quadrupled and Germany \
       had car-free Sundays."
-    #["inflation", "gdp-growth", "unemployment-rate"],
+    #["inflation", "gdp-growth", "unemployment-rate"] (linkedTo := some "yom-kippur-war-1973"),
   economic "oil-crisis-1979" "Second oil crisis" "Zweite Ölkrise" "1979-01-16"
     "The revolution in Iran and then the war between Iran and Iraq more than doubled the price \
       of oil."
@@ -122,6 +131,10 @@ def crises : Array Reform := #[
     "The bankruptcy of Lehman Brothers turned the American mortgage crisis into a world \
       recession; Germany rescued banks and paid short-time work."
     #["gdp-growth", "unemployment-rate", "government-debt"],
+  economic "covid-recession-2020" "COVID-19 recession" "Corona-Rezession" "2020-03-22"
+    "Output fell as the restrictions on contact closed shops and restaurants and supply chains \
+      broke."
+    #["gdp-growth", "unemployment-rate"] (linkedTo := some "covid-19-2020"),
   -- Pandemics
   crisis "asian-flu-1957" "Asian flu" "Asiatische Grippe" "1957-10-01" .health
     "A new influenza virus (H2N2) went round the world and reached Germany in the autumn of 1957."
@@ -189,12 +202,14 @@ def crises : Array Reform := #[
     "Asylzuwanderung Anfang der 1990er" "1992-01-01" .demography
     "The wars in Yugoslavia and the opening of Eastern Europe brought the most asylum seekers \
       until then; the Basic Law's right of asylum was restricted in 1993."
-    { domain := .refugees, lastYear := some 1993,
-      basis := "438,191 asylum applications in 1992 and 322,599 in 1993 (BAMF)." }
+    { domain := .refugees, lastYear := some 1993, linkedTo := some "yugoslav-wars-1991",
+      basis := "438,191 asylum applications in 1992 and 322,599 in 1993 (BAMF): all \
+        applications, first and follow-up ones together, the only count published before \
+        1995." }
     #["net-migration", "population"] |> withLinks #[bamfInZahlen "2016"],
   crisis "ukraine-refugees-2022" "Refugees from Ukraine" "Flüchtlinge aus der Ukraine" "2022-03-04"
     .demography "The EU granted temporary protection to everyone fleeing the war in Ukraine."
-    { domain := .refugees, lastYear := some 2023,
+    { domain := .refugees, lastYear := some 2023, linkedTo := some "ukraine-invasion-2022",
       basis := "About a million people from Ukraine were registered under temporary protection \
         in 2022; 329,120 first applications for asylum followed in 2023 (BAMF)." }
     #["net-migration", "population"] |> withLinks #[bamfInZahlen "2023"]

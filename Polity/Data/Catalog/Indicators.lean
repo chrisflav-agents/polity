@@ -89,6 +89,11 @@ private def owid (chart column : String) (params : List (String × String) := []
   { provider := .owid, dataset := chart,
     filters := (("column", column) :: params).toArray.map fun (key, value) => { key, value } }
 
+/-- A V-Dem index as Our World in Data publishes it. V-Dem scores West Germany (1949–1990) apart
+from Germany; its scores fill the years in which Germany has none. -/
+private def vdem (chart column : String) : Array SourceSpec :=
+  #[owid chart column, owid chart column [("country", "DE"), ("entity", "OWID_GFR")]]
+
 /-- A score of RSF's World Press Freedom Index (`Score`, `Safety`). -/
 private def rsf (score : String) : SourceSpec := { provider := .rsf, dataset := score }
 
@@ -129,6 +134,16 @@ private def business (current : String) (age : String) (historical : String) : A
     es "bd_9bd_sz_cl_r2" [("indic_sb", historical), ("sizeclas", "TOTAL"),
       ("nace_r2", "B-S_X_K642")]]
 
+/-- Unmet need for a medical examination for one reason, from EU-SILC. -/
+private def unmetFor (id reason clause code : String) : Indicator :=
+  { id, name := s!"Unmet need for medical care, {reason}",
+    description := s!"Share of people of 16 and over who needed a medical examination in the past \
+      year but did not get one because {clause}.",
+    category := .health, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[es "hlth_silc_08" [("quant_inc", "TOTAL"), ("reason", code),
+      ("age", "Y_GE16"), ("sex", "T"), ("unit", "PC")]] }
+
 /-- A confidence indicator of the European Commission's business and consumer surveys. -/
 private def confidence (id name description indic unit : String) : Indicator :=
   { id, name, description, category := .economy, unit, measure := .balance, trend := some .level,
@@ -153,7 +168,8 @@ private def lowAchievers (id subject field : String) : Indicator :=
       what they learnt in simple everyday situations.",
     category := .education, unit := "%", measure := .share, bounded := true,
     polarity := .lowerIsBetter,
-    sources := #[es "educ_outc_pisa" [("field", field), ("sex", "T"), ("unit", "PC")]] }
+    sources := #[es "educ_outc_pisa" [("levels", "LOW"), ("field", field), ("sex", "T"),
+      ("unit", "PC")]] }
 
 /-- A party's share in the polls for the Bundestag, as the mean of the polls of each month. -/
 private def poll (id party partyId : String) : Indicator :=
@@ -652,6 +668,46 @@ def indicators : Array Indicator := #[
       other practitioners who are not doctors.",
     category := .health, unit := "PPS per person", decimals := 0, polarity := .neutral,
     sources := #[sha "hlth_sha11_hp" "icha11_hp" "HP33"] },
+  { id := "health-other-practitioners-nac", name := "Other health practitioners, in all",
+    description := "Spending on the practices of physiotherapists, psychotherapists, midwives and \
+      other practitioners who are not doctors, in millions of the national currency (current \
+      prices).",
+    category := .health, unit := "million national currency", decimals := 0,
+    polarity := .neutral, nominal := true,
+    sources := #[es "hlth_sha11_hp" [("icha11_hp", "HP33"), ("unit", "MIO_NAC")]] },
+  { id := "psychotherapy-public", name := "Psychotherapy paid by public insurance",
+    description := "What statutory or social health insurance pays for outpatient psychotherapy, \
+      in millions of the national currency (current prices), from national sources that each \
+      count something different. Germany: the statutory health insurance's account of \
+      psychotherapy outside the doctors' budgets, which pays psychological and child \
+      psychotherapists and also doctors who give psychotherapy. Switzerland: psychological \
+      psychotherapy that compulsory health insurance pays on a doctor's order since 2022, in \
+      practices and in hospitals' outpatient departments. Austria: what the social insurers spent \
+      on psychotherapy, in kind and as subsidies to what patients pay themselves.",
+    category := .health, unit := "million national currency", decimals := 0,
+    polarity := .neutral, nominal := true,
+    sources := #[
+      file "psychotherapy-gkv" "Bundesministerium für Gesundheit"
+        "Gesetzliche Krankenversicherung, Endgültige Rechnungsergebnisse (KJ1), Konto 04003 \
+          Extrabudgetäre psychotherapeutische Leistungen, alle Kassen"
+        "https://www.bundesgesundheitsministerium.de/themen/krankenversicherung/zahlen-und-fakten-zur-krankenversicherung/finanzergebnisse",
+      file "psychotherapy-okp" "Obsan"
+        "Monitoring der psychologischen Psychotherapie, Obsan Bericht 07/2025, Tabelle T 7.3 \
+          (2024 hochgerechnet)"
+        "https://www.obsan.admin.ch/sites/default/files/2025-08/obsan_07_2025_bericht.pdf",
+      file "psychotherapy-social-insurance" "ÖBVP"
+        "Factsheet Versorgung mit Psychotherapie, 2026"
+        "https://www.psychotherapie.at/sites/default/files/downloads/OEBVP-Factsheet-Versorgung-2026-02-26.pdf"] },
+  { id := "remedies-public", name := "Remedies paid by statutory health insurance",
+    description := "What Germany's statutory health insurance pays for physiotherapy, occupational \
+      and speech therapy, podiatry and nutritional therapy prescribed by doctors (Heilmittel), in \
+      millions of euros (current prices).",
+    category := .health, unit := "million national currency", decimals := 0,
+    polarity := .neutral, nominal := true,
+    sources := #[file "remedies-gkv" "Bundesministerium für Gesundheit"
+      "Gesetzliche Krankenversicherung, Endgültige Rechnungsergebnisse (KJ1), Summe Heilmittel, \
+        alle Kassen"
+      "https://www.bundesgesundheitsministerium.de/themen/krankenversicherung/zahlen-und-fakten-zur-krankenversicherung/finanzergebnisse"] },
   { id := "health-ambulatory-centres-pps", name := "Ambulatory health centres",
     description := "Spending on centres in which several kinds of practitioners treat outpatients \
       together, such as polyclinics and dialysis centres.",
@@ -751,6 +807,37 @@ def indicators : Array Indicator := #[
     polarity := .lowerIsBetter,
     sources := #[es "hlth_silc_08" [("quant_inc", "QU1"), ("reason", "TXP_TFAR_WLIST"),
       ("age", "Y_GE16"), ("sex", "T"), ("unit", "PC")]] },
+  { id := "activity-limitation", name := "Limited in everyday activities",
+    description := "Share of people of 16 and over who say that for at least six months a health \
+      problem has limited them somewhat or severely in activities people usually do (the Global \
+      Activity Limitation Indicator of EU-SILC). The answers depend on the wording of the question \
+      in each language and on how it is asked: in Germany since 2020 mostly on a form or online, \
+      within the Mikrozensus.",
+    category := .health, unit := "%", measure := .share, bounded := true,
+    polarity := .lowerIsBetter,
+    sources := #[es "hlth_silc_06" [("lev_limit", "SM_SEV"), ("wstatus", "POP"),
+      ("age", "Y_GE16"), ("sex", "T"), ("unit", "PC")]] },
+  { id := "good-health", name := "Health felt good or very good",
+    description := "Share of people of 16 and over who call their health good or very good, \
+      from EU-SILC.",
+    category := .health, unit := "%", measure := .share, bounded := true,
+    polarity := .higherIsBetter,
+    sources := #[es "hlth_silc_01" [("levels", "VG_G"), ("wstatus", "POP"),
+      ("age", "Y_GE16"), ("sex", "T"), ("unit", "PC")]] },
+  { id := "sick-leave", name := "Sick leave",
+    description := "Weeks of sick leave per full-time employee and year, from labour force \
+      surveys: what dependent employees who usually work full-time say about their absence for \
+      illness in the survey's reference week, full and part weeks together, as the OECD compiles \
+      it. It is not taken from the records of insurers or employers. Neither more nor less is \
+      better in itself: sick pay and its rules differ between countries, and people who work \
+      while ill are not healthier for it. Germany's survey moved into the Mikrozensus in 2020, \
+      which leaves a gap and a break in its series.",
+    category := .health, unit := "weeks per year", polarity := .neutral,
+    sources := #[oecd "OECD.ELS.HD,DSD_HEALTH_STAT@DF_AWDI,1.1"
+      "A.WKAB.WK_Y_PS._T._T._Z._Z._Z._Z._Z._Z._Z"] },
+  unmetFor "unmet-medical-cost" "cost" "it was too expensive" "TXP",
+  unmetFor "unmet-medical-waiting" "waiting" "the waiting list was too long" "WLIST",
+  unmetFor "unmet-medical-distance" "distance" "it was too far to travel" "TFAR",
   { id := "physicians", name := "Practising doctors",
     description := "Doctors who treat patients, per 100,000 people.",
     category := .health, unit := "per 100,000", decimals := 0, polarity := .neutral,
@@ -822,17 +909,20 @@ def indicators : Array Indicator := #[
   { id := "liberal-democracy", name := "Liberal democracy index",
     description := "V-Dem's index of free and fair elections, freedom of association and \
       expression, civil liberties, the rule of law and checks on the executive, from 0 to 1, \
-      from the judgement of experts on each country.",
+      from the judgement of experts on each country. For Germany, the years 1949–1990 are the \
+      scores of West Germany.",
     category := .politics, unit := "index, 0–1", measure := .share, decimals := 2,
     polarity := .higherIsBetter,
-    sources := #[owid "liberal-democracy-index" "libdem_vdem__estimate_best"] },
+    merge := true,
+    sources := vdem "liberal-democracy-index" "libdem_vdem__estimate_best" },
   { id := "electoral-democracy", name := "Electoral democracy index",
     description := "V-Dem's index of how far citizens choose their rulers in free and fair \
       elections in which all adults may vote, with freedom of association and expression, from \
-      0 to 1.",
+      0 to 1. For Germany, the years 1949–1990 are the scores of West Germany.",
     category := .politics, unit := "index, 0–1", measure := .share, decimals := 2,
     polarity := .higherIsBetter,
-    sources := #[owid "electoral-democracy-index" "electdem_vdem__estimate_best"] },
+    merge := true,
+    sources := vdem "electoral-democracy-index" "electdem_vdem__estimate_best" },
   { id := "corruption-perceptions", name := "Corruption Perceptions Index",
     description := "Transparency International's score of how corrupt the public sector seems, \
       from 0 (highly corrupt) to 100 (very clean); comparable from 2012.",
@@ -869,26 +959,33 @@ def indicators : Array Indicator := #[
   { id := "youth-confidence", name := "Young people confident about society's future (15–24, West)",
     description := "Share of 15- to 24-year-olds in West Germany who see the future of society \
       with confidence rather than gloomily, in the Shell youth studies 1981–2010 (those \
-      undecided left out). From a time series of the 2010 study as reproduced by the \
-      LVR-Landesjugendamt Rheinland.",
+      undecided left out). From the time series \"Zeitreihenvergleich zur Einschätzung der \
+      gesellschaftlichen Zukunft\" of the 16th study (2010, TNS Infratest), as reproduced by the \
+      LVR-Landesjugendamt Rheinland (page 23): no copy at the publisher was found online. The \
+      values 1981–2006 are also in the 2006 study (Jugend 2006, p. 101). Waves are dated by the \
+      year of the study; those of 1992, 1997 and 2000 were surveyed the year before.",
     category := .politics, unit := "% of 15–24-year-olds", measure := .share, decimals := 0,
     bounded := true, polarity := .higherIsBetter,
     sources := #[file "shell-society-15-24-west" "Shell Jugendstudie"
-      "Zeitreihenvergleich, 16. Shell Jugendstudie 2010 (TNS Infratest)"
+      "Zeitreihenvergleich zur Einschätzung der gesellschaftlichen Zukunft, 16. Shell \
+        Jugendstudie 2010 (TNS Infratest), p. 23 of the LVR reproduction"
       "https://www.wiehl.de/dateien/2012/shell-studie.pdf"] },
   { id := "youth-confidence-12-25", name := "Young people confident about society's future (12–25)",
     description := "Share of 12- to 25-year-olds in Germany who see the future of society with \
-      confidence, from the summaries of the Shell youth studies 2006, 2015, 2019 and 2024. Not \
-      comparable with the 15–24 series of the West.",
+      confidence, from the summaries of the Shell youth studies 2006 (p. 2, which also gives the \
+      value of 2002), 2015 (p. 3), 2019 (p. 20) and 2024 (p. 26). Not comparable with the 15–24 \
+      series of the West.",
     category := .politics, unit := "% of 12–25-year-olds", measure := .share, decimals := 0,
     bounded := true, polarity := .higherIsBetter,
     sources := #[file "shell-society-12-25" "Shell Jugendstudie"
-      "Zusammenfassungen der Shell Jugendstudien 2006, 2015, 2019 und 2024"
+      "Zusammenfassungen der Shell Jugendstudien 2006 (with 2002), 2015, 2019 und 2024"
       "https://www.shell.de/about-us/initiatives/shell-youth-study-2024.html"] },
   { id := "youth-suicide-rate", name := "Suicide rate, 15–24",
     description := "Suicides of people aged 15–24 per 100,000 of that age, from the WHO \
       Mortality Database: West Germany until 1990 (without West Berlin until 1961), Germany from \
-      1991. The classification of causes changed in 1968, 1979 and 1998.",
+      1991. The classification of causes changed in 1968, 1979 and 1998. The WHO files give no \
+      rate after 2020: German deaths of 2021 and 2022 are published with small cells suppressed \
+      and without population.",
     category := .health, unit := "per 100,000 aged 15–24", decimals := 1,
     polarity := .lowerIsBetter,
     sources := #[file "suicide-15-24-who" "WHO" "WHO Mortality Database, raw data files"

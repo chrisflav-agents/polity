@@ -210,12 +210,23 @@ export interface CrisisCriterion {
 /** What makes an event a crisis. */
 export interface Crisis {
   domain: CrisisDomain;
-  /** The last year of the crisis, if it lasted beyond the year it began. */
+  /** The first year it meets the rule of its domain, if that is later than the event's date. */
+  firstYear: number | null;
+  /**
+   * The last year of the crisis, if it lasted beyond the year it began. A crisis spans the
+   * years from its first to its last year that meet the rule, gaps included.
+   */
   lastYear: number | null;
   /** Whether it has not ended: it lasts until today, past `lastYear`. */
   ongoing: boolean;
   /** How the event meets the rule of its domain: the number the rule asks for, from where. */
   basis: string;
+  /**
+   * The catalogued crisis of another domain this one follows from, if any: the refugees of a
+   * war, the price shock of an invasion. Crises linked so are one event counted in several
+   * domains.
+   */
+  linkedTo: string | null;
 }
 
 export interface Reform {
@@ -442,6 +453,12 @@ export interface CrisisEpisode {
   basis: string;
   /** The catalogued events it is, or for an economic crisis the events that name it. */
   events: Array<string>;
+  /**
+   * The crisis of another domain it follows from (`Crisis.linkedTo`); for an economic crisis,
+   * that of the first of the events that name it that has one: an event later in the run cannot
+   * have caused its first years.
+   */
+  linkedTo: string | null;
 }
 
 /** The domains in crisis in one year. */
@@ -460,18 +477,31 @@ export interface CrisisDecade {
   /** The first year of the decade (`1970`). */
   decade: number;
   /**
+   * The first year of the decade that is counted: the decade's first, or the first year from
+   * which every domain is counted (`1951` when the economic series begin then).
+   */
+  fromYear: number;
+  /**
    * The last year of the decade that is counted: the decade's last, or the last year counted
    * at all for the current decade.
    */
   throughYear: number;
-  /** Crises that began in the decade, by domain, in the order of `CrisisDomain.all`. */
+  /** Crises that began in the years counted, by domain, in the order of `CrisisDomain.all`. */
   counts: Array<DomainCount>;
   total: number;
+  /**
+   * The crises counted once per event: without those that follow from another crisis counted
+   * (`CrisisEpisode.linkedTo`), such as the refugees of a war counted with the war.
+   */
+  distinct: number;
   /** Years of the decade in which at least one crisis was going on. */
   yearsInCrisis: number;
   /** The most domains in crisis in one year of the decade. */
   mostConcurrent: number;
-  /** Domains that could not be counted in every year of the decade, for lack of data. */
+  /**
+   * Domains that could not be counted from the decade's first year, for lack of data: the
+   * decade is counted from `fromYear`.
+   */
   incomplete: Array<CrisisDomain>;
 }
 
@@ -583,6 +613,13 @@ export interface Dated {
   value: number;
 }
 
+/** The shares of the income of the old by source, all of one year. */
+export interface IncomeShares {
+  year: number;
+  /** In the order of `incomeSourceIds`, in percent of gross income. */
+  shares: Array<number>;
+}
+
 /** One country's pension system, normalised. */
 export interface CountryPensions {
   country: string;
@@ -618,8 +655,8 @@ export interface CountryPensions {
   replacementVoluntary: number | null;
   /** Pension assets in % of GDP. */
   assets: Dated | null;
-  /** Shares of the gross income of people 66+, in the order of `incomeSourceIds`. */
-  incomeSources: Array<number | null>;
+  /** Shares of the gross income of people 66+, in the latest year that has all of them. */
+  incomeSources: IncomeShares | null;
   /** Mandatory contribution rate at average earnings. */
   contribution: ContributionRate | null;
   /**
@@ -771,6 +808,11 @@ export interface Line {
   /** A colour token of the stylesheet; the series colour by default. */
   color: string | null;
   points: Array<LinePoint>;
+  /**
+   * The times (`t`) of the points the line starts again at, after observations are missing: the
+   * line is not drawn across the gap.
+   */
+  breaks: Array<number>;
 }
 
 export interface BandPoint {
