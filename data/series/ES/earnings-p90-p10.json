@@ -1,0 +1,24 @@
+{"provenance":
+ {"url":
+  "https://sdmx.oecd.org/public/rest/data/OECD.ELS.SAE,DSD_EARNINGS@DEC_I,1.0/ESP.IR_GE.FCTR_D1._Z._Z.D9_1._T?format=csvfilewithlabels",
+  "updated": null,
+  "retrievedAt": "2026-12-26T11:13:11Z",
+  "provider": "OECD",
+  "less": null,
+  "label": "Decile ratios of gross earnings",
+  "dataset": "OECD.ELS.SAE,DSD_EARNINGS@DEC_I,1.0"},
+ "observations":
+ [{"value": 3.437419, "period": "2002", "flag": null},
+  {"value": 3.098146, "period": "2006", "flag": null},
+  {"value": 3.098765, "period": "2010", "flag": null},
+  {"value": 3.124101, "period": "2014", "flag": null},
+  {"value": 3.16934, "period": "2018", "flag": null},
+  {"value": 3.700402, "period": "2019", "flag": null},
+  {"value": 2.520192, "period": "2020", "flag": null},
+  {"value": 3.636414, "period": "2021", "flag": null},
+  {"value": 3.041363, "period": "2022", "flag": null},
+  {"value": 2.456302, "period": "2023", "flag": null},
+  {"value": 2.372987, "period": "2024", "flag": null}],
+ "indicator": "earnings-p90-p10",
+ "frequency": "annual",
+ "country": "ES"}

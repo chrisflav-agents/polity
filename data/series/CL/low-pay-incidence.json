@@ -1,0 +1,27 @@
+{"provenance":
+ {"url":
+  "https://sdmx.oecd.org/public/rest/data/OECD.ELS.SAE,DSD_EARNINGS@PAY_INCIDENCE,1.0/CHL.LP_I.PT_EMP_FT._Z._Z._Z._T?format=csvfilewithlabels",
+  "updated": null,
+  "retrievedAt": "2026-12-26T11:14:43Z",
+  "provider": "OECD",
+  "less": null,
+  "label": "Incidence of low and high pay",
+  "dataset": "OECD.ELS.SAE,DSD_EARNINGS@PAY_INCIDENCE,1.0"},
+ "observations":
+ [{"value": 25.468797, "period": "1998", "flag": null},
+  {"value": 18.532314, "period": "2000", "flag": null},
+  {"value": 14.39158, "period": "2003", "flag": null},
+  {"value": 13.015257, "period": "2006", "flag": null},
+  {"value": 9.693759, "period": "2009", "flag": null},
+  {"value": 9.377988, "period": "2011", "flag": null},
+  {"value": 11.481461, "period": "2013", "flag": null},
+  {"value": 12.096355, "period": "2015", "flag": null},
+  {"value": 10.568061, "period": "2017", "flag": null},
+  {"value": 11.812794, "period": "2020", "flag": null},
+  {"value": 8.726948, "period": "2021", "flag": null},
+  {"value": 8.167627, "period": "2022", "flag": null},
+  {"value": 8.389264, "period": "2023", "flag": null},
+  {"value": 6.024275, "period": "2024", "flag": null}],
+ "indicator": "low-pay-incidence",
+ "frequency": "annual",
+ "country": "CL"}

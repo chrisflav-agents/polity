@@ -1,0 +1,23 @@
+{"provenance":
+ {"url":
+  "https://sdmx.oecd.org/public/rest/data/OECD.ELS.SAE,DSD_TUD_CBC@DF_CBC,1.0/SVK.ERB.PT_SAL?format=csvfilewithlabels",
+  "updated": null,
+  "retrievedAt": "2026-12-26T11:16:47Z",
+  "provider": "OECD",
+  "less": null,
+  "label": "Collective bargaining coverage",
+  "dataset": "OECD.ELS.SAE,DSD_TUD_CBC@DF_CBC,1.0"},
+ "observations":
+ [{"value": 52, "period": "2000", "flag": null},
+  {"value": 48.099998, "period": "2001", "flag": null},
+  {"value": 40, "period": "2004", "flag": null},
+  {"value": 40, "period": "2008", "flag": null},
+  {"value": 35, "period": "2011", "flag": null},
+  {"value": 24.4, "period": "2015", "flag": null},
+  {"value": 29, "period": "2021", "flag": "b"},
+  {"value": 29, "period": "2022", "flag": null},
+  {"value": 27, "period": "2023", "flag": null},
+  {"value": 28, "period": "2024", "flag": null}],
+ "indicator": "bargaining-coverage",
+ "frequency": "annual",
+ "country": "SK"}

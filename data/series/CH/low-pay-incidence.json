@@ -1,0 +1,22 @@
+{"provenance":
+ {"url":
+  "https://sdmx.oecd.org/public/rest/data/OECD.ELS.SAE,DSD_EARNINGS@PAY_INCIDENCE,1.0/CHE.LP_I.PT_EMP_FT._Z._Z._Z._T?format=csvfilewithlabels",
+  "updated": null,
+  "retrievedAt": "2026-12-26T11:14:43Z",
+  "provider": "OECD",
+  "less": null,
+  "label": "Incidence of low and high pay",
+  "dataset": "OECD.ELS.SAE,DSD_EARNINGS@PAY_INCIDENCE,1.0"},
+ "observations":
+ [{"value": 12.95, "period": "2008", "flag": null},
+  {"value": 13.06, "period": "2010", "flag": null},
+  {"value": 12.08, "period": "2012", "flag": null},
+  {"value": 11.89, "period": "2014", "flag": null},
+  {"value": 12.03, "period": "2016", "flag": null},
+  {"value": 12.12, "period": "2018", "flag": null},
+  {"value": 12, "period": "2020", "flag": null},
+  {"value": 12.1, "period": "2022", "flag": null},
+  {"value": 12.4, "period": "2024", "flag": null}],
+ "indicator": "low-pay-incidence",
+ "frequency": "annual",
+ "country": "CH"}
