@@ -1,0 +1,31 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_silc_08?geo=FI&quant_inc=TOTAL&reason=TXP&age=Y_GE16&sex=T&unit=PC&format=JSON&lang=EN",
+  "updated": "2026-12-16T23:00:00+0100",
+  "retrievedAt": "2026-12-25T19:56:56Z",
+  "provider": "Eurostat",
+  "label":
+  "Self-reported unmet needs for medical examination by sex, age, main reason declared and income quintile",
+  "dataset": "hlth_silc_08"},
+ "observations":
+ [{"value": 0.5, "period": "2008", "flag": null},
+  {"value": 0.2, "period": "2009", "flag": null},
+  {"value": 0.2, "period": "2010", "flag": null},
+  {"value": 0, "period": "2011", "flag": "n"},
+  {"value": 0.1, "period": "2012", "flag": null},
+  {"value": 0.2, "period": "2013", "flag": null},
+  {"value": 0.1, "period": "2014", "flag": null},
+  {"value": 0, "period": "2015", "flag": "n"},
+  {"value": 0.1, "period": "2016", "flag": null},
+  {"value": 0, "period": "2017", "flag": "n"},
+  {"value": 0, "period": "2018", "flag": "n"},
+  {"value": 0.1, "period": "2019", "flag": null},
+  {"value": 0, "period": "2020", "flag": "n"},
+  {"value": 0, "period": "2021", "flag": "n"},
+  {"value": 0.2, "period": "2022", "flag": null},
+  {"value": 0.3, "period": "2023", "flag": null},
+  {"value": 0.2, "period": "2024", "flag": null},
+  {"value": 0.4, "period": "2025", "flag": null}],
+ "indicator": "unmet-medical-cost",
+ "frequency": "annual",
+ "country": "FI"}
