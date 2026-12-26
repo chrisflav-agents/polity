@@ -1,5 +1,6 @@
 import Polity.Data.Series
 import Polity.Data.Crisis
+import Polity.I18n
 
 /-!
 # Breaks in series
@@ -25,7 +26,20 @@ structure SeriesBreak where
   /-- What changed. -/
   reason : String
   source : Link
+  /-- What changed, in German: a clause after "als" (`reason` follows "when"); empty if not
+  translated. -/
+  reasonDe : String := ""
+  /-- The source's label in German where it has English words; empty keeps it. -/
+  sourceLabelDe : String := ""
   deriving Repr, Inhabited, ToJson, FromJson
+
+/-- What changed, in each language. -/
+def SeriesBreak.reasonText (b : SeriesBreak) : LText := tr b.reason b.reasonDe
+
+/-- The source of the break, labelled in the language. -/
+def SeriesBreak.sourceIn (b : SeriesBreak) : Locale → Link
+  | .de => if b.sourceLabelDe.isEmpty then b.source else { b.source with label := b.sourceLabelDe }
+  | .en => b.source
 
 /-- Flag, for each break in `breaks` that belongs to `s`, the first observation measured the new
 way as a break (`b`): the observation of the break's period or, where the series has none for it,
@@ -55,6 +69,28 @@ def alg2Reason : String :=
     of social assistance able to work, most of them not registered before, were counted as \
     unemployed; the municipal job centres began to report as well"
 
+/-- The same, in German, as a clause after "als". -/
+def alg2ReasonDe : String :=
+  "das Arbeitslosengeld II die Arbeitslosenhilfe und die Sozialhilfe zusammenführte und die \
+    erwerbsfähigen Bezieher von Sozialhilfe, von denen die meisten zuvor nicht gemeldet waren, \
+    als arbeitslos gezählt wurden; zudem begannen die kommunalen Jobcenter zu melden"
+
+/-- The Mikrozensus of 2005, in German, as a clause after "als". -/
+def mikrozensusReasonDe : String :=
+  "der Mikrozensus von einer Erhebung in einer Berichtswoche im Frühjahr auf eine über das ganze \
+    Jahr verteilte Erhebung umgestellt wurde"
+
+/-- The same for a rate the ILO estimates from the Mikrozensus. -/
+def mikrozensusIloReasonDe : String :=
+  "der Mikrozensus, die Arbeitskräfteerhebung, aus der die ILO die Quote Deutschlands schätzt, \
+    von einer Erhebung in einer Berichtswoche im Frühjahr auf eine über das ganze Jahr verteilte \
+    Erhebung umgestellt wurde"
+
+/-- Eurostat's metadata of EU-SILC, in German. -/
+def silcSourceDe : String :=
+  "Eurostat, Statistik der Europäischen Union über Einkommen und Lebensbedingungen (EU-SILC), \
+    Metadaten"
+
 def alg2Source : Link :=
   { label := "Statistisches Bundesamt, Qualitätsbericht Arbeitsmarktstatistik der Bundesagentur \
       für Arbeit, 2005",
@@ -66,48 +102,54 @@ def seriesBreaks : Array SeriesBreak := #[
   { country := "DE", indicator := "population", period := .annual 2011,
     reason := "the 2011 census replaced the estimate carried forward from the censuses of 1987 \
       in the west and 1981 in the east",
+    reasonDe := "der Zensus 2011 die Fortschreibung der Volkszählungen von 1987 im Westen und \
+      1981 im Osten ablöste",
     source := { label := "bpb, Bevölkerung nach demografischen Strukturmerkmalen (Zensus 2011)",
                 url := "https://www.bpb.de/kurz-knapp/zahlen-und-fakten/soziale-situation-in-\
                   deutschland/169557/bevoelkerung-nach-demografischen-strukturmerkmalen/" } },
   { country := "DE", indicator := "poverty-risk-rate", period := .annual 2005,
     reason := "EU-SILC replaced the European Community Household Panel",
     source := { label := "Eurostat, EU statistics on income and living conditions, metadata",
-                url := "https://ec.europa.eu/eurostat/cache/metadata/en/ilc_sieusilc.htm" } },
+                url := "https://ec.europa.eu/eurostat/cache/metadata/en/ilc_sieusilc.htm" },
+    reasonDe := "EU-SILC das Europäische Haushaltspanel ablöste", sourceLabelDe := silcSourceDe },
   { country := "DE", indicator := "poverty-rate-unemployed", period := .annual 2005,
     reason := "EU-SILC replaced the European Community Household Panel",
     source := { label := "Eurostat, EU statistics on income and living conditions, metadata",
-                url := "https://ec.europa.eu/eurostat/cache/metadata/en/ilc_sieusilc.htm" } },
+                url := "https://ec.europa.eu/eurostat/cache/metadata/en/ilc_sieusilc.htm" },
+    reasonDe := "EU-SILC das Europäische Haushaltspanel ablöste", sourceLabelDe := silcSourceDe },
   { country := "DE", indicator := "registered-unemployed", period := .annual 2005,
-    reason := alg2Reason, source := alg2Source },
+    reason := alg2Reason, source := alg2Source, reasonDe := alg2ReasonDe },
   { country := "DE", indicator := "unemployment-rate-long", period := .annual 2005,
-    reason := alg2Reason, source := alg2Source },
+    reason := alg2Reason, source := alg2Source, reasonDe := alg2ReasonDe },
   { country := "DE", indicator := "unemployment-rate-lfs", period := .annual 2005,
     reason := "the Mikrozensus became a survey spread over the whole year instead of one \
       reference week in spring",
-    source := mikrozensus2005 },
+    source := mikrozensus2005, reasonDe := mikrozensusReasonDe },
   { country := "DE", indicator := "unemployment-rate", period := .annual 2005,
     reason := "the Mikrozensus, the labour force survey from which the ILO estimates Germany's \
       rate, became a survey spread over the whole year instead of one reference week in spring",
-    source := mikrozensus2005 },
+    source := mikrozensus2005, reasonDe := mikrozensusIloReasonDe },
   { country := "DE", indicator := "youth-unemployment-rate", period := .annual 2005,
     reason := "the Mikrozensus, the labour force survey from which the ILO estimates Germany's \
       rate, became a survey spread over the whole year instead of one reference week in spring",
-    source := mikrozensus2005 },
+    source := mikrozensus2005, reasonDe := mikrozensusIloReasonDe },
   { country := "DE", indicator := "youth-unemployment-long", period := .annual 2005,
     reason := "the Mikrozensus became a survey spread over the whole year instead of one \
       reference week in spring",
-    source := mikrozensus2005 },
+    source := mikrozensus2005, reasonDe := mikrozensusReasonDe },
   { country := "DE", indicator := "employment-rate-lfs", period := .annual 2005,
     reason := "the Mikrozensus became a survey spread over the whole year instead of one \
       reference week in spring",
-    source := mikrozensus2005 },
+    source := mikrozensus2005, reasonDe := mikrozensusReasonDe },
   { country := "DE", indicator := "long-term-unemployment-share", period := .annual 2005,
     reason := "the Mikrozensus became a survey spread over the whole year instead of one \
       reference week in spring",
-    source := mikrozensus2005 },
+    source := mikrozensus2005, reasonDe := mikrozensusReasonDe },
   { country := "DE", indicator := "agency-workers", period := .annual 2013,
     reason := "the employment statistics, which flag each agency worker, replaced the agencies' \
       own half-yearly reports",
+    reasonDe := "die Beschäftigungsstatistik, die jeden Leiharbeitnehmer kennzeichnet, die \
+      halbjährlichen Meldungen der Verleiher ablöste",
     source := { label := "Statistik der Bundesagentur für Arbeit, Beschäftigung von \
                   Leiharbeitnehmenden, Deutschland",
                 url := "https://statistik.arbeitsagentur.de/Statistikdaten/Detail/202512/iiia6/\

@@ -333,6 +333,72 @@ def indexNumbersDe : ModelText where
     Wahl des Basisjahres entscheidet, wo sie beginnen."]
   formulas := #["Index(t) = Wert(t) ÷ Mittelwert der Werte im Basisjahr × 100"]
 
+/-- The synthetic control in German. -/
+def syntheticControlDe : ModelText where
+  name := "Synthetische Kontrolle"
+  summary := "Wie sich eine Größe in einem Land ohne eine Reform entwickelt hätte, geschätzt als \
+    der gewichtete Durchschnitt anderer Länder, der ihr in den Jahren davor am besten folgt."
+  description := #[
+    "Das Land mit der Reform wird mit einem synthetischen Zwilling verglichen: einem gewichteten \
+    Durchschnitt von Ländern, die die Reform nicht erreichte, den Vergleichsländern. Die Gewichte \
+    sind nicht negativ und ergeben zusammen eins; der Zwilling ist also eine Mischung realer \
+    Länder und extrapoliert nie über sie hinaus. Sie werden so gewählt, dass die Größe des \
+    Zwillings der des Landes in den Jahren vor der Reform so genau wie möglich folgt, nach der \
+    Methode der kleinsten Quadrate. Danach ist der Abstand zwischen dem Land und seinem \
+    Zwilling die Schätzung dessen, was die Reform verändert hat.",
+    "Ob ein Abstand ungewöhnlich ist, zeigen Placebos. Jedes Vergleichsland wird der Reihe nach \
+    so behandelt, als hätte es die Reform im selben Jahr gehabt, mit den übrigen \
+    Vergleichsländern als seinem Kreis. Für jedes wird die Wurzel des mittleren quadrierten \
+    Abstands nach der Reform durch die davor geteilt, damit ein Land, dem sein Zwilling vorher \
+    schlecht folgt, nicht als große Wirkung zählt. Der Rang des Landes mit der Reform unter \
+    diesen Verhältnissen, geteilt durch die Zahl der Länder, ist ein Permutations-p-Wert: die \
+    Wahrscheinlichkeit eines mindestens so großen Verhältnisses, wenn die Reform einem \
+    zufälligen Land gegeben worden wäre. Ein Placebo, dem sein Zwilling vorher schlecht folgte, \
+    ist ein schlechter Vergleich, und sein Verhältnis ist zufällig groß oder klein; der Rang wird \
+    deshalb auch nur unter den Placebos angegeben, deren Anpassungsfehler vorher höchstens \
+    einige Male so groß ist wie der des Landes mit der Reform, eine Auswahl nach Abadie, Diamond \
+    und Hainmueller (2010). Das Verhältnis ist für einen Abstand in beide Richtungen groß.",
+    "Derselbe Vergleich mit gleichen Gewichten für alle Vergleichsländer ist ein \
+    Differenz-von-Differenzen-Vergleich: die Veränderung des Abstands zwischen dem Land und dem \
+    Mittel der anderen von den Jahren davor zu den Jahren danach.",
+    "Die Gewichte werden durch ein beschleunigtes projiziertes Gradientenverfahren auf dem \
+    Simplex gefunden, dessen Impuls neu startet, wenn ein Schritt gegen ihn läuft. Das Problem \
+    ist konvex, also wird der kleinste Anpassungsfehler gefunden. Wo sich Vergleichsländer sehr \
+    ähnlich entwickeln, ist der Anpassungsfehler nahezu flach: Er stellt sich nach wenigen \
+    tausend Schritten ein, die Gewichte und die von ihnen abhängigen Abstände danach erst viel \
+    später. Das Verfahren hält deshalb erst an, wenn sich kein Gewicht in einem Schritt um mehr \
+    als 10⁻¹² ändert, was bis zu einige zehntausend Schritte dauert. Wo es mehr \
+    Vergleichsländer als Jahre davor gibt, können mehrere Sätze von Gewichten gleich gut passen, \
+    und der gefundene ist einer davon; die Anpassungen, die jeweils ein Vergleichsland \
+    weglassen, zeigen, wie sehr das Ergebnis davon abhängt."]
+  formulas := #[
+    "w = argmin Σₜ₍vorher₎ (yₜ − Σⱼ wⱼ xⱼₜ)²  unter wⱼ ≥ 0, Σⱼ wⱼ = 1",
+    "synthetisch(t) = Σⱼ wⱼ xⱼₜ;  Abstand(t) = y(t) − synthetisch(t)",
+    "Verhältnis = √(mittlerer Abstand² nachher) ÷ √(mittlerer Abstand² vorher);  p = Rang des \
+    Verhältnisses ÷ Zahl der Länder",
+    "gefiltertes p = Rang unter den Placebos mit Anpassungsfehler vorher ≤ k × dem des Landes mit \
+    der Reform ÷ ihrer Zahl + 1",
+    "Differenz von Differenzen = mittlerer Abstand nachher − mittlerer Abstand vorher, mit \
+    wⱼ = 1 ÷ Zahl der Vergleichsländer"]
+  assumptions := #[
+    "Kein Vergleichsland hatte nach dem Reformjahr eine eigene Reform oder einen eigenen Schock, \
+    der die Größe bewegte: Ein Vergleichsland, das eine eigene Krise trifft, lässt das Land mit \
+    der Reform besser aussehen, als es war. Vergleichsländer werden nach einer angegebenen Regel \
+    aufgenommen oder weggelassen, und das Ergebnis wird für andere Kreise gezeigt.",
+    "Die Reform bewegte die Größe der Vergleichsländer nicht: kein Übergreifen über Handel oder \
+    Löhne vom Land mit der Reform auf seine Nachbarn.",
+    "Was die Größe des Landes in den Jahren davor bestimmte, beobachtet oder nicht, wirkt danach \
+    auf dieselbe Weise weiter: Ein Zwilling, der dem Land nur zufällig folgte, steht nicht für \
+    es. Eine lange und genaue Anpassung davor macht das wahrscheinlicher; der Anpassungsfehler \
+    vorher wird angegeben.",
+    "Die Gewichte werden an die Größe selbst in jedem Jahr davor angepasst, nicht an andere \
+    erklärende Merkmale wie Einkommen oder Wirtschaftsstruktur; so kann die Wahl dieser Merkmale \
+    das Ergebnis nicht lenken.",
+    "Ein Placebo-p-Wert ist nur so fein wie die Zahl der Vergleichsländer: Bei n Ländern kann er \
+    nicht kleiner sein als 1 ÷ n.",
+    "Die Größe wird in jedem Land und Jahr gleich gemessen; ein Bruch in der Reihe eines Landes \
+    ist eine Lücke für sich."]
+
 /-- The models in German. -/
 def textsDe : Array (String × ModelText) := #[
   ("pension-calculator", pensionCalculatorDe),
@@ -343,7 +409,8 @@ def textsDe : Array (String × ModelText) := #[
   ("wage-bill-return", wageBillReturnDe),
   ("median", medianDe),
   ("real-prices", realPricesDe),
-  ("index", indexNumbersDe)]
+  ("index", indexNumbersDe),
+  ("synthetic-control", syntheticControlDe)]
 
 /-- The table of model texts of a language. -/
 def texts : Locale → Array (String × ModelText)
