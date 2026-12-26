@@ -197,6 +197,8 @@ def pisaLow : Calc Figure :=
     ("pisa-low-science", "Science")] (unit := "%")
 
 def lowMathsMove : Calc Quantity := move "pisa-low-maths" "%"
+def pisaLowBreaks : Calc Quantity :=
+  tenYearBreaks #["pisa-low-maths", "pisa-low-reading", "pisa-low-science"]
 def lowReadingMove : Calc Quantity := move "pisa-low-reading" "%"
 def lowScienceMove : Calc Quantity := move "pisa-low-science" "%"
 def pisaMathsMove : Calc Quantity := move "pisa-maths" " points" (decimals := some 0)
@@ -408,7 +410,7 @@ Average scores of 15-year-olds in the OECD's PISA tests (Programme for Internati
 :::
 
 :::figure pisaLow
-Share of 15-year-olds below the basic level in PISA: they cannot use what they have learnt in simple everyday tasks.
+Share of 15-year-olds below the basic level in PISA: they cannot use what they have learnt in simple everyday tasks. Within the ten years to the latest round, Eurostat marks a break in at least one subject in {value pisaLowBreaks}[].
 :::
 
 :::figure educationTable
