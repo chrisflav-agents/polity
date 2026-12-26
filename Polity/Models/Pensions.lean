@@ -35,6 +35,10 @@ structure LifeCycle where
 
 namespace LifeCycle
 
+/-- The alternative the analysis sets beside the default: five more years of retirement. An
+assumed case to show how much the result depends on the parameters, not a forecast. -/
+def longerRetirement : LifeCycle := { retiredYears := 25 }
+
 private def pow (x : Float) (n : Nat) : Float := Float.pow x n.toFloat
 
 /-- The value at retirement of contributing the whole wage every working year, in final wages,
@@ -115,22 +119,31 @@ def latestRatio (num den : Series) : Option (Nat × Float) :=
     let d ← den.annualValue? y
     if d > 0 then some (y, n / d * 100) else none
 
-/-- The average real growth of a nominal series over `years` up to the last year both it and the
-price index have, in percent a year. -/
-def realGrowth (nominal cpi : Series) (years : Nat := 20) : Option (Nat × Nat × Float) := do
-  let common := nominal.observations.filterMap fun o =>
-    let y := o.period.year
-    if (cpi.annualValue? y).isSome then some y else none
-  let last ← common.back?
-  guard (years > 0 && last ≥ years)
-  let first := last - years
+/-- The average real growth of a nominal series from the level of `first` to that of `last`, in
+percent a year. -/
+def realGrowthBetween (nominal cpi : Series) (first last : Nat) : Option Float := do
+  guard (last > first)
   let v0 ← nominal.annualValue? first
   let v1 ← nominal.annualValue? last
   let p0 ← cpi.annualValue? first
   let p1 ← cpi.annualValue? last
   guard (v0 > 0 && p0 > 0 && p1 > 0)
   let factor := (v1 / p1) / (v0 / p0)
-  return (first, last, (Float.pow factor (1 / years.toFloat) - 1) * 100)
+  return (Float.pow factor (1 / (last - first).toFloat) - 1) * 100
+
+/-- The average real growth of a nominal series over `years` up to the last year both it and the
+price index have, and no later than `endYear` if given, in percent a year. The result is the year
+of the first level, the year of the last and the growth: over 2004–2024 it is the growth of the
+twenty years 2005 to 2024. -/
+def realGrowth (nominal cpi : Series) (years : Nat := 20) (endYear : Option Nat := none) :
+    Option (Nat × Nat × Float) := do
+  let common := nominal.observations.filterMap fun o =>
+    let y := o.period.year
+    if (cpi.annualValue? y).isSome && endYear.all (y ≤ ·) then some y else none
+  let last ← common.back?
+  guard (years > 0 && last ≥ years)
+  let first := last - years
+  return (first, last, ← realGrowthBetween nominal cpi first last)
 
 /-- The indicators the comparison reads. -/
 def publicSpendingId : String := "public-pension-spending"
@@ -147,6 +160,8 @@ def wageBillId : String := "compensation-of-employees"
 def cpiId : String := "cpi"
 def gdpId : String := "gdp-current"
 def gniId : String := "gni-current"
+/-- The average wage per full-time job: it splits the growth of total wages into wages and jobs. -/
+def averageWageId : String := "average-wage"
 /-- The sources of the income of the old, in the order they are stacked. -/
 def incomeSourceIds : Array String :=
   #["old-age-income-public", "old-age-income-occupational", "old-age-income-capital",
@@ -161,6 +176,13 @@ def indicatorIds : Array String :=
 structure Dated where
   year : Nat
   value : Float
+  deriving Repr, Inhabited, ToJson, FromJson
+
+/-- The shares of the income of the old by source, all of one year. -/
+structure IncomeShares where
+  year : Nat
+  /-- In the order of `incomeSourceIds`, in percent of gross income. -/
+  shares : Array Float
   deriving Repr, Inhabited, ToJson, FromJson
 
 /-- One country's pension system, normalised. -/
@@ -192,8 +214,8 @@ structure CountryPensions where
   replacementVoluntary : Option Float := none
   /-- Pension assets in % of GDP. -/
   assets : Option Dated := none
-  /-- Shares of the gross income of people 66+, in the order of `incomeSourceIds`. -/
-  incomeSources : Array (Option Float) := #[]
+  /-- Shares of the gross income of people 66+, in the latest year that has all of them. -/
+  incomeSources : Option IncomeShares := none
   /-- Mandatory contribution rate at average earnings. -/
   contribution : Option ContributionRate := none
   /-- Public cost for each point of relative income, times 100: what the state spends for a given
@@ -277,7 +299,8 @@ def costFrontier (rows : Array CountryPensions) (cost outcome : CountryPensions 
 
 /-- The figures of one country. `find` looks up a series by indicator. -/
 def countryPensions (c : Country) (find : String → Option Series)
-    (rates : Array ContributionRate) : CountryPensions := Id.run do
+    (rates : Array ContributionRate) (wageBillEnd : Option Nat := none) : CountryPensions :=
+    Id.run do
   let dated (id : String) : Option Dated :=
     (find id >>= latest).map fun (year, value) => { year, value }
   let latestValue (id : String) : Option Float := (dated id).map (·.value)
@@ -310,20 +333,26 @@ def countryPensions (c : Country) (find : String → Option Series)
     if i.value > 0 then some ((← publicCost) / i.value * 100) else none
   let wageBillReturn := do
     let comp ← find wageBillId
-    let (first, last, value) ← realGrowth comp (← find cpiId)
+    let (first, last, value) ← realGrowth comp (← find cpiId) 20 wageBillEnd
     return { id := s!"{c.code.toLower}-wage-bill", country := c.code,
              scheme := "Growth of total wages", financing := .payAsYouGo, value,
-             period := s!"{first}–{last}",
+             period := s!"{first + 1}–{last}",
              note := some "All wages paid in the country, with employers' contributions, after \
                consumer price inflation.",
              source := { label := comp.provenance.label, url := comp.provenance.url } }
+  -- All four sources of one year: a source missing in that year is not counted as nothing.
+  let incomeSources := do
+    let series ← incomeSourceIds.mapM find
+    let years := series[0]!.observations.reverse.map (·.period.year)
+    years.findSome? fun y => do
+      return { year := y, shares := ← series.mapM (·.annualValue? y) }
   return { country := c.code, name := c.name, publicSpending := pub, privateSpending := priv,
            dependency := dep, gdpToGni, publicCost, totalCost, relativeIncome := income,
            medianIncome,
            poverty := dated povertyId, replacement := latestValue replacementId,
            replacementVoluntary := latestValue replacementVoluntaryId,
            assets := dated assetsId,
-           incomeSources := incomeSourceIds.map latestValue,
+           incomeSources,
            contribution := rates.find? (·.country == c.code), costPerIncomePoint,
            wageBillReturn }
 
@@ -341,8 +370,9 @@ def medians (rows : Array CountryPensions) : Medians :=
 def compare (focus : String) (countries : Array Country)
     (find : String → String → Option Series) (rates : Array ContributionRate)
     (returns : Array RealReturn) (taxes : Array TaxFinancing)
-    (accounts : Array PensionAccounts) (l : LifeCycle := {}) : PensionComparison :=
-  let rows := countries.map fun c => countryPensions c (find c.code) rates
+    (accounts : Array PensionAccounts) (l : LifeCycle := {}) (wageBillEnd : Option Nat := none) :
+    PensionComparison :=
+  let rows := countries.map fun c => countryPensions c (find c.code) rates wageBillEnd
   let wageBills := rows.filterMap (·.wageBillReturn)
   let mean (r : CountryPensions) := r.relativeIncome.map (·.value)
   let middle (r : CountryPensions) := r.medianIncome.map (·.value)
