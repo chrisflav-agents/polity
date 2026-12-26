@@ -152,7 +152,10 @@ function Control({
       </div>
     );
   const v = Number(value);
-  const shown = info.name === "startAge" ? ageText(v) : `${formatNumber(v, info.step < 1 ? (info.step < 0.1 ? 2 : 1) : 0)}${info.unit && info.unit !== "months" ? ` ${info.unit}` : ""}`;
+  const shown =
+    info.name === "startAge"
+      ? ageText(v)
+      : `${formatNumber(v, info.step < 1 ? (info.step < 0.1 ? 2 : 1) : 0)}${info.unit && info.unit !== "months" ? ` ${info.unit}` : ""}`;
   const set = (x: number) => {
     if (Number.isFinite(x)) onChange(Math.min(info.max, Math.max(min, x)));
   };
@@ -419,27 +422,40 @@ function Calculator({ m }: { m: SchemeModule }) {
         </dl>
         {current.upperBound && (
           <p class="calc-note" role="note">
-            Upper bound: {inp.projection === true
+            Upper bound:{" "}
+            {inp.projection === true
               ? "the pension starts after the hold line of 2031, and most of it is paid after 2040, where the government's projection ends and the model holds its rate and pension level of 2040 while the population keeps ageing. The returns are likely lower."
               : "with the law of 2026 held fixed, the contribution rate stays at 18.6 % and the Rentenwert follows wages for ever, which no law provides. The returns are higher than under the government's projection."}
           </p>
         )}
         <p class="source">
           In euros of 2026, without the legal rounding steps. Expected values for someone of this birth year and sex
-          alive today, from the Destatis cohort life tables: the contributions already paid count as paid, so the
-          return is that of someone who has lived to today, not what a cohort could expect when it started work. The
-          value today is discounted at the real rate set below the assumptions. The break-even ages hold for someone
-          who lives that long, undiscounted.
+          alive today, from the Destatis cohort life tables: the contributions already paid count as paid, so the return
+          is that of someone who has lived to today, not what a cohort could expect when it started work. The value
+          today is discounted at the real rate set below the assumptions. The break-even ages hold for someone who lives
+          that long, undiscounted.
         </p>
         <h4>By the age the pension starts</h4>
         <div class="calc-charts">
           <div>
             <Legend lines={irrLines} />
-            <LineChart lines={irrLines} decimals={2} unit="% a year, real" height={240} label="Internal rate of return by start age" />
+            <LineChart
+              lines={irrLines}
+              decimals={2}
+              unit="% a year, real"
+              height={240}
+              label="Internal rate of return by start age"
+            />
           </div>
           <div>
             <Legend lines={sumLines} />
-            <LineChart lines={sumLines} decimals={0} unit="thousand € of 2026" height={240} label="Expected pensions by start age" />
+            <LineChart
+              lines={sumLines}
+              decimals={0}
+              unit="thousand € of 2026"
+              height={240}
+              label="Expected pensions by start age"
+            />
           </div>
         </div>
         <p class="source">Horizontal axis: age the pension starts, in years.</p>
