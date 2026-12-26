@@ -163,9 +163,9 @@ def grv : Scheme :=
         the population keeps ageing. The returns are likely lower."
         -- A year is written without a separator in German.
         s!"Obergrenze: Die Rente beginnt nach dem Ende der Haltelinie \
-        {holdLineEnd.value.toUInt64}, und sie wird überwiegend nach 2040 gezahlt, wo die \
-        Vorausberechnung der Bundesregierung endet und das Modell Beitragssatz und Rentenniveau \
-        von 2040 festhält, während die Bevölkerung weiter altert. Die Renditen dürften niedriger \
+        {holdLineEnd.value.toUInt64}, und sie wird überwiegend nach 2040 gezahlt, also \
+        nach dem Ende der Vorausberechnung der Bundesregierung, und das Modell hält Beitragssatz \
+        und Rentenniveau von 2040 fest, während die Bevölkerung weiter altert. Die Renditen dürften niedriger \
         sein."),
       (Grv.frozenLaw, tr s!"Upper bound: with the law of 2026 held fixed, the contribution rate stays \
         at {formatNumber (rateByYear.at #[baseYear.value]) 1} % and the Rentenwert follows wages \

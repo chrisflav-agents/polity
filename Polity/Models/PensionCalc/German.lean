@@ -271,13 +271,13 @@ def german : Translation where
         Beitragsbemessungsgrenze (2026 das {formatNumberIn .de 1.95 2}-Fache des \
         Durchschnitts)." }),
     ("creditedYears", {
-    label := "Weitere Jahre für die 35 und 45 Jahre",
+    label := "Weitere Jahre für die Wartezeiten von 35 und 45 Jahren",
       description := "Jahre ohne Verdienst, die auf die Wartezeiten angerechnet werden, hier aber \
         keine Entgeltpunkte bringen: Erziehung eines Kindes unter 10 \
         (Berücksichtigungszeiten), Arbeitslosengeld, Krankengeld. Die Entgeltpunkte für \
         Kindererziehung ergeben sich aus den Kindern unten." }),
     ("childCredit", {
-    label := "Kindererziehungszeiten zugeordnet",
+    label := "Kindererziehungszeiten mir zugeordnet",
       description := "Die Entgeltpunkte für die Erziehung eines Kindes erhält ein Elternteil, \
         meist die Mutter." }),
     ("startAge", {
@@ -289,7 +289,7 @@ def german : Translation where
         60 % statt 55 % und die kleine Witwen- oder Witwerrente ohne zeitliche Begrenzung." }),
     ("rentenwertPath", {
     label := "Der aktuelle Rentenwert nach 2026",
-      options := #["Mit den Löhnen, mal dem vorausberechneten Rentenniveau",
+      options := #["Mit den Löhnen, multipliziert mit dem vorausberechneten Rentenniveau",
         "Mit seinem realen Wachstum von 2000 bis 2025", "Mit den Preisen"],
       description := "Nach dem Gesetz folgt er den Löhnen, gebremst durch den \
         Nachhaltigkeitsfaktor. Von 2000 bis 2025 stieg er etwa so schnell wie die Preise: Die \
