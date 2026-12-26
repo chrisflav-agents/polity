@@ -282,8 +282,9 @@ def trendEvaluation : Model where
     a reform that took effect in September belongs to the years after, not to the trend.",
     "A trend is not fitted across a break in the series that the provider flags or the catalogue \
     records. If the series breaks among the years before, the trend is fitted to the years from \
-    the break on; if it breaks after them, the years before are not comparable with those after \
-    and no gap is given.",
+    the break on. If it breaks after the reform, only the years after the reform up to the break \
+    are read; if it breaks before any of them, the years before are not comparable with those \
+    after and no gap is given. A stored trend fitted across a break is not read against.",
     "After the reform, each observation is compared with the trend: the gap is the observation \
     less the trend, and an observation outside the interval is unlikely under the trend alone. \
     The same model is fitted to the years after the reform, to compare the rates.",
@@ -292,7 +293,9 @@ def trendEvaluation : Model where
     that suits it; amounts of money are read after inflation.",
     "For a reform that has not shown in the data yet, the trend is fitted and stored before any \
     data after the reform are published (`polity freeze`), and is not refitted once they are in: \
-    the yardstick is fixed before the result.",
+    the yardstick is fixed before the result. A stored trend found to run across a break is \
+    fitted again from the break on while no data after the reform are out, and the page says \
+    when.",
     "The gap shows what happened, not what caused it: other reforms and events of the same years \
     move the same series. Those in the catalogue are listed with each reading: the reforms \
     expected to move the same series, and the recessions and the pandemic, which move all."]
