@@ -521,16 +521,16 @@ function Calculator({ modules }: { modules: SchemeModule[] }) {
       </form>
       <div class="calc-results">
         <p class="calc-note" role="note">
-          An illustration with a stylised working life, not advice for a person. A person's pension is set by the
-          scheme from the insurance account: for the statutory pension the Renteninformation or Rentenauskunft of the
-          Deutsche Rentenversicherung, for a professional scheme its yearly statement, is authoritative.
+          An illustration with a stylised working life, not advice for a person. A person's pension is set by the scheme
+          from the insurance account: for the statutory pension the Renteninformation or Rentenauskunft of the Deutsche
+          Rentenversicherung, for a professional scheme its yearly statement, is authoritative.
         </p>
         {ms.map(
           (m, k) =>
             !current[k].allowed && (
               <p class="status status-error" key={m.scheme.id}>
-                {tag(m)}The pension cannot start at {ageText(current[k].months)}: {m.scheme.startRule} For these
-                inputs it can start from {ageText(m.scheme.earliestStart(inp as never))}.
+                {tag(m)}The pension cannot start at {ageText(current[k].months)}: {m.scheme.startRule} For these inputs
+                it can start from {ageText(m.scheme.earliestStart(inp as never))}.
               </p>
             ),
         )}
