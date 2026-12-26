@@ -1057,6 +1057,26 @@ def health (s : Suite) : IO Unit := do
     s.check "broken measure ranked on its latest value" (r.rank == some 3)
     s.check "value before the break" (approx v 20 && rank == 1 && n == 3 && better)
   | _, _ => s.check "break runs" false "error"
+  -- A break since the move into the Mikrozensus does not age: a measure whose value of 2019 lies on
+  -- the other side of the median is set aside even when its latest value is years after the break,
+  -- and one whose value of 2019 lies on the same side is compared.
+  let flagged (pts : List (Nat × Float)) : Series :=
+    { countrySeries "DE" "activity-limitation" pts with
+      observations := (obs (pts.map fun (y, v) => (.annual y, v))).map fun o =>
+        if o.period.year == 2020 then { o with flag := some "b" } else o }
+  let others := [countrySeries "FR" "activity-limitation" [(2025, 25)],
+    countrySeries "ES" "activity-limitation" [(2025, 27)]]
+  match (Analyses.Health.metricRow "activity-limitation").run
+      (storeOf (flagged [(2019, 20), (2020, 28), (2025, 30)] :: others)),
+    (Analyses.Health.metricRow "activity-limitation").run
+      (storeOf (flagged [(2019, 26), (2020, 28), (2025, 30)] :: others)) with
+  | .ok (r, _), .ok (q, _) =>
+    s.check "an old break is still found" (r.breaks == #[2020] && r.year == 2025)
+    s.check "an old break that flips the side of the median sets the measure aside"
+      (!r.comparable && r.preBreak.any (·.2.2.2) && r.better == some false)
+    s.check "a break that keeps the side of the median leaves the measure compared"
+      (q.comparable && q.preBreak.any (!·.2.2.2) && q.better == some false)
+  | _, _ => s.check "old break runs" false "error"
   -- The measures of access overlap and count as one result.
   let rows : Array Analyses.Health.MetricRow := #["unmet-medical-needs", "unmet-medical-cost",
     "treatable-mortality"].map fun id => { (default : Analyses.Health.MetricRow) with id }
@@ -1070,6 +1090,36 @@ def health (s : Suite) : IO Unit := do
     s.check "GAF change lies between the groups'"
       (changes.any (· ≤ c.value) && changes.any (· ≥ c.value))
   | _, _, _ => s.check "GAF runs" false "error"
+  -- On the stored data: the line comparison counts the measures of access once, and the sentences
+  -- that describe the health systems of the high performers by name, the measures set aside and
+  -- the closing still fit the data. A refresh that changes them fails here instead of leaving the
+  -- text stale.
+  let (data, _) ← Store.load "data"
+  match Analyses.Health.metricRows.run data, (Analyses.Health.metricsAboveLine .pps).run data,
+      (Analyses.Health.metricsAboveLine .wages).run data with
+  | .ok (rows, _), .ok (pps, _), .ok (wages, _) =>
+    let above (wages : Bool) := rows.filter fun r => r.comparable &&
+      ((if wages then r.residualWages else r.residualPps).any (· > 0))
+    s.check "line comparison in PPS counts access once"
+      (pps.value == (Analyses.Health.resultCount (above false)).toFloat) pps.text
+    s.check "line comparison in wages counts access once"
+      (wages.value == (Analyses.Health.resultCount (above true)).toFloat) wages.text
+  | _, _, _ => s.check "line comparison runs" false "error"
+  match Analyses.Health.performerNames.run data, Analyses.Health.performerCount.run data with
+  | .ok (n, _), .ok (c, _) =>
+    s.check "the high performers are Spain, Italy and Slovenia"
+      (n.text == "Spain, Italy and Slovenia") n.text
+    s.check "there are three high performers" (c.value == 3)
+  | _, _ => s.check "high performers run" false "error"
+  match Analyses.Health.metricsBroken.run data, Analyses.Health.metricsBreakKept.run data with
+  | .ok (b, _), .ok (k, _) =>
+    s.check "healthy life years and limitation are set aside"
+      (b.text == "healthy life years at birth, healthy life years at 65 and limitation in everyday \
+        activities") b.text
+    s.check "health as people rate it and access pass the check of 2019"
+      ((k.text.splitOn "health as people rate it").length > 1 &&
+        (k.text.splitOn "measures of access").length > 1) k.text
+  | _, _ => s.check "set-aside measures run" false "error"
   -- A note is recorded once.
   match (do Calc.note "a"; Calc.note "a" : Calc Unit).run (storeOf []) with
   | .ok (_, t) => s.check "a note is recorded once" (t.notes.size == 1)
