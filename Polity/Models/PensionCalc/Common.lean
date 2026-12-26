@@ -98,8 +98,17 @@ def topUp : Input :=
 def privatePremium : Input :=
   { name := "privatePremium", label := "Private premium a month", default := 700, max := 2000,
     step := 10, unit := "€",
-    description := "Only the pension insurance's subsidy depends on the pension: the premium is \
-      due either way." }
+    description := "Taken to be for basic cover only. It is due either way; what depends on the \
+      pension is the statutory pension's subsidy towards it, and the tax: the premium is deductible, \
+      less a tax-free subsidy (§ 10 Abs. 1 Nr. 3 EStG)." }
+def rentenwertPath : Input :=
+  { name := "rentenwertPath", label := "The Rentenwert after 2026", default := 0, max := 2,
+    options := #[(0, "With wages, times the projected pension level"),
+      (1, "At its real growth of 2000 to 2025"), (2, "With prices")],
+    description := "By law it follows wages, slowed by the sustainability factor. From 2000 to 2025 \
+      it rose about as fast as prices: the second choice reads the statutory pension by its own \
+      record, as the Versorgungsanstalt's default reads its Punktwert. Contributions are the same \
+      under every choice." }
 def churchTax : Input :=
   { name := "churchTax", ty := .bool, label := "Church tax", default := 0 }
 def churchRate : Input :=
@@ -122,7 +131,7 @@ def inputs : Array Input :=
   #[birthYear, female, earnings, careerStart, contributionYears, creditedYears, childrenBefore1992,
     childrenSince1992, childCredit, startAge, married, marriedBefore2002, spouseBirthYear,
     spouseFemale, spousePension, insurance, topUp, privatePremium, churchTax, churchRate,
-    projection, indexation, inflation, discount]
+    projection, indexation, rentenwertPath, inflation, discount]
 
 /-- How much wages and pensions have grown, in real terms, from mid-2026 to the middle of the
 year of age `a`. -/
@@ -185,6 +194,13 @@ model_fn healthCost (gross : num) : num :=
   let care := careRate + (if childrenBefore1992 + childrenSince1992 == 0 then childlessSurcharge else 0)
   if insurance == 2 then -min(base * (healthRate + averageTopUp) / 200, 6 * privatePremium)
   else base * ((healthRate + topUp) / 2 + care) / 100
+
+/-- What a private health insurance's premium takes off the taxable income a year: the whole
+premium, taken to be for basic cover (§ 10 Abs. 1 Nr. 3 Buchst. a EStG); a tax-free subsidy
+towards it is subtracted with the pension's health cost. Nothing for a statutory insurance, whose
+contributions on the pension are subtracted with the health cost. -/
+model_fn premiumDeduction : num :=
+  if insurance == 2 then 12 * privatePremium else 0
 
 /-- The spouse's own pension a year in the year of the person's age `a`, gross. -/
 model_fn spouseGross (a : num) : num :=

@@ -88,6 +88,8 @@ export interface Inputs {
   projection: boolean;
   /** Real growth of wages and pensions a year (%) */
   indexation: number;
+  /** The Rentenwert after 2026 */
+  rentenwertPath: number;
   /** Inflation a year (%) */
   inflation: number;
   /** Real discount rate a year (%) */
@@ -117,6 +119,7 @@ export const defaultInputs: Inputs = {
   churchRate: 9,
   projection: true,
   indexation: 0.5,
+  rentenwertPath: 0,
   inflation: 2,
   discount: 2,
 };
@@ -139,19 +142,20 @@ export const inputInfo = [
   { name: "spousePension", type: "num", label: "Spouse's own pension a month", description: "Gross, in euros of 2026. It is taxed with the spouse's income, and reduces a survivor's pension above an allowance.", unit: "€", min: 0, max: 4000, step: 50, options: [] },
   { name: "insurance", type: "num", label: "Health insurance in retirement", description: "", unit: "", min: 0, max: 2, step: 1, options: [{ value: 0, label: "Statutory, compulsory (KVdR)" }, { value: 1, label: "Statutory, voluntary" }, { value: 2, label: "Private" }] },
   { name: "topUp", type: "num", label: "Additional contribution of the fund (Zusatzbeitrag)", description: "", unit: "%", min: 0, max: 5, step: 0.1, options: [] },
-  { name: "privatePremium", type: "num", label: "Private premium a month", description: "Only the pension insurance's subsidy depends on the pension: the premium is due either way.", unit: "€", min: 0, max: 2000, step: 10, options: [] },
+  { name: "privatePremium", type: "num", label: "Private premium a month", description: "Taken to be for basic cover only. It is due either way; what depends on the pension is the statutory pension's subsidy towards it, and the tax: the premium is deductible, less a tax-free subsidy (§ 10 Abs. 1 Nr. 3 EStG).", unit: "€", min: 0, max: 2000, step: 10, options: [] },
   { name: "churchTax", type: "bool", label: "Church tax", description: "", unit: "", min: 0, max: 0, step: 1, options: [] },
   { name: "churchRate", type: "num", label: "Church tax rate", description: "", unit: "%", min: 8, max: 9, step: 1, options: [{ value: 8, label: "8 % (Baden-Württemberg, Bavaria)" }, { value: 9, label: "9 % (other Länder)" }] },
   { name: "projection", type: "bool", label: "Rate and pension level as the government projects", description: "The contribution rate and the pension level follow the Rentenversicherungsbericht 2026 to 2040 and stay at their values of 2040 after it. Off: the rate of 2026 and a Rentenwert that follows wages, for ever, which no law provides.", unit: "", min: 0, max: 0, step: 1, options: [] },
   { name: "indexation", type: "num", label: "Real growth of wages and pensions a year", description: "Wages are assumed to rise this much faster than prices, and the Rentenwert with them, times the change of the projected pension level if that is chosen.", unit: "%", min: -1, max: 2.5, step: 0.1, options: [] },
+  { name: "rentenwertPath", type: "num", label: "The Rentenwert after 2026", description: "By law it follows wages, slowed by the sustainability factor. From 2000 to 2025 it rose about as fast as prices: the second choice reads the statutory pension by its own record, as the Versorgungsanstalt's default reads its Punktwert. Contributions are the same under every choice.", unit: "", min: 0, max: 2, step: 1, options: [{ value: 0, label: "With wages, times the projected pension level" }, { value: 1, label: "At its real growth of 2000 to 2025" }, { value: 2, label: "With prices" }] },
   { name: "inflation", type: "num", label: "Inflation a year", description: "Only the tax-free part of the pension, fixed in euros, depends on it.", unit: "%", min: 0, max: 5, step: 0.1, options: [] },
   { name: "discount", type: "num", label: "Real discount rate a year", description: "For the value today of the expected pensions.", unit: "%", min: -1, max: 5, step: 0.1, options: [] },
 ] as const;
 
 /** The parameters of the model, each cited in `paramInfo`. */
 export const params = {
-  earliestAge: 756,
   longWaiting: 35,
+  earliestAge: 756,
   ceiling: 101400,
   averageEarnings: 51944,
   childPointsBefore1992: 3,
@@ -159,6 +163,9 @@ export const params = {
   veryLongWaiting: 45,
   earlyDeduction: 0.003,
   lateIncrease: 0.005,
+  pensionValue2025: 40.79,
+  pensionValue2000: 24.838559588512293,
+  priceGrowthHistory: 1.918,
   baseYear: 2026,
   pensionValue: 42.52,
   healthCeiling: 69750,
@@ -198,8 +205,8 @@ export const params = {
 } as const;
 
 export const paramInfo = [
-  { name: "earliestAge", value: 756, unit: " months", description: "Earliest start, with deductions, after 35 years (Altersrente für langjährig Versicherte): age 63, for every cohort born from 1949", source: "§ 36, § 236 Abs. 1 SGB VI", url: "https://www.gesetze-im-internet.de/sgb_6/__236.html" },
   { name: "longWaiting", value: 35, unit: " years", description: "Waiting period (Wartezeit) for the pension for long service (langjährig Versicherte), which can start before the Regelaltersgrenze", source: "§ 36 Satz 1 Nr. 2, § 51 Abs. 3 SGB VI", url: "https://www.gesetze-im-internet.de/sgb_6/__36.html" },
+  { name: "earliestAge", value: 756, unit: " months", description: "Earliest start, with deductions, after 35 years (Altersrente für langjährig Versicherte): age 63, for every cohort born from 1949", source: "§ 36, § 236 Abs. 1 SGB VI", url: "https://www.gesetze-im-internet.de/sgb_6/__236.html" },
   { name: "ceiling", value: 101400, unit: " €", description: "Contribution ceiling (Beitragsbemessungsgrenze) a year, 2026", source: "Sozialversicherungs-Rechengrößenverordnung 2026, § 4", url: "https://www.gesetze-im-internet.de/svbezgrv_2026/BJNR1160A0025.html" },
   { name: "averageEarnings", value: 51944, unit: " €", description: "Provisional average earnings (Durchschnittsentgelt) of 2026: one earnings point a year", source: "Sozialversicherungs-Rechengrößenverordnung 2026, § 3", url: "https://www.gesetze-im-internet.de/svbezgrv_2026/BJNR1160A0025.html" },
   { name: "childPointsBefore1992", value: 3, unit: " EP", description: "Earnings points for raising a child born before 1992: 30 months (§ 249) plus the supplement of 0.5 points from 2027, 36 months for pensions from 2028", source: "Gesetz zur Stabilisierung des Rentenniveaus und zur vollständigen Gleichstellung der Kindererziehungszeiten, BGBl. 2025 I Nr. 362 (§ 249, § 307d SGB VI)", url: "https://www.recht.bund.de/bgbl/1/2025/362/VO.html" },
@@ -207,6 +214,9 @@ export const paramInfo = [
   { name: "veryLongWaiting", value: 45, unit: " years", description: "Waiting period for the pension for very long service (besonders langjährig Versicherte), without deductions from an earlier age", source: "§ 38 Nr. 2, § 51 Abs. 3a SGB VI", url: "https://www.gesetze-im-internet.de/sgb_6/__38.html" },
   { name: "earlyDeduction", value: 0.003, unit: "", description: "Reduction of the access factor per month drawn before the normal age", source: "§ 77 Abs. 2 Nr. 2 a SGB VI", url: "https://www.gesetze-im-internet.de/sgb_6/__77.html" },
   { name: "lateIncrease", value: 0.005, unit: "", description: "Increase of the access factor per month drawn after the normal age", source: "§ 77 Abs. 2 Nr. 2 b SGB VI", url: "https://www.gesetze-im-internet.de/sgb_6/__77.html" },
+  { name: "pensionValue2025", value: 40.79, unit: " €", description: "Aktueller Rentenwert from 1 July 2025", source: "Rentenwertbestimmungsverordnung 2025, § 1", url: "https://www.gesetze-im-internet.de/rwbestv_2025/BJNR0940A0025.html" },
+  { name: "pensionValue2000", value: 24.838559588512293, unit: " €", description: "Aktueller Rentenwert from 1 July 2000, 48.58 DM, in euros", source: "Rentenanpassungsverordnung 2000, § 1", url: "https://www.gesetze-im-internet.de/rav_2000/BJNR078800000.html" },
+  { name: "priceGrowthHistory", value: 1.918, unit: "%", description: "Growth of consumer prices a year, 2000 to 2025 (the analysis checks it against the stored index)", source: "World Bank, World Development Indicators, FP.CPI.TOTL, Germany (data/series/DE/cpi.json)", url: "https://data.worldbank.org/indicator/FP.CPI.TOTL?locations=DE" },
   { name: "baseYear", value: 2026, unit: "", description: "Year of the rules and prices", source: "Rules in force on 26 December 2026", url: "https://www.gesetze-im-internet.de/sgb_6/" },
   { name: "pensionValue", value: 42.52, unit: " €", description: "Aktueller Rentenwert from 1 July 2026: the monthly pension of one earnings point", source: "Rentenwertbestimmungsverordnung 2026, § 1", url: "https://www.gesetze-im-internet.de/rwbestv_2026/BJNR0B20A0026.html" },
   { name: "healthCeiling", value: 69750, unit: " €", description: "Contribution ceiling of health and care insurance a year, 2026", source: "Sozialversicherungs-Rechengrößenverordnung 2026, § 2", url: "https://www.gesetze-im-internet.de/svbezgrv_2026/BJNR1160A0025.html" },
@@ -1707,13 +1717,15 @@ export const tableInfo = [
 ];
 
 /**
- * The age, in months, the person can draw a pension from: 63 after 35 years, else the
+ * The age, in months, the person can draw a pension from: the age at which the years of
+ * contributions and the further years credited reach 35, but not before 63, else the
  * Regelaltersgrenze.
  */
 export function earliestStart(inp: Inputs, trace?: TraceStep[]): number {
-  const years: number = (max(0, min(inp.contributionYears, ((params.earliestAge / 12) - inp.careerStart))) + inp.creditedYears);
+  const normal: number = lookup(tables.normalAge, inp.birthYear);
+  const reached: number = (inp.careerStart + max(0, (params.longWaiting - inp.creditedYears)));
   void trace;
-  return ((years >= params.longWaiting) ? params.earliestAge : lookup(tables.normalAge, inp.birthYear));
+  return (((inp.contributionYears + inp.creditedYears) >= params.longWaiting) ? min(normal, max(params.earliestAge, (12 * reached))) : normal);
 }
 
 /**
@@ -1801,20 +1813,30 @@ export function accessFactor(inp: Inputs, trace?: TraceStep[]): number {
 }
 
 /**
+ * The year the pension starts.
+ */
+export function startYear(inp: Inputs, trace?: TraceStep[]): number {
+  void trace;
+  return (inp.birthYear + (inp.startAge / 12));
+}
+
+/**
+ * The real growth of the Rentenwert a year from 2000 to 2025, in %: its own record, deflated by
+ * consumer prices.
+ */
+export function historyGrowth(inp: Inputs, trace?: TraceStep[]): number {
+  void trace;
+  void inp;
+  return (100 * ((Math.pow((params.pensionValue2025 / params.pensionValue2000), (1 / 25)) / (1 + (params.priceGrowthHistory / 100))) - 1));
+}
+
+/**
  * How much wages and pensions have grown, in real terms, from mid-2026 to the middle of the
  * year of age `a`.
  */
 export function growth(inp: Inputs, a: number, trace?: TraceStep[]): number {
   void trace;
   return Math.pow((1 + (inp.indexation / 100)), ((inp.birthYear + a) - params.baseYear));
-}
-
-/**
- * The year the pension starts.
- */
-export function startYear(inp: Inputs, trace?: TraceStep[]): number {
-  void trace;
-  return (inp.birthYear + (inp.startAge / 12));
 }
 
 /**
@@ -1827,15 +1849,25 @@ export function levelFactor(inp: Inputs, year: number, trace?: TraceStep[]): num
 }
 
 /**
+ * The Rentenwert in the year of age `a` (of calendar year `year`) over that of 2026, real: by
+ * default with wages times the projected pension level; or at its real growth of 2000 to 2025, or
+ * with prices, as the reader chooses.
+ */
+export function valueFactor(inp: Inputs, a: number, year: number, trace?: TraceStep[]): number {
+  return ((inp.rentenwertPath === 1) ? Math.pow((1 + (historyGrowth(inp, trace) / 100)), ((inp.birthYear + a) - params.baseYear)) : ((inp.rentenwertPath === 2) ? 1 : (growth(inp, a, trace) * levelFactor(inp, year, trace))));
+}
+
+/**
  * The gross pension a month at the start, in euros of 2026: points × access factor ×
- * Rentenwert, the Rentenwert grown to the start with wages and the projected pension level.
+ * Rentenwert, the Rentenwert grown to the start with wages and the projected pension level (or
+ * as the reader chooses).
  */
 export function grossMonthly(inp: Inputs, trace?: TraceStep[]): number {
   const ep: number = points(inp, trace);
   trace?.push({ fn: "grossMonthly", name: "ep", value: ep });
   const zf: number = accessFactor(inp, trace);
   trace?.push({ fn: "grossMonthly", name: "zf", value: zf });
-  const value: number = ((params.pensionValue * growth(inp, ((inp.startAge / 12) - 0.5), trace)) * levelFactor(inp, startYear(inp, trace), trace));
+  const value: number = (params.pensionValue * valueFactor(inp, ((inp.startAge / 12) - 0.5), startYear(inp, trace), trace));
   trace?.push({ fn: "grossMonthly", name: "value", value: value });
   const monthly: number = ((ep * zf) * value);
   trace?.push({ fn: "grossMonthly", name: "monthly", value: monthly });
@@ -1891,6 +1923,17 @@ export function spouseTaxable(inp: Inputs, a: number, trace?: TraceStep[]): numb
 }
 
 /**
+ * What a private health insurance's premium takes off the taxable income a year: the whole
+ * premium, taken to be for basic cover (§ 10 Abs. 1 Nr. 3 Buchst. a EStG); a tax-free subsidy
+ * towards it is subtracted with the pension's health cost. Nothing for a statutory insurance, whose
+ * contributions on the pension are subtracted with the health cost.
+ */
+export function premiumDeduction(inp: Inputs, trace?: TraceStep[]): number {
+  void trace;
+  return ((inp.insurance === 2) ? (12 * inp.privatePremium) : 0);
+}
+
+/**
  * The income tax of 2026 on a taxable income, single (§ 32a EStG), both rounded down to euros.
  */
 export function incomeTax(inp: Inputs, income: number, trace?: TraceStep[]): number {
@@ -1916,13 +1959,16 @@ export function taxes(inp: Inputs, income: number, joint: boolean, trace?: Trace
 /**
  * The tax the own pension adds in the year of age `a`: while the spouse is alive, the joint tax
  * on both incomes less the joint tax on the spouse's alone (a married couple is assessed jointly
- * with or without the pension); after the spouse's death, the tax on the pension alone.
+ * with or without the pension); after the spouse's death, the tax on the pension alone. A private
+ * premium is deductible with or without the pension, less the tax-free subsidy (in the health cost);
+ * the spouse's own premium is left out.
  */
 export function ownTax(inp: Inputs, monthly: number, gross: number, a: number, spouseAlive: number, trace?: TraceStep[]): number {
   const own: number = (max(0, ((taxablePart(inp, monthly, gross, a, trace) - params.pensionAllowance) - healthCost(inp, gross, trace))) - params.specialAllowance);
   const partner: number = (spouseTaxable(inp, a, trace) - params.specialAllowance);
-  const alone: number = taxes(inp, max(0, own), false, trace);
-  const together: number = (taxes(inp, max(0, (own + partner)), true, trace) - taxes(inp, max(0, partner), true, trace));
+  const premium: number = premiumDeduction(inp, trace);
+  const alone: number = taxes(inp, max(0, (own - premium)), false, trace);
+  const together: number = (taxes(inp, max(0, ((own + partner) - premium)), true, trace) - taxes(inp, max(0, (partner - premium)), true, trace));
   return (inp.married ? ((spouseAlive * together) + ((1 - spouseAlive) * alone)) : alone);
 }
 
@@ -2026,7 +2072,7 @@ export function spouseSurvival(inp: Inputs, trace?: TraceStep[]): number[] {
  * The gross pension in the year of age `a`, in euros of 2026, if the person is alive.
  */
 export function grossAt(inp: Inputs, monthly: number, a: number, trace?: TraceStep[]): number {
-  return ((((((12 * monthly) * paidShare(inp, a, trace)) * growth(inp, a, trace)) / growth(inp, ((inp.startAge / 12) - 0.5), trace)) * levelFactor(inp, (inp.birthYear + a), trace)) / levelFactor(inp, startYear(inp, trace), trace));
+  return ((((12 * monthly) * paidShare(inp, a, trace)) * valueFactor(inp, a, (inp.birthYear + a), trace)) / valueFactor(inp, ((inp.startAge / 12) - 0.5), startYear(inp, trace), trace));
 }
 
 /**
@@ -2065,7 +2111,7 @@ export function oldLaw(inp: Inputs, trace?: TraceStep[]): boolean {
 export function survivorPension(inp: Inputs, monthly: number, a: number, share: number, trace?: TraceStep[]): number {
   const gross: number = (grossAt(inp, monthly, a, trace) / max(paidShare(inp, a, trace), 0.000001));
   const income: number = (params.pensionNetShare * spouseGross(inp, a, trace));
-  const allowance: number = ((((12 * params.survivorAllowance) * params.pensionValue) * growth(inp, a, trace)) * levelFactor(inp, (inp.birthYear + a), trace));
+  const allowance: number = (((12 * params.survivorAllowance) * params.pensionValue) * valueFactor(inp, a, (inp.birthYear + a), trace));
   return max(0, ((share * gross) - (params.survivorOffset * max(0, (income - allowance)))));
 }
 
@@ -2357,6 +2403,23 @@ export function upperBound(inp: Inputs, trace?: TraceStep[]): boolean {
   return ((!inp.projection) || (startYear(inp, trace) > params.holdLineEnd));
 }
 
+/**
+ * Whether the pension starts after the hold line under the projection: most of it is paid
+ * after 2040, where the projection ends.
+ */
+export function afterHoldLine(inp: Inputs, trace?: TraceStep[]): boolean {
+  return (inp.projection && (startYear(inp, trace) > params.holdLineEnd));
+}
+
+/**
+ * Whether the law of 2026 is held fixed instead of the projection, with a Rentenwert that
+ * follows wages.
+ */
+export function frozenLaw(inp: Inputs, trace?: TraceStep[]): boolean {
+  void trace;
+  return ((!inp.projection) && (inp.rentenwertPath === 0));
+}
+
 /** Every step of every function, in order, with its formula. */
 export const stepInfo = [
   { fn: "points", name: "work", description: "Earnings points from contributions", unit: "EP", formula: "workPoints()" },
@@ -2369,7 +2432,7 @@ export const stepInfo = [
   { fn: "accessFactor", name: "factor", description: "Rentenzugangsfaktor", unit: "", formula: "1 - earlyDeduction * early + lateIncrease * late" },
   { fn: "grossMonthly", name: "ep", description: "Earnings points", unit: "EP", formula: "points()" },
   { fn: "grossMonthly", name: "zf", description: "Rentenzugangsfaktor", unit: "", formula: "accessFactor()" },
-  { fn: "grossMonthly", name: "value", description: "Rentenwert at the start, in euros of 2026", unit: "€", formula: "pensionValue * growth(startAge / 12 - 0.5) * levelFactor(startYear())" },
+  { fn: "grossMonthly", name: "value", description: "Rentenwert at the start, in euros of 2026", unit: "€", formula: "pensionValue * valueFactor(startAge / 12 - 0.5, startYear())" },
   { fn: "grossMonthly", name: "monthly", description: "Gross pension a month at the start", unit: "€", formula: "ep * zf * value" },
   { fn: "netMonthly", name: "gross", description: "Gross pension a month at the start", unit: "€", formula: "grossMonthly()" },
   { fn: "netMonthly", name: "health", description: "Health and care insurance a month", unit: "€", formula: "healthCost(annual) / 12" },
@@ -2384,63 +2447,75 @@ export const stepInfo = [
 
 /** Every function, with its parameters and where it is defined. */
 export const functionInfo = [
-  { name: "earliestStart", params: [], doc: "The age, in months, the person can draw a pension from: 63 after 35 years, else the\nRegelaltersgrenze.", source: "Polity/Models/PensionCalc/Grv.lean:69" },
-  { name: "yearsPaid", params: [], doc: "The years of contributions made by the start of the pension.", source: "Polity/Models/PensionCalc/Grv.lean:43" },
-  { name: "waitingYears", params: [], doc: "The years counted for the waiting periods by the start: those with contributions and the\nfurther years without earnings.", source: "Polity/Models/PensionCalc/Grv.lean:47" },
-  { name: "startAllowed", params: [], doc: "Whether the pension can start at `startAge`: from the Regelaltersgrenze, or from 63 after 35\nyears.", source: "Polity/Models/PensionCalc/Grv.lean:75" },
-  { name: "contributionShare", params: ["a"], doc: "The share of the year of age `a` with contributions.", source: "Polity/Models/PensionCalc/Grv.lean:52" },
-  { name: "workPoints", params: [], doc: "The earnings points from contributions: each year the earnings, capped at the ceiling of that\nyear (from 1.47 to 2.14 times the average since 1957).", source: "Polity/Models/PensionCalc/Grv.lean:57" },
-  { name: "points", params: [], doc: "The earnings points: from contributions, the earnings capped at the ceiling, and for\nraising children. The points for raising a child are added to those of the same years' earnings\nonly up to the ceiling (§ 70 Abs. 2 SGB VI): the model takes the parent to have earned the stated\nmultiple while raising the child, and the ceiling of 2026.", source: "Polity/Models/PensionCalc/Grv.lean:92" },
-  { name: "accessFactor", params: [], doc: "The Rentenzugangsfaktor: 0.3 % less for each month drawn before the Regelaltersgrenze, unless\n45 years entitle to a pension without deductions, and 0.5 % more for each month after it.", source: "Polity/Models/PensionCalc/Grv.lean:80" },
-  { name: "growth", params: ["a"], doc: "How much wages and pensions have grown, in real terms, from mid-2026 to the middle of the\nyear of age `a`.", source: "Polity/Models/PensionCalc/Common.lean:127" },
-  { name: "startYear", params: [], doc: "The year the pension starts.", source: "Polity/Models/PensionCalc/Grv.lean:39" },
+  { name: "earliestStart", params: [], doc: "The age, in months, the person can draw a pension from: the age at which the years of\ncontributions and the further years credited reach 35, but not before 63, else the\nRegelaltersgrenze.", source: "Polity/Models/PensionCalc/Grv.lean:82" },
+  { name: "yearsPaid", params: [], doc: "The years of contributions made by the start of the pension.", source: "Polity/Models/PensionCalc/Grv.lean:56" },
+  { name: "waitingYears", params: [], doc: "The years counted for the waiting periods by the start: those with contributions and the\nfurther years without earnings.", source: "Polity/Models/PensionCalc/Grv.lean:60" },
+  { name: "startAllowed", params: [], doc: "Whether the pension can start at `startAge`: from the Regelaltersgrenze, or from 63 after 35\nyears.", source: "Polity/Models/PensionCalc/Grv.lean:91" },
+  { name: "contributionShare", params: ["a"], doc: "The share of the year of age `a` with contributions.", source: "Polity/Models/PensionCalc/Grv.lean:65" },
+  { name: "workPoints", params: [], doc: "The earnings points from contributions: each year the earnings, capped at the ceiling of that\nyear (from 1.47 to 2.14 times the average since 1957).", source: "Polity/Models/PensionCalc/Grv.lean:70" },
+  { name: "points", params: [], doc: "The earnings points: from contributions, the earnings capped at the ceiling, and for\nraising children. The points for raising a child are added to those of the same years' earnings\nonly up to the ceiling (§ 70 Abs. 2 SGB VI): the model takes the parent to have earned the stated\nmultiple while raising the child, and the ceiling of 2026.", source: "Polity/Models/PensionCalc/Grv.lean:108" },
+  { name: "accessFactor", params: [], doc: "The Rentenzugangsfaktor: 0.3 % less for each month drawn before the Regelaltersgrenze, unless\n45 years entitle to a pension without deductions, and 0.5 % more for each month after it.", source: "Polity/Models/PensionCalc/Grv.lean:96" },
+  { name: "startYear", params: [], doc: "The year the pension starts.", source: "Polity/Models/PensionCalc/Grv.lean:52" },
+  { name: "historyGrowth", params: [], doc: "The real growth of the Rentenwert a year from 2000 to 2025, in %: its own record, deflated by\nconsumer prices.", source: "Polity/Models/PensionCalc/Grv.lean:39" },
+  { name: "growth", params: ["a"], doc: "How much wages and pensions have grown, in real terms, from mid-2026 to the middle of the\nyear of age `a`.", source: "Polity/Models/PensionCalc/Common.lean:136" },
   { name: "levelFactor", params: ["year"], doc: "The pension level of a year over that of 2026: how far the Rentenwert falls behind wages under\nthe sustainability factor once the hold line ends (always 1 if the projection is not chosen).", source: "Polity/Models/PensionCalc/Grv.lean:34" },
-  { name: "grossMonthly", params: [], doc: "The gross pension a month at the start, in euros of 2026: points × access factor ×\nRentenwert, the Rentenwert grown to the start with wages and the projected pension level.", source: "Polity/Models/PensionCalc/Grv.lean:105" },
-  { name: "healthCost", params: ["gross"], doc: "The contribution to health and care insurance a pensioner pays on a gross pension a year, or\nfor a private insurance minus the subsidy (a negative cost).", source: "Polity/Models/PensionCalc/Common.lean:181" },
-  { name: "paidShare", params: ["a"], doc: "The share of the year of age `a` in which the pension is paid.", source: "Polity/Models/PensionCalc/Grv.lean:115" },
-  { name: "taxablePart", params: ["monthly","gross","a"], doc: "The taxable part of the own pension of a year: the pension less the allowance fixed in euros\nat the start, worth less each year by inflation.", source: "Polity/Models/PensionCalc/Grv.lean:124" },
-  { name: "spouseGross", params: ["a"], doc: "The spouse's own pension a year in the year of the person's age `a`, gross.", source: "Polity/Models/PensionCalc/Common.lean:189" },
-  { name: "spouseTaxable", params: ["a"], doc: "The spouse's taxable income a year from the spouse's own pension. The spouse is taken to have\nthe person's health insurance, additional contribution and children (for the care surcharge), and\na pension that started at the spouse's Regelaltersgrenze.", source: "Polity/Models/PensionCalc/Common.lean:193" },
-  { name: "incomeTax", params: ["income"], doc: "The income tax of 2026 on a taxable income, single (§ 32a EStG), both rounded down to euros.", source: "Polity/Models/PensionCalc/Common.lean:162" },
-  { name: "taxes", params: ["income","joint"], doc: "Income tax, solidarity surcharge and church tax on a taxable income, single or assessed\njointly (splitting: twice the tax on half the income).", source: "Polity/Models/PensionCalc/Common.lean:173" },
-  { name: "ownTax", params: ["monthly","gross","a","spouseAlive"], doc: "The tax the own pension adds in the year of age `a`: while the spouse is alive, the joint tax\non both incomes less the joint tax on the spouse's alone (a married couple is assessed jointly\nwith or without the pension); after the spouse's death, the tax on the pension alone.", source: "Polity/Models/PensionCalc/Grv.lean:132" },
-  { name: "netMonthly", params: [], doc: "The net pension a month in the first full year, after health and care insurance and the tax\nit adds (jointly assessed if married).", source: "Polity/Models/PensionCalc/Grv.lean:249" },
-  { name: "conditionAge", params: [], doc: "The age the statistics are conditional on: the person is alive at it.", source: "Polity/Models/PensionCalc/Common.lean:143" },
-  { name: "deathRate", params: ["cohort","isFemale","a"], doc: "The probability of dying within the year of age `a`, for a cohort and sex.", source: "Polity/Models/PensionCalc/Common.lean:134" },
-  { name: "survival", params: ["cohort","isFemale","fromAge"], doc: "The probability of being alive at each exact age `0 … 101`, given alive at `fromAge`.", source: "Polity/Models/PensionCalc/Common.lean:138" },
-  { name: "ownSurvival", params: [], doc: "The person's survival, given alive today.", source: "Polity/Models/PensionCalc/Common.lean:147" },
-  { name: "midYear", params: ["alive","a"], doc: "The probability of being alive in the middle of the year of age `a`.", source: "Polity/Models/PensionCalc/Common.lean:156" },
-  { name: "expectedYears", params: [], doc: "The expected years of drawing the own pension, given alive today.", source: "Polity/Models/PensionCalc/Grv.lean:260" },
-  { name: "spouseSurvival", params: [], doc: "The spouse's survival, given alive today, by the person's age.", source: "Polity/Models/PensionCalc/Common.lean:151" },
-  { name: "grossAt", params: ["monthly","a"], doc: "The gross pension in the year of age `a`, in euros of 2026, if the person is alive.", source: "Polity/Models/PensionCalc/Grv.lean:119" },
-  { name: "ownFlows", params: ["net"], doc: "The expected own pension by age, gross or net of health insurance and tax.", source: "Polity/Models/PensionCalc/Grv.lean:144" },
-  { name: "oldLaw", params: [], doc: "Whether the old law of survivors' pensions applies: married before 2002, one spouse born\nbefore 1962 (§ 255 Abs. 1, § 242a Abs. 1 SGB VI).", source: "Polity/Models/PensionCalc/Grv.lean:156" },
-  { name: "survivorPension", params: ["monthly","a","share"], doc: "The survivor's pension a year for a death in or before the year of age `a`: 55 % of the\npension (60 % under the old law; 25 % for a survivor below 47, for two years, or without limit\nunder the old law), less 40 % of the survivor's income above the allowance.", source: "Polity/Models/PensionCalc/Grv.lean:161" },
-  { name: "survivorFlows", params: ["net"], doc: "The expected survivor's pension by the deceased's age, gross or net, from deaths after the\nstart of the pension; in the year of death the full pension for three months. The survivor's tax\nis that the pension adds to the spouse's own, at the deceased's taxable share and without the\nspouse's own allowance for a follow-on pension.", source: "Polity/Models/PensionCalc/Grv.lean:170" },
-  { name: "benefitFlows", params: ["net"], doc: "The expected pensions of the person and the survivor, by age.", source: "Polity/Models/PensionCalc/Grv.lean:230" },
-  { name: "expectedLifetime", params: [], doc: "The expected sum of all pensions, own and survivor's, gross, in euros of 2026, undiscounted.", source: "Polity/Models/PensionCalc/Grv.lean:265" },
-  { name: "expectedLifetimeNet", params: [], doc: "The expected sum of all pensions, net of health insurance and tax.", source: "Polity/Models/PensionCalc/Grv.lean:272" },
-  { name: "presentValue", params: ["flows","rate","base"], doc: "The value at the condition age of flows by age, discounted at `rate` (a fraction).", source: "Polity/Models/PensionCalc/Common.lean:203" },
-  { name: "pensionWealth", params: [], doc: "The value today of the expected pensions, gross, at the real discount rate.", source: "Polity/Models/PensionCalc/Grv.lean:277" },
+  { name: "valueFactor", params: ["a","year"], doc: "The Rentenwert in the year of age `a` (of calendar year `year`) over that of 2026, real: by\ndefault with wages times the projected pension level; or at its real growth of 2000 to 2025, or\nwith prices, as the reader chooses.", source: "Polity/Models/PensionCalc/Grv.lean:44" },
+  { name: "grossMonthly", params: [], doc: "The gross pension a month at the start, in euros of 2026: points × access factor ×\nRentenwert, the Rentenwert grown to the start with wages and the projected pension level (or\nas the reader chooses).", source: "Polity/Models/PensionCalc/Grv.lean:121" },
+  { name: "healthCost", params: ["gross"], doc: "The contribution to health and care insurance a pensioner pays on a gross pension a year, or\nfor a private insurance minus the subsidy (a negative cost).", source: "Polity/Models/PensionCalc/Common.lean:190" },
+  { name: "paidShare", params: ["a"], doc: "The share of the year of age `a` in which the pension is paid.", source: "Polity/Models/PensionCalc/Grv.lean:132" },
+  { name: "taxablePart", params: ["monthly","gross","a"], doc: "The taxable part of the own pension of a year: the pension less the allowance fixed in euros\nat the start, worth less each year by inflation.", source: "Polity/Models/PensionCalc/Grv.lean:141" },
+  { name: "spouseGross", params: ["a"], doc: "The spouse's own pension a year in the year of the person's age `a`, gross.", source: "Polity/Models/PensionCalc/Common.lean:205" },
+  { name: "spouseTaxable", params: ["a"], doc: "The spouse's taxable income a year from the spouse's own pension. The spouse is taken to have\nthe person's health insurance, additional contribution and children (for the care surcharge), and\na pension that started at the spouse's Regelaltersgrenze.", source: "Polity/Models/PensionCalc/Common.lean:209" },
+  { name: "premiumDeduction", params: [], doc: "What a private health insurance's premium takes off the taxable income a year: the whole\npremium, taken to be for basic cover (§ 10 Abs. 1 Nr. 3 Buchst. a EStG); a tax-free subsidy\ntowards it is subtracted with the pension's health cost. Nothing for a statutory insurance, whose\ncontributions on the pension are subtracted with the health cost.", source: "Polity/Models/PensionCalc/Common.lean:198" },
+  { name: "incomeTax", params: ["income"], doc: "The income tax of 2026 on a taxable income, single (§ 32a EStG), both rounded down to euros.", source: "Polity/Models/PensionCalc/Common.lean:171" },
+  { name: "taxes", params: ["income","joint"], doc: "Income tax, solidarity surcharge and church tax on a taxable income, single or assessed\njointly (splitting: twice the tax on half the income).", source: "Polity/Models/PensionCalc/Common.lean:182" },
+  { name: "ownTax", params: ["monthly","gross","a","spouseAlive"], doc: "The tax the own pension adds in the year of age `a`: while the spouse is alive, the joint tax\non both incomes less the joint tax on the spouse's alone (a married couple is assessed jointly\nwith or without the pension); after the spouse's death, the tax on the pension alone. A private\npremium is deductible with or without the pension, less the tax-free subsidy (in the health cost);\nthe spouse's own premium is left out.", source: "Polity/Models/PensionCalc/Grv.lean:149" },
+  { name: "netMonthly", params: [], doc: "The net pension a month in the first full year, after health and care insurance and the tax\nit adds (jointly assessed if married).", source: "Polity/Models/PensionCalc/Grv.lean:269" },
+  { name: "conditionAge", params: [], doc: "The age the statistics are conditional on: the person is alive at it.", source: "Polity/Models/PensionCalc/Common.lean:152" },
+  { name: "deathRate", params: ["cohort","isFemale","a"], doc: "The probability of dying within the year of age `a`, for a cohort and sex.", source: "Polity/Models/PensionCalc/Common.lean:143" },
+  { name: "survival", params: ["cohort","isFemale","fromAge"], doc: "The probability of being alive at each exact age `0 … 101`, given alive at `fromAge`.", source: "Polity/Models/PensionCalc/Common.lean:147" },
+  { name: "ownSurvival", params: [], doc: "The person's survival, given alive today.", source: "Polity/Models/PensionCalc/Common.lean:156" },
+  { name: "midYear", params: ["alive","a"], doc: "The probability of being alive in the middle of the year of age `a`.", source: "Polity/Models/PensionCalc/Common.lean:165" },
+  { name: "expectedYears", params: [], doc: "The expected years of drawing the own pension, given alive today.", source: "Polity/Models/PensionCalc/Grv.lean:280" },
+  { name: "spouseSurvival", params: [], doc: "The spouse's survival, given alive today, by the person's age.", source: "Polity/Models/PensionCalc/Common.lean:160" },
+  { name: "grossAt", params: ["monthly","a"], doc: "The gross pension in the year of age `a`, in euros of 2026, if the person is alive.", source: "Polity/Models/PensionCalc/Grv.lean:136" },
+  { name: "ownFlows", params: ["net"], doc: "The expected own pension by age, gross or net of health insurance and tax.", source: "Polity/Models/PensionCalc/Grv.lean:164" },
+  { name: "oldLaw", params: [], doc: "Whether the old law of survivors' pensions applies: married before 2002, one spouse born\nbefore 1962 (§ 255 Abs. 1, § 242a Abs. 1 SGB VI).", source: "Polity/Models/PensionCalc/Grv.lean:176" },
+  { name: "survivorPension", params: ["monthly","a","share"], doc: "The survivor's pension a year for a death in or before the year of age `a`: 55 % of the\npension (60 % under the old law; 25 % for a survivor below 47, for two years, or without limit\nunder the old law), less 40 % of the survivor's income above the allowance.", source: "Polity/Models/PensionCalc/Grv.lean:181" },
+  { name: "survivorFlows", params: ["net"], doc: "The expected survivor's pension by the deceased's age, gross or net, from deaths after the\nstart of the pension; in the year of death the full pension for three months. The survivor's tax\nis that the pension adds to the spouse's own, at the deceased's taxable share and without the\nspouse's own allowance for a follow-on pension.", source: "Polity/Models/PensionCalc/Grv.lean:190" },
+  { name: "benefitFlows", params: ["net"], doc: "The expected pensions of the person and the survivor, by age.", source: "Polity/Models/PensionCalc/Grv.lean:250" },
+  { name: "expectedLifetime", params: [], doc: "The expected sum of all pensions, own and survivor's, gross, in euros of 2026, undiscounted.", source: "Polity/Models/PensionCalc/Grv.lean:285" },
+  { name: "expectedLifetimeNet", params: [], doc: "The expected sum of all pensions, net of health insurance and tax.", source: "Polity/Models/PensionCalc/Grv.lean:292" },
+  { name: "presentValue", params: ["flows","rate","base"], doc: "The value at the condition age of flows by age, discounted at `rate` (a fraction).", source: "Polity/Models/PensionCalc/Common.lean:219" },
+  { name: "pensionWealth", params: [], doc: "The value today of the expected pensions, gross, at the real discount rate.", source: "Polity/Models/PensionCalc/Grv.lean:297" },
   { name: "rateAt", params: ["year"], doc: "The contribution rate of a year, in %: the rates in force to 2026, then the government's\nprojection (the rate of 2026 if the projection is not chosen).", source: "Polity/Models/PensionCalc/Grv.lean:29" },
-  { name: "halfContribution", params: ["a"], doc: "The contribution of the year of age `a`, the employee's half, in euros of 2026, at the rate\nand ceiling of that year.", source: "Polity/Models/PensionCalc/Grv.lean:62" },
-  { name: "contributionFlows", params: ["full","net"], doc: "The contributions by age, expected: the employee's half or the whole, before or after\nthe income tax they save. The employee's half was deductible in the share the law of each year\nallowed (none before 2005, in the model's approximation; all from 2023); the employer's half would\nbe taxed as wages if paid out. The tax is the tariff of 2026 in euros of 2026 for every year, on\nthe wage less the employee's health, care and unemployment contributions.", source: "Polity/Models/PensionCalc/Grv.lean:196" },
-  { name: "netFlows", params: ["net","full"], doc: "Benefits less contributions, by age.", source: "Polity/Models/PensionCalc/Grv.lean:223" },
-  { name: "internalRate", params: ["flows","base"], doc: "The internal rate of return, in %, of flows by age: the rate at which their present value is\nzero, by bisection between −10 % and 20 %; not a number if there is none in between. With the\nflows weighted by survival from the condition age and the past contributions counted as paid, it\nis the return of someone alive today, not the return a cohort could expect when it started work.", source: "Polity/Models/PensionCalc/Common.lean:207" },
-  { name: "returnEmployee", params: [], doc: "The internal rate of return on the employee's half of the contributions, gross.", source: "Polity/Models/PensionCalc/Grv.lean:288" },
-  { name: "returnFull", params: [], doc: "The internal rate of return on the whole contribution, gross.", source: "Polity/Models/PensionCalc/Grv.lean:294" },
-  { name: "returnEmployeeNet", params: [], doc: "The internal rate of return on the employee's half after tax: net pensions against the\ncontributions less the tax they save.", source: "Polity/Models/PensionCalc/Grv.lean:300" },
-  { name: "returnFullNet", params: [], doc: "The internal rate of return on the whole contribution after tax.", source: "Polity/Models/PensionCalc/Grv.lean:307" },
-  { name: "breakEven", params: ["full"], doc: "The first age by which the pensions received, summed in euros of 2026, reach the\ncontributions paid, for a person who lives that long; not a number if never by 101.", source: "Polity/Models/PensionCalc/Grv.lean:236" },
-  { name: "breakEvenEmployee", params: [], doc: "The age by which the gross pensions received reach the employee's contributions.", source: "Polity/Models/PensionCalc/Grv.lean:313" },
-  { name: "breakEvenFull", params: [], doc: "The age by which the gross pensions received reach the whole contributions.", source: "Polity/Models/PensionCalc/Grv.lean:316" },
-  { name: "upperBound", params: [], doc: "Whether the returns shown are an upper bound: the law of 2026 is held fixed, or the pension\nstarts after the hold line of 2031 ends, so that most of it is paid after 2040, where the projection\nends and its values are held while the population keeps ageing.", source: "Polity/Models/PensionCalc/Grv.lean:282" },
+  { name: "halfContribution", params: ["a"], doc: "The contribution of the year of age `a`, the employee's half, in euros of 2026, at the rate\nand ceiling of that year.", source: "Polity/Models/PensionCalc/Grv.lean:75" },
+  { name: "contributionFlows", params: ["full","net"], doc: "The contributions by age, expected: the employee's half or the whole, before or after\nthe income tax they save. The employee's half was deductible in the share the law of each year\nallowed (none before 2005, in the model's approximation; all from 2023); the employer's half would\nbe taxed as wages if paid out. The tax is the tariff of 2026 in euros of 2026 for every year, on\nthe wage less the employee's health, care and unemployment contributions.", source: "Polity/Models/PensionCalc/Grv.lean:216" },
+  { name: "netFlows", params: ["net","full"], doc: "Benefits less contributions, by age.", source: "Polity/Models/PensionCalc/Grv.lean:243" },
+  { name: "internalRate", params: ["flows","base"], doc: "The internal rate of return, in %, of flows by age: the rate at which their present value is\nzero, by bisection between −10 % and 20 %; not a number if there is none in between. With the\nflows weighted by survival from the condition age and the past contributions counted as paid, it\nis the return of someone alive today, not the return a cohort could expect when it started work.", source: "Polity/Models/PensionCalc/Common.lean:223" },
+  { name: "returnEmployee", params: [], doc: "The internal rate of return on the employee's half of the contributions, gross.", source: "Polity/Models/PensionCalc/Grv.lean:318" },
+  { name: "returnFull", params: [], doc: "The internal rate of return on the whole contribution, gross.", source: "Polity/Models/PensionCalc/Grv.lean:324" },
+  { name: "returnEmployeeNet", params: [], doc: "The internal rate of return on the employee's half after tax: net pensions against the\ncontributions less the tax they save.", source: "Polity/Models/PensionCalc/Grv.lean:330" },
+  { name: "returnFullNet", params: [], doc: "The internal rate of return on the whole contribution after tax.", source: "Polity/Models/PensionCalc/Grv.lean:337" },
+  { name: "breakEven", params: ["full"], doc: "The first age by which the pensions received, summed in euros of 2026, reach the\ncontributions paid, for a person who lives that long; not a number if never by 101.", source: "Polity/Models/PensionCalc/Grv.lean:256" },
+  { name: "breakEvenEmployee", params: [], doc: "The age by which the gross pensions received reach the employee's contributions.", source: "Polity/Models/PensionCalc/Grv.lean:343" },
+  { name: "breakEvenFull", params: [], doc: "The age by which the gross pensions received reach the whole contributions.", source: "Polity/Models/PensionCalc/Grv.lean:346" },
+  { name: "upperBound", params: [], doc: "Whether the returns shown are an upper bound: the law of 2026 is held fixed, or the pension\nstarts after the hold line of 2031 ends, so that most of it is paid after 2040, where the projection\nends and its values are held while the population keeps ageing.", source: "Polity/Models/PensionCalc/Grv.lean:302" },
+  { name: "afterHoldLine", params: [], doc: "Whether the pension starts after the hold line under the projection: most of it is paid\nafter 2040, where the projection ends.", source: "Polity/Models/PensionCalc/Grv.lean:308" },
+  { name: "frozenLaw", params: [], doc: "Whether the law of 2026 is held fixed instead of the projection, with a Rentenwert that\nfollows wages.", source: "Polity/Models/PensionCalc/Grv.lean:313" },
 ];
 
 /** The scheme, its functions by the role the calculator gives them. */
 export const scheme = {
   id: "grv",
   name: "Statutory pension insurance (gesetzliche Rentenversicherung)",
+  shortName: "Statutory pension (GRV)",
+  startRule: "before the Regelaltersgrenze it needs 35 years counted for the waiting period, years of contributions and the further years credited together, and it cannot start before 63.",
+  comparisonNote: "",
+  notes: [
+    { when: afterHoldLine, text: "Upper bound: the pension starts after the hold line of 2 031, and most of it is paid after 2040, where the government's projection ends and the model holds its rate and pension level of 2040 while the population keeps ageing. The returns are likely lower." },
+    { when: frozenLaw, text: "Upper bound: with the law of 2026 held fixed, the contribution rate stays at 18.6 % and the Rentenwert follows wages for ever, which no law provides. The returns are higher than under the government's projection." },
+  ],
   earliestStart: earliestStart,
   startAllowed: startAllowed,
   grossMonthly: grossMonthly,

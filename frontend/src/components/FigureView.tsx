@@ -84,7 +84,12 @@ function Custom({ figure }: { figure: Figure }) {
       return <CrisisTimeline {...p} />;
     }
     case "pensionCalculator":
-      return <PensionCalculator scheme={(figure.payload as { scheme: string }).scheme} />;
+      return (
+        <PensionCalculator
+          scheme={(figure.payload as { scheme: string }).scheme}
+          schemes={(figure.payload as { schemes?: string[] }).schemes}
+        />
+      );
     case "reformRail":
       return <ReformRail reforms={figure.payload as Reform[]} from={1950} to={new Date().getFullYear() + 2} />;
     default:

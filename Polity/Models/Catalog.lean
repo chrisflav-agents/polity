@@ -485,6 +485,64 @@ def pensionCalculator : Model where
   implementation := "Polity.PensionCalc.Grv"
   source := source% Polity.PensionCalc.Grv.grossMonthly
 
+/-- The pension calculator's model of the Versorgungsanstalt of physicians in Baden-Württemberg,
+written in the model language. -/
+def versorgungsanstalt : Model where
+  id := "pension-calculator-baev"
+  name := "The pension of one member of the Versorgungsanstalt für Ärzte in Baden-Württemberg"
+  summary := "A member's gross and net pension from the professional pension scheme of physicians, \
+    dentists and veterinarians in Baden-Württemberg by the age it starts, and what it is worth in \
+    expectation, on the same grid, life tables and taxes as the statutory pension's model."
+  description := #[
+    s!"Each year's levy is 12 % of the income from the profession; an employed member exempt from \
+    the statutory pension pays at least what the statutory pension would charge on the wage up to \
+    its ceiling, half of it paid by the employer. The levy is at least 20 % and at most 170 % of \
+    the Durchschnittsabgabe, 0.172 times the statutory ceiling rounded up to euros divisible by \
+    twelve. The levy over the Durchschnittsabgabe is the year's Jahresleistungszahl, the same at \
+    every age; the pension a month is the sum of the Jahresleistungszahlen times the Punktwert \
+    ({formatNumber PensionCalc.pointValue.value 2} € from July 2026), cut by 0.34 % (born from 1961) for each month before the \
+    Altersgrenze of 67 after giving up practising, or 0.45 % otherwise, from 62 at the earliest, \
+    and raised by 0.45 % for each month after it, without an upper age.",
+    "The Punktwert is set each year from the scheme's accounts, for pensions and entitlements \
+    alike; its growth after 2026 is an assumption the reader sets, by default its real growth \
+    from 2000 to 2025. A surviving spouse gets 60 % of the pension, without an income test or an \
+    age condition, and a death grant of two monthly pensions.",
+    "Pensions are taxed like the statutory pension, with the taxable share of the year of the \
+    start; the levy is deductible like a contribution to it. A member in the statutory health \
+    insurance pays the whole general rate, the additional contribution and the care contribution \
+    on the pension alone; a privately insured member pays a premium that does not depend on the \
+    pension. Survival, present values and internal rates of return are those of the statutory \
+    pension's model."]
+  formulas := #[
+    "Jahresleistungszahl = levy ÷ (0.172 × contribution ceiling, rounded up to a multiple of 12)",
+    "pension a month = Σ Jahresleistungszahlen × factor for the start × Punktwert",
+    "factor = 1 − cut × months early + 0.0045 × months late"]
+  assumptions := #[
+    "The Punktwert grows at one real rate after 2026, set by the reader; the scheme promises no \
+    indexation, and its Satzung can change pensions already running.",
+    "The member earns the same multiple of the average every year, employed or self-employed for \
+    the whole career; the levy is computed on the same year's income, not that of the year before \
+    last; the factor 0.172 of the Satzung of 2021 is applied to every past year.",
+    "The contribution rate of the statutory pension, which sets an employee's levy, follows the \
+    government's projection to 2040 if it is chosen.",
+    "Left out: the Berufsunfähigkeitsrente, orphans' pensions and the Kinderzuschlag, voluntary \
+    extra contributions, partial pensions, survivors' pensions after a death before the start, \
+    and the cut of a survivor's pension for a spouse more than 15 years younger without a child \
+    of the marriage.",
+    "The cohort life tables of the whole population describe the member, though the scheme's own \
+    tables (Heubeck, berufsständische Richttafeln) reflect the longer lives of its members."]
+  parameters := (PensionCalc.baev.module.entries.foldl (fun acc f => (Lang.closureOf #[f]).foldl
+      (fun acc g => g.body.reads acc) acc) (#[], #[])).1.map fun p =>
+    (p.description, s!"{Lang.shortest p.value}{p.unit}")
+  references := #[
+    "Satzung der Baden-Württembergischen Versorgungsanstalt für Ärzte, Zahnärzte und Tierärzte, \
+    Fassung vom 1. Januar 2021, §§ 22–29, 40",
+    "Versorgungsanstalt (2026): Versorgungsbrief Juni 2026 (Geschäftsbericht 2025)",
+    "SGB V §§ 5, 229, 237, 240, 248, 250; SGB VI §§ 6, 172a; SGB XI §§ 57, 59; EStG §§ 10, 22 \
+    (gesetze-im-internet.de, 26 December 2026)"]
+  implementation := "Polity.PensionCalc.Baev"
+  source := source% Polity.PensionCalc.Baev.grossMonthly
+
 /-- A country's outcome without a reform, as a weighted average of countries without it. -/
 def syntheticControl : Model where
   id := "synthetic-control"
@@ -557,7 +615,7 @@ def syntheticControl : Model where
   source := source% Polity.SyntheticControl.fit
 
 /-- Every model, in the order of the list of models. -/
-def all : Array Model := #[pensionCalculator, costPerOldPerson, costFrontier, lifeCycle, wageBillReturn, median,
+def all : Array Model := #[pensionCalculator, versorgungsanstalt, costPerOldPerson, costFrontier, lifeCycle, wageBillReturn, median,
   crisisRules, crisesAtRandom, economicCrisis, realPrices, indexNumbers, trendEvaluation, healthRegression,
   highPerformers, spendingInWages, aiLabourMarket, aiLabourCalibration, aiValueChain,
   syntheticControl]

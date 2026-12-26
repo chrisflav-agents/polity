@@ -59,6 +59,26 @@ def pensionValue : Param :=
     description := "Aktueller Rentenwert from 1 July 2026: the monthly pension of one earnings point",
     source := law "Rentenwertbestimmungsverordnung 2026, § 1" "rwbestv_2026/BJNR0B20A0026.html" }
 
+/-! ## The Rentenwert's own record, for a reading of the statutory pension like that of a
+professional scheme's Punktwert -/
+
+def pensionValue2000 : Param :=
+  { name := "pensionValue2000", value := 48.58 / 1.95583, unit := " €",
+    description := "Aktueller Rentenwert from 1 July 2000, 48.58 DM, in euros",
+    source := law "Rentenanpassungsverordnung 2000, § 1" "rav_2000/BJNR078800000.html" }
+
+def pensionValue2025 : Param :=
+  { name := "pensionValue2025", value := 40.79, unit := " €",
+    description := "Aktueller Rentenwert from 1 July 2025",
+    source := law "Rentenwertbestimmungsverordnung 2025, § 1" "rwbestv_2025/BJNR0940A0025.html" }
+
+def priceGrowthHistory : Param :=
+  { name := "priceGrowthHistory", value := 1.918, unit := "%",
+    description := "Growth of consumer prices a year, 2000 to 2025 (the analysis checks it against \
+      the stored index)",
+    source := ⟨"World Bank, World Development Indicators, FP.CPI.TOTL, Germany (data/series/DE/cpi.json)",
+      "https://data.worldbank.org/indicator/FP.CPI.TOTL?locations=DE"⟩ }
+
 def childPointsBefore1992 : Param :=
   { name := "childPointsBefore1992", value := 3, unit := " EP",
     description := "Earnings points for raising a child born before 1992: 30 months (§ 249) plus the \
@@ -374,8 +394,9 @@ def childlessSurchargeNew : Param :=
   { name := "childlessSurchargeNew", value := 0.9, unit := "%",
     description := "Surcharge on the care contribution for the childless from 2027 under the \
       Pflegeneuordnungsgesetz, passed by the Bundestag and the Bundesrat, not yet promulgated",
-    source := ⟨"Gesetz zur Neuordnung der Pflegeversicherung, Art. 1 Nr. 47 (§ 55 Abs. 3 SGB XI), \
-      BR-Drs. 727/26 (Beschluss) of 18 December 2026", "https://dserver.bundestag.de/brd/2026/0727-26B.pdf"⟩ }
+    source := ⟨"Gesetz zur Neuordnung der Pflegeversicherung, Art. 1 Nr. 47 Buchst. c (§ 55 Abs. 3 \
+      SGB XI), Gesetzesbeschluss des Bundestages of 11 December 2026, BR-Drs. 727/26, p. 37",
+      "https://dserver.bundestag.de/brd/2026/0727-26.pdf"⟩ }
 
 def averageTopUp : Param :=
   { name := "averageTopUp", value := 2.9, unit := "%",

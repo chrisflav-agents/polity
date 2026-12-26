@@ -1,4 +1,4 @@
-import Polity.Models.PensionCalc.Grv
+import Polity.Models.PensionCalc.Baev
 import Polity.Models.Lang.TypeScript
 
 /-!
@@ -20,6 +20,8 @@ open Lean Polity Polity.Lang
 structure Scheme where
   id : String
   name : String
+  /-- The name in a column of the comparison. -/
+  shortName : String
   /-- Where its TypeScript is written, relative to the repository. -/
   file : String
   inputs : Array Input
@@ -40,6 +42,16 @@ structure Scheme where
   breakEvenFull : Fn
   /-- Whether the returns shown are an upper bound, for the calculator to say so. -/
   upperBound : Fn
+  /-- Why a start is not allowed, in words: the end of the calculator's message "The pension
+  cannot start at …:". -/
+  startRule : String
+  /-- Notes the calculator shows under the results: each when its function (of type `bool`)
+  holds for the inputs. -/
+  notes : Array (Fn × String) := #[]
+  /-- A note the calculator shows when this scheme is shown side by side with another. -/
+  comparisonNote : String := ""
+  /-- Hand-picked golden cases: a name and the inputs changed from the defaults. -/
+  golden : Array (String × List (String × Float)) := #[]
 
 /-- The functions of a scheme by the role the calculator gives them. -/
 def Scheme.roles (s : Scheme) : Array (String × Fn) :=
@@ -54,17 +66,55 @@ def Scheme.roles (s : Scheme) : Array (String × Fn) :=
 
 def Scheme.module (s : Scheme) : Lang.Module :=
   { title := s!"The pension calculator: {s.name}", origin := "Polity/Models/PensionCalc",
-    inputs := s.inputs, entries := s.roles.map (·.2) }
+    inputs := s.inputs, entries := s.roles.map (·.2) ++ s.notes.map (·.1) }
 
 /-- The scheme as a TypeScript file: the module, and the scheme object the calculator takes. -/
 def Scheme.typeScript (s : Scheme) : String :=
   s.module.typeScript ++ "\n/** The scheme, its functions by the role the calculator gives them. */\n" ++
     s!"export const scheme = \{\n  id: {TypeScript.jsonString s.id},\n  name: {TypeScript.jsonString s.name},\n" ++
+    s!"  shortName: {TypeScript.jsonString s.shortName},\n  startRule: {TypeScript.jsonString s.startRule},\n" ++
+    s!"  comparisonNote: {TypeScript.jsonString s.comparisonNote},\n" ++
+    "  notes: [\n" ++ String.join (s.notes.toList.map fun (f, t) =>
+      s!"    \{ when: {f.name}, text: {TypeScript.jsonString t} },\n") ++ "  ],\n" ++
     String.join (s.roles.toList.map fun (r, f) => s!"  {r}: {f.name},\n") ++ "};\n"
+
+/-- The golden cases of the statutory pension: the defaults, and one or two inputs changed from
+them each. -/
+def grvGolden : Array (String × List (String × Float)) :=
+  #[("defaults", []),
+    ("start at 63", [("startAge", 756)]),
+    ("start at 65", [("startAge", 780)]),
+    ("start at 70", [("startAge", 840)]),
+    ("start at 63 and 7 months", [("startAge", 763)]),
+    ("a woman", [("female", 1)]),
+    ("married", [("married", 1), ("spouseBirthYear", 1967), ("spousePension", 900)]),
+    ("married to an older man, no own pension",
+      [("married", 1), ("female", 1), ("spouseFemale", 0), ("spouseBirthYear", 1958),
+        ("spousePension", 0)]),
+    ("children before and after 1992", [("childrenBefore1992", 1), ("childrenSince1992", 2)]),
+    ("private health insurance", [("insurance", 2), ("privatePremium", 650)]),
+    ("Rentenwert at its real growth of 2000 to 2025", [("rentenwertPath", 1)]),
+    ("Rentenwert with prices, married", [("rentenwertPath", 2), ("married", 1), ("spousePension", 300)]),
+    ("Rentenwert with prices, the law of 2026 held fixed", [("rentenwertPath", 2), ("projection", 0)]),
+    ("church tax at 8 %", [("churchTax", 1), ("churchRate", 8)]),
+    ("earnings above the ceiling", [("earnings", 2.3)]),
+    ("low earnings", [("earnings", 0.5)]),
+    ("35 years, start at 63", [("careerStart", 25), ("contributionYears", 38), ("startAge", 756)]),
+    ("too few years for 63", [("careerStart", 30), ("contributionYears", 33), ("startAge", 756)]),
+    ("born 1963, start at 63 in 2026", [("birthYear", 1963), ("startAge", 756)]),
+    ("born 1990", [("birthYear", 1990), ("careerStart", 22), ("contributionYears", 45)]),
+    ("born 1990, the law of 2026 held fixed",
+      [("birthYear", 1990), ("careerStart", 22), ("contributionYears", 45), ("projection", 0)]),
+    ("years without earnings for the 45 years",
+      [("contributionYears", 42), ("creditedYears", 3), ("startAge", 780)]),
+    ("survivor under the old law",
+      [("married", 1), ("marriedBefore2002", 1), ("spouseBirthYear", 1961), ("spousePension", 600)]),
+    ("faster growth, higher discount rate", [("indexation", 1.5), ("discount", 3)])]
 
 /-- The statutory pension insurance. -/
 def grv : Scheme :=
   { id := "grv", name := "Statutory pension insurance (gesetzliche Rentenversicherung)",
+    shortName := "Statutory pension (GRV)",
     file := "frontend/src/models/pension.gen.ts", inputs,
     earliestStart := Grv.earliestStart, startAllowed := Grv.startAllowed,
     grossMonthly := Grv.grossMonthly, netMonthly := Grv.netMonthly,
@@ -73,9 +123,82 @@ def grv : Scheme :=
     returnEmployee := Grv.returnEmployee, returnFull := Grv.returnFull,
     returnEmployeeNet := Grv.returnEmployeeNet, returnFullNet := Grv.returnFullNet,
     breakEvenEmployee := Grv.breakEvenEmployee, breakEvenFull := Grv.breakEvenFull,
-    upperBound := Grv.upperBound }
+    upperBound := Grv.upperBound,
+    startRule := s!"before the Regelaltersgrenze it needs {formatNumber longWaiting.value 0} years \
+      counted for the waiting period, years of contributions and the further years credited \
+      together, and it cannot start before {formatNumber (earliestAge.value / 12) 0}.",
+    notes := #[
+      (Grv.afterHoldLine, s!"Upper bound: the pension starts after the hold line of \
+        {formatNumber holdLineEnd.value 0}, and most of it is paid after 2040, where the \
+        government's projection ends and the model holds its rate and pension level of 2040 while \
+        the population keeps ageing. The returns are likely lower."),
+      (Grv.frozenLaw, s!"Upper bound: with the law of 2026 held fixed, the contribution rate stays \
+        at {formatNumber (rateByYear.at #[baseYear.value]) 1} % and the Rentenwert follows wages \
+        for ever, which no law provides. The returns are higher than under the government's \
+        projection.")],
+    golden := grvGolden }
 
-def schemes : Array Scheme := #[grv]
+/-- The golden cases of the Versorgungsanstalt: the doctor of the analysis and one or two inputs
+changed from the defaults each. -/
+def baevGolden : Array (String × List (String × Float)) :=
+  #[("defaults", []),
+    ("start at 62", [("startAge", 744)]),
+    ("start at 62, still practising: not allowed", [("startAge", 744), ("giveUpPractice", 0)]),
+    ("start at 67, still practising", [("giveUpPractice", 0)]),
+    ("start at 65", [("startAge", 780)]),
+    ("start at 70", [("startAge", 840)]),
+    ("born 1963, too late for 62", [("birthYear", 1963), ("startAge", 744)]),
+    ("born 1975, at the ceiling for 35 years, private insurance",
+      [("birthYear", 1975), ("earnings", 2), ("careerStart", 30), ("contributionYears", 35),
+        ("insurance", 2)]),
+    ("self-employed", [("selfEmployed", 1), ("earnings", 2.5)]),
+    ("self-employed at the Höchstabgabe", [("selfEmployed", 1), ("earnings", 5)]),
+    ("self-employed on low income", [("selfEmployed", 1), ("earnings", 0.3)]),
+    ("employed above 1.55 times the ceiling", [("earnings", 3.2)]),
+    ("employed at the Höchstabgabe", [("earnings", 5.5)]),
+    ("work ends at 50, levy to 62", [("careerStart", 25), ("contributionYears", 25)]),
+    ("private insurance with a higher premium", [("insurance", 2), ("privatePremium", 1100)]),
+    ("a woman", [("female", 1)]),
+    ("married", [("married", 1), ("spouseBirthYear", 1967), ("spousePension", 900)]),
+    ("voluntary statutory health insurance", [("insurance", 1)]),
+    ("church tax at 8 %", [("churchTax", 1), ("churchRate", 8)]),
+    ("Punktwert with prices", [("pointGrowth", 0)]),
+    ("the law of 2026 held fixed", [("projection", 0)]),
+    ("born 1990", [("birthYear", 1990), ("careerStart", 28), ("contributionYears", 39)])]
+
+/-- The Versorgungsanstalt of physicians, dentists and veterinarians in Baden-Württemberg. -/
+def baev : Scheme :=
+  { id := "baev",
+    name := "Versorgungsanstalt für Ärzte, Zahnärzte und Tierärzte (Baden-Württemberg)",
+    shortName := "Versorgungsanstalt BW",
+    file := "frontend/src/models/baev.gen.ts", inputs := Baev.inputs,
+    earliestStart := Baev.earliestStart, startAllowed := Baev.startAllowed,
+    grossMonthly := Baev.grossMonthly, netMonthly := Baev.netMonthly,
+    expectedYears := Baev.expectedYears, expectedLifetime := Baev.expectedLifetime,
+    expectedLifetimeNet := Baev.expectedLifetimeNet, pensionWealth := Baev.pensionWealth,
+    returnEmployee := Baev.returnEmployee, returnFull := Baev.returnFull,
+    returnEmployeeNet := Baev.returnEmployeeNet, returnFullNet := Baev.returnFullNet,
+    breakEvenEmployee := Baev.breakEvenEmployee, breakEvenFull := Baev.breakEvenFull,
+    upperBound := Baev.upperBound,
+    startRule := s!"it can start from the vorgezogene Altersgrenze, \
+      {formatNumber (baevEarlyAge.at #[1961] / 12) 0} for those born from 1961, for a member who \
+      gives up practising for good; otherwise before the Altersgrenze only a partial pension of \
+      30, 50 or 70 %, which the calculator does not compute. It takes pensions that start in \
+      {formatNumber baseYear.value 0} or later.",
+    comparisonNote := "A doctor usually cannot choose between these schemes. Membership of the \
+      Versorgungsanstalt follows from the profession, with the membership of a chamber in \
+      Baden-Württemberg, and an employed doctor is \
+      exempted from the statutory pension on application (§ 6 Abs. 1 Nr. 1 SGB VI); a \
+      self-employed doctor is not in the statutory pension at all. The columns show what the same \
+      contributions buy in each, not two options.",
+    notes := #[
+      (Baev.always, "The Punktwert after 2026 is an assumption, set under the assumptions: the \
+        Versorgungsanstalt sets it each year from its accounts and promises no indexation. Its \
+        rules can change for pensions already running too (§ 9 Abs. 3 of its Gesetz). Its \
+        yearly statement of entitlements is authoritative for a member.")],
+    golden := baevGolden }
+
+def schemes : Array Scheme := #[grv, baev]
 
 /-! ## Inputs as Lean values -/
 
@@ -92,35 +215,6 @@ def inputsWith (s : Scheme) (changes : List (String × Float)) : Inputs :=
 Inputs with the results Lean computes, written next to the generated TypeScript; a test of the
 frontend (`pension.test.ts`) checks that the TypeScript gives the same. Besides the hand-picked
 cases, 40 input vectors drawn at random from a fixed seed, every input over its whole grid. -/
-
-/-- The cases: the defaults, and one or two inputs changed from them each. -/
-def goldenChanges : Array (String × List (String × Float)) :=
-  #[("defaults", []),
-    ("start at 63", [("startAge", 756)]),
-    ("start at 65", [("startAge", 780)]),
-    ("start at 70", [("startAge", 840)]),
-    ("start at 63 and 7 months", [("startAge", 763)]),
-    ("a woman", [("female", 1)]),
-    ("married", [("married", 1), ("spouseBirthYear", 1967), ("spousePension", 900)]),
-    ("married to an older man, no own pension",
-      [("married", 1), ("female", 1), ("spouseFemale", 0), ("spouseBirthYear", 1958),
-        ("spousePension", 0)]),
-    ("children before and after 1992", [("childrenBefore1992", 1), ("childrenSince1992", 2)]),
-    ("private health insurance", [("insurance", 2), ("privatePremium", 650)]),
-    ("church tax at 8 %", [("churchTax", 1), ("churchRate", 8)]),
-    ("earnings above the ceiling", [("earnings", 2.3)]),
-    ("low earnings", [("earnings", 0.5)]),
-    ("35 years, start at 63", [("careerStart", 25), ("contributionYears", 38), ("startAge", 756)]),
-    ("too few years for 63", [("careerStart", 30), ("contributionYears", 33), ("startAge", 756)]),
-    ("born 1963, start at 63 in 2026", [("birthYear", 1963), ("startAge", 756)]),
-    ("born 1990", [("birthYear", 1990), ("careerStart", 22), ("contributionYears", 45)]),
-    ("born 1990, the law of 2026 held fixed",
-      [("birthYear", 1990), ("careerStart", 22), ("contributionYears", 45), ("projection", 0)]),
-    ("years without earnings for the 45 years",
-      [("contributionYears", 42), ("creditedYears", 3), ("startAge", 780)]),
-    ("survivor under the old law",
-      [("married", 1), ("marriedBefore2002", 1), ("spouseBirthYear", 1961), ("spousePension", 600)]),
-    ("faster growth, higher discount rate", [("indexation", 1.5), ("discount", 3)])]
 
 /-- A seeded linear congruential generator (Knuth's MMIX constants): the next state. -/
 def lcgNext (x : UInt64) : UInt64 := x * 6364136223846793005 + 1442695040888963407
@@ -151,7 +245,7 @@ def randomChanges (s : Scheme) (n : Nat) (seed : UInt64 := 20261226) :
   return out
 
 def goldenJson (s : Scheme) : Json := Id.run do
-  let cases := (goldenChanges ++ randomChanges s 40).map fun (name, changes) =>
+  let cases := (s.golden ++ randomChanges s 40).map fun (name, changes) =>
     let inp := inputsWith s changes
     let inputsJson := Json.mkObj (s.inputs.toList.map fun (i : Input) =>
       let v := (changes.lookup i.name).getD i.default

@@ -107,7 +107,7 @@ gives it; the two are written to agree bit for bit:
 * `polity gen-ts` also writes `<scheme>.golden.json`: inputs with the results Lean computes, for
   hand-picked cases and for 40 input vectors drawn from a fixed seed, every input uniformly over
   its grid (`PensionCalc.randomChanges`). The vitest test `frontend/src/models/pension.test.ts`
-  checks that the generated TypeScript gives the same.
+  checks that the generated TypeScript of every scheme gives the same.
 
 ## What the pension model computes, and what it does not
 
@@ -128,9 +128,22 @@ present value, internal rates of return, break-even ages, the earliest start). W
 rules as `model_fn`s in their own namespace (as `Polity.PensionCalc.Grv`), using the shared ones
 of `Polity/Models/PensionCalc/Common.lean` (survival from the life tables, income tax, health
 contributions, present values, internal rates of return), add the `Scheme` value to
-`PensionCalc.schemes` with the file it is generated to, and add a loader for its id in
-`frontend/src/components/PensionCalculator.tsx`. `polity gen-ts` then writes its TypeScript and
-golden cases, and the tests check both.
+`PensionCalc.schemes` with the file it is generated to, its short name, the rule a start must meet
+(for the calculator's message), the notes shown when a condition of the model holds, and its
+hand-picked golden cases; then add a loader for its id in
+`frontend/src/components/PensionCalculator.tsx` and its golden file to
+`frontend/src/models/pension.test.ts`. `polity gen-ts` then writes its TypeScript and golden cases,
+and the tests check both.
+
+The second scheme is the Versorgungsanstalt of physicians in Baden-Württemberg
+(`Polity.PensionCalc.Baev`). It reuses the shared inputs of `Common` and some rules of the
+statutory pension (the contribution rate, which sets an employee's levy, and the taxable share),
+and adds inputs of its own. An input of the same name means the same in every scheme (a test
+checks this; only the start age's range differs), so that the calculator can show two schemes side
+by side with one set of controls: the analysis's figure lists both schemes in its payload
+(`{"scheme": "grv", "schemes": ["grv", "baev"]}`), and the calculator lets the reader choose one or
+both. A function called by one name must be the same function throughout a scheme's module, since
+the generated TypeScript has one function of each name; a test checks this too.
 
 ## What the language leaves out
 
