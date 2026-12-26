@@ -376,7 +376,8 @@ def across (title unit : String) (ids : Array (String × String)) (f : YearRecor
   return { title, kind := .line, decimals, yUnit := unit, lines }
 
 /-- The variants that separate how fast fast AI arrives from how far it goes, with their colours. -/
-def speedAndExtent : Array (String × String) := #[("fast-speed", "--cat-4"), ("fast-extent", "--cat-5")]
+def speedAndExtent : Array (String × String) :=
+  #[("fast-speed", "--cat-4"), ("fast-extent", "--cat-5")]
 
 def unemploymentScenarios : Calc Figure := do
   let fig ← across "Unemployment by scenario" "% of the labour force" technology
