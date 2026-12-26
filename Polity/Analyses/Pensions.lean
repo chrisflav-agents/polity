@@ -484,8 +484,8 @@ def wageSplit (c : String) : Calc (Option (Nat × Nat × Float × Float × Float
 
 def wageSplitStep : Calc Unit :=
   Calc.step "Split the growth of total wages into the growth of the average wage per full-time \
-    job, over the same years and after the same inflation, and the rest: the growth of the \
-    number of full-time jobs. The average wage leaves out employers' contributions, so the rest \
+    job, over the same years and after the same inflation, and the rest: the growth of \
+    full-time-equivalent employment. The average wage leaves out employers' contributions, so the rest \
     also holds changes in them."
     (some "jobs = (1 + growth of total wages) ÷ (1 + growth of the average wage) − 1")
 
@@ -790,10 +790,10 @@ These rates are what each return would buy if it were earned for certain, not wh
 Saved and invested schemes and state reserve funds as the funds report them; two pay-as-you-go schemes as their returns are measured; for Germany also the growth of total wages, highlighted. Periods differ: see the notes.
 :::
 
-The return of paying from current wages depends on how many work and on what they earn: a shrinking workforce lowers it unless wages grow faster. In Germany total wages grew {value focusWageGrowth}[] a year: the average wage per full-time job by {value focusAverageWageGrowth}[] and the number of full-time jobs by {value focusJobsGrowth}[]. Where total wages grew fastest, in {value fastestNames}[] ({value fastestTotals}[] a year), average wages rose {value fastestWages}[] a year above inflation and full-time jobs changed by {value fastestJobs}[]. The figure shows the {value wageBillCount}[] countries with national accounts from Eurostat.
+The return of paying from current wages depends on how many work and on what they earn: a shrinking workforce lowers it unless wages grow faster. In Germany total wages grew {value focusWageGrowth}[] a year: the average wage per full-time-equivalent employee by {value focusAverageWageGrowth}[] and full-time-equivalent employment, the rest, which also takes in changes in employers' contributions, by {value focusJobsGrowth}[]. Where total wages grew fastest, in {value fastestNames}[] ({value fastestTotals}[] a year), average wages rose {value fastestWages}[] a year above inflation and full-time-equivalent employment changed by {value fastestJobs}[]. The figure shows the {value wageBillCount}[] countries with national accounts from Eurostat.
 
 :::figure wageBillReturns
-The growth of total wages above inflation over twenty years, by country, with the growth of the average wage and of full-time jobs in the notes.
+The growth of total wages above inflation over twenty years, by country, with the growth of the average wage and of full-time-equivalent employment in the notes.
 :::
 
 # How much do taxes pay?
@@ -812,7 +812,7 @@ Contributions, state funds and spending of the German statutory pension scheme.
 
 # What this shows, and what it does not
 
-The German state spends {value focusCost}[] of the national income per person of working age for each person 65 and over; the median country spends {value medianCost}[]. For it, the old in Germany have an average income of {value focusIncome}[] of everyone's, against a median of {value medianIncome}[]. Germany lies on {value focusFrontiers}[] of the frontiers. On the frontier of state cost and average income, {value frontierPeerName}[] spends {value frontierPeerCost}[] per old person, no more than Germany, and its old have {value frontierPeerIncome}[] of everyone's income. Where private pensions do more of the work the state spends less, but the old are not as a rule better off: in {value lowStateBelow}[] of the {value lowStateCount}[] countries where the state provides less of their income than in the median country, the old have a lower income relative to everyone's than in Germany, and counting private spending {value lowStateCostlier}[] of {value lowStateWithTotal}[] spend more per old person than Germany. A contribution paid from current wages earned {value focusWageGrowth}[] a year in Germany over {value wageBillPeriod}[]; Germany's own pension funds and insurers earned {value focusFundedReturn}[], and the median of the funds in the figure {value medianFunded}[]. In the model of a working life these returns need {value contributionAtWages}[], {value contributionAtFocusFunded}[] and {value contributionAtMedianFunded}[] of every wage, if they were earned for certain.
+The German state spends {value focusCost}[] of the national income per person of working age for each person 65 and over; the median country spends {value medianCost}[]. For it, the old in Germany have an average income of {value focusIncome}[] of everyone's, against a median of {value medianIncome}[]. Germany lies on {value focusFrontiers}[] of the frontiers. On the frontier of state cost and average income, {value frontierPeerName}[] spends {value frontierPeerCost}[] per old person, no more than Germany, and its old have {value frontierPeerIncome}[] of everyone's income. Where private pensions do more of the work the state spends less, but the old are not as a rule better off: in {value lowStateBelow}[] of the {value lowStateCount}[] countries where the state provides less of their income than in the median country, the old have a lower income relative to everyone's than in Germany, and counting private spending {value lowStateCostlier}[] of {value lowStateWithTotal}[] spend more per old person than Germany. A contribution paid from current wages earned {value focusWageGrowth}[] a year in Germany over {value wageBillPeriod}[]; Germany's own pension funds and insurers earned {value focusFundedReturn}[], and the median of the {value fundedCount}[] countries' private pension funds and insurers in the figure {value medianFunded}[]. In the model of a working life these returns need {value contributionAtWages}[], {value contributionAtFocusFunded}[] and {value contributionAtMedianFunded}[] of every wage, if they were earned for certain.
 
 What the comparison cannot show is as important:
 
@@ -822,7 +822,7 @@ What the comparison cannot show is as important:
 4. The OECD sorts the sources of income of the old differently by country; a share of 0 for workplace pensions does not mean there are none.
 5. The returns of funds are past averages that carry market risk, before the cost of turning savings into a pension for life; and a switch to saving makes one generation pay twice.
 6. The parameters of the working life are assumed; with a longer retirement every rate is higher.
-7. The growth of total wages is of the past twenty years, in which the number of full-time jobs in Germany changed by {value focusJobsGrowth}[] a year. It need not continue as the workforce shrinks.
+7. The growth of total wages is of the past twenty years, in which full-time-equivalent employment in Germany changed by {value focusJobsGrowth}[] a year. It need not continue as the workforce shrinks.
 8. A scatter and its frontier show how cost and income go together, not what a policy would change. Taxes that pay part of the state's pensions, and the guarantees they fund, change who pays, not the cost.
 
 # All countries
