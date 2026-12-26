@@ -1075,11 +1075,194 @@ def health (s : Suite) : IO Unit := do
   | .ok (_, t) => s.check "a note is recorded once" (t.notes.size == 1)
   | .error e => s.check "notes run" false e
 
+open Analyses.ThenAndNow in
+def thenAndNow (s : Suite) : IO Unit := do
+  let some de := Catalog.country? "DE" | s.check "country DE" false
+  -- 100 → 150 with consumer prices 100 → 120: +50% in money, +25% after inflation.
+  let store := storeOf [annualSeries "net-earnings" [(2000, 100), (2001, 150)],
+    annualSeries "cpi" [(2000, 100), (2001, 120)],
+    annualSeries "unemployment-rate" [(2000, 8), (2001, 6)],
+    annualSeries "population" [(1990, 1), (2000, 2)]]
+  let rows := Api.compare store de 2000 2001
+  let row (id : String) := rows.find? (·.indicator == id)
+  s.check "compare: change in percent"
+    ((row "net-earnings").bind (·.pctChange) |>.any (approx · 50))
+  s.check "compare: change after inflation"
+    ((row "net-earnings").bind (·.realPctChange) |>.any (approx · 25))
+  s.check "compare: a rate changes in points"
+    ((row "unemployment-rate").any fun r => r.pctChange.isNone && r.change.any (approx · (-2)))
+  let rate := annualSeries "unemployment-rate" [(1996, 8), (2001, 6)]
+  s.check "nearest year: the series starts later" (Api.nearestYear rate 1995 2 == some 1996)
+  s.check "nearest year: the later one on a tie"
+    (Api.nearestYear (annualSeries "x" [(1994, 1), (1996, 2)]) 1995 2 == some 1996)
+  s.check "nearest year: none beyond the slack"
+    (Api.nearestYear (annualSeries "x" [(1990, 1), (2000, 2)]) 1995 2).isNone
+  s.check "compare: no value across a gap of more than the slack"
+    ((Api.compare store de 1995 2000).find? (·.indicator == "population")
+      |>.any fun r => r.fromValue.isNone && r.toValue.isSome && r.change.isNone)
+  -- Then and now: breaks, means and changes from the rounded values.
+  let flagged : Series := { annualSeries "median-income" [(1995, 10), (2005, 20), (2024, 30)] with
+    observations := #[{ period := .annual 1995, value := 10 },
+      { period := .annual 2005, value := 20, flag := some "b" },
+      { period := .annual 2024, value := 30 }] }
+  s.check "breaks between two years" (breaksBetween flagged 1995 2024 == #[2005])
+  s.check "no break at the first year" (breaksBetween flagged 2005 2024).isEmpty
+  s.check "mean of five years"
+    ((meanUpTo (annualSeries "x" [(2019, 9), (2020, 1), (2021, 2), (2022, 3), (2024, 6)]) 2024)
+      |>.any fun (m, f, l) => approx m 3 && f == 2020 && l == 2024)
+  s.check "no mean of too few years"
+    (meanUpTo (annualSeries "x" [(2023, 1), (2024, 2)]) 2024).isNone
+  let some median := Catalog.indicator? "median-income" | s.check "median-income" false
+  let some assets := Catalog.indicator? "pension-assets" | s.check "pension-assets" false
+  let some life := Catalog.indicator? "life-expectancy" | s.check "life-expectancy" false
+  let cmp (a b : Float) : Api.YearComparison :=
+    { indicator := "", fromYear := some 1995, fromValue := some a, toYear := some 2024,
+      toValue := some b, change := some (b - a), pctChange := some ((b / a - 1) * 100) }
+  s.check "no change across a break"
+    ((Row.of median flagged (cmp 10 30)).withheld == some .break)
+  let plain (id : String) := annualSeries id [(1995, 1), (2024, 2)]
+  s.check "a change in points from the rounded values"
+    ((Row.of assets (plain "pension-assets") (cmp 2.676 6.361)).change.any (approx · 3))
+  s.check "life expectancy changes in years"
+    ((Row.of life (plain "life-expectancy") (cmp 76.44 80.81)).change.any (approx · 4.4 1e-9))
+  s.check "no change in percent from a small start"
+    ((Row.of median (plain "median-income") (cmp 5 30)).withheld == some .small)
+  -- Net migration is immigration less emigration, period by period.
+  let imm : Array Observation := #[{ period := .annual 2021, value := 10 },
+    { period := .annual 2022, value := 20, flag := some "e" }, { period := .annual 2023, value := 5 }]
+  let emi : Array Observation := #[{ period := .annual 2022, value := 3, flag := some "be" },
+    { period := .annual 2023, value := 1 }]
+  let net := subtractObservations imm emi
+  s.check "a difference keeps the periods of both"
+    (net.map (·.period) == #[.annual 2022, .annual 2023] && net.map (·.value) == #[17, 4])
+  s.check "a difference keeps the flags of either" (net.map (·.flag) == #[some "eb", none])
+  s.check "net migration is Eurostat's immigration less its emigration"
+    ((Catalog.indicator? "net-migration").bind (·.sources[0]?) |>.any fun src =>
+      src.dataset == "migr_imm8" && src.minus == some "migr_emi2")
+  let (data, _) ← Store.load "data"
+  match data.find? "DE" "net-migration" with
+  | none => s.check "net migration stored for DE" false
+  | some m =>
+    -- Eurostat, 2022: immigration 1 977 121, emigration 452 713.
+    s.check "net migration in 2022 is immigration less emigration"
+      ((m.annualValue? 2022).any (approx · 1524408)) s!"{m.annualValue? 2022}"
+    s.check "net migration names both datasets" (m.provenance.dataset == "migr_imm8 − migr_emi2")
+  -- Health spending by provider and the items within a function are left out, in any unit.
+  let healthIds := (indicatorsOf .health).map (·.id)
+  s.check "no provider item in the Health table, in any unit"
+    (!healthIds.contains "health-other-practitioners-nac" && !healthIds.contains "health-hospitals-pps"
+      && !healthIds.contains "psychotherapy-public" && !healthIds.contains "remedies-public")
+  s.check "the total and the main functions stay in the Health table"
+    (healthIds.contains "health-spending-nac" && healthIds.contains "health-inpatient-pps"
+      && healthIds.contains "health-administration-pps")
+  -- The largest change in the unit, relative to where it started.
+  let some doctors := Catalog.indicator? "physicians" | s.check "physicians" false
+  let some homicide := Catalog.indicator? "homicide-rate" | s.check "homicide-rate" false
+  let some confidence := Catalog.indicator? "industry-confidence" |
+    s.check "industry-confidence" false
+  let unitRow (i : Indicator) (a b : Float) : Row :=
+    { indicator := i, fromValue := some a, toValue := some b, change := some (b - a) }
+  let lifeRow := unitRow life 76.4 80.8
+  s.check "a change in years is written in years" (lifeRow.changeText == "+4.4 years")
+  s.check "a rate per population is written with its unit"
+    ((unitRow homicide 2.5 0.93).changeText == s!"−1.57 {homicide.unit}") (unitRow homicide 2.5 0.93).changeText
+  s.check "the largest change in the unit is relative to its start"
+    ((largestOf #[lifeRow, unitRow doctors 305 475, unitRow confidence (-16.8) (-2.7)] .unit).map
+      (·.indicator.id) == some "physicians")
+  s.check "titles inside a sentence"
+    (inSentence "Energy price shock" == "energy price shock"
+      && inSentence "COVID-19 pandemic" == "COVID-19 pandemic")
+  match (do return ((← shocksBefore 2024).text, (← fallsBefore 2024).text)).run data with
+  | .ok ((shocks, fell), _) =>
+    s.check "the shocks of the last window come from the catalog"
+      (shocks == "the COVID-19 pandemic of 2020 and the energy price shock of 2022") shocks
+    s.check "the years of the last window in which GDP fell"
+      (fell == "GDP fell in 2020, 2023 and 2024") fell
+  | .error e => s.check "shocks and falls run" false e
+
 def typeScript (s : Suite) : IO Unit := do
   let path : System.FilePath := "frontend/src/api/types.gen.ts"
   let current ← if ← path.pathExists then IO.FS.readFile path else pure ""
   s.check "frontend types are current (run `lake exe polity gen-ts`)"
     (current == Api.typeScript)
+
+open Analyses.LivingStandards in
+/-- Living standards: the stretches between breaks, the guard on claims in words, and the
+comparisons within the first stretch without the largest rise of the spread, each recomputed
+here from the stored series as published. -/
+def livingStandards (s : Suite) : IO Unit := do
+  s.check "stretches between breaks"
+    (stretches 2005 2025 #[2020] == #[(2005, 2019), (2021, 2025)])
+  s.check "stretches between two breaks"
+    (stretches 2005 2025 #[2020, 2023] == #[(2005, 2019), (2021, 2022), (2024, 2025)])
+  s.check "a claim that holds passes" ((holds "x" true).run {} matches .ok _)
+  s.check "a claim that no longer holds fails" ((holds "x" false).run {} matches .error _)
+  let (store, _) ← Store.load "data"
+  let get {α : Type} (c : Calc α) : Option α := (c.run store).toOption.map (·.1)
+  let raw (id : String) (y : Nat) : Option Float := (store.find? "DE" id).bind (·.yearValue? y)
+  -- The real change as `real-prices` makes it: the published change, divided by that of prices.
+  let real (id : String) (a b : Nat) : Option Float := do
+    let cpiA ← raw Catalog.deflatorId a
+    let cpiB ← raw Catalog.deflatorId b
+    return ((← raw id b) / (← raw id a) * (cpiA / cpiB) - 1) * 100
+  let ratio (y : Nat) : Option Float := do return (← raw "income-p90" y) / (← raw "income-p10" y)
+  let share (y : Nat) : Option Float := do
+    return (← raw "minimum-income-single" y) / ((← raw "median-income" y) / 12) * 100
+  let close (q : Option Quantity) (v : Option Float) : Bool :=
+    match q, v with
+    | some q, some v => approx q.value v 1e-6
+    | _, _ => false
+  match get jumpYears, get afterJump, get lastStretch,
+      get (distributionData "income-distribution") with
+  | some (jf, j), some (a, b), some (t0, t1), some d =>
+    s.check "the stretch without the step starts in its second year" (a == j && jf + 1 == j)
+    let first := d.stretches[0]!
+    s.check "the stretch without the step ends with the first stretch" (b == first.2)
+    let steps := (List.range (first.2 - first.1)).filterMap fun i => do
+      let y := first.1 + i
+      return (y, (← ratio (y + 1)) - (← ratio y))
+    s.check "the step is the largest rise of the spread in the first stretch"
+      (steps.all fun (_, r) => r ≤ ((ratio j).getD 0 - (ratio jf).getD 0) + 1e-12)
+    for (id, q) in [("income-p10", p10SinceJump), ("income-p90", p90SinceJump),
+        ("median-income", medianSinceJump)] do
+      s.check s!"{id} without the step" (close (get q) (real id a b)) s!"{(get q).map (·.value)}"
+    s.check "median in the step" (close (get medianJumpStep) (real "median-income" jf j))
+    s.check "spread at the start without the step" (close (get spreadJumpStart) (ratio a))
+    s.check "spread at the end of the stretch" (close (get spreadStretchEnd) (ratio b))
+    s.check "rise of the spread in the first stretch"
+      (close (get stretchRise) (do return (← ratio first.2) - (← ratio first.1)))
+    let p10 := (real "income-p10" a b).getD 0
+    let p90 := (real "income-p90" a b).getD 0
+    s.check "bottom against top in words"
+      ((get bottomAgainstTop).map (·.text) == some (if p10 > p90 then "faster than"
+        else "more slowly than"))
+    s.check "the spread in words"
+      ((get spreadSinceJump).map (·.text) ==
+        some (if (ratio b).getD 0 < (ratio a).getD 0 then "narrowed" else "widened"))
+    let jump := (ratio j).getD 0 - (ratio jf).getD 0
+    let rise := (ratio first.2).getD 0 - (ratio first.1).getD 0
+    s.check "the step against the rise of the stretch in words"
+      ((get jumpAgainstStretch).map (·.text) == some (if jump > rise then "more than"
+        else "less than"))
+    let topBefore := (real "income-p90" first.1 first.2).getD 0 >
+      (real "income-p10" first.1 first.2).getD 0
+    s.check "whether the lead depends on the step"
+      ((get leadDependsOnJump).map (·.text) ==
+        some (if topBefore != (p90 > p10) then "depends on" else "does not depend on"))
+    for (y, q) in [(jf, shareJumpFrom), (j, shareJumpTo), (b, shareStretchEnd),
+        (t0, shareAfterStart), (t1, shareAfterEnd)] do
+      s.check s!"minimum against the median in {y}" (close (get q) (share y))
+        s!"{(get q).map (·.value)} {share y}"
+    let fall := (share d.start).getD 0 - (share d.fin).getD 0
+    let step := (share jf).getD 0 - (share j).getD 0
+    s.check "most of the fall against the median in words"
+      ((get shareFallPart).map (·.text) == some (if step > fall / 2 then "Most" else "Part"))
+  | _, _, _, _ => s.check "living standards stretches compute" false
+  -- Every figure with a guarded claim computes on the stored data.
+  for (name, f) in [("payPrices", payPrices), ("incomes", incomes), ("minimum", minimum),
+      ("housingShare", housingShare), ("overburden", overburden)] do
+    s.check s!"living standards {name} claims hold" ((f.run store) matches .ok _)
+      (match f.run store with | .error e => e | .ok _ => "")
 
 /-- Lines broken at gaps, comparisons with the same period ten years before, and breaks. -/
 def figureHelpers (s : Suite) : IO Unit := do
@@ -1165,8 +1348,9 @@ def main : IO UInt32 := do
   catalogIntegrity s
   crises s
   aiLabour s
-
+  livingStandards s
   health s
+  thenAndNow s
   site s
   figureHelpers s
   typeScript s

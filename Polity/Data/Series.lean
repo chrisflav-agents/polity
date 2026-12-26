@@ -64,4 +64,14 @@ def normaliseObservations (obs : Array Observation) : Array Observation :=
     | some last => if last.period == o.period then acc.pop.push o else acc.push o
     | none => acc.push o
 
+/-- The values of `a` less those of `b`, for the periods in both. A flag of either is kept: a
+break in one series is a break in the difference. -/
+def subtractObservations (a b : Array Observation) : Array Observation :=
+  a.filterMap fun o => (b.find? (·.period == o.period)).map fun p =>
+    let flag := match o.flag, p.flag with
+      | some f, some g => some (f ++ String.ofList (g.toList.filter (!f.contains ·)))
+      | some f, none | none, some f => some f
+      | none, none => none
+    { period := o.period, value := o.value - p.value, flag }
+
 end Polity

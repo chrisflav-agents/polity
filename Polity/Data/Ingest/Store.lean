@@ -158,9 +158,9 @@ def fetchRsf (country : Country) (spec : SourceSpec) : IO Fetched := do
   return { label := s!"World Press Freedom Index: {spec.dataset}", updated := none,
            observations := obs, url := Rsf.url last.period.year }
 
-/-- Fetch one source for one country, or `none` if the provider does not cover the country. The
-observations are cut to `spec.fromYear` and scaled by `spec.scale`. -/
-def fetchSource (country : Country) (spec : SourceSpec) : IO (Option Fetched) := do
+/-- Fetch one dataset of a source for one country, or `none` if the provider does not cover the
+country. -/
+private def fetchDataset (country : Country) (spec : SourceSpec) : IO (Option Fetched) := do
   let lift {α : Type} (url : String) : Except String α → IO α
     | .ok a => pure a
     | .error e => throw <| IO.userError s!"{url}: {e}"
@@ -201,6 +201,20 @@ def fetchSource (country : Country) (spec : SourceSpec) : IO (Option Fetched) :=
       let (label, updated, obs) ← lift Dawum.url
         (Dawum.parse (← getJson Dawum.url) (filter "parliament") (filter "party"))
       pure { label, updated, observations := obs, url := Dawum.url }
+  return some fetched
+
+/-- Fetch one source for one country, or `none` if the provider does not cover the country: its
+dataset, less the dataset `spec.minus` if there is one. The observations are cut to
+`spec.fromYear` and scaled by `spec.scale`. -/
+def fetchSource (country : Country) (spec : SourceSpec) : IO (Option Fetched) := do
+  let some fetched ← fetchDataset country spec | return none
+  let fetched ← match spec.minus with
+    | none => pure fetched
+    | some other =>
+      let some sub ← fetchDataset country { spec with dataset := other } | return none
+      pure { fetched with label := s!"{fetched.label} less {sub.label}",
+                          observations := subtractObservations fetched.observations
+                            sub.observations }
   let obs := fetched.observations.filter fun o => spec.fromYear.all (o.period.year ≥ ·)
   let obs := obs.map fun o => { o with value := o.value * spec.scale }
   return some { fetched with observations := obs }
@@ -233,7 +247,9 @@ def fetchSeries (country : Country) (indicator : Indicator) : IO Series := do
   let datasetOf (spec : SourceSpec) : String :=
     match spec.provider, Owid.entity spec with
     | .owid, some e => s!"{spec.dataset} ({e})"
-    | _, _ => spec.dataset
+    | _, _ => match spec.minus with
+      | some other => s!"{spec.dataset} − {other}"
+      | none => spec.dataset
   let datasets := ", ".intercalate (parts.toList.map (datasetOf ·.1))
   return { country := country.code, indicator := indicator.id, frequency := frequencyOf obs,
            observations := obs,
