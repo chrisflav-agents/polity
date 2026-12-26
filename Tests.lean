@@ -453,6 +453,21 @@ def pensions (s : Suite) : IO Unit := do
     s.check "real growth rate" (approx g ((Float.pow 2 (1 / 20) - 1) * 100))
   | none => s.check "real growth" false "none"
   s.check "real growth needs the years" (Pensions.realGrowth doubled flat 30).isNone
+  -- Ending in 2010 takes the levels of 1990 and 2010: 1990 is missing, so ten years fit.
+  match Pensions.realGrowth doubled flat 10 (some 2010) with
+  | some (a, b, g) =>
+    s.check "real growth up to an end year" (a == 2000 && b == 2010)
+    s.check "real growth rate up to an end year" (approx g ((Float.pow 2 (1 / 20) - 1) * 100))
+  | none => s.check "real growth up to an end year" false "none"
+  s.check "real growth, end year too early" (Pensions.realGrowth doubled flat 20 (some 2010)).isNone
+  s.check "real growth between two years"
+    ((Pensions.realGrowthBetween doubled flat 2000 2020).any (approx · ((Float.pow 2 (1 / 20) - 1) * 100)))
+  s.check "real growth between, reversed" (Pensions.realGrowthBetween doubled flat 2020 2000).isNone
+  -- Recomputed independently: 26.93% at 1% with 25 years of retirement, 20.85% at 1.754%.
+  let longer := Pensions.LifeCycle.longerRetirement
+  s.check "longer retirement at 1%" (approx (longer.contributionRate 1) 26.93 0.01)
+    s!"{longer.contributionRate 1}"
+  s.check "longer retirement at 1.754%" (approx (longer.contributionRate 1.754) 20.85 0.01)
   s.check "median odd" (Pensions.median #[3, 1, 2] == some 2)
   s.check "median even" (Pensions.median #[4, 1, 3, 2] == some 2.5)
   s.check "median empty" (Pensions.median #[]).isNone
@@ -480,6 +495,24 @@ def pensions (s : Suite) : IO Unit := do
   s.check "no wage bill, no return" r.wageBillReturn.isNone
   s.check "median income of the old, in a year both have"
     (r.medianIncome.any fun d => d.year == 2022 && approx d.value 90)
+  -- The four sources of income, all of one year: 2022 lacks work, so 2021 is taken.
+  let sources : List (String × Series) :=
+    [("old-age-income-public", annualSeries "a" [(2021, 60), (2022, 61)]),
+     ("old-age-income-occupational", annualSeries "b" [(2021, 10), (2022, 11)]),
+     ("old-age-income-capital", annualSeries "c" [(2021, 10), (2022, 9)]),
+     ("old-age-income-work", annualSeries "d" [(2020, 21), (2021, 20)])]
+  let withSources := Pensions.countryPensions c
+    (fun id => ((series ++ sources).find? (·.1 == id)).map (·.2)) #[]
+  s.check "income sources of one year"
+    (withSources.incomeSources.any fun i => i.year == 2021 && i.shares == #[60, 10, 10, 20])
+  s.check "no income sources without all four" r.incomeSources.isNone
+  let comp := annualSeries "w" ((List.range 21).map fun i => (2004 + i, Float.pow 2 (i.toFloat / 20)))
+  let cpi := annualSeries "cpi" ((List.range 22).map fun i => (2004 + i, 100))
+  let withWages := Pensions.countryPensions c
+    (fun id => if id == "compensation-of-employees" then some comp
+      else if id == "cpi" then some cpi else none) #[] (wageBillEnd := some 2024)
+  s.check "wage-bill period names the years of growth"
+    (withWages.wageBillReturn.any (·.period == "2005–2024"))
 
 def catalogIntegrity (s : Suite) : IO Unit := do
   let ids := Catalog.indicators.map (·.id)

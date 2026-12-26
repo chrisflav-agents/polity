@@ -22,6 +22,7 @@ def typeScript : String :=
     YearComparison, ReformDetail, CrisisEpisode, CrisisYear, DomainCount, CrisisDecade,
     CrisisOverview, ApiError, Financing, ContributionRate, RealReturn, TaxFinancing,
     PensionAccounts, Pensions.LifeCycle, Pensions.CurvePoint, Pensions.ReturnView, Pensions.Dated,
+    Pensions.IncomeShares,
     Pensions.CountryPensions, Pensions.Medians, Pensions.AccountsView, Pensions.IndicatorSource,
     Pensions.PensionComparison, Model, SeriesUse, SeriesKey, Step, Trace, FigureKind, LineKind,
     LinePoint, Line, BandPoint, Band, Marker, Span, BarRow, Segment, ScatterPoint, Cell, Stat,
