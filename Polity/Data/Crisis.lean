@@ -53,12 +53,19 @@ structure CrisisCriterion where
 /-- What makes an event a crisis. -/
 structure Crisis where
   domain : CrisisDomain
-  /-- The last year of the crisis, if it lasted beyond the year it began. -/
+  /-- The first year it meets the rule of its domain, if that is later than the event's date. -/
+  firstYear : Option Nat := none
+  /-- The last year of the crisis, if it lasted beyond the year it began. A crisis spans the
+  years from its first to its last year that meet the rule, gaps included. -/
   lastYear : Option Nat := none
   /-- Whether it has not ended: it lasts until today, past `lastYear`. -/
   ongoing : Bool := false
   /-- How the event meets the rule of its domain: the number the rule asks for, from where. -/
   basis : String
+  /-- The catalogued crisis of another domain this one follows from, if any: the refugees of a
+  war, the price shock of an invasion. Crises linked so are one event counted in several
+  domains. -/
+  linkedTo : Option String := none
   deriving Repr, Inhabited, ToJson, FromJson
 
 end Polity

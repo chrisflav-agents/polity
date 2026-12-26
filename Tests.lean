@@ -588,6 +588,72 @@ def crises (s : Suite) : IO Unit := do
     s.check "years in crisis" (d.yearsInCrisis == 8) s!"{d.yearsInCrisis}"
     s.check "most domains at once" (d.mostConcurrent == 2)
     s.check "a domain counted late is incomplete" (d.incomplete == #[.economy])
+    s.check "a decade is counted from the year every domain is" (d.fromYear == 2001)
+    s.check "no crisis follows from another" (d.distinct == d.total)
+  -- An event of the run's first year names it; a later one is only mentioned.
+  let later : Reform := { named with id := "later", title := "Later", date := "2002-06-01" }
+  let eps2 := Crises.economic (some growth) (some inflation) 5 #[later]
+  s.check "a later event does not name an economic crisis"
+    (eps2[0]?.map (·.title) == some "Recession and inflation 2001–2003 (Later in 2002)")
+      s!"{eps2.map (·.title)}"
+  s.check "a later event is still among the crisis' events"
+    (eps2[0]?.map (·.events) == some #["later"])
+  -- A crisis that follows from another of another domain is counted once per event.
+  let refugees : Reform := { named with
+    id := "refugees", date := "2003-01-01", category := .demography,
+    crisis := some { domain := .refugees, linkedTo := some "war", basis := "" } }
+  let shock : Reform := { named with
+    crisis := some { domain := .economy, linkedTo := some "war", basis := "" } }
+  let linked := Crises.catalogued #[war, refugees] 2008 ++
+    Crises.economic (some growth) (some inflation) 5 #[shock]
+  s.check "an economic crisis takes the link of its event"
+    ((linked.find? (·.id == "economy-2001")).any (·.linkedTo == some "war"))
+  -- An event later in the run does not lend it its link.
+  let laterShock : Reform := { later with
+    crisis := some { domain := .economy, linkedTo := some "war", basis := "" } }
+  s.check "an economic crisis takes no link from a later event"
+    ((Crises.economic (some growth) (some inflation) 5 #[laterShock])[0]?.any
+      (·.linkedTo == none))
+  match (Crises.byDecade linked (Crises.byYear linked 2000 2009) 2000 2009 fun _ => 2000)[0]? with
+  | none => s.check "a decade" false
+  | some d =>
+    s.check "linked crises are counted once per event" (d.total == 4 && d.distinct == 2)
+      s!"{d.total} {d.distinct}"
+  s.check "a link to a crisis not counted counts on its own"
+    ((Crises.byDecade (Crises.catalogued #[refugees] 2008) #[] 2000 2009 fun _ => 2000)[0]?.any
+      (·.distinct == 1))
+  s.check "a war counts from its first qualifying year"
+    ((Crises.catalogued #[{ war with
+        crisis := some { domain := .war, firstYear := some 2003, lastYear := some 2004,
+                         basis := "" } }] 2008)[0]?.any (·.firstYear == 2003))
+  -- The Poisson range: for a mean of 6, P(X ≤ 1) = 0.017, P(X ≤ 2) = 0.062, P(X ≤ 9) = 0.916,
+  -- P(X ≤ 10) = 0.957.
+  s.check "Poisson range of a mean of 6" (Crises.poissonRange 6 0.9 == (2, 10))
+    s!"{Crises.poissonRange 6 0.9}"
+  s.check "Poisson range of a mean of 3.6" (Crises.poissonRange 3.6 0.9 == (1, 7))
+    s!"{Crises.poissonRange 3.6 0.9}"
+  -- The busiest of two spans of 2 years at 0.5 a year: P(X < 2 | λ = 1) = 2/e, so the chance
+  -- that one of them brings 2 or more is 1 − (2/e)² = 0.4587.
+  s.check "chance of the busiest span"
+    ((Crises.busiestChance 0.5 #[2, 2] 2 2 - 0.4587).abs < 0.0001)
+    s!"{Crises.busiestChance 0.5 #[2, 2] 2 2}"
+  -- Spans of unequal length: 3 in 2 years asks for 3 in 2 years and 5 (4.5) in 3.
+  s.check "chance of the busiest span, unequal spans"
+    ((Crises.busiestChance 0.5 #[2, 3] 3 2 -
+      (1 - Crises.poissonBelow 1 3 * Crises.poissonBelow 1.5 5)).abs < 1e-9)
+  s.check "Poisson below" ((Crises.poissonBelow 1 2 - 2 / Float.exp 1).abs < 1e-9)
+  -- Ties of the decades with the most or fewest crises a year are all reported.
+  let dec (d n y : Nat) : CrisisDecade :=
+    { decade := d, fromYear := d + 10 - y, throughYear := d + 9, counts := #[], total := n,
+      distinct := n, yearsInCrisis := 0, mostConcurrent := 0, incomplete := #[] }
+  let ds := #[dec 1950 3 10, dec 1960 6 10, dec 1980 3 10, dec 1990 9 10, dec 2020 6 5]
+  s.check "the fewest crises a year, with ties"
+    ((Analyses.Crises.extremes ds (·.total) false).map (·.decade) == #[1950, 1980])
+  s.check "the most crises a year, a part decade"
+    ((Analyses.Crises.extremes ds (·.total) true).map (·.decade) == #[2020])
+  s.check "a part decade is named by its years"
+    (Analyses.Crises.decadeName { dec 2020 8 10 with throughYear := 2025 } == "2020–2025" &&
+      Analyses.Crises.decadeName (dec 1990 9 10) == "the 1990s")
   let (store, _) ← Store.load "data"
   let reply := Api.handle store ["countries", "DE", "crises"] fun _ => none
   match fromJson? (α := Api.CrisisOverview) reply.body with
@@ -606,6 +672,12 @@ def crises (s : Suite) : IO Unit := do
       s.check s!"crisis {r.id} is an event" (r.kind == .event)
       s.check s!"crisis {r.id} ends after it begins"
         (c.lastYear.all fun l => (Crises.yearOf? r.date).any (· ≤ l))
+      s.check s!"crisis {r.id} qualifies within its span"
+        (c.firstYear.all fun f => (Crises.yearOf? r.date).any (· ≤ f) &&
+          c.lastYear.all (f ≤ ·))
+      s.check s!"crisis {r.id} follows from a crisis of another domain"
+        (c.linkedTo.all fun l => Catalog.reforms.any fun o =>
+          o.id == l && o.crisis.any (·.domain != c.domain))
 
 def site (s : Suite) : IO Unit := do
   s.check "format thousands" (formatNumber 12345.678 1 == "12 345.7")
@@ -1005,6 +1077,78 @@ def livingStandards (s : Suite) : IO Unit := do
     s.check s!"living standards {name} claims hold" ((f.run store) matches .ok _)
       (match f.run store with | .error e => e | .ok _ => "")
 
+/-- Lines broken at gaps, comparisons with the same period ten years before, and breaks. -/
+def figureHelpers (s : Suite) : IO Unit := do
+  let line (pts : List (Nat × Float)) : Line := Line.ofSeries (annualSeries "x" pts) "x" (gaps := true)
+  s.check "no gap in an annual series"
+    (line [(2018, 1), (2019, 2), (2020, 3)]).breaks.isEmpty
+  s.check "one missing year breaks the line"
+    ((line [(2018, 1), (2020, 2), (2021, 3)]).breaks == #[2020.5])
+  s.check "a gap of three years breaks the line"
+    ((line [(2019, 1), (2020, 2), (2024, 3)]).breaks == #[2024.5])
+  s.check "triennial rounds with one of four years are no gap"
+    (line [(2009, 1), (2012, 2), (2015, 3), (2018, 4), (2022, 5)]).breaks.isEmpty
+  s.check "lines are not broken unless asked"
+    (Line.ofSeries (annualSeries "x" [(1944, 1), (1991, 2), (1992, 3)]) "x").breaks.isEmpty
+  s.check "ten years before a month" (Period.yearsBefore (.month 2026 10) 10 == .month 2016 10)
+  let plain := annualSeries "x" []
+  let flags : Array Observation := #[{ period := .annual 2014, value := 1, flag := some "b" },
+    { period := .annual 2018, value := 2, flag := some "b" },
+    { period := .annual 2024, value := 3, flag := some "bp" }]
+  let flagged : Series := { plain with observations := flags }
+  s.check "breaks after the start and up to the end"
+    (flagged.breaksBetween (.annual 2014) (.annual 2024) == #[2018, 2024])
+  s.check "year lists" (yearList #[2018] == "2018" && yearList #[2018, 2024] == "2018 and 2024"
+    && yearList #[2020, 2021, 2024] == "2020, 2021 and 2024")
+  -- The table compares a monthly series with the same month ten years before.
+  let base := annualSeries "economic-sentiment" []
+  let months : Array Observation := #[{ period := .month 2016 9, value := 100 },
+    { period := .month 2016 10, value := 110 }, { period := .month 2026 10, value := 94 }]
+  let monthly : Series := { base with frequency := .monthly, observations := months }
+  let stored := (({} : Std.HashMap _ _).insert ("DE", "economic-sentiment") monthly).insert
+    ("DE", "x") flagged
+  let store : Store := { series := stored }
+  match (Calc.latestTable "t" "DE" #["economic-sentiment", "x"]).run store with
+  | .ok (f, t) =>
+    s.check "same month ten years before" ((f.cells[0]?.bind (·[4]?)).bind (·.value) == some 110)
+    s.check "a break between the periods compared is noted"
+      (t.notes.size == 1 && t.notes.all (·.contains "2018 and 2024"))
+  | .error e => s.check "latest table" false e
+  -- A change counts as better or worse by the direction the catalog gives the indicator.
+  s.check "a fall is better where lower is better"
+    (Analyses.Society.improved .lowerIsBetter (-1) 1 == some true
+      && Analyses.Society.improved .higherIsBetter (-1) 1 == some false)
+  s.check "no better direction, or no change, counts neither way"
+    (Analyses.Society.improved .neutral 5 1 == none
+      && Analyses.Society.improved .higherIsBetter 0.04 1 == none)
+  s.check "every trend of the closing but the polls has a better direction"
+    (Analyses.Society.closingTrends.all fun (id, _, _) =>
+      ((Catalog.indicator? id).map fun i => (i.polarity == .neutral) == id.startsWith "poll-")
+        == some true)
+  s.check "the answer says which trends got better and which worse"
+    (Analyses.Society.answerText #["a"] #["b", "c"] #["d"] == "The trends do not point the same \
+      way: a got better, while b and c got worse. Not counted either way: d.")
+  let (data, _) ← Store.load "data"
+  match Analyses.Society.trendAnswer.run data with
+  | .ok (q, _) =>
+    s.check "the answer is computed from the stored series"
+      (q.text.startsWith "The trends do not point the same way: the share of young adults with \
+        higher education (higher is better)") q.text
+  | .error e => s.check "the answer runs" false e
+  -- A source of Our World in Data can read another entity for one country.
+  let gfr : SourceSpec :=
+    { provider := .owid, dataset := "electoral-democracy-index",
+      filters := #[{ key := "column", value := "v" }, { key := "country", value := "DE" },
+        { key := "entity", value := "OWID_GFR" }] }
+  s.check "an entity source covers its country only"
+    (Ingest.Owid.covers gfr "DE" && !Ingest.Owid.covers gfr "AT")
+  s.check "an entity source names the entity" (Ingest.Owid.entity gfr == some "OWID_GFR")
+  s.check "entity and country are not sent to Our World in Data"
+    (!(Ingest.Owid.url gfr).contains "OWID_GFR" && !(Ingest.Owid.url gfr).contains "country")
+  let csv := "entity,code,year,v\nGermany,DEU,1944,0.07\nWest Germany,OWID_GFR,1949,0.79\n"
+  s.check "parse an entity of Our World in Data"
+    ((Ingest.Owid.parse csv "OWID_GFR" "v").toOption.map (·.map (·.value)) == some #[0.79])
+
 def main : IO UInt32 := do
   let s : Suite := { passed := ← IO.mkRef 0, failed := ← IO.mkRef #[] }
   periods s
@@ -1018,9 +1162,9 @@ def main : IO UInt32 := do
   crises s
   aiLabour s
   livingStandards s
-
   health s
   site s
+  figureHelpers s
   typeScript s
   let failed ← s.failed.get
   for f in failed do IO.eprintln s!"FAIL {f}"

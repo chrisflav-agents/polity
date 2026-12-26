@@ -11,6 +11,9 @@ International, the OECD's PISA) as charts, each downloadable as CSV with one row
 year: `entity, code, year`, then one column per variable. A source names the chart (`dataset`),
 the column to read (filter `column`) and the chart's other settings as query parameters (other
 filters, e.g. `subject=reading`). The chart's metadata gives the variable's title.
+
+A source can read another entity of the chart for one country (filters `country` and `entity`):
+the scores of West Germany (`OWID_GFR`) for the years in which V-Dem has none for Germany.
 -/
 
 namespace Polity.Ingest.Owid
@@ -23,8 +26,17 @@ def base : String := "https://ourworldindata.org/grapher"
 def column (spec : SourceSpec) : Option String :=
   (spec.filters.find? (·.key == "column")).map (·.value)
 
+/-- The entity a source reads instead of the country's own (`OWID_GFR`), if any. -/
+def entity (spec : SourceSpec) : Option String :=
+  (spec.filters.find? (·.key == "entity")).map (·.value)
+
+/-- Whether a source covers a country: all countries, unless it names one (filter `country`). -/
+def covers (spec : SourceSpec) (country : String) : Bool :=
+  (spec.filters.find? (·.key == "country")).all (·.value == country)
+
 private def query (spec : SourceSpec) : String :=
-  let params := spec.filters.filter (·.key != "column") |>.toList.map fun f =>
+  let own := ["column", "entity", "country"]
+  let params := spec.filters.filter (!own.contains ·.key) |>.toList.map fun f =>
     s!"&{f.key}={urlEncode f.value}"
   s!"v=1&csvType=full&useColumnShortNames=true{String.join params}"
 

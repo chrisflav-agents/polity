@@ -89,6 +89,11 @@ private def owid (chart column : String) (params : List (String × String) := []
   { provider := .owid, dataset := chart,
     filters := (("column", column) :: params).toArray.map fun (key, value) => { key, value } }
 
+/-- A V-Dem index as Our World in Data publishes it. V-Dem scores West Germany (1949–1990) apart
+from Germany; its scores fill the years in which Germany has none. -/
+private def vdem (chart column : String) : Array SourceSpec :=
+  #[owid chart column, owid chart column [("country", "DE"), ("entity", "OWID_GFR")]]
+
 /-- A score of RSF's World Press Freedom Index (`Score`, `Safety`). -/
 private def rsf (score : String) : SourceSpec := { provider := .rsf, dataset := score }
 
@@ -163,7 +168,8 @@ private def lowAchievers (id subject field : String) : Indicator :=
       what they learnt in simple everyday situations.",
     category := .education, unit := "%", measure := .share, bounded := true,
     polarity := .lowerIsBetter,
-    sources := #[es "educ_outc_pisa" [("field", field), ("sex", "T"), ("unit", "PC")]] }
+    sources := #[es "educ_outc_pisa" [("levels", "LOW"), ("field", field), ("sex", "T"),
+      ("unit", "PC")]] }
 
 /-- A party's share in the polls for the Bundestag, as the mean of the polls of each month. -/
 private def poll (id party partyId : String) : Indicator :=
@@ -903,17 +909,20 @@ def indicators : Array Indicator := #[
   { id := "liberal-democracy", name := "Liberal democracy index",
     description := "V-Dem's index of free and fair elections, freedom of association and \
       expression, civil liberties, the rule of law and checks on the executive, from 0 to 1, \
-      from the judgement of experts on each country.",
+      from the judgement of experts on each country. For Germany, the years 1949–1990 are the \
+      scores of West Germany.",
     category := .politics, unit := "index, 0–1", measure := .share, decimals := 2,
     polarity := .higherIsBetter,
-    sources := #[owid "liberal-democracy-index" "libdem_vdem__estimate_best"] },
+    merge := true,
+    sources := vdem "liberal-democracy-index" "libdem_vdem__estimate_best" },
   { id := "electoral-democracy", name := "Electoral democracy index",
     description := "V-Dem's index of how far citizens choose their rulers in free and fair \
       elections in which all adults may vote, with freedom of association and expression, from \
-      0 to 1.",
+      0 to 1. For Germany, the years 1949–1990 are the scores of West Germany.",
     category := .politics, unit := "index, 0–1", measure := .share, decimals := 2,
     polarity := .higherIsBetter,
-    sources := #[owid "electoral-democracy-index" "electdem_vdem__estimate_best"] },
+    merge := true,
+    sources := vdem "electoral-democracy-index" "electdem_vdem__estimate_best" },
   { id := "corruption-perceptions", name := "Corruption Perceptions Index",
     description := "Transparency International's score of how corrupt the public sector seems, \
       from 0 (highly corrupt) to 100 (very clean); comparable from 2012.",
@@ -950,26 +959,33 @@ def indicators : Array Indicator := #[
   { id := "youth-confidence", name := "Young people confident about society's future (15–24, West)",
     description := "Share of 15- to 24-year-olds in West Germany who see the future of society \
       with confidence rather than gloomily, in the Shell youth studies 1981–2010 (those \
-      undecided left out). From a time series of the 2010 study as reproduced by the \
-      LVR-Landesjugendamt Rheinland.",
+      undecided left out). From the time series \"Zeitreihenvergleich zur Einschätzung der \
+      gesellschaftlichen Zukunft\" of the 16th study (2010, TNS Infratest), as reproduced by the \
+      LVR-Landesjugendamt Rheinland (page 23): no copy at the publisher was found online. The \
+      values 1981–2006 are also in the 2006 study (Jugend 2006, p. 101). Waves are dated by the \
+      year of the study; those of 1992, 1997 and 2000 were surveyed the year before.",
     category := .politics, unit := "% of 15–24-year-olds", measure := .share, decimals := 0,
     bounded := true, polarity := .higherIsBetter,
     sources := #[file "shell-society-15-24-west" "Shell Jugendstudie"
-      "Zeitreihenvergleich, 16. Shell Jugendstudie 2010 (TNS Infratest)"
+      "Zeitreihenvergleich zur Einschätzung der gesellschaftlichen Zukunft, 16. Shell \
+        Jugendstudie 2010 (TNS Infratest), p. 23 of the LVR reproduction"
       "https://www.wiehl.de/dateien/2012/shell-studie.pdf"] },
   { id := "youth-confidence-12-25", name := "Young people confident about society's future (12–25)",
     description := "Share of 12- to 25-year-olds in Germany who see the future of society with \
-      confidence, from the summaries of the Shell youth studies 2006, 2015, 2019 and 2024. Not \
-      comparable with the 15–24 series of the West.",
+      confidence, from the summaries of the Shell youth studies 2006 (p. 2, which also gives the \
+      value of 2002), 2015 (p. 3), 2019 (p. 20) and 2024 (p. 26). Not comparable with the 15–24 \
+      series of the West.",
     category := .politics, unit := "% of 12–25-year-olds", measure := .share, decimals := 0,
     bounded := true, polarity := .higherIsBetter,
     sources := #[file "shell-society-12-25" "Shell Jugendstudie"
-      "Zusammenfassungen der Shell Jugendstudien 2006, 2015, 2019 und 2024"
+      "Zusammenfassungen der Shell Jugendstudien 2006 (with 2002), 2015, 2019 und 2024"
       "https://www.shell.de/about-us/initiatives/shell-youth-study-2024.html"] },
   { id := "youth-suicide-rate", name := "Suicide rate, 15–24",
     description := "Suicides of people aged 15–24 per 100,000 of that age, from the WHO \
       Mortality Database: West Germany until 1990 (without West Berlin until 1961), Germany from \
-      1991. The classification of causes changed in 1968, 1979 and 1998.",
+      1991. The classification of causes changed in 1968, 1979 and 1998. The WHO files give no \
+      rate after 2020: German deaths of 2021 and 2022 are published with small cells suppressed \
+      and without population.",
     category := .health, unit := "per 100,000 aged 15–24", decimals := 1,
     polarity := .lowerIsBetter,
     sources := #[file "suicide-15-24-who" "WHO" "WHO Mortality Database, raw data files"
