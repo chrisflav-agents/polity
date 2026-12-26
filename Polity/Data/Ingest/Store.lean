@@ -172,9 +172,11 @@ def fetchSource (country : Country) (spec : SourceSpec) : IO (Option Fetched) :=
       let (label, obs) ← lift url (Oecd.parse (← getText url))
       pure { label, updated := none, observations := obs, url }
     | .owid =>
+      unless Owid.covers spec country.code do return none
       let url := Owid.url spec
       let some col := Owid.column spec | throw <| IO.userError s!"{spec.dataset}: no column"
-      let obs ← lift url (Owid.parse (← getText url) country.iso3 col)
+      let code := (Owid.entity spec).getD country.iso3
+      let obs ← lift url (Owid.parse (← getText url) code col)
       let (label, updated) := Owid.parseMetadata (← getJson (Owid.metadataUrl spec)) col
       pure { label, updated, observations := obs, url }
     | .rsf => fetchRsf country spec
@@ -219,7 +221,12 @@ def fetchSeries (country : Country) (indicator : Indicator) : IO Series := do
     throw <| IO.userError s!"{indicator.id}: a source failed: {"; ".intercalate errors.toList}"
   -- `normaliseObservations` keeps the last of a period, so the earlier sources go last.
   let obs := normaliseObservations (parts.reverse.flatMap (·.2.observations))
-  let datasets := ", ".intercalate (parts.toList.map (·.1.dataset))
+  -- A source that reads another entity of the chart names it: `chart (OWID_GFR)`.
+  let datasetOf (spec : SourceSpec) : String :=
+    match spec.provider, Owid.entity spec with
+    | .owid, some e => s!"{spec.dataset} ({e})"
+    | _, _ => spec.dataset
+  let datasets := ", ".intercalate (parts.toList.map (datasetOf ·.1))
   return { country := country.code, indicator := indicator.id, frequency := frequencyOf obs,
            observations := obs,
            provenance := { provider := providerName spec, dataset := datasets,

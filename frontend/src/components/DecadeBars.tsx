@@ -4,11 +4,16 @@ import { crisisDomains } from "../lib/format";
 import { linear, niceTicks } from "../lib/scale";
 import { useWidth } from "./LineChart";
 
-const margin = { top: 24, right: 12, bottom: 30, left: 36 };
+const margin = { top: 24, right: 12, bottom: 44, left: 36 };
 
-/** The label of a decade, with its last year if the decade is not over. */
+/** The years of a decade that are counted. */
+export function decadeYears(d: CrisisDecade): number {
+  return d.throughYear - d.fromYear + 1;
+}
+
+/** The label of a decade, with its years if not all of them are counted. */
 export function decadeLabel(d: CrisisDecade): string {
-  return d.throughYear < d.decade + 9 ? `${d.decade}–${String(d.throughYear).slice(2)}` : `${d.decade}s`;
+  return decadeYears(d) < 10 ? `${d.fromYear}–${String(d.throughYear).slice(2)}` : `${d.decade}s`;
 }
 
 /** A path for a bar segment, its top corners rounded if it ends the bar. */
@@ -71,9 +76,9 @@ export function DecadeBars({ decades, height = 300 }: { decades: CrisisDecade[];
               <text class="tick" x={cx(i)} y={margin.top + innerH + 18} text-anchor="middle">
                 {decadeLabel(d)}
               </text>
-              {d.incomplete.length > 0 && (
-                <text class="tick" x={cx(i) + barW / 2 + 2} y={y(d.total) - 6}>
-                  *
+              {decadeYears(d) < 10 && (
+                <text class="tick" x={cx(i)} y={margin.top + innerH + 34} text-anchor="middle">
+                  {decadeYears(d)} yrs
                 </text>
               )}
               <rect
@@ -83,7 +88,7 @@ export function DecadeBars({ decades, height = 300 }: { decades: CrisisDecade[];
                 width={slot}
                 height={innerH}
                 tabIndex={0}
-                aria-label={`${decadeLabel(d)}: ${d.total} crises`}
+                aria-label={`${decadeLabel(d)}: ${d.total} crises in ${decadeYears(d)} years`}
                 onPointerEnter={() => setHover(i)}
                 onPointerLeave={() => setHover(null)}
                 onFocus={() => setHover(i)}
@@ -110,7 +115,7 @@ export function DecadeBars({ decades, height = 300 }: { decades: CrisisDecade[];
           }}
         >
           <strong>
-            {decadeLabel(h)}: {h.total} crises
+            {decadeLabel(h)}: {h.total} crises in {decadeYears(h)} years
           </strong>
           {crisisDomains.map((c) => {
             const n = h.counts.find((x) => x.domain === c.domain)?.count ?? 0;
@@ -123,11 +128,13 @@ export function DecadeBars({ decades, height = 300 }: { decades: CrisisDecade[];
             ) : null;
           })}
           <span class="muted">
-            {h.yearsInCrisis} of {h.throughYear - h.decade + 1} years in crisis, up to {h.mostConcurrent} domains at
-            once
+            {(h.total / decadeYears(h)).toFixed(2)} a year; {h.distinct} counted once per event
+          </span>
+          <span class="muted">
+            {h.yearsInCrisis} of {decadeYears(h)} years in crisis, up to {h.mostConcurrent} domains at once
           </span>
           {h.incomplete.length > 0 && (
-            <span class="muted">* Economic crises counted only from the first year with data</span>
+            <span class="muted">Counted from {h.fromYear}, the first year with data in every domain</span>
           )}
         </div>
       )}

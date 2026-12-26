@@ -42,7 +42,14 @@ def costPerOldPerson : Model where
     "The dependency ratio and GDP are taken from the same year as the spending, or up to two \
     years away if that year is missing.",
     "Private pension spending, where counted, is the OECD's mandatory and voluntary private \
-    spending; it is not published for every country."]
+    spending; it is not published for every country.",
+    "Spending is gross, before the taxes pensioners pay on their pensions. Where pensions are \
+    taxed heavily, part of the spending flows back to the state, and the cost looks higher than \
+    it is net.",
+    "The cost is a ratio, not money paid to each old person: the spending includes survivors' \
+    pensions and pensions paid before 65, and pensions paid to people living abroad, while the \
+    count is of the people 65 and over living in the country.",
+    "It takes no account of when people retire or of how much the old still work."]
   implementation := "Polity.Pensions.countryPensions"
   source := source% Polity.Pensions.countryPensions
 
@@ -87,11 +94,20 @@ def lifeCycle : Model where
     "contribution rate = replacement × P(r) ÷ C(r)"]
   assumptions := #[
     "The working life, the retirement and the growth of wages are the same for everyone and fixed.",
-    "Returns are steady: no year of losses, no fees, no taxes.",
+    "Returns are steady and certain: no year of losses, no fees, no taxes, no cost of turning \
+    savings into a pension for life. A market return carries risk that the growth of total \
+    wages does not carry in the same way, so the two rates are what each return would buy if \
+    it were earned for certain.",
     "Moving from one system to the other makes one generation pay twice, for its parents' \
-    pensions and for its own; the model leaves that out."]
-  parameters := #[("Working years", "45"), ("Years of retirement", "20"),
-    ("Real growth of wages", "1% a year"), ("Pension", "48% of the last wage")]
+    pensions and for its own; the model leaves that out.",
+    "Every parameter is assumed, not measured. The analysis shows the result also for 25 years \
+    of retirement."]
+  parameters := #[("Working years", "45, assumed: work from 20 to 65"),
+    ("Years of retirement", "20, assumed: about the life expectancy at 65"),
+    ("Real growth of wages", "1% a year, assumed"),
+    ("Pension", "48% of the last wage, assumed. Germany's legal floor (Sicherungsniveau vor \
+      Steuern) is a different measure: a standard pension against the average wage, not \
+      against one's own last wage")]
   references := #[
     "Samuelson, P. A. (1958), An Exact Consumption-Loan Model of Interest, Journal of Political \
     Economy 66(6).",
@@ -111,11 +127,16 @@ def wageBillReturn : Model where
     from: the number of workers times their wages. That growth is the return of the system.",
     "Total wages here are the compensation of employees in the national accounts, employers' \
     contributions included, deflated by the consumer price index. The return is the average \
-    yearly growth between the first and last of twenty years."]
+    yearly growth over twenty years: from the level of 2004 to that of 2024, the same twenty \
+    years 2005–2024 the OECD averages the returns of pension funds over.",
+    "Total wages grow because more people work or because each earns more. Dividing by the \
+    growth of the average wage per full-time job splits the two."]
   formulas := #["return = ((W_last ÷ P_last) ÷ (W_first ÷ P_first))^(1 ÷ years) − 1"]
   assumptions := #[
-    "The past twenty years say something about the next forty. As the workforce shrinks, the \
-    return shrinks with it."]
+    "The past twenty years say something about the next forty. They include rising employment \
+    in many countries, Germany among them; a shrinking workforce lowers the return unless wages \
+    grow faster.",
+    "National accounts of the latest years are provisional and may be revised."]
   implementation := "Polity.Pensions.realGrowth"
   source := source% Polity.Pensions.realGrowth
 
@@ -138,18 +159,56 @@ def crisisRules : Model where
   summary := "An event counts as a crisis only if it meets the written rule of its domain, with a \
     threshold and a source."
   description := #[
-    "Whether one generation lives through more crises than another depends on what counts as \
-    one. Each domain (the economy, war and security, health, the environment) has a rule that \
-    says what counts and what does not, and every event on record is checked against it.",
+    "Whether some decades had more crises than others depends on what counts as one. Each \
+    domain (war and military threat, the economy, pandemics, disasters, terrorism, refugee \
+    movements) has a rule that says what counts and what does not, and every event on record is \
+    checked against it.",
     "A crisis is counted in the decade it began in. Besides the count, each decade gives the \
     number of its years in which some crisis was going on, and the most domains in crisis in the \
     same year: crises that overlap weigh differently from crises that follow one another.",
-    "A decade not yet over has fewer years: crises a year compare decades of different length."]
+    "One event can be a crisis in several domains: a war that drives out refugees, a pandemic \
+    that brings a recession. Such a crisis is recorded with the crisis it follows from, and the \
+    count once per event leaves it out. An economic crisis takes the link of the events that name \
+    it, those of its first year or the year before; an event later in the run cannot have caused \
+    its first years.",
+    "A decade not yet over has fewer years: crises a year compare decades of different length. \
+    A decade in which a domain can be counted only from a later year is counted from that \
+    year, in every domain."]
   assumptions := #[
     "The rules count events, not how threatening they felt or how present they were in the news.",
-    "A domain counted only from a later year makes the decades before undercount it."]
+    "Every crisis weighs the same: a single attack counts as much as a war of many years or a \
+    long inflation.",
+    "One event can count in several domains; the count once per event is shown beside the full \
+    count.",
+    "A crisis lasts from the first to the last year that meets its rule, the years between \
+    included even when they do not meet it.",
+    "The rules were written by someone who knew the events: a clause that only one event meets \
+    is said in the rule's exclusions."]
   implementation := "Polity.Crises.byDecade"
   source := source% Polity.Crises.byDecade
+
+/-- How many crises would come by chance. -/
+def crisesAtRandom : Model where
+  id := "crises-at-random"
+  name := "Crises at random"
+  summary := "How much the count of a decade would vary if crises came independently at a \
+    constant rate: the range a Poisson count falls in."
+  description := #[
+    "If crises came independently of one another, at the same average rate in every year, the \
+    number in a span of years would follow a Poisson distribution with mean rate × years. The \
+    range it falls in nine times out of ten shows how far decades can differ by chance alone.",
+    "A count outside the range is unusual for a constant rate; a count inside it does not show \
+    that the rate was constant.",
+    "A decade picked because it was the busiest is not one picked in advance: of several \
+    decades, one is likely to fall outside its range. The fairer check is the chance that the \
+    busiest of all of them reaches the rate observed."]
+  formulas := #["P(k) = e^(−λ) λ^k ÷ k!, λ = rate × years",
+    "P(busiest ≥ r) = 1 − Π_i P(X_i < r × years_i)"]
+  assumptions := #[
+    "Crises are independent: crises that follow from one another make counts vary more.",
+    "The rate is the average over all decades counted."]
+  implementation := "Polity.Crises.poissonRange"
+  source := source% Polity.Crises.poissonRange
 
 /-- Economic crises found in the data. -/
 def economicCrisis : Model where
@@ -160,14 +219,19 @@ def economicCrisis : Model where
   description := #[
     "Economic crises are not chosen from a list but found in two series: the growth of real GDP \
     and the rise of consumer prices. Consecutive years that meet the rule form one crisis.",
-    "Before 1960 the series come from the long series of the Federal Statistical Office for \
-    West Germany."]
+    "A crisis is named after a catalogued economic event of its first year or the year before; \
+    an event that comes later in the run is only mentioned, for it cannot explain the years \
+    before it.",
+    "The series are for West Germany until 1990 and for Germany from 1991. Before 1960 they \
+    come from the long series of the Federal Statistical Office."]
   formulas := #[s!"crisis year ⇔ GDP growth < 0 ∨ inflation ≥ \
     {Catalog.inflationThreshold.toUInt64}%"]
   parameters := #[("Inflation threshold", s!"{Catalog.inflationThreshold.toUInt64}% a year")]
   assumptions := #[
     "A fall of output of any size counts; a slowdown without a fall does not.",
-    "Economic crises are counted only from the first year with both series."]
+    "Economic crises are counted only from the first year with both series.",
+    "The inflation threshold is a choice: the analysis shows how many crises other thresholds \
+    would find."]
   implementation := "Polity.Crises.economic"
   source := source% Polity.Crises.economic
 
@@ -331,7 +395,7 @@ def spendingInWages : Model where
 
 /-- Every model, in the order of the list of models. -/
 def all : Array Model := #[costPerOldPerson, costFrontier, lifeCycle, wageBillReturn, median,
-  crisisRules, economicCrisis, realPrices, indexNumbers, trendEvaluation, healthRegression,
+  crisisRules, crisesAtRandom, economicCrisis, realPrices, indexNumbers, trendEvaluation, healthRegression,
   highPerformers, spendingInWages, aiLabourMarket, aiLabourCalibration, aiValueChain]
 
 /-- A series after transforms, as `real` or `index:2005,real`; `none` if it is not stored. Reads

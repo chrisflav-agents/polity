@@ -19,6 +19,8 @@ export interface Line {
   kind: "data" | "trend";
   /** A colour token (`--cat-2`) for a data line among several; the series colour otherwise. */
   color?: string;
+  /** The times of the points the line starts again at, after missing observations. */
+  breaks?: number[];
 }
 
 /** The stroke of a line, for its marks and its swatches. */
@@ -100,8 +102,15 @@ export function useWidth<T extends HTMLElement>(): [preact.RefObject<T | null>, 
   return [ref, width];
 }
 
-function pathOf(points: { x: number; y: number }[]): string {
-  return points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join("");
+/** An SVG path through the points; it moves without drawing to a point whose index is in `breaks`. */
+function pathOf(points: { x: number; y: number }[], breaks: Set<number> = new Set()): string {
+  return points.map((p, i) => `${i === 0 || breaks.has(i) ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join("");
+}
+
+/** The indices of a line's points that start a new segment. */
+function breakIndices(l: Line): Set<number> {
+  const ts = l.breaks ?? [];
+  return new Set(l.points.flatMap((p, i) => (ts.some((t) => Math.abs(t - p.t) < 1e-6) ? [i] : [])));
 }
 
 export function LineChart({
@@ -235,9 +244,32 @@ export function LineChart({
             key={l.id}
             class={l.kind === "data" ? "line" : "trend"}
             style={l.color ? { stroke: lineColor(l) } : undefined}
-            d={pathOf(l.points.map((p) => ({ x: x(p.t), y: y(p.v) })))}
+            d={pathOf(
+              l.points.map((p) => ({ x: x(p.t), y: y(p.v) })),
+              breakIndices(l),
+            )}
           />
         ))}
+
+        {lines.flatMap((l) => {
+          // A point alone between two gaps has no segment to draw: it is drawn as a dot.
+          const starts = breakIndices(l);
+          const n = l.points.length;
+          return l.points.flatMap((p, i) =>
+            starts.size > 0 && (i === 0 || starts.has(i)) && (i === n - 1 || starts.has(i + 1))
+              ? [
+                  <circle
+                    key={`${l.id}-${p.t}`}
+                    class="lone"
+                    style={{ fill: lineColor(l) }}
+                    cx={x(p.t)}
+                    cy={y(p.v)}
+                    r={2.5}
+                  />,
+                ]
+              : [],
+          );
+        })}
 
         {directLabels &&
           (() => {
