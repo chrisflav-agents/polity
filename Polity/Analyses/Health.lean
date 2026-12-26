@@ -1541,9 +1541,9 @@ def sickLeaveOthers2023 : Calc Quantity := do
   let fell := (changes.filter (· < 0)).size
   let m ← Calc.need "median" (median? changes)
   return { value := fell.toFloat,
-           text := s!"{fell} of the {changes.size} other countries with figures for both years, by \
-             a median of {formatNumber m.abs 2} weeks" ++
-             (if m < 0 then "" else s!" (the median change is {formatNumber m 2})") }
+           text := s!"{fell} of the {changes.size} other countries with figures for both years; \
+             the median change was {if m < 0 then "−" else if m > 0 then "+" else ""}\
+             {formatNumber m.abs 2} weeks" }
 
 /-- Germany's sick leave before the gap in its series, from 2015, and from 2023 on, as ranges. -/
 def sickLeaveLevels : Calc Quantity := do
@@ -2087,7 +2087,7 @@ Spending and limitation in everyday activities.
 
 # Sick leave
 
-The OECD counts the weeks of sick leave per full-time employee from labour force surveys: what employees say about their absence in the week the survey asks about, full and part weeks together. It is not the record of what insurers or employers pay. German employees took {value sickLeaveFocus}[] a year, about {value sickLeaveDays}[], against a median of {value sickLeaveMedian}[]: {value sickLeavePlace}[] from the fewest. Germany's series has a gap where its labour force survey moved into the Mikrozensus: {value sickLeaveGap}[], a drop that the change of the survey explains better than a change in health. It then went from {value sickLeave2023}[]. In the other countries sick leave mostly fell from 2022 to 2023: it fell in {value sickLeaveOthers2023}[]. Germany's has since come to {value sickLeaveLevels}[], the last years before the gap. Whether the low values of 2021 and 2022 belong to the first years of the Mikrozensus rather than to health cannot be told from the series. The electronic certificate of incapacity of 2023 does not explain the rise, as an answer to the survey does not depend on it.
+The OECD counts the weeks of sick leave per full-time employee from labour force surveys: what employees say about their absence in the week the survey asks about, full and part weeks together. It is not the record of what insurers or employers pay. German employees took {value sickLeaveFocus}[] a year, about {value sickLeaveDays}[], against a median of {value sickLeaveMedian}[]: {value sickLeavePlace}[] from the fewest. Germany's series has a gap where its labour force survey moved into the Mikrozensus: {value sickLeaveGap}[], a drop that the change of the survey explains better than a change in health. It then went from {value sickLeave2023}[]. From 2022 to 2023, sick leave fell in {value sickLeaveOthers2023}[]. Germany's has since come to {value sickLeaveLevels}[], the last years before the gap. Whether the low values of 2021 and 2022 belong to the first years of the Mikrozensus rather than to health cannot be told from the series. The electronic certificate of incapacity of 2023 does not explain the rise, as an answer to the survey does not depend on it.
 
 Sick leave measures the rules of the labour market and its customs as much as health. In Germany employers pay full wages for up to six weeks of an illness, without waiting days, once a job has lasted four weeks ([§ 3](https://www.gesetze-im-internet.de/entgfg/__3.html) and [§ 4](https://www.gesetze-im-internet.de/entgfg/__4.html) of the Entgeltfortzahlungsgesetz); where sick pay starts only after waiting days, or pays less, more people go to work while ill. That changes how much leave they take, not how the survey counts it. A low figure is not better in itself: people who work while ill are not healthier for it. Sick leave is therefore shown for context: it is placed from the fewest, not ranked from the best, it is not set against spending, and it does not count among the measures on which Germany does better or worse.
 
