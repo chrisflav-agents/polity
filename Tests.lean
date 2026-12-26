@@ -771,6 +771,56 @@ def typeScript (s : Suite) : IO Unit := do
   s.check "frontend types are current (run `lake exe polity gen-ts`)"
     (current == Api.typeScript)
 
+/-- Lines broken at gaps, comparisons with the same period ten years before, and breaks. -/
+def figureHelpers (s : Suite) : IO Unit := do
+  let line (pts : List (Nat × Float)) : Line := Line.ofSeries (annualSeries "x" pts) "x" (gaps := true)
+  s.check "no gap in an annual series"
+    (line [(2018, 1), (2019, 2), (2020, 3)]).breaks.isEmpty
+  s.check "one missing year is no gap" (line [(2018, 1), (2020, 2), (2021, 3)]).breaks.isEmpty
+  s.check "a gap of three years breaks the line"
+    ((line [(2019, 1), (2020, 2), (2024, 3)]).breaks == #[2024.5])
+  s.check "triennial rounds with one of four years are no gap"
+    (line [(2009, 1), (2012, 2), (2015, 3), (2018, 4), (2022, 5)]).breaks.isEmpty
+  s.check "lines are not broken unless asked"
+    (Line.ofSeries (annualSeries "x" [(1944, 1), (1991, 2), (1992, 3)]) "x").breaks.isEmpty
+  s.check "ten years before a month" (Period.yearsBefore (.month 2026 10) 10 == .month 2016 10)
+  let plain := annualSeries "x" []
+  let flags : Array Observation := #[{ period := .annual 2014, value := 1, flag := some "b" },
+    { period := .annual 2018, value := 2, flag := some "b" },
+    { period := .annual 2024, value := 3, flag := some "bp" }]
+  let flagged : Series := { plain with observations := flags }
+  s.check "breaks after the start and up to the end"
+    (flagged.breaksBetween (.annual 2014) (.annual 2024) == #[2018, 2024])
+  s.check "year lists" (yearList #[2018] == "2018" && yearList #[2018, 2024] == "2018 and 2024"
+    && yearList #[2020, 2021, 2024] == "2020, 2021 and 2024")
+  -- The table compares a monthly series with the same month ten years before.
+  let base := annualSeries "economic-sentiment" []
+  let months : Array Observation := #[{ period := .month 2016 9, value := 100 },
+    { period := .month 2016 10, value := 110 }, { period := .month 2026 10, value := 94 }]
+  let monthly : Series := { base with frequency := .monthly, observations := months }
+  let stored := (({} : Std.HashMap _ _).insert ("DE", "economic-sentiment") monthly).insert
+    ("DE", "x") flagged
+  let store : Store := { series := stored }
+  match (Calc.latestTable "t" "DE" #["economic-sentiment", "x"]).run store with
+  | .ok (f, t) =>
+    s.check "same month ten years before" ((f.cells[0]?.bind (·[4]?)).bind (·.value) == some 110)
+    s.check "a break between the periods compared is noted"
+      (t.notes.size == 1 && t.notes.all (·.contains "2018 and 2024"))
+  | .error e => s.check "latest table" false e
+  -- A source of Our World in Data can read another entity for one country.
+  let gfr : SourceSpec :=
+    { provider := .owid, dataset := "electoral-democracy-index",
+      filters := #[{ key := "column", value := "v" }, { key := "country", value := "DE" },
+        { key := "entity", value := "OWID_GFR" }] }
+  s.check "an entity source covers its country only"
+    (Ingest.Owid.covers gfr "DE" && !Ingest.Owid.covers gfr "AT")
+  s.check "an entity source names the entity" (Ingest.Owid.entity gfr == some "OWID_GFR")
+  s.check "entity and country are not sent to Our World in Data"
+    (!(Ingest.Owid.url gfr).contains "OWID_GFR" && !(Ingest.Owid.url gfr).contains "country")
+  let csv := "entity,code,year,v\nGermany,DEU,1944,0.07\nWest Germany,OWID_GFR,1949,0.79\n"
+  s.check "parse an entity of Our World in Data"
+    ((Ingest.Owid.parse csv "OWID_GFR" "v").toOption.map (·.map (·.value)) == some #[0.79])
+
 def main : IO UInt32 := do
   let s : Suite := { passed := ← IO.mkRef 0, failed := ← IO.mkRef #[] }
   periods s
@@ -786,6 +836,7 @@ def main : IO UInt32 := do
 
   health s
   site s
+  figureHelpers s
   typeScript s
   let failed ← s.failed.get
   for f in failed do IO.eprintln s!"FAIL {f}"

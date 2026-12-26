@@ -79,10 +79,25 @@ def moveSinceStart (id : String) (unit := "") (decimals : Option Nat := none) :
   let last ← Calc.need s!"observation of {id}" s.observations.back?
   let ind := Catalog.indicator? id
   let d := decimals.getD ((ind.map (·.decimals)).getD 1)
-  Calc.step s!"Compared the latest value of {(ind.map (·.name)).getD id} with the first." 
+  Calc.step s!"Compared the latest value of {(ind.map (·.name)).getD id} with the first."
     (some "change = latest − first")
   return { value := last.value - first.value, decimals := d, unit,
            text := moveText first last d unit }
+
+/-- The years in which the provider marks a break in any of the series, in the ten years to each
+one's latest observation. -/
+def tenYearBreaks (ids : Array String) : Calc Quantity := do
+  let found ← ids.filterMapM (Calc.series? focus)
+  Calc.step "Listed the years flagged as a break in series (flag b) in the ten years to each \
+    series' latest observation."
+  let years := found.foldl (init := #[]) fun acc s =>
+    match s.observations.back? with
+    | some o => (s.breaksBetween (o.period.yearsBefore 10) o.period).foldl
+        (fun acc y => if acc.contains y then acc else acc.push y) acc
+    | none => acc
+  if years.isEmpty then throw s!"no breaks in {ids}"
+  let years := years.qsort (· < ·)
+  return { value := years.size.toFloat, text := yearList years }
 
 /-! ## Business -/
 
@@ -126,6 +141,7 @@ def survival5Last : Calc Quantity := do
   return yearQuantity o.period.year
 
 def birthMove : Calc Quantity := move "business-birth-rate" "%"
+def birthBreaks : Calc Quantity := tenYearBreaks #["business-birth-rate", "business-survival-3y"]
 def survival3Move : Calc Quantity := move "business-survival-3y" "%"
 def sentimentMove : Calc Quantity := move "economic-sentiment"
 
@@ -145,6 +161,7 @@ def confidence : Calc Figure :=
     (since := confidenceSince)
 
 def confidenceFrom : Calc Quantity := return yearQuantity confidenceSince
+def democracyFrom : Calc Quantity := return yearQuantity democracySince
 
 /-! ## Education -/
 
@@ -191,6 +208,7 @@ def lowScienceMove : Calc Quantity := move "pisa-low-science" "%"
 def pisaMathsMove : Calc Quantity := move "pisa-maths" " points" (decimals := some 0)
 def tertiaryMove : Calc Quantity := move "tertiary-attainment" "%"
 def earlyMove : Calc Quantity := move "early-leavers" "%"
+def schoolBreaks : Calc Quantity := tenYearBreaks #["tertiary-attainment", "early-leavers"]
 
 def educationTable : Calc Figure :=
   Calc.latestTable "Education, at a glance" focus
@@ -227,6 +245,14 @@ def electoralMove : Calc Quantity := move "electoral-democracy"
 def liberalMove : Calc Quantity := move "liberal-democracy"
 def cpiMove : Calc Quantity := move "corruption-perceptions"
 def pressMove : Calc Quantity := moveSinceStart "press-freedom"
+
+/-- The first year of RSF's scores under the current method, the first that is stored. -/
+def pressFrom : Calc Quantity := do
+  let s ← Calc.series focus "press-freedom"
+  let o ← Calc.need "press freedom" s.observations[0]?
+  Calc.step "Took the year of the first score stored: polity reads RSF's scores from the year \
+    its method changed."
+  return yearQuantity o.period.year
 
 def press : Calc Figure :=
   chart "Press freedom and the safety of journalists" #[("press-freedom", "Press freedom"),
@@ -361,11 +387,11 @@ tags := #["society", "business", "education", "democracy", "polls", "crime", "Ge
 
 How has Germany changed over the last ten years in how many businesses start, what its pupils can do, how free its elections and its press are, and what crime the police record, and do these trends point the same way? Beside them, the polls show where voters stand now.
 
-Germany only, with no comparison with other countries. Each figure starts at the first year of its series, the business and consumer surveys at {value confidenceFrom}[] and the democracy scores at 1900. Each comparison over ten years is with the same year, or the same month, ten years before the latest observation.
+Germany only, with no comparison with other countries. Each figure starts at the first year of its series, the business and consumer surveys at {value confidenceFrom}[] and the democracy scores at {value democracyFrom}[]. Each comparison over ten years is with the same year, or the same month, ten years before the latest observation.
 
 # Do as many businesses start as ten years ago?
 
-The share of new businesses among all active ones {value birthMove}[], and the share of businesses still active three years after their start {value survival3Move}[]. Eurostat marks breaks in both series in between, so neither change can be taken at face value. The European Commission's economic sentiment indicator {value sentimentMove}[], {value sentimentSide}[] its long-run average of 100.
+The share of new businesses among all active ones {value birthMove}[], and the share of businesses still active three years after their start {value survival3Move}[]. Eurostat marks breaks in these two series in {value birthBreaks}[], so neither change can be taken at face value. The European Commission's economic sentiment indicator {value sentimentMove}[], {value sentimentSide}[] its long-run average of 100.
 
 :::figure businesses
 Businesses started each year as a share of all active ones, and the share of those started three and five years before that are still active. Eurostat marks breaks in {value businessBreaks}[]. The three-year survival rate is missing for {value survivalGap}[], and its value after the gap is not comparable with earlier years; the five-year rate comes from Eurostat's older business-demography table and ends in {value survival5Last}[].
@@ -381,7 +407,7 @@ Positive answers minus negative ones in the European Commission's monthly survey
 
 # Do pupils learn less?
 
-The share of 15-year-olds below the basic level in PISA {value lowMathsMove}[] in mathematics, {value lowReadingMove}[] in reading and {value lowScienceMove}[] in science. The mean score in mathematics {value pisaMathsMove}[]. Among young adults, the share with higher education {value tertiaryMove}[], and the share of early leavers from education {value earlyMove}[], across breaks in the labour force survey.
+The share of 15-year-olds below the basic level in PISA {value lowMathsMove}[] in mathematics, {value lowReadingMove}[] in reading and {value lowScienceMove}[] in science. The mean score in mathematics {value pisaMathsMove}[]. Among young adults, the share with higher education {value tertiaryMove}[], and the share of early leavers from education {value earlyMove}[]. Both come from the labour force survey, in which Eurostat marks breaks in {value schoolBreaks}[].
 
 :::figure pisa
 Average scores of 15-year-olds in the OECD's PISA tests (Programme for International Student Assessment), held {value pisaRounds}[]. {value pisaVintage}[]
@@ -392,19 +418,19 @@ Share of 15-year-olds below the basic level in PISA: they cannot use what they h
 :::
 
 :::figure educationTable
-Young people who left school early, young people neither in work nor in education or training, and the share of 25- to 34-year-olds with higher education, including master craftsman's and technician's certificates. Eurostat marks breaks in these series between the two years compared, from the redesign of the labour force survey in 2020 and 2021: see the notes.
+Young people who left school early, young people neither in work nor in education or training, and the share of 25- to 34-year-olds with higher education, including master craftsman's and technician's certificates. Eurostat marks breaks in these series between the two years compared, as the notes list.
 :::
 
 # Are elections and the press as free as before?
 
-V-Dem (Varieties of Democracy, a project at the University of Gothenburg) asks experts to score each country. Its electoral democracy index {value electoralMove}[], and its liberal democracy index {value liberalMove}[]. Transparency International's index of perceived corruption, where higher means cleaner, {value cpiMove}[]. Reporters Without Borders' score of press freedom, comparable only since its method changed, {value pressMove}[].
+V-Dem (Varieties of Democracy, a project at the University of Gothenburg) asks experts to score each country. Its electoral democracy index {value electoralMove}[], and its liberal democracy index {value liberalMove}[]. Transparency International's index of perceived corruption, where higher means cleaner, {value cpiMove}[]. Reporters Without Borders' score of press freedom, comparable only since its method changed in {value pressFrom}[], {value pressMove}[].
 
 :::figure democracy
 V-Dem's scores from 0 to 1, from the judgements of experts on each country. Electoral democracy means free and fair elections, with freedom to organise and to speak; liberal democracy adds civil liberties, the rule of law and limits on the government. From {value westGermanyYears}[], the scores are those of West Germany, which V-Dem scores apart from Germany as a whole. There are no scores for {value democracyGap}[], and the lines are broken there.
 :::
 
 :::figure press
-Reporters Without Borders' score from 0 to 100, higher is freer, and its score for the safety of journalists: attacks, threats, arrests and how well the state protects them. Comparable from 2022, when the method changed.
+Reporters Without Borders' score from 0 to 100, higher is freer, and its score for the safety of journalists: attacks, threats, arrests and how well the state protects them. Comparable from {value pressFrom}[], when the method changed.
 :::
 
 :::figure democracyTable
@@ -437,4 +463,4 @@ Offences the police recorded per 100,000 people.
 
 The trends do not point the same way. In schooling, the share of 15-year-olds below the basic level in mathematics {value lowMathsMove}[], while the share of young adults with higher education {value tertiaryMove}[]. V-Dem's electoral democracy index {value electoralMove}[] and the index of perceived corruption {value cpiMove}[]. The share of new businesses {value birthMove}[]. Of recorded crime, burglaries {value burglaryMove}[], while serious assaults {value assaultMove}[]; the homicide rate {value homicideMove}[]. In the polls, the AfD's share {value afdMove}[].
 
-The figures show what changed, not why. Four limits weigh most. First, breaks: Eurostat marks a break in the last ten years in {value breakCount}[] Eurostat series used here, from new surveys and new sources, so a change across them mixes what happened with how it was counted. Second, recorded crime follows the law and the willingness to report: recorded sexual violence {value sexualMove}[], and the law was widened in {value sexualReform}[], so more acts count than before. Third, polls are snapshots of intentions, averaged over institutes that count small parties differently. Fourth, Germany is shown alone: whether a change is German or shared by its neighbours cannot be told from these figures.
+The figures show what changed, not why, and these limits weigh on them. Breaks: Eurostat marks a break in the last ten years in {value breakCount}[] Eurostat series used here, from new surveys and new sources, so a change across them mixes what happened with how it was counted. Recorded crime follows the law and the willingness to report: recorded sexual violence {value sexualMove}[], and the law was widened in {value sexualReform}[], so more acts count than before. Polls are snapshots of intentions, averaged over institutes that count small parties differently. And Germany is shown alone: whether a change is German or shared by its neighbours cannot be told from these figures.

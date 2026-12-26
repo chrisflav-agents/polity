@@ -365,14 +365,14 @@ def formatOpt (v : Option Float) (decimals : Nat := 1) : String :=
   (v.map (formatNumber · decimals)).getD "–"
 
 /-- The times of the points that follow a gap: a step from the point before more than twice the
-median step between points. Observations every three years (PISA) are no gap, a year missing
-from an annual series is not either, but two missing years are. -/
+median step between points (the lower of two middle ones). Observations every three years (PISA)
+are no gap, a year missing from an annual series is not either, but two missing years are. -/
 def gapsOf (points : Array LinePoint) : Array Float := Id.run do
   let steps : Array Float := (points.zip (points.extract 1 points.size)).map fun (a, b) =>
     b.t - a.t
   if steps.isEmpty then return #[]
   let sorted := steps.qsort (· < ·)
-  let median : Float := sorted[sorted.size / 2]!
+  let median : Float := sorted[(sorted.size - 1) / 2]!
   let mut out : Array Float := #[]
   for i in [0:steps.size] do
     if steps[i]! > 2 * median then out := out.push points[i + 1]!.t
