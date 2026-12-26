@@ -132,12 +132,19 @@ def meanUpTo (s : Series) (year : Nat) : Option (Float × Nat × Nat) := Id.run 
   let some (last, _) := ys.getLast? | return none
   return some (ys.foldl (· + ·.2) 0 / ys.length.toFloat, first, last)
 
-/-- The years after `lo` up to `hi` in which the provider flags a break in the series (`b`). -/
+/-- The years after `lo` up to `hi` in which the series is flagged with a break (`b`), by its provider or
+by the breaks the catalog records (`Catalog.seriesBreaks`). A recorded break that falls in a gap of
+the series flags the first observation after it, and is given by its own year. -/
 def breaksBetween (s : Series) (lo hi : Nat) : Array Nat :=
-  s.observations.foldl (init := #[]) fun acc o =>
-    let y := o.period.year
-    if lo < y && y ≤ hi && o.flag.any (·.contains 'b') && !acc.contains y then acc.push y
-    else acc
+  let obs := s.observations
+  obs.zipIdx.foldl (init := #[]) fun acc (o, i) =>
+    if !(lo < o.period.year && o.period.year ≤ hi && o.flag.any (·.contains 'b')) then acc else
+    let prev := if i == 0 then none else obs[i - 1]?.map (·.period)
+    let recorded := Catalog.seriesBreaks.find? fun b =>
+      b.country == s.country && b.indicator == s.indicator && !(o.period < b.period) &&
+        prev.all (· < b.period)
+    let y := (recorded.map (·.period.year)).getD o.period.year
+    if acc.contains y then acc else acc.push y
 
 /-- Why a change is not shown although both values are there. -/
 inductive Withheld where
@@ -268,8 +275,9 @@ def notesOf (cat : Category) (all : Array Row) : Calc Unit := do
   let name (r : Row) := r.indicator.name
   let broken := all.filter (·.withheld == some .break)
   unless broken.isEmpty do
-    Calc.note s!"No change is shown where the provider flags a break in the series between the \
-      two years, as part of the change would be one of method: \
+    Calc.note s!"No change is shown where the provider flags a break in the series, or the catalog \
+      records one, between the two \
+      years, as part of the change would be one of method: \
       {"; ".intercalate (broken.toList.map fun r => s!"{name r} ({yearList r.breaks})")}."
     if cat == .income then
       Calc.cite { label := "Eurostat: European Community Household Panel (ECHP), 1994–2001",
@@ -565,7 +573,11 @@ def overlapGroups : Array (String × Array String) := #[
   ("rows of GDP and national income",
     #["gdp-current", "gdp-per-capita", "gdp-per-capita-ppp", "gni-current"]),
   ("unemployment rates", #["unemployment-rate", "unemployment-rate-long",
-    "youth-unemployment-rate", "youth-unemployment-long"]),
+    "unemployment-rate-lfs", "youth-unemployment-rate", "youth-unemployment-long"]),
+  ("employment rates", #["employment-rate", "employment-rate-lfs"]),
+  ("average wages", #["average-wage", "real-average-wage"]),
+  ("ratios of the earnings deciles", #["earnings-p90-p10", "earnings-p50-p10", "earnings-p90-p50"]),
+  ("shares of low pay", #["low-pay-incidence", "low-wage-share"]),
   ("indices of democracy", #["electoral-democracy", "liberal-democracy"])]
 
 /-- The groups of `overlapGroups` with at least two of `rows`, as "4 rows of GDP and national
@@ -621,7 +633,7 @@ How has {value countryName}[] changed between {value fromYearValue}[], a few yea
 
 A change is given in percent for amounts and index numbers, such as income or prices, and in percentage points (pp) for shares and rates, such as the unemployment rate: a change in points is the difference of the two rates, while a change in percent would be that difference relative to the first rate. Life expectancy, rates per population and other quantities whose natural change is in their own unit change in that unit. Growth rates, balances of answers (the share of firms or households expecting better times less the share expecting worse) and the budget balance move with the business cycle, and net migration swings with wars and refugee movements, so for them each year stands for the mean of the {value meanYearsValue}[] up to it.
 
-The column *After inflation* is given for amounts in current euros or national currency: it is the change {model "real-prices"}[after deflating by consumer prices] of the two years. Amounts in constant prices are already real, and amounts in purchasing power standards (PPS) are shown without it: a PPS is a unit that buys the same basket of goods in every country of a year, made for comparing countries, not years. Where the provider flags a break in a series between the two years, such as a new survey, the table shows no change. Each series can be followed year by year in the {series "DE" "cpi"}[data].
+The column *After inflation* is given for amounts in current euros or national currency: it is the change {model "real-prices"}[after deflating by consumer prices] of the two years. Amounts in constant prices are already real, and amounts in purchasing power standards (PPS) are shown without it: a PPS is a unit that buys the same basket of goods in every country of a year, made for comparing countries, not years. Where the provider flags a break in a series between the two years, such as a new survey, or the catalog records one, the table shows no change. Each series can be followed year by year in the {series "DE" "cpi"}[data].
 
 # Economy
 
@@ -733,4 +745,4 @@ The main changes are chosen here by one rule, the one each table's sentence foll
 
 The tables show how much each indicator moved between the two years, and which way: {value changeCount}[] of the {value rowCount}[] rows have a change. They describe change, not its causes: a table cannot tell what was the work of policy, of the economy, of an ageing population or of the world outside.
 
-Some of what they cannot show is a matter of method. In {value brokenCount}[] rows the provider flags a break in the series between the two years, and no change is shown. {value incomeBrokenCount}[] of them are in income and poverty, where the early figures come from a different survey, the ECHP, than the later ones from EU-SILC, which Germany later made part of the Mikrozensus; employment rates and education levels have breaks of their own. The notes under each table give the years. Where a series has a break that its provider does not flag, the change shown is partly one of method too. A single year depends on where the business cycle stood, and the means over {value meanYearsValue}[] for the most cyclical indicators only soften that: the economy grew by {value growthTo}[] in {value toYearValue}[]. *After inflation* deflates by the consumer price index, which follows the basket of an average household and may not match what a given household buys. And {value absentCount}[] indicators of the catalog have no German series and are absent, as is every year in between: two years say nothing of the path between them.
+Some of what they cannot show is a matter of method. In {value brokenCount}[] rows the provider flags a break in the series between the two years, or the catalog records one, and no change is shown. {value incomeBrokenCount}[] of them are in income and poverty, where the early figures come from a different survey, the ECHP, than the later ones from EU-SILC, which Germany later made part of the Mikrozensus. The rates of the labour force survey break in 2005, when the Mikrozensus became a survey spread over the year, and the registered count of the unemployed in the same year, when it took in the recipients of Arbeitslosengeld II; education levels have breaks of their own. The notes under each table give the years. Where a series has a break that its provider does not flag, the change shown is partly one of method too. A single year depends on where the business cycle stood, and the means over {value meanYearsValue}[] for the most cyclical indicators only soften that: the economy grew by {value growthTo}[] in {value toYearValue}[]. *After inflation* deflates by the consumer price index, which follows the basket of an average household and may not match what a given household buys. And {value absentCount}[] indicators of the catalog have no German series and are absent, as is every year in between: two years say nothing of the path between them.

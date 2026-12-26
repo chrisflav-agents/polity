@@ -1,0 +1,27 @@
+{"provenance":
+ {"url":
+  "https://sdmx.oecd.org/public/rest/data/OECD.ELS.SAE,DSD_TUD_CBC@DF_CBC,1.0/IRL.ERB.PT_SAL?format=csvfilewithlabels",
+  "updated": null,
+  "retrievedAt": "2026-12-26T11:16:47Z",
+  "provider": "OECD",
+  "less": null,
+  "label": "Collective bargaining coverage",
+  "dataset": "OECD.ELS.SAE,DSD_TUD_CBC@DF_CBC,1.0"},
+ "observations":
+ [{"value": 70, "period": "1960", "flag": null},
+  {"value": 70, "period": "1965", "flag": null},
+  {"value": 70, "period": "1970", "flag": null},
+  {"value": 70, "period": "1975", "flag": null},
+  {"value": 70, "period": "1980", "flag": null},
+  {"value": 70, "period": "1985", "flag": null},
+  {"value": 62.799999, "period": "1990", "flag": null},
+  {"value": 57.799999, "period": "1995", "flag": null},
+  {"value": 44.200001, "period": "2000", "flag": null},
+  {"value": 41.700001, "period": "2005", "flag": null},
+  {"value": 40.5, "period": "2009", "flag": null},
+  {"value": 34, "period": "2017", "flag": null},
+  {"value": 43, "period": "2021", "flag": "b"},
+  {"value": 40, "period": "2025", "flag": null}],
+ "indicator": "bargaining-coverage",
+ "frequency": "annual",
+ "country": "IE"}

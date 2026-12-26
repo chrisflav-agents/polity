@@ -253,6 +253,15 @@ def evaluation (s : Suite) : IO Unit := do
   let marked := census.withBreaks #[census2011]
   s.check "a recorded break is flagged"
     (marked.observations.map (·.isBreak) == #[false, true, false])
+  -- A break in 2005 of a series with no observation from 2002 to 2008: the first one after it,
+  -- 2009, is flagged, so that the years on either side are not read as comparable.
+  let gapped := annualSeries "population" [(2001, 34), (2009, 61.9), (2015, 69)]
+  let inGap : SeriesBreak := ⟨"DE", "population", .annual 2005, "", source⟩
+  s.check "a break in a gap of the series flags the first observation after it"
+    ((gapped.withBreaks #[inGap]).observations.map (·.isBreak) == #[false, true, false])
+  let after : SeriesBreak := ⟨"DE", "population", .annual 2016, "", source⟩
+  s.check "a break after the last observation flags none"
+    ((gapped.withBreaks #[after]).observations.map (·.isBreak) == #[false, false, false])
   -- Steady growth of 5% a year: on track for constant growth, above a straight line.
   let growing := yearly fun y => 100 * Float.pow 1.05 (y - 2010).toFloat
   match eval growing .exponential, eval growing .linear with
@@ -1200,6 +1209,12 @@ def thenAndNow (s : Suite) : IO Unit := do
       { period := .annual 2024, value := 30 }] }
   s.check "breaks between two years" (breaksBetween flagged 1995 2024 == #[2005])
   s.check "no break at the first year" (breaksBetween flagged 2005 2024).isEmpty
+  -- The catalog's break of 2005 in the poverty rate of the unemployed, in a gap from 2002 to 2008:
+  -- the observation of 2009 is flagged, and the break is given by its own year.
+  let gappedPoverty := (annualSeries "poverty-rate-unemployed" [(2001, 34), (2009, 61.9),
+    (2019, 73.8)]).withBreaks Catalog.seriesBreaks
+  s.check "a recorded break in a gap is given by its year"
+    (breaksBetween gappedPoverty 1995 2024 == #[2005]) s!"{breaksBetween gappedPoverty 1995 2024}"
   s.check "mean of five years"
     ((meanUpTo (annualSeries "x" [(2019, 9), (2020, 1), (2021, 2), (2022, 3), (2024, 6)]) 2024)
       |>.any fun (m, f, l) => approx m 3 && f == 2020 && l == 2024)
@@ -1289,7 +1304,7 @@ def thenAndNow (s : Suite) : IO Unit := do
   match betterCount.run data with
   | .ok (q, _) =>
     s.check "the tally names the rows that overlap"
-      ((q.text.splitOn "unemployment rates").length > 1 &&
+      ((q.text.splitOn "rows of GDP and national income").length > 1 &&
         (q.text.splitOn "the tally is not a weighting").length > 1) q.text
   | .error e => s.check "the tally runs" false e
   match data.find? "DE" "net-migration" with
@@ -1495,6 +1510,106 @@ def figureHelpers (s : Suite) : IO Unit := do
   s.check "parse an entity of Our World in Data"
     ((Ingest.Owid.parse csv "OWID_GFR" "v").toOption.map (·.map (·.value)) == some #[0.79])
 
+/-- The synthetic control: the projection onto the simplex, weights recovered where they are
+known, donors left out for want of data, the gap, placebos and the difference-in-differences. -/
+def syntheticControl (s : Suite) : IO Unit := do
+  let close (a b : Array Float) (eps : Float := 1e-4) : Bool :=
+    a.size == b.size && (a.zip b).all fun (x, y) => approx x y eps
+  -- The projection onto the simplex, against cases worked by hand.
+  s.check "a point of the simplex stays" (close (SyntheticControl.projectSimplex #[0.25, 0.75])
+    #[0.25, 0.75] 1e-12)
+  s.check "the projection cuts to a corner" (close (SyntheticControl.projectSimplex #[2, 0])
+    #[1, 0] 1e-12)
+  s.check "equal coordinates project to equal weights"
+    (close (SyntheticControl.projectSimplex #[-1, -1, -1, -1]) #[0.25, 0.25, 0.25, 0.25] 1e-12)
+  s.check "the projection moves every coordinate by the same amount"
+    (close (SyntheticControl.projectSimplex #[0.6, 0.6, -0.5]) #[0.5, 0.5, 0] 1e-12)
+  -- Weights where the answer is known.
+  let a : Array Float := #[1, 3, 2, 5, 4, 6]
+  let b : Array Float := #[4, 1, 5, 2, 6, 3]
+  let c : Array Float := #[2, 2, 7, 1, 1, 8]
+  let mix := (a.zip b).map fun (x, y) => 0.3 * x + 0.7 * y
+  s.check "an exact mix of donors is recovered"
+    (close (SyntheticControl.fitWeights mix #[a, b, c]) #[0.3, 0.7, 0])
+  s.check "a copy of one donor puts all weight on it"
+    (close (SyntheticControl.fitWeights c #[a, b, c]) #[0, 0, 1])
+  let above := (a.zip b).map fun (x, y) => max x y + 10
+  let high := (a.zip b).map fun (x, y) => max x y + 5
+  s.check "a country above every donor gets the highest donor"
+    (close (SyntheticControl.fitWeights above #[a, b, high]) #[0, 0, 1])
+  s.check "weights of one donor" (SyntheticControl.fitWeights a #[b] == #[1])
+  -- Nearly collinear donors: `a` and a copy of it moved by a thousandth. The misfit is nearly flat
+  -- along them, and four thousand steps leave the weight split between the two; descending until
+  -- the weights stop changing recovers the exact mix.
+  let d : Array Float := #[2, -1, 0, 1, -2, 1]
+  let nearA := (a.zip d).map fun (x, e) => x + 1e-3 * e
+  let target := (a.zip b).map fun (x, y) => 0.2 * x + 0.8 * y
+  let (w, steps) := SyntheticControl.fitWeightsSteps target #[a, b, nearA]
+  s.check "nearly collinear donors: the weights converge to the exact mix"
+    (close w #[0.2, 0.8, 0] 1e-6 && steps < 100000) s!"{w} after {steps} steps"
+  s.check "nearly collinear donors: four thousand steps do not settle the weights"
+    (!close (SyntheticControl.fitWeights target #[a, b, nearA] 4000 0) #[0.2, 0.8, 0] 1e-2)
+  -- A panel: the treated country is half A and half B before, and two points higher after.
+  let yrs := SyntheticControl.years 2000 2009
+  let unit (id : String) (f : Nat → Float) : SyntheticControl.Outcome :=
+    { id, values := yrs.map fun y => (y, f y) }
+  let fa (y : Nat) : Float := (y - 2000).toFloat
+  let fb (y : Nat) : Float := 10 - ((y - 2000) % 3).toFloat
+  let fc (y : Nat) : Float := 4 + ((y * 7) % 5).toFloat
+  let fd (y : Nat) : Float := 3 + ((y * 3) % 4).toFloat
+  let ft (y : Nat) : Float := 0.5 * fa y + 0.5 * fb y + (if y ≥ 2006 then 2 else 0)
+  let gappy : SyntheticControl.Outcome :=
+    { id := "G", values := (yrs.filter (· != 2003)).map fun y => (y, fa y) }
+  let units := #[unit "T" ft, unit "A" fa, unit "B" fb, unit "C" fc, unit "D" fd, gappy]
+  let spec : SyntheticControl.Spec :=
+    { treated := "T", pool := #["A", "B", "C", "D", "G", "T"],
+      preYears := SyntheticControl.years 2000 2005, postYears := SyntheticControl.years 2006 2009 }
+  match SyntheticControl.fit units spec with
+  | none => s.check "synthetic control fits" false
+  | some r =>
+    s.check "a donor without every year is left out" (r.donors == #["A", "B", "C", "D"]
+      && r.missing == #["G"])
+    s.check "the weights recover the mix" (close r.weights #[0.5, 0.5, 0, 0] 1e-3)
+    s.check "the twin follows the country before" (r.preRmspe < 1e-3)
+    s.check "the gap after is the step" (approx r.meanPostGap 2 1e-3)
+    s.check "the gap of a year" ((r.gap? 2007).any (approx · 2 1e-3))
+    s.check "the main donors, heaviest first"
+      ((r.mainDonors.map (·.1)).toList.mergeSort (· < ·) == ["A", "B"])
+    let ps := SyntheticControl.placebos units r
+    s.check "a placebo per donor" (ps.size == 4)
+    let (k, p) := SyntheticControl.rank r ps
+    s.check "the treated country's ratio ranks first" (k == 1 && approx p (1 / 5))
+    -- A misfit before of zero: no placebo is within any multiple of it but those fitted exactly.
+    let (k', n', p') := SyntheticControl.rankScreened r ps 5
+    s.check "the screen keeps only placebos fitted about as well before"
+      (n' == 1 + (ps.filter (·.preRmspe ≤ 5 * r.preRmspe)).size && k' == 1 && approx p' (1 / n'.toFloat))
+    let wide := SyntheticControl.rankScreened r ps 1e12
+    s.check "a wide screen keeps every placebo" (wide == (k, ps.size + 1, p))
+    -- Hand-made placebos against a treated ratio of 10 from a misfit before of 1.
+    let treated := { r with preRmspe := 1, postRmspe := 10, meanPostGap := 2 }
+    let made : Array SyntheticControl.Placebo := #[
+      { unit := "P", ratio := 20, meanPostGap := 3, preRmspe := 10 },
+      { unit := "Q", ratio := 5, meanPostGap := -5, preRmspe := 1 },
+      { unit := "R", ratio := 12, meanPostGap := 1, preRmspe := 2 }]
+    s.check "unscreened, two placebos rank above" (SyntheticControl.rank treated made == (3, 0.75))
+    s.check "a screen of 5× drops the placebo fitted badly before"
+      (SyntheticControl.rankScreened treated made 5 == (2, 3, 2 / 3))
+    s.check "a screen of 1.5× keeps only the placebo fitted as well"
+      (SyntheticControl.rankScreened treated made 1.5 == (1, 2, 0.5))
+    s.check "by the signed gap one placebo ranks above"
+      (SyntheticControl.rankByGap treated made == 2)
+    let loo := SyntheticControl.leaveOneOut units r
+    s.check "one fit without each main donor" (loo.size == 2)
+  s.check "no fit without the treated country's years"
+    (SyntheticControl.fit units { spec with treated := "G" }).isNone
+  s.check "no fit without donors"
+    (SyntheticControl.fit units { spec with pool := #["G"] }).isNone
+  -- With equal weights the comparison is a difference-in-differences: here the treated country
+  -- is the mean of A and B plus the step, so against the mean of A and B the change is the step.
+  match SyntheticControl.equalWeights units { spec with pool := #["A", "B"] } with
+  | none => s.check "equal weights" false
+  | some r => s.check "difference-in-differences is the step" (approx r.difference 2 1e-9)
+
 def prevention (s : Suite) : IO Unit := do
   let H := "health-prevention-pps"
   let store := storeOf [countrySeries "DE" H [(2019, 100)], countrySeries "FR" H [(2019, 50)],
@@ -1615,6 +1730,7 @@ def main : IO UInt32 := do
   site s
   figureHelpers s
   typeScript s
+  syntheticControl s
   let failed ← s.failed.get
   for f in failed do IO.eprintln s!"FAIL {f}"
   IO.println s!"{← s.passed.get} passed, {failed.size} failed"
