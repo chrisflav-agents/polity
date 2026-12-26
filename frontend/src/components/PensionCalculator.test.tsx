@@ -20,14 +20,24 @@ describe("the pension calculator", () => {
     const text = () => root.textContent ?? "";
     expect(text()).toContain(`${formatNumber(scheme.grossMonthly(defaultInputs), 0)} €`);
     expect(text()).toContain(`${formatNumber(scheme.netMonthly(defaultInputs), 0)} €`);
-    // Start at 70 instead: the result follows.
+    // The note that this is no advice, inside the calculator.
+    expect(text()).toContain("not advice for a person");
+    expect(text()).toContain("Renteninformation or Rentenauskunft is authoritative");
+    // The start-age slider announces the age, and its description is visible and linked.
     const slider = root.querySelector<HTMLInputElement>("#calc-startAge")!;
+    expect(slider.getAttribute("aria-valuetext")).toBe("67 years");
+    const desc = root.querySelector(`#${slider.getAttribute("aria-describedby")}`);
+    expect(desc?.textContent).toContain("From 63, the earliest legal age");
+    expect(text()).not.toContain("Upper bound");
+    // Start at 70 instead: the result follows, and the returns are marked as upper bounds.
     await act(() => {
       slider.value = "840";
       slider.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await settle();
     expect(text()).toContain("Starting at 70 years");
+    expect(slider.getAttribute("aria-valuetext")).toBe("70 years");
+    expect(text()).toContain("Upper bound");
     expect(text()).toContain(`${formatNumber(scheme.grossMonthly({ ...defaultInputs, startAge: 840 }), 0)} €`);
     // The steps of the computation, with their formulas.
     const how = [...root.querySelectorAll("button")].find((b) => b.textContent === "How this is computed")!;

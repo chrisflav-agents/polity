@@ -104,9 +104,21 @@ gives it; the two are written to agree bit for bit:
 
 * `Tests.lean` checks that the generated files are what `polity gen-ts` would write now (CI fails
   otherwise, as for `types.gen.ts`), and tests the evaluator and the models on hand-computed cases.
-* `polity gen-ts` also writes `<scheme>.golden.json`: inputs with the results Lean computes. The
-  vitest test `frontend/src/models/pension.test.ts` checks that the generated TypeScript gives the
-  same.
+* `polity gen-ts` also writes `<scheme>.golden.json`: inputs with the results Lean computes, for
+  hand-picked cases and for 40 input vectors drawn from a fixed seed, every input uniformly over
+  its grid (`PensionCalc.randomChanges`). The vitest test `frontend/src/models/pension.test.ts`
+  checks that the generated TypeScript gives the same.
+
+## What the pension model computes, and what it does not
+
+The language computes in IEEE doubles, and the pension model does not reproduce the legal rounding
+steps of the Deutsche Rentenversicherung: earnings points and factors to four decimals (§ 121
+SGB VI) and amounts to cents (§ 123 SGB VI). Its amounts are expected values in euros of 2026, close
+to but not the amount paid. Its expected values and internal rates of return are conditional on
+the person being alive today (the age reached in 2026, or the start of the career if later): the
+contributions already paid count as paid, and the pensions are weighted by survival from today. A
+rate of return of someone aged 62 is therefore that of a survivor to 62, not the return a cohort
+could expect when it started work.
 
 ## Adding a scheme
 

@@ -57,6 +57,7 @@ export interface SchemeModule {
     returnFullNet: Fn<number>;
     breakEvenEmployee: Fn<number>;
     breakEvenFull: Fn<number>;
+    upperBound: Fn<boolean>;
   };
 }
 
@@ -68,16 +69,17 @@ const loaders: Record<string, () => Promise<SchemeModule>> = {
 /** The groups the controls are shown in; an input not named here goes to the last. */
 const groups: { title: string; inputs: string[] }[] = [
   { title: "You", inputs: ["birthYear", "female", "startAge"] },
-  { title: "Working life", inputs: ["earnings", "careerStart", "contributionYears"] },
+  { title: "Working life", inputs: ["earnings", "careerStart", "contributionYears", "creditedYears"] },
   { title: "Children", inputs: ["childrenBefore1992", "childrenSince1992", "childCredit"] },
-  { title: "Spouse", inputs: ["married", "spouseBirthYear", "spouseFemale", "spousePension"] },
+  { title: "Spouse", inputs: ["married", "marriedBefore2002", "spouseBirthYear", "spouseFemale", "spousePension"] },
   { title: "Health insurance and tax", inputs: ["insurance", "topUp", "privatePremium", "churchTax", "churchRate"] },
-  { title: "Assumptions", inputs: ["indexation", "inflation", "discount"] },
+  { title: "Assumptions", inputs: ["projection", "indexation", "inflation", "discount"] },
 ];
 
 /** Inputs shown only when another input makes them matter. */
 function relevant(name: string, inp: Inputs): boolean {
-  if (["spouseBirthYear", "spouseFemale", "spousePension"].includes(name)) return inp.married === true;
+  if (["marriedBefore2002", "spouseBirthYear", "spouseFemale", "spousePension"].includes(name))
+    return inp.married === true;
   if (name === "topUp") return inp.insurance !== 2;
   if (name === "privatePremium") return inp.insurance === 2;
   if (name === "churchRate") return inp.churchTax === true;
@@ -107,25 +109,47 @@ function Control({
   onChange: (v: Value) => void;
 }) {
   const id = `calc-${info.name}`;
+  // The description is shown under the control and read with it.
+  const descId = info.description ? `${id}-desc` : undefined;
+  const desc = info.description ? (
+    <span class="calc-desc" id={descId}>
+      {info.description}
+    </span>
+  ) : null;
   if (info.type === "bool")
     return (
-      <label class="calc-check" title={info.description || undefined}>
-        <input type="checkbox" checked={value === true} onChange={(e) => onChange(e.currentTarget.checked)} />{" "}
-        {info.label}
-      </label>
+      <div class="calc-field">
+        <label class="calc-check">
+          <input
+            id={id}
+            type="checkbox"
+            checked={value === true}
+            aria-describedby={descId}
+            onChange={(e) => onChange(e.currentTarget.checked)}
+          />{" "}
+          {info.label}
+        </label>
+        {desc}
+      </div>
     );
   if (info.options.length > 0)
     return (
-      <label class="calc-field" for={id} title={info.description || undefined}>
-        <span>{info.label}</span>
-        <select id={id} value={String(value)} onChange={(e) => onChange(Number(e.currentTarget.value))}>
+      <div class="calc-field">
+        <label for={id}>{info.label}</label>
+        <select
+          id={id}
+          value={String(value)}
+          aria-describedby={descId}
+          onChange={(e) => onChange(Number(e.currentTarget.value))}
+        >
           {info.options.map((o) => (
             <option key={o.value} value={String(o.value)}>
               {o.label}
             </option>
           ))}
         </select>
-      </label>
+        {desc}
+      </div>
     );
   const v = Number(value);
   const shown = info.name === "startAge" ? ageText(v) : `${formatNumber(v, info.step < 1 ? (info.step < 0.1 ? 2 : 1) : 0)}${info.unit && info.unit !== "months" ? ` ${info.unit}` : ""}`;
@@ -133,10 +157,10 @@ function Control({
     if (Number.isFinite(x)) onChange(Math.min(info.max, Math.max(min, x)));
   };
   return (
-    <label class="calc-field" for={id} title={info.description || undefined}>
-      <span>
+    <div class="calc-field">
+      <label for={id}>
         {info.label}: <strong>{shown}</strong>
-      </span>
+      </label>
       <span class="calc-slider">
         <input
           id={id}
@@ -145,11 +169,14 @@ function Control({
           max={info.max}
           step={info.step}
           value={v}
+          aria-valuetext={shown}
+          aria-describedby={descId}
           onInput={(e) => set(Number(e.currentTarget.value))}
         />
         <input
           type="number"
           aria-label={info.label}
+          aria-describedby={descId}
           min={min}
           max={info.max}
           step={info.step}
@@ -157,7 +184,8 @@ function Control({
           onChange={(e) => set(Number(e.currentTarget.value))}
         />
       </span>
-    </label>
+      {desc}
+    </div>
   );
 }
 
@@ -177,6 +205,7 @@ interface Point {
   irrFullNet: number;
   breakEvenEmployee: number;
   breakEvenFull: number;
+  upperBound: boolean;
 }
 
 function evaluate(m: SchemeModule, inp: Inputs, trace?: TraceStep[]): Point {
@@ -197,6 +226,7 @@ function evaluate(m: SchemeModule, inp: Inputs, trace?: TraceStep[]): Point {
     irrFullNet: s.returnFullNet(i, trace),
     breakEvenEmployee: s.breakEvenEmployee(i, trace),
     breakEvenFull: s.breakEvenFull(i, trace),
+    upperBound: s.upperBound(i, trace),
   };
 }
 
@@ -359,6 +389,10 @@ function Calculator({ m }: { m: SchemeModule }) {
         </button>
       </form>
       <div class="calc-results">
+        <p class="calc-note" role="note">
+          An illustration with a stylised working life, not advice for a person. A person's pension is set by the
+          Deutsche Rentenversicherung: the Renteninformation or Rentenauskunft is authoritative.
+        </p>
         {!current.allowed && (
           <p class="status status-error">
             The pension cannot start at {ageText(current.months)}: it needs 35 years of contributions to start before
@@ -366,7 +400,7 @@ function Calculator({ m }: { m: SchemeModule }) {
           </p>
         )}
         <h4>Starting at {ageText(current.months)}</h4>
-        <dl class="figures">
+        <dl class="figures" aria-live="polite">
           <Stat label="Gross pension a month">{euros(current.gross)}</Stat>
           <Stat label="Net, after health insurance and tax">{euros(current.net)}</Stat>
           <Stat label="Expected years of pension">{formatNumber(current.years, 1)}</Stat>
@@ -383,10 +417,19 @@ function Calculator({ m }: { m: SchemeModule }) {
           <Stat label="Pensions reach the employee's half by age">{age(current.breakEvenEmployee)}</Stat>
           <Stat label="Pensions reach the whole contribution by age">{age(current.breakEvenFull)}</Stat>
         </dl>
+        {current.upperBound && (
+          <p class="calc-note" role="note">
+            Upper bound: {inp.projection === true
+              ? "the pension starts after the hold line of 2031, and most of it is paid after 2040, where the government's projection ends and the model holds its rate and pension level of 2040 while the population keeps ageing. The returns are likely lower."
+              : "with the law of 2026 held fixed, the contribution rate stays at 18.6 % and the Rentenwert follows wages for ever, which no law provides. The returns are higher than under the government's projection."}
+          </p>
+        )}
         <p class="source">
-          In euros of 2026. Expected values for someone of this birth year and sex alive today, from the Destatis
-          cohort life tables; the value today is discounted at the real rate set below the assumptions. The break-even
-          ages hold for someone who lives that long, undiscounted.
+          In euros of 2026, without the legal rounding steps. Expected values for someone of this birth year and sex
+          alive today, from the Destatis cohort life tables: the contributions already paid count as paid, so the
+          return is that of someone who has lived to today, not what a cohort could expect when it started work. The
+          value today is discounted at the real rate set below the assumptions. The break-even ages hold for someone
+          who lives that long, undiscounted.
         </p>
         <h4>By the age the pension starts</h4>
         <div class="calc-charts">
