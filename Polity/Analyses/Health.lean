@@ -41,6 +41,18 @@ def ordinal (n : Nat) : String :=
 def nameIn (l : Locale) (c : String) : String :=
   ((Catalog.country? c).map fun k => (Catalog.localizeCountry l k).name).getD c
 
+/-- A country's name as it stands in a sentence in the language: in German with its article where it
+takes one, in the dative if `dat`. -/
+def proseName (l : Locale) (c : String) (dat := false) : String :=
+  if l == .en then nameOf c else
+  match c with
+  | "CH" => if dat then "der Schweiz" else "die Schweiz"
+  | "SK" => if dat then "der Slowakei" else "die Slowakei"
+  | "NL" => if dat then "den Niederlanden" else "die Niederlande"
+  | "GB" => if dat then "dem Vereinigten Königreich" else "das Vereinigte Königreich"
+  | "US" => if dat then "den Vereinigten Staaten" else "die Vereinigten Staaten"
+  | _ => nameIn l c
+
 /-- Names joined as prose in the language: as `andList` in English, "A, B und C" in German. -/
 def andListIn (l : Locale) (names : Array String) (empty : LText := tr "none" "keines") : String :=
   match l with
@@ -215,7 +227,7 @@ def points (outcomeId : String) : Calc (Array Point) := do
     Calc.note (tr s!"Left out of the comparison with spending, as more than three years older than \
       the newest figure: {andList (stale.map fun p => s!"{nameOf p.country} ({p.year})")}."
       s!"Nicht mit den Ausgaben verglichen, weil mehr als drei Jahre älter als die neueste Angabe: \
-        {andListIn l (stale.map fun p => s!"{nameIn l p.country} ({p.year})")}.")
+        {andListIn l (stale.map fun p => s!"{proseName l p.country} ({p.year})")}.")
   pts := pts.filter (·.year + 3 ≥ newest)
   let years := pts.map (·.year)
   let lo := years.foldl min (years[0]?.getD 0)
@@ -256,7 +268,7 @@ def toWages (pts : Array Point) : Calc (Array Point) := do
     Calc.note (tr s!"Left out for want of a wage or of spending in national currency in that year: \
       {", ".intercalate (missing.map nameOf).toList}."
       s!"Weggelassen, weil für dieses Jahr ein Lohn oder Ausgaben in Landeswährung fehlen: \
-        {", ".intercalate (missing.map (nameIn l)).toList}.")
+        {", ".intercalate (missing.map (proseName l)).toList}.")
   return out
 
 /-- The points of `points`, with spending counted as a share of the average wage. -/
@@ -509,7 +521,7 @@ def countryCount : Calc Quantity := do
     Calc.note (tr s!"Without health spending and treatable mortality in a recent year: \
       {andList (missing.map nameOf)}."
       s!"Ohne Gesundheitsausgaben und behandelbare Sterblichkeit in einem der letzten Jahre: \
-        {andListIn l (missing.map (nameIn l))}.")
+        {andListIn l (missing.map (proseName l))}.")
   Calc.step (tr "Counted the countries compared." "Die verglichenen Länder gezählt.")
     (some (formulaIn l "count of countries with both figures" "Zahl der Länder mit beiden Angaben"))
   return { value := pts.size.toFloat, decimals := 0 }
@@ -529,7 +541,7 @@ def higherSpenders : Calc Quantity := do
     | .en, 1 | .en, 2 | .en, 3 => s!"only {andList (above.map (nameOf ·.country))} spent more"
     | .en, n => s!"{countWord n} countries spent more"
     | .de, 0 => "kein verglichenes Land gab mehr aus"
-    | .de, 1 | .de, 2 | .de, 3 => s!"nur {andListIn l (above.map (nameIn l ·.country))} \
+    | .de, 1 | .de, 2 | .de, 3 => s!"nur {andListIn l (above.map (proseName l ·.country))} \
       {if above.size == 1 then "gab" else "gaben"} mehr aus"
     | .de, n => s!"{countWordIn l n} Länder gaben mehr aus"
   return { value := above.size.toFloat, text }
@@ -583,7 +595,7 @@ def furtherAbove : Calc Quantity := do
     if below then residual f a < residual f b else residual f a > residual f b
   return { value := above.size.toFloat,
            text := if l == .en then furtherText side (above.map (nameOf ·.country))
-             else furtherTextDe below (above.map (nameIn l ·.country)) }
+             else furtherTextDe below (above.map (proseName l ·.country)) }
 
 def rSquared : Calc Quantity := do
   let pts ← points treatableId
@@ -902,8 +914,8 @@ def mortalityTrend : Calc Quantity := do
         s!"Die behandelbare Sterblichkeit ist seit 2011 in allen {countWordIn l n} Ländern gesunken"
       else s!"Die behandelbare Sterblichkeit ist seit 2011 in {countWordIn l fell.size "einem"} der \
         {countWordIn l n} Länder gesunken"
-    let leastText := if least.2 < 0 then s!"am wenigsten in {nameIn l least.1}"
-      else s!"in {nameIn l least.1} gar nicht"
+    let leastText := if least.2 < 0 then s!"am wenigsten in {proseName l least.1 true}"
+      else s!"in {proseName l least.1 true} gar nicht"
     let lowText := if least.1 == focus && low.period.year < lastYear then
         s!", wo sie seit {low.period.year} nicht mehr gesunken ist"
       else ""
@@ -933,7 +945,7 @@ def ranking (title : LText) (id : String) : Calc Figure := do
     Calc.note (tr s!"Left out, as more than three years older than the newest figure: \
       {", ".intercalate (stale.map fun (c, (y, _)) => s!"{nameOf c} ({y})").toList}."
       s!"Weggelassen, weil mehr als drei Jahre älter als die neueste Angabe: \
-        {", ".intercalate (stale.map fun (c, (y, _)) => s!"{nameIn l c} ({y})").toList}.")
+        {", ".intercalate (stale.map fun (c, (y, _)) => s!"{proseName l c} ({y})").toList}.")
   let vals := (vals.filter (·.2.1 + 3 ≥ newest)).qsort (·.2.2 > ·.2.2)
   return {
     title := title.get l, kind := .bars, decimals := ind.decimals, xUnit := ind.unit,
@@ -1101,7 +1113,7 @@ def movers (up : Bool) (n : Nat := 3) : Calc Quantity := do
   let top ← moversOf up n
   let names := top.map fun (c, m) =>
     if l == .en then s!"{nameOf c} ({m} places)"
-    else s!"{nameIn l c} ({m} {if m == 1 then "Platz" else "Plätze"})"
+    else s!"{proseName l c} ({m} {if m == 1 then "Platz" else "Plätze"})"
   return { value := top.size.toFloat, text := andListIn l names }
 
 def moversUp : Calc Quantity := movers true
@@ -1179,7 +1191,7 @@ def performerNamesWages : Calc Quantity := do
     (some (formulaIn l "spending < median ∧ mortality < median"
       "Ausgaben < Median ∧ Sterblichkeit < Median"))
   let ps := (highPerformers pts true).qsort (·.outcome < ·.outcome)
-  return { value := ps.size.toFloat, text := andListIn l (ps.map (nameIn l ·.country)) }
+  return { value := ps.size.toFloat, text := andListIn l (ps.map (proseName l ·.country)) }
 
 /-- How the high performers change between the lenses: who stays, who joins and who drops out. -/
 def performersChange : Calc Quantity := do
@@ -1192,7 +1204,7 @@ def performersChange : Calc Quantity := do
   let join := wages.filter (!pps.contains ·)
   let leave := pps.filter (!wages.contains ·)
   if (← Calc.locale) == .de then
-    let names (cs : Array String) := andListIn .de (cs.map (nameIn .de))
+    let names (cs : Array String) := andListIn .de (cs.map (proseName .de))
     let verb (cs : Array String) (one many : String) := if cs.size == 1 then one else many
     let parts := #[if stay.isEmpty then none
         else some s!"{names stay} {verb stay "bleibt" "bleiben"}",
@@ -1302,7 +1314,7 @@ def ambulatorySplits (items : Array (String × Array String × String)) (totalId
     unless missing.isEmpty do
       Calc.note (tr s!"{nameOf c} reports no {andList (missing.map indicatorName)} for {y}: its \
         total leaves {if missing.size == 1 then "it" else "them"} out."
-        s!"{nameIn l c} meldet für {y} keine Angaben zu {andListIn .de (missing.map (deName · |>.dat))}: \
+        s!"{(proseName l c).capitalize} meldet für {y} keine Angaben zu {andListIn .de (missing.map (deName · |>.dat))}: \
           {if missing.size == 1 then "Dieser Teil fehlt" else "Diese Teile fehlen"} in seiner Summe.")
   return rows.map fun (c, y, total, vals, rest, _) => (c, y, total, vals, rest)
 
@@ -1322,8 +1334,8 @@ def unsplitNote (items : Array (String × Array String × String)) (totalIds : A
   if l == .de then
     let parts := (rows.map fun (c, y, gaps) =>
       let gapsDe := gaps.map fun g => ((items.find? (·.1.toLower == g)).map (partProse .de ·.1)).getD g
-      if gaps.size == items.size then s!"{nameIn l c} meldet keinen der Posten ({y})"
-      else s!"{nameIn l c} ({y}): {andListIn l gapsDe}")
+      if gaps.size == items.size then s!"{(proseName l c).capitalize} meldet keinen der Posten ({y})"
+      else s!"{(proseName l c).capitalize} ({y}): {andListIn l gapsDe}")
     let text := if parts.isEmpty then "Jedes Land meldet jeden Posten."
       else s!"Nicht vollständig gemeldet und daher als nicht aufgeteilt gezeigt: \
         {"; ".intercalate parts.toList}."
@@ -1575,7 +1587,7 @@ def latestAll (id : String) : Calc (Array (String × Nat × Float)) := do
     Calc.note (tr s!"Left out of the {indicatorName id}, as more than three years older than the \
       newest figure: {andList (stale.map fun (c, y, _) => s!"{nameOf c} ({y})")}."
       s!"Bei {(deName id).dat} weggelassen, weil mehr als drei Jahre älter als die neueste Angabe: \
-        {andListIn l (stale.map fun (c, y, _) => s!"{nameIn l c} ({y})")}.")
+        {andListIn l (stale.map fun (c, y, _) => s!"{proseName l c} ({y})")}.")
   return vals.filter (·.2.1 + 3 ≥ newest)
 
 /-- Germany's place in hospital beds per 100,000 people, from the most, as a clause. -/
@@ -2784,7 +2796,7 @@ def missingNote (id : String) (rows : Array YearComparison) : Calc Unit := do
     Calc.note (tr s!"Without {indicatorName id} in some years, and left out of those years' medians \
       and ranks: {andList (gaps.map fun (c, ys) => s!"{nameOf c} ({yearRuns ys})")}."
       s!"In einigen Jahren ohne Angaben zu {(deName id).dat} und bei Median und Rang dieser Jahre \
-        weggelassen: {andListIn l (gaps.map fun (c, ys) => s!"{nameIn l c} ({yearRunsIn l ys})")}.")
+        weggelassen: {andListIn l (gaps.map fun (c, ys) => s!"{proseName l c} ({yearRunsIn l ys})")}.")
 
 /-- A country's name as it stands in a sentence: "the Netherlands". -/
 def theName (c : String) : String := if c == "NL" then s!"the {nameOf c}" else nameOf c
@@ -2814,7 +2826,7 @@ def breakNote (id : String) (lo hi : Nat) : Calc Unit := do
       counted changed, for {andList (bs.map fun (c, ys) => s!"{theName c} ({yearRuns ys})")}: \
       the years before and after are not counted alike."
       s!"Eurostat kennzeichnet einen Bruch in der Reihe {(deName id).gen}, wo sich die Zählweise \
-        geändert hat, für {andListIn l (bs.map fun (c, ys) => s!"{nameIn l c} ({yearRunsIn l ys})")}: \
+        geändert hat, für {andListIn l (bs.map fun (c, ys) => s!"{proseName l c} ({yearRunsIn l ys})")}: \
         Die Jahre davor und danach sind nicht gleich gezählt.")
 
 /-- Germany, the median and Germany's rank, year by year, in PPS per person and as a share of
@@ -2894,7 +2906,7 @@ def preventionAbove (year : Option Nat) : Calc Quantity := do
   if l == .de then
     let text := match above.size with
       | 0 => s!"mehr als jedes andere der {vals.size} Länder"
-      | 1 | 2 | 3 => s!"nur hinter {andListIn l (above.map (nameIn l ·.1))}"
+      | 1 | 2 | 3 => s!"nur hinter {andListIn l (above.map (fun x => proseName l x.1 true))}"
       | n => s!"weniger als {countWordIn l n} Länder"
     return { value := above.size.toFloat, text }
   let text := match above.size with
@@ -2921,7 +2933,7 @@ def prevBreaks : Calc Quantity := do
       Bruch in diesen Reihen" }
     return { value := bs.size.toFloat, text := s!"Seit {since} kennzeichnet Eurostat einen Bruch in \
       der Reihe, wo sich die Zählweise geändert hat, für \
-      {andListIn l (bs.map fun (c, ys) => s!"{nameIn l c} ({yearRunsIn l ys})")}; die Jahre \
+      {andListIn l (bs.map fun (c, ys) => s!"{proseName l c} ({yearRunsIn l ys})")}; die Jahre \
       davor und danach sind nicht gleich gezählt" }
   if bs.isEmpty then return { value := 0, text := s!"Since {since}, Eurostat flags no break in \
     these series" }
@@ -2941,7 +2953,7 @@ def prevMissing : Calc Quantity := do
   let r ← compareIn preventionId y
   if (← Calc.locale) == .de then
     let text := if r.missing.isEmpty then s!"Jedes Land meldet {y}"
-      else s!"{andListIn .de (r.missing.map (nameIn .de))} {if r.missing.size == 1 then "hat" else "haben"} \
+      else s!"{andListIn .de (r.missing.map (proseName .de))} {if r.missing.size == 1 then "hat" else "haben"} \
         noch keinen Wert für {y}"
     return { value := r.missing.size.toFloat, text }
   let text := if r.missing.isEmpty then s!"Every country reports {y}"
@@ -3099,12 +3111,12 @@ def preventionStacked (title : LText) (parts : Array (String × Array String × 
   let absent := countries.filter fun c => !rows.any (·.1 == c)
   unless absent.isEmpty do
     Calc.note (tr s!"Without spending on prevention for {year}: {andList (absent.map nameOf)}."
-      s!"Ohne Präventionsausgaben für {year}: {andListIn l (absent.map (nameIn l))}.")
+      s!"Ohne Präventionsausgaben für {year}: {andListIn l (absent.map (proseName l))}.")
   unless none'.isEmpty do
     Calc.note (tr s!"Reporting no split by {what} for {year}, and so shown as not split: \
       {andList (none'.map (nameOf ·.1))}."
       s!"Ohne Aufteilung nach {if what == "programme" then "Art des Programms" else "Finanzierungssystem"} \
-        für {year} und daher als nicht aufgeteilt gezeigt: {andListIn l (none'.map (nameIn l ·.1))}.")
+        für {year} und daher als nicht aufgeteilt gezeigt: {andListIn l (none'.map (proseName l ·.1))}.")
   let rows := rows.qsort (·.2.1 > ·.2.1)
   return {
     title := title.get l, kind := .bars, decimals := 0, xUnit := ppsUnit l,
@@ -3263,11 +3275,11 @@ def employerShareMedian : Calc Quantity := do
       {formatNumberIn .de nearZeroShare 0} % der Präventionsausgaben zahlten.")
   if l == .de then
     let top := ((shares.qsort (·.2 > ·.2)).extract 0 3).map fun (c, v) =>
-      s!"{nameIn l c} ({formatNumberIn l v 0} %)"
+      s!"{proseName l c} ({formatNumberIn l v 0} %)"
     let none' := if few.all (·.2 == 0) then "keine" else "fast keine"
     let without := if few.isEmpty || rest.isEmpty then "" else
       s!" ({formatNumberIn l ((median? (rest.map (·.2))).getD m) 0} % ohne \
-        {andListIn l (few.map (nameIn l ·.1))}, die {none'} melden)"
+        {andListIn l (few.map (proseName l ·.1))}, die {none'} melden)"
     return { value := m, decimals := 0, unit := "%",
              text := s!"{formatNumberIn l m 0} %{without}, am höchsten in {andListIn l top}" }
   let none' := if few.all (·.2 == 0) then "none" else "almost none"
@@ -3326,7 +3338,7 @@ def preventionPoints (outcomeId : String) (lens : Lens) (share := false) :
         "Prävention in Löhnen = Prävention je Einwohner ÷ durchschnittlicher Jahreslohn × 100"))
   unless missing.isEmpty do
     Calc.note (tr s!"Without both figures for {y}: {andList (missing.map nameOf)}."
-      s!"Ohne beide Angaben für {y}: {andListIn l (missing.map (nameIn l))}.")
+      s!"Ohne beide Angaben für {y}: {andListIn l (missing.map (proseName l))}.")
   breakNote (if share then preventionShareId else if lens == .pps then preventionId
     else preventionNacId) (← preventionSince) y
   return pts
@@ -3660,7 +3672,7 @@ def prevFrontier : Calc Quantity := do
       niedrigerer durch Prävention vermeidbarer Sterblichkeit übertrifft.")
   let ids := Pensions.frontier (pts.map fun p => (p.country, p.spending, -p.outcome))
   let l ← Calc.locale
-  return { value := ids.size.toFloat, text := andListIn l (ids.map (nameIn l)) }
+  return { value := ids.size.toFloat, text := andListIn l (ids.map (proseName l)) }
 
 /-- The countries that spent less on prevention than Germany in 2019 and had lower preventable
 mortality, as a clause. -/
@@ -3679,7 +3691,7 @@ def prevCheaperBetter : Calc Quantity := do
   if l == .de then
     let text := match sel.size with
       | 0 => "kein Land"
-      | 1 | 2 | 3 | 4 => andListIn l (sel.map (nameIn l ·.country))
+      | 1 | 2 | 3 | 4 => andListIn l (sel.map (proseName l ·.country))
       | n => s!"{countWordIn l n} der {countWordIn l (pts.size - 1)} anderen Länder"
     return { value := sel.size.toFloat, text }
   let text := match sel.size with

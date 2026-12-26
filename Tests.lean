@@ -837,7 +837,7 @@ def site (s : Suite) : IO Unit := do
     s.check "English files have no marks of untranslated text"
       (english.all fun f => ((f.2.compress.splitOn "\"fallback\"").length == 1))
     for f in ["de/analyses.json", "de/models.json", "de/catalog.json",
-        "de/analyses/pension-calculator.json"] do
+        "de/analyses/pension-calculator.json", "de/analyses/health.json"] do
       s.check s!"site has {f}" (files.any (·.1.toString == f))
     s.check "German pages only for analyses written in German"
       ((files.filter fun f => f.1.toString.startsWith "de/analyses/").size ==
@@ -2207,7 +2207,7 @@ def i18n (s : Suite) : IO Unit := do
       s.check s!"German note {fn.name} of {sc.id}" (t.has .de)
     s.check s!"German names of {sc.id}" (sc.name.has .de && sc.shortName.has .de &&
       sc.startRule.has .de && (sc.comparisonNote.en.isEmpty || sc.comparisonNote.has .de))
-  for (id, _) in Catalog.indicatorsDe do
+  for (id, _) in Catalog.indicatorTexts .de do
     s.check s!"German indicator {id} is in the catalog" (Catalog.indicator? id).isSome
   for (code, _) in Catalog.countriesDe do
     s.check s!"German country {code} is in the catalog" (Catalog.country? code).isSome
@@ -2219,7 +2219,9 @@ def i18n (s : Suite) : IO Unit := do
     | some m =>
       s.check s!"German model {id} has every parameter" (t.parameters.size == m.parameters.size)
       s.check s!"German model {id} is not marked" (Models.localize .de m).fallback.isNone
-  for m in #[Models.pensionCalculator, Models.versorgungsanstalt] do
+  for m in #[Models.pensionCalculator, Models.versorgungsanstalt, Models.healthRegression,
+      Models.costFrontier, Models.median, Models.highPerformers, Models.spendingInWages,
+      Models.realPrices] do
     s.check s!"the model {m.id} is translated" (Models.textsDe.any (·.1 == m.id))
   -- The German pension calculator page: the same figures and numbers as the English one, and
   -- every word of it translated.
@@ -2249,6 +2251,39 @@ def i18n (s : Suite) : IO Unit := do
     s.check "every series of the German pension page is named in German"
       (de.series.all (·.fallback.isNone))
   | .error es, _ | _, .error es => s.check "the pension pages export" false (toString es.toList)
+  -- The German health page: the same figures and numbers as the English one, every word of it
+  -- translated, and one value spot-checked in both languages.
+  let some health := Analyses.all.find? (fun e => (e.doc.metadata.getD {}).slug == "health")
+    | s.check "the health analysis is an analysis" false
+  let some (_, healthDe) := health.translations.find? (·.1 == .de)
+    | s.check "the health analysis is written in German" false
+  match Doc.exportPage data health.doc health.source, Doc.exportPage data healthDe health.source .de with
+  | .ok (en, _), .ok (de, _) =>
+    let differ := Site.numbersDiffer .de en de
+    s.check "the German health page has the English numbers" differ.isEmpty
+      (toString (differ.toList.take 5))
+    s.check "the German health page has every figure and value"
+      (de.figures.size == en.figures.size && de.values.size == en.values.size)
+    let traces := de.figures.map (·.trace) ++ de.values.map (·.trace)
+    let untranslated := traces.flatMap fun t => (t.steps.filter (·.fallback == some true)).map (·.description)
+    s.check "every step of the German health page is German" untranslated.isEmpty
+      (toString (untranslated.toList.take 5))
+    let marked := (de.figures.filter (·.trace.fallback == some true)).map (·.name) ++
+      (de.values.filter (·.trace.fallback == some true)).map (·.name)
+    s.check "every note and reference of the German health page is German" marked.isEmpty
+      (toString (marked.toList.take 5))
+    s.check "every series of the German health page is named in German"
+      (de.series.all (·.fallback.isNone))
+  | .error es, _ | _, .error es => s.check "the health pages export" false (toString es.toList)
+  match Analyses.Health.lifeFocus.run data, Analyses.Health.lifeFocus.run data .de,
+      Analyses.Health.focusRankPps.run data, Analyses.Health.focusRankPps.run data .de with
+  | .ok (en, _), .ok (de, _), .ok (rEn, _), .ok (rDe, _) =>
+    s.check "German life expectancy is the English one" (de.value == en.value &&
+      en.text == s!"{formatNumber en.value 1} years" &&
+      de.text == s!"{formatNumberIn .de en.value 1} Jahre") s!"{en.text} / {de.text}"
+    s.check "German rank in spending is the English one" (rDe.value == rEn.value &&
+      rDe.text.startsWith s!"Platz {rEn.value.toUInt64.toNat} von ") s!"{rEn.text} / {rDe.text}"
+  | _, _, _, _ => s.check "the health values compute" false
 
 def main : IO UInt32 := do
   let s : Suite := { passed := ← IO.mkRef 0, failed := ← IO.mkRef #[] }
