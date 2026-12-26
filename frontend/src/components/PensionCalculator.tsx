@@ -202,7 +202,7 @@ function relevant(name: string, inp: Inputs): boolean {
 }
 
 /**
- * An age in months as years and months: `63 years 7 months`, `63 Jahre 7 Monate`; `dative` for
+ * An age in months as years and months: `63 years 7 months`, `63 Jahre und 7 Monate`; `dative` for
  * the form after a preposition where the language inflects it (`mit 63 Jahren`).
  */
 export function ageText(months: number, dative = false): string {

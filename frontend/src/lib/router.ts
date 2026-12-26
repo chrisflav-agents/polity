@@ -13,30 +13,39 @@ export interface Route {
 
 /**
  * Read the address. One without a language (`#/analyses/pensions`, as links from before there
- * were languages) gets the stored or the browser's language and is rewritten to carry it,
- * without a new history entry. The site is then shown in the route's language.
+ * were languages) gets the stored or the browser's language; `rewrite` is then the address that
+ * carries it. The site is shown in the route's language: the language is set here, before the
+ * page renders, so that its first render is already in it.
  */
-export function parse(): Route {
+export function parse(): Route & { rewrite?: string } {
   const raw = window.location.hash.replace(/^#\/?/, "");
   const [path, query = ""] = raw.split("?");
   const all = path.split("/").filter(Boolean).map(decodeURIComponent);
   const params = new URLSearchParams(query);
   let locale: Locale;
   let segments: string[];
+  let rewrite: string | undefined;
   if (isLocale(all[0])) {
     locale = all[0];
     segments = all.slice(1);
   } else {
     locale = preferredLocale();
     segments = all;
-    history.replaceState(null, "", hrefIn(locale, segments, Object.fromEntries(params)));
+    rewrite = hrefIn(locale, segments, Object.fromEntries(params));
   }
   setLocale(locale);
-  return { locale, segments, params };
+  return { locale, segments, params, rewrite };
 }
 
+/**
+ * The current route, following the address. An address without a language is rewritten to carry
+ * it, after the render and without a new history entry.
+ */
 export function useRoute(): Route {
   const [route, setRoute] = useState(parse);
+  useEffect(() => {
+    if (route.rewrite !== undefined) history.replaceState(null, "", route.rewrite);
+  }, [route]);
   useEffect(() => {
     const on = () => setRoute(parse());
     window.addEventListener("hashchange", on);
