@@ -8,22 +8,21 @@ import type {
   ReformStatus,
   TrendModel,
 } from "../api/client";
+import { getLocale, intlTag, messages, spaceBeforePercent, type Locale } from "../i18n";
+import { en } from "../i18n/en";
 
-export const categoryNames: Record<Category, string> = {
-  economy: "Economy",
-  prices: "Prices",
-  labour: "Work",
-  income: "Income and poverty",
-  socialProtection: "Social protection",
-  publicFinance: "Public finances",
-  demography: "Population",
-  health: "Health",
-  housing: "Housing",
-  environment: "Environment",
-  education: "Education and access",
-  politics: "Democracy and politics",
-  safety: "Crime and safety",
-};
+/** A record whose values are read in the current language each time they are shown. */
+function localised<K extends string>(keys: K[], name: (k: K) => string): Record<K, string> {
+  const out = {} as Record<K, string>;
+  for (const k of keys) Object.defineProperty(out, k, { get: () => name(k), enumerable: true });
+  return out;
+}
+
+/** The names of the categories in the current language (read when shown). */
+export const categoryNames: Record<Category, string> = localised(
+  Object.keys(en.categories) as Category[],
+  (c) => messages().categories[c],
+);
 
 export const categoryOrder: Category[] = [
   "economy",
@@ -42,27 +41,63 @@ export const categoryOrder: Category[] = [
 ];
 
 /** The domains of crises in their fixed order, each with its name and its categorical colour. */
-export const crisisDomains: { domain: CrisisDomain; name: string; color: string }[] = [
-  { domain: "war", name: "War and military threat", color: "--cat-1" },
-  { domain: "economy", name: "Economic crisis", color: "--cat-2" },
-  { domain: "pandemic", name: "Pandemic", color: "--cat-3" },
-  { domain: "disaster", name: "Disaster", color: "--cat-4" },
-  { domain: "terror", name: "Terrorism", color: "--cat-5" },
-  { domain: "refugees", name: "Refugee movement", color: "--cat-6" },
-];
+export const crisisDomains: { readonly domain: CrisisDomain; readonly name: string; readonly color: string }[] = (
+  [
+    ["war", "--cat-1"],
+    ["economy", "--cat-2"],
+    ["pandemic", "--cat-3"],
+    ["disaster", "--cat-4"],
+    ["terror", "--cat-5"],
+    ["refugees", "--cat-6"],
+  ] as const
+).map(([domain, color]) => ({
+  domain,
+  color,
+  get name() {
+    return messages().crisisDomains[domain];
+  },
+}));
 
-export function formatNumber(v: number, decimals: number): string {
-  if (Math.abs(v) >= 1e6) {
-    return new Intl.NumberFormat("en-GB", { notation: "compact", maximumFractionDigits: 1 }).format(v);
-  }
-  return new Intl.NumberFormat("en-GB", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(v);
+/** Formatters by language and decimals: building an `Intl.NumberFormat` is slow. */
+const formats = new Map<string, Intl.NumberFormat>();
+
+function numberFormat(locale: Locale, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const key = `${locale} ${JSON.stringify(options)}`;
+  let f = formats.get(key);
+  if (!f) formats.set(key, (f = new Intl.NumberFormat(intlTag(locale), options)));
+  return f;
 }
 
-export function formatSigned(v: number, decimals: number, suffix = ""): string {
-  const s = formatNumber(Math.abs(v), decimals);
+/**
+ * A number as the language writes it: `1,234.5` in English, `1.234,5` in German; from a million
+ * on in compact notation (`1.2M`, `1,2 Mio.`).
+ */
+export function formatNumber(v: number, decimals: number, locale: Locale = getLocale()): string {
+  if (Math.abs(v) >= 1e6) return numberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }).format(v);
+  return numberFormat(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(v);
+}
+
+/**
+ * A unit as written after a number. The unit carries its own space where English wants one
+ * (` points`, ` €`); German, as Duden and Destatis write it, also puts a (non-breaking) space
+ * before `%`: `12.3%` but `12,3 %`.
+ */
+export function unitAfter(unit: string, locale: Locale = getLocale()): string {
+  if (spaceBeforePercent(locale) && unit.startsWith("%")) return `\u00a0${unit}`;
+  return unit;
+}
+
+/** A number with its unit: `12.3%`, `12,3 %`, `4.5 points`. */
+export function formatQuantity(v: number, decimals: number, unit: string, locale: Locale = getLocale()): string {
+  return `${formatNumber(v, decimals, locale)}${unitAfter(unit, locale)}`;
+}
+
+/** A change with its sign: `+1.2%`, `−0.4 pp`, `±0.0`; the suffix as in `formatQuantity`. */
+export function formatSigned(v: number, decimals: number, suffix = "", locale: Locale = getLocale()): string {
+  const s = formatNumber(Math.abs(v), decimals, locale);
   // The sign of the value as shown: −0.04 shown with one decimal is ±0.0, not −0.0.
   const shown = Number(v.toFixed(decimals));
-  return `${shown > 0 ? "+" : shown < 0 ? "−" : "±"}${s}${suffix}`;
+  return `${shown > 0 ? "+" : shown < 0 ? "−" : "±"}${s}${unitAfter(suffix, locale)}`;
 }
 
 /** Whether a change of the indicator is expressed relative to the start (percent) or in points. */
@@ -73,7 +108,8 @@ export function relativeChange(i: Indicator): boolean {
 /** The suffix of a change that is not relative: percentage points, points, or none for a balance. */
 export function pointsUnit(i: Indicator): string {
   if (i.measure === "balance") return "";
-  return i.unit.startsWith("%") ? " pp" : " pts";
+  const u = messages().units;
+  return i.unit.startsWith("%") ? u.percentagePoints : u.points;
 }
 
 export type Verdict = "better" | "worse" | "neutral";
@@ -112,8 +148,9 @@ export function fractionalYear(date: string): number {
   return y + (m - 1) / 12 + (d - 1) / 365;
 }
 
-export function formatDate(date: string): string {
-  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
+/** A date (`2026-12-26`) as the language writes it: `26 December 2026`, `26. Dezember 2026`. */
+export function formatDate(date: string, locale: Locale = getLocale()): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString(intlTag(locale), {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -122,23 +159,20 @@ export function formatDate(date: string): string {
 }
 
 /** The trend models, as named in the interface. */
-export const trendNames: Record<TrendModel, string> = {
-  linear: "Straight line",
-  exponential: "Steady growth",
-  level: "Flat line",
-};
+export const trendNames: Record<TrendModel, string> = localised(
+  Object.keys(en.trends) as TrendModel[],
+  (t) => messages().trends[t],
+);
 
 /** Decimals for a change in the indicator's own unit: at least one, except for a balance of counts. */
 export function changeDecimals(i: Indicator): number {
   return i.measure === "balance" ? i.decimals : Math.max(1, i.decimals);
 }
 
-export const statusNames: Record<ReformStatus, string> = {
-  proposed: "Proposed",
-  inParliament: "In parliament",
-  enacted: "Passed, not yet in effect",
-  inForce: "In force",
-};
+export const statusNames: Record<ReformStatus, string> = localised(
+  Object.keys(en.status) as ReformStatus[],
+  (s) => messages().status[s],
+);
 
 /** Whether a reform has not taken effect yet, by its status or its date. */
 export function upcoming(r: Reform): boolean {

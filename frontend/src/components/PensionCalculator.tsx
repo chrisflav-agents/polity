@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
+import { getLocale, messages, sourceLocale, type Locale } from "../i18n";
 import { formatNumber } from "../lib/format";
 import { LineChart, type Line } from "./LineChart";
 import { Figure as Stat } from "./Panels";
+import { Untranslated } from "./Untranslated";
 
 /**
  * The interactive pension calculator. Every number it shows comes from a scheme's generated model
  * (`src/models/*.gen.ts`, written by `lake exe polity gen-ts` from the Lean model): the component
  * only sets inputs, calls the scheme's functions and lays out what they return. A second scheme is
  * a second generated module with the same exports.
+ *
+ * The words of the model (labels, descriptions, units, notes) are in English, and in each other
+ * language under `i18n` (`i18n: { de: { … } }`, empty where not translated): `wordsIn` picks the
+ * language's, or the English marked as not yet translated.
  */
 
 type Value = number | boolean;
@@ -20,6 +26,22 @@ interface TraceStep {
   value: number;
 }
 
+/** The words of an entry in another language, by the language. */
+type Translations<W> = { readonly [L in Locale]?: { readonly [K in keyof W]?: W[K] } };
+
+type InputWords = { label: string; description: string; unit: string; options: readonly string[] };
+type StepWords = { description: string; unit: string };
+type ParamWords = { description: string; unit: string; source: string };
+type TableWords = { description: string; keys: readonly string[]; source: string };
+type SchemeWords = { name: string; shortName: string; startRule: string; comparisonNote: string };
+type NoteWords = { text: string };
+
+interface Note {
+  when: Fn<boolean>;
+  text: string;
+  i18n?: Translations<NoteWords>;
+}
+
 interface InputInfo {
   readonly name: string;
   readonly type: string;
@@ -30,15 +52,38 @@ interface InputInfo {
   readonly max: number;
   readonly step: number;
   readonly options: readonly { readonly value: number; readonly label: string }[];
+  readonly i18n?: Translations<InputWords>;
 }
 
 /** What every generated scheme module exports. */
 export interface SchemeModule {
   defaultInputs: object;
   inputInfo: readonly InputInfo[];
-  stepInfo: readonly { fn: string; name: string; description: string; unit: string; formula: string }[];
-  paramInfo: readonly { name: string; value: number; unit: string; description: string; source: string; url: string }[];
-  tableInfo: readonly { name: string; keys: readonly string[]; description: string; source: string; url: string }[];
+  stepInfo: readonly {
+    fn: string;
+    name: string;
+    description: string;
+    unit: string;
+    formula: string;
+    i18n?: Translations<StepWords>;
+  }[];
+  paramInfo: readonly {
+    name: string;
+    value: number;
+    unit: string;
+    description: string;
+    source: string;
+    url: string;
+    i18n?: Translations<ParamWords>;
+  }[];
+  tableInfo: readonly {
+    name: string;
+    keys: readonly string[];
+    description: string;
+    source: string;
+    url: string;
+    i18n?: Translations<TableWords>;
+  }[];
   functionInfo: readonly { name: string; doc: string; source: string }[];
   scheme: {
     id: string;
@@ -49,9 +94,11 @@ export interface SchemeModule {
     /** A note shown when the scheme is shown side by side with another, or empty. */
     comparisonNote: string;
     /** Sentences added to the comparison note when their function holds for the inputs. */
-    comparisonNotes: readonly { when: Fn<boolean>; text: string }[];
+    comparisonNotes: readonly Note[];
     /** Notes shown under the results when their function holds for the inputs. */
-    notes: readonly { when: Fn<boolean>; text: string }[];
+    notes: readonly Note[];
+    /** The scheme's words in other languages. */
+    i18n?: Translations<SchemeWords>;
     earliestStart: Fn<number>;
     startAllowed: Fn<boolean>;
     grossMonthly: Fn<number>;
@@ -76,14 +123,72 @@ const loaders: Record<string, () => Promise<SchemeModule>> = {
   baev: () => import("../models/baev.gen") as Promise<SchemeModule>,
 };
 
+/**
+ * The words of an entry in a language: each from its translation where it has one, else the
+ * English, and then the entry is marked as not (fully) translated. An empty English text needs no
+ * translation; a list counts as translated only with as many entries as the English.
+ */
+export function wordsIn<W extends Record<string, string | readonly string[]>>(
+  english: W,
+  i18n: Translations<W> | undefined,
+  locale: Locale = getLocale(),
+): W & { fallback: boolean } {
+  if (locale === sourceLocale) return { ...english, fallback: false };
+  const tr = i18n?.[locale];
+  const out: Record<string, string | readonly string[]> = {};
+  let fallback = false;
+  for (const k of Object.keys(english)) {
+    const en = english[k];
+    const t = tr?.[k];
+    const has =
+      typeof en === "string"
+        ? typeof t === "string" && (t !== "" || en === "")
+        : Array.isArray(t) && t.length === en.length;
+    if (!has && en.length > 0) fallback = true;
+    out[k] = has ? t! : en;
+  }
+  return { ...(out as W), fallback };
+}
+
+const inputWords = (i: InputInfo) =>
+  wordsIn<InputWords>(
+    { label: i.label, description: i.description, unit: i.unit, options: i.options.map((o) => o.label) },
+    i.i18n,
+  );
+
+const schemeWords = (m: SchemeModule) =>
+  wordsIn<SchemeWords>(
+    {
+      name: m.scheme.name,
+      shortName: m.scheme.shortName,
+      startRule: m.scheme.startRule,
+      comparisonNote: m.scheme.comparisonNote,
+    },
+    m.scheme.i18n,
+  );
+
+const noteWords = (n: Note) => wordsIn<NoteWords>({ text: n.text }, n.i18n);
+
+/** The `lang` of a text that may be the English in another language's interface. */
+const langOf = (fallback: boolean) => (fallback ? sourceLocale : undefined);
+
+/**
+ * A unit as the model writes it after a number (`%`, ` €`, ` EP`): in English as it is, in other
+ * languages after a space that does not break, before `%` too.
+ */
+const unitText = (u: string) => (getLocale() === sourceLocale || u === "" ? u : `\u00a0${u.trimStart()}`);
+
+/** The space between a number and its unit: one that does not break, but in English as it always was. */
+const space = () => (getLocale() === sourceLocale ? " " : "\u00a0");
+
 /** The groups the controls are shown in; an input not named here goes to the last. */
-const groups: { title: string; inputs: string[] }[] = [
-  { title: "You", inputs: ["birthYear", "female", "startAge", "giveUpPractice"] },
-  { title: "Working life", inputs: ["earnings", "careerStart", "contributionYears", "creditedYears", "selfEmployed"] },
-  { title: "Children", inputs: ["childrenBefore1992", "childrenSince1992", "childCredit"] },
-  { title: "Spouse", inputs: ["married", "marriedBefore2002", "spouseBirthYear", "spouseFemale", "spousePension"] },
-  { title: "Health insurance and tax", inputs: ["insurance", "topUp", "privatePremium", "churchTax", "churchRate"] },
-  { title: "Assumptions", inputs: ["projection", "indexation", "pointGrowth", "inflation", "discount"] },
+const groups: { key: keyof ReturnType<typeof messages>["calc"]["groups"]; inputs: string[] }[] = [
+  { key: "you", inputs: ["birthYear", "female", "startAge", "giveUpPractice"] },
+  { key: "work", inputs: ["earnings", "careerStart", "contributionYears", "creditedYears", "selfEmployed"] },
+  { key: "children", inputs: ["childrenBefore1992", "childrenSince1992", "childCredit"] },
+  { key: "spouse", inputs: ["married", "marriedBefore2002", "spouseBirthYear", "spouseFemale", "spousePension"] },
+  { key: "insurance", inputs: ["insurance", "topUp", "privatePremium", "churchTax", "churchRate"] },
+  { key: "assumptions", inputs: ["projection", "indexation", "pointGrowth", "inflation", "discount"] },
 ];
 
 /** Inputs shown only when another input makes them matter. */
@@ -96,16 +201,19 @@ function relevant(name: string, inp: Inputs): boolean {
   return true;
 }
 
-/** An age in months as years and months: `63 years 7 months`. */
-export function ageText(months: number): string {
+/**
+ * An age in months as years and months: `63 years 7 months`, `63 Jahre 7 Monate`; `dative` for
+ * the form after a preposition where the language inflects it (`mit 63 Jahren`).
+ */
+export function ageText(months: number, dative = false): string {
   const y = Math.floor(months / 12);
   const m = Math.round(months - 12 * y);
-  return m === 0 ? `${y} years` : `${y} years ${m} month${m === 1 ? "" : "s"}`;
+  return messages().calc.age(y, m, dative);
 }
 
-const euros = (v: number) => (Number.isFinite(v) ? `${formatNumber(v, 0)} €` : "–");
-const percent = (v: number) => (Number.isFinite(v) ? `${formatNumber(v, 2)} %` : "none");
-const age = (v: number) => (Number.isFinite(v) ? `${formatNumber(v, 0)}` : "after 101");
+const euros = (v: number) => (Number.isFinite(v) ? `${formatNumber(v, 0)}${space()}€` : "–");
+const percent = (v: number) => (Number.isFinite(v) ? `${formatNumber(v, 2)}${space()}%` : messages().calc.none);
+const age = (v: number) => (Number.isFinite(v) ? `${formatNumber(v, 0)}` : messages().calc.after101);
 
 function Control({
   info,
@@ -119,11 +227,14 @@ function Control({
   onChange: (v: Value) => void;
 }) {
   const id = `calc-${info.name}`;
+  const w = inputWords(info);
+  const lang = langOf(w.fallback);
+  const mark = w.fallback && <Untranslated />;
   // The description is shown under the control and read with it.
-  const descId = info.description ? `${id}-desc` : undefined;
-  const desc = info.description ? (
-    <span class="calc-desc" id={descId}>
-      {info.description}
+  const descId = w.description ? `${id}-desc` : undefined;
+  const desc = w.description ? (
+    <span class="calc-desc" id={descId} lang={lang}>
+      {w.description}
     </span>
   ) : null;
   if (info.type === "bool")
@@ -137,7 +248,8 @@ function Control({
             aria-describedby={descId}
             onChange={(e) => onChange(e.currentTarget.checked)}
           />{" "}
-          {info.label}
+          <span lang={lang}>{w.label}</span>
+          {mark}
         </label>
         {desc}
       </div>
@@ -145,16 +257,19 @@ function Control({
   if (info.options.length > 0)
     return (
       <div class="calc-field">
-        <label for={id}>{info.label}</label>
+        <label for={id}>
+          <span lang={lang}>{w.label}</span>
+          {mark}
+        </label>
         <select
           id={id}
           value={String(value)}
           aria-describedby={descId}
           onChange={(e) => onChange(Number(e.currentTarget.value))}
         >
-          {info.options.map((o) => (
-            <option key={o.value} value={String(o.value)}>
-              {o.label}
+          {info.options.map((o, k) => (
+            <option key={o.value} value={String(o.value)} lang={lang}>
+              {w.options[k]}
             </option>
           ))}
         </select>
@@ -165,14 +280,15 @@ function Control({
   const shown =
     info.name === "startAge"
       ? ageText(v)
-      : `${formatNumber(v, info.step < 1 ? (info.step < 0.1 ? 2 : 1) : 0)}${info.unit && info.unit !== "months" ? ` ${info.unit}` : ""}`;
+      : `${formatNumber(v, info.step < 1 ? (info.step < 0.1 ? 2 : 1) : 0)}${info.unit && info.unit !== "months" ? `${space()}${w.unit}` : ""}`;
   const set = (x: number) => {
     if (Number.isFinite(x)) onChange(Math.min(info.max, Math.max(min, x)));
   };
   return (
     <div class="calc-field">
       <label for={id}>
-        {info.label}: <strong>{shown}</strong>
+        <span lang={lang}>{w.label}</span>: <strong>{shown}</strong>
+        {mark}
       </label>
       <span class="calc-slider">
         <input
@@ -188,7 +304,7 @@ function Control({
         />
         <input
           type="number"
-          aria-label={info.label}
+          aria-label={w.label}
           aria-describedby={descId}
           min={min}
           max={info.max}
@@ -257,7 +373,7 @@ function lineOf(id: string, name: string, color: string, points: Point[], f: (p:
 
 function Legend({ lines }: { lines: Line[] }) {
   return (
-    <ul class="legend" aria-label="Legend">
+    <ul class="legend" aria-label={messages().source.legend}>
       {lines.map((l) => (
         <li key={l.id}>
           <i class="swatch swatch-block" style={{ background: `var(${l.color})` }} /> {l.name}
@@ -284,59 +400,70 @@ function HowComputed({ m, inp, title }: { m: SchemeModule; inp: Inputs; title?: 
     });
   }, [m, inp, open]);
   const what = title ? ` (${title})` : "";
+  const t = messages().calc;
   return (
     <div class="calc-how">
       <button class="link-button" onClick={() => setOpen(!open)} aria-expanded={open}>
-        {open ? `Hide how this is computed${what}` : `How this is computed${what}`}
+        {open ? t.hideHow(what) : t.how(what)}
       </button>
       {open && (
         <>
-          <p class="source">
-            Each step as the model names it, in the order it is computed for the inputs above. The functions are
-            generated from the Lean model; the formulas are written in its model language.
-          </p>
+          <p class="source">{t.howIntro}</p>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Step</th>
+                  <th scope="col">{t.step}</th>
                   <th scope="col" class="num">
-                    Value
+                    {t.value}
                   </th>
-                  <th scope="col">Formula</th>
+                  <th scope="col">{t.formula}</th>
                 </tr>
               </thead>
               <tbody>
-                {steps.map((s) => (
-                  <tr key={`${s.fn}.${s.name}`}>
-                    <th scope="row">
-                      {s.description} <span class="muted">({s.fn})</span>
-                    </th>
-                    <td class="num">
-                      {formatNumber(s.value, Math.abs(s.value) < 10 ? 4 : 2)}
-                      {s.unit && s.unit !== "%" ? ` ${s.unit}` : s.unit}
-                    </td>
-                    <td>
-                      <code>{s.formula}</code>
-                    </td>
-                  </tr>
-                ))}
+                {steps.map((s) => {
+                  const w = wordsIn<StepWords>({ description: s.description, unit: s.unit }, s.i18n);
+                  return (
+                    <tr key={`${s.fn}.${s.name}`}>
+                      <th scope="row">
+                        <span lang={langOf(w.fallback)}>{w.description}</span> <span class="muted">({s.fn})</span>
+                        {w.fallback && <Untranslated />}
+                      </th>
+                      <td class="num">
+                        {formatNumber(s.value, Math.abs(s.value) < 10 ? 4 : 2)}
+                        {s.unit && s.unit !== "%" ? `${space()}${w.unit}` : s.unit && unitText("%")}
+                      </td>
+                      <td>
+                        <code>{s.formula}</code>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
-          <h4>Rules and tables</h4>
+          <h4>{t.rules}</h4>
           <ul class="calc-sources">
-            {m.paramInfo.map((p) => (
-              <li key={p.name}>
-                {p.description}: <strong>{formatNumber(p.value, p.value % 1 === 0 ? 0 : 4)}</strong>
-                {p.unit} (<code>{p.name}</code>), <a href={p.url}>{p.source}</a>
-              </li>
-            ))}
-            {m.tableInfo.map((t) => (
-              <li key={t.name}>
-                {t.description} (<code>{t.name}</code>, by {t.keys.join(" and ")}), <a href={t.url}>{t.source}</a>
-              </li>
-            ))}
+            {m.paramInfo.map((p) => {
+              const w = wordsIn<ParamWords>({ description: p.description, unit: p.unit, source: p.source }, p.i18n);
+              const decimals = p.value % 1 === 0 ? 0 : 4;
+              return (
+                <li key={p.name} lang={langOf(w.fallback)}>
+                  {w.description}: <strong>{formatNumber(p.value, decimals)}</strong>
+                  {unitText(w.unit)} (<code>{p.name}</code>), <a href={p.url}>{w.source}</a>
+                  {w.fallback && <Untranslated />}
+                </li>
+              );
+            })}
+            {m.tableInfo.map((tb) => {
+              const w = wordsIn<TableWords>({ description: tb.description, keys: tb.keys, source: tb.source }, tb.i18n);
+              return (
+                <li key={tb.name} lang={langOf(w.fallback)}>
+                  {w.description} (<code>{tb.name}</code>, {t.byKeys([...w.keys])}), <a href={tb.url}>{w.source}</a>
+                  {w.fallback && <Untranslated />}
+                </li>
+              );
+            })}
           </ul>
         </>
       )}
@@ -366,24 +493,35 @@ function defaultsOf(ms: SchemeModule[]): Inputs {
   return out;
 }
 
-/** The rows of the results, each a function of a scheme's results at a start. */
-const resultRows: { label: string; show: (p: Point) => string }[] = [
-  { label: "Gross pension a month", show: (p) => euros(p.gross) },
-  { label: "Net, after health insurance and tax", show: (p) => euros(p.net) },
-  { label: "Expected years of pension", show: (p) => formatNumber(p.years, 1) },
-  { label: "Expected pensions, gross", show: (p) => euros(p.lifetime) },
-  { label: "Expected pensions, net", show: (p) => euros(p.lifetimeNet) },
-  { label: "Value today, gross", show: (p) => euros(p.wealth) },
-];
+interface Row {
+  label: string;
+  show: (p: Point) => string;
+}
 
-const returnRows: { label: string; show: (p: Point) => string }[] = [
-  { label: "Employee's half, gross", show: (p) => percent(p.irrEmployee) },
-  { label: "Employee's half, after tax", show: (p) => percent(p.irrEmployeeNet) },
-  { label: "Whole contribution, gross", show: (p) => percent(p.irrFull) },
-  { label: "Whole contribution, after tax", show: (p) => percent(p.irrFullNet) },
-  { label: "Pensions reach the employee's half by age", show: (p) => age(p.breakEvenEmployee) },
-  { label: "Pensions reach the whole contribution by age", show: (p) => age(p.breakEvenFull) },
-];
+/** The rows of the results, each a function of a scheme's results at a start. */
+function resultRows(): Row[] {
+  const t = messages().calc.results;
+  return [
+    { label: t.gross, show: (p) => euros(p.gross) },
+    { label: t.net, show: (p) => euros(p.net) },
+    { label: t.years, show: (p) => formatNumber(p.years, 1) },
+    { label: t.lifetime, show: (p) => euros(p.lifetime) },
+    { label: t.lifetimeNet, show: (p) => euros(p.lifetimeNet) },
+    { label: t.wealth, show: (p) => euros(p.wealth) },
+  ];
+}
+
+function returnRows(): Row[] {
+  const t = messages().calc.returns;
+  return [
+    { label: t.employee, show: (p) => percent(p.irrEmployee) },
+    { label: t.employeeNet, show: (p) => percent(p.irrEmployeeNet) },
+    { label: t.full, show: (p) => percent(p.irrFull) },
+    { label: t.fullNet, show: (p) => percent(p.irrFullNet) },
+    { label: t.breakEvenEmployee, show: (p) => age(p.breakEvenEmployee) },
+    { label: t.breakEvenFull, show: (p) => age(p.breakEvenFull) },
+  ];
+}
 
 /** The results of several schemes side by side, a column each. */
 function Comparison({
@@ -394,7 +532,7 @@ function Comparison({
 }: {
   ms: SchemeModule[];
   points: Point[];
-  rows: typeof resultRows;
+  rows: Row[];
   caption: string;
 }) {
   return (
@@ -404,11 +542,14 @@ function Comparison({
         <thead>
           <tr>
             <th scope="col" />
-            {ms.map((m) => (
-              <th scope="col" class="num" key={m.scheme.id}>
-                {m.scheme.shortName}
-              </th>
-            ))}
+            {ms.map((m) => {
+              const w = schemeWords(m);
+              return (
+                <th scope="col" class="num" key={m.scheme.id} lang={langOf(w.fallback)}>
+                  {w.shortName}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>
@@ -435,7 +576,7 @@ const palette = [
   ["--cat-4", "--cat-5", "--cat-6"],
 ];
 
-function Calculator({ modules }: { modules: SchemeModule[] }) {
+export function Calculator({ modules }: { modules: SchemeModule[] }) {
   const [shown, setShown] = useState<string[]>(() => [modules[0].scheme.id]);
   const [inp, setInp] = useState<Inputs>(() => defaultsOf(modules));
   const ms = modules.filter((m) => shown.includes(m.scheme.id));
@@ -462,21 +603,23 @@ function Calculator({ modules }: { modules: SchemeModule[] }) {
     return ms.map((m) => months.map((mo) => evaluate(m, { ...inp, startAge: mo })));
   }, [shown, inp, earliest]);
   const both = ms.length > 1;
-  const tag = (m: SchemeModule) => (both ? `${m.scheme.shortName}: ` : "");
+  const t = messages().calc;
+  const L = t.lines;
+  const tag = (m: SchemeModule) => (both ? `${schemeWords(m).shortName}: ` : "");
   const irrLines = ms.flatMap((m, k) => [
-    lineOf(`e${k}`, `${tag(m)}employee's half, gross`, palette[k][0], curves[k], (p) => p.irrEmployee),
-    lineOf(`en${k}`, `${tag(m)}employee's half, after tax`, palette[k][1], curves[k], (p) => p.irrEmployeeNet),
+    lineOf(`e${k}`, `${tag(m)}${L.employee}`, palette[k][0], curves[k], (p) => p.irrEmployee),
+    lineOf(`en${k}`, `${tag(m)}${L.employeeNet}`, palette[k][1], curves[k], (p) => p.irrEmployeeNet),
     ...(both
       ? []
       : [
-          lineOf(`f${k}`, "Whole contribution, gross", palette[k][2], curves[k], (p) => p.irrFull),
-          lineOf(`fn${k}`, "Whole contribution, after tax", palette[k][3], curves[k], (p) => p.irrFullNet),
+          lineOf(`f${k}`, L.full, palette[k][2], curves[k], (p) => p.irrFull),
+          lineOf(`fn${k}`, L.fullNet, palette[k][3], curves[k], (p) => p.irrFullNet),
         ]),
   ]);
   const sumLines = ms.flatMap((m, k) => [
-    lineOf(`g${k}`, `${tag(m)}expected pensions, gross`, palette[k][0], curves[k], (p) => p.lifetime / 1000),
-    lineOf(`n${k}`, `${tag(m)}expected pensions, net`, palette[k][1], curves[k], (p) => p.lifetimeNet / 1000),
-    lineOf(`w${k}`, `${tag(m)}value today, gross`, palette[k][2], curves[k], (p) => p.wealth / 1000),
+    lineOf(`g${k}`, `${tag(m)}${L.lifetime}`, palette[k][0], curves[k], (p) => p.lifetime / 1000),
+    lineOf(`n${k}`, `${tag(m)}${L.lifetimeNet}`, palette[k][1], curves[k], (p) => p.lifetimeNet / 1000),
+    lineOf(`w${k}`, `${tag(m)}${L.wealth}`, palette[k][2], curves[k], (p) => p.wealth / 1000),
   ]);
   const grouped = groups.map((g) => ({
     ...g,
@@ -486,15 +629,20 @@ function Calculator({ modules }: { modules: SchemeModule[] }) {
   const rest = infos.filter((i) => !named.has(i.name));
   if (rest.length > 0) grouped[grouped.length - 1].infos.push(...rest);
   const choices = [
-    ...modules.map((m) => ({ ids: [m.scheme.id], label: m.scheme.name })),
-    ...(modules.length > 1 ? [{ ids: modules.map((m) => m.scheme.id), label: "Both, side by side" }] : []),
+    ...modules.map((m) => {
+      const w = schemeWords(m);
+      return { ids: [m.scheme.id], label: w.name, fallback: w.fallback };
+    }),
+    ...(modules.length > 1 ? [{ ids: modules.map((m) => m.scheme.id), label: t.both, fallback: false }] : []),
   ];
+  const results = resultRows();
+  const returns = returnRows();
   return (
     <div class="calc">
-      <form class="calc-controls" onSubmit={(e) => e.preventDefault()} aria-label="Inputs">
+      <form class="calc-controls" onSubmit={(e) => e.preventDefault()} aria-label={t.inputs}>
         {modules.length > 1 && (
           <fieldset>
-            <legend>Scheme</legend>
+            <legend>{t.scheme}</legend>
             {choices.map((c) => (
               <label class="calc-check" key={c.ids.join("+")}>
                 <input
@@ -504,7 +652,8 @@ function Calculator({ modules }: { modules: SchemeModule[] }) {
                   checked={c.ids.join("+") === shown.join("+")}
                   onChange={() => setShown(c.ids)}
                 />{" "}
-                {c.label}
+                <span lang={langOf(c.fallback)}>{c.label}</span>
+                {c.fallback && <Untranslated />}
               </label>
             ))}
           </fieldset>
@@ -512,8 +661,8 @@ function Calculator({ modules }: { modules: SchemeModule[] }) {
         {grouped
           .filter((g) => g.infos.length > 0)
           .map((g) => (
-            <fieldset key={g.title}>
-              <legend>{g.title}</legend>
+            <fieldset key={g.key}>
+              <legend>{t.groups[g.key]}</legend>
               {g.infos
                 .filter((i) => relevant(i.name, inp))
                 .map((i) => (
@@ -528,55 +677,60 @@ function Calculator({ modules }: { modules: SchemeModule[] }) {
             </fieldset>
           ))}
         <button type="button" class="link-button" onClick={() => setInp(defaultsOf(modules))}>
-          Reset to the defaults
+          {t.reset}
         </button>
       </form>
       <div class="calc-results">
         <p class="calc-note" role="note">
-          An illustration with a stylised working life, not advice for a person. A person's pension is set by the scheme
-          from the insurance account: for the statutory pension the Renteninformation or Rentenauskunft of the Deutsche
-          Rentenversicherung, for a professional scheme its yearly statement, is authoritative.
+          {t.advice}
         </p>
         {both &&
           ms
             .filter((m) => m.scheme.comparisonNote)
-            .map((m) => (
-              <p class="calc-note" role="note" key={`${m.scheme.id}-compare`}>
-                {[m.scheme.comparisonNote, ...m.scheme.comparisonNotes.filter((n) => n.when(inp as never)).map((n) => n.text)].join(" ")}
-              </p>
-            ))}
-        {ms.map(
-          (m, k) =>
-            !current[k].allowed && (
-              <p class="status status-error" key={m.scheme.id}>
-                {tag(m)}The pension cannot start at {ageText(current[k].months)}: {m.scheme.startRule} For these inputs
-                it can start from {ageText(m.scheme.earliestStart(inp as never))}.
-              </p>
-            ),
-        )}
-        <h4>Starting at {ageText(Number(inp.startAge))}</h4>
+            .map((m) => {
+              const w = schemeWords(m);
+              const notes = m.scheme.comparisonNotes.filter((n) => n.when(inp as never)).map(noteWords);
+              const fallback = w.fallback || notes.some((n) => n.fallback);
+              return (
+                <p class="calc-note" role="note" key={`${m.scheme.id}-compare`} lang={langOf(fallback)}>
+                  {[w.comparisonNote, ...notes.map((n) => n.text)].join(" ")}
+                  {fallback && <Untranslated />}
+                </p>
+              );
+            })}
+        {ms.map((m, k) => {
+          if (current[k].allowed) return null;
+          const w = schemeWords(m);
+          return (
+            <p class="status status-error" key={m.scheme.id}>
+              {tag(m)}
+              {t.cannotStart(
+                ageText(current[k].months, true),
+                w.startRule,
+                ageText(m.scheme.earliestStart(inp as never), true),
+              )}
+              {w.fallback && <Untranslated partly />}
+            </p>
+          );
+        })}
+        <h4>{t.startingAt(ageText(Number(inp.startAge), true))}</h4>
         {both ? (
           <>
-            <Comparison ms={ms} points={current} rows={resultRows} caption="The pension" />
-            <Comparison
-              ms={ms}
-              points={current}
-              rows={returnRows}
-              caption="Return on the contributions, real, a year"
-            />
+            <Comparison ms={ms} points={current} rows={results} caption={t.pension} />
+            <Comparison ms={ms} points={current} rows={returns} caption={t.returnTitle} />
           </>
         ) : (
           <>
             <dl class="figures" aria-live="polite">
-              {resultRows.map((r) => (
+              {results.map((r) => (
                 <Stat key={r.label} label={r.label}>
                   {r.show(current[0])}
                 </Stat>
               ))}
             </dl>
-            <h4>Return on the contributions, real, a year</h4>
+            <h4>{t.returnTitle}</h4>
             <dl class="figures">
-              {returnRows.map((r) => (
+              {returns.map((r) => (
                 <Stat key={r.label} label={r.label}>
                   {r.show(current[0])}
                 </Stat>
@@ -587,46 +741,32 @@ function Calculator({ modules }: { modules: SchemeModule[] }) {
         {ms.flatMap((m) =>
           m.scheme.notes
             .filter((n) => n.when(inp as never))
-            .map((n) => (
-              <p class="calc-note" role="note" key={`${m.scheme.id}-${n.text}`}>
-                {tag(m)}
-                {n.text}
-              </p>
-            )),
+            .map((n) => {
+              const w = noteWords(n);
+              return (
+                <p class="calc-note" role="note" key={`${m.scheme.id}-${n.text}`}>
+                  {tag(m)}
+                  <span lang={langOf(w.fallback)}>{w.text}</span>
+                  {w.fallback && <Untranslated />}
+                </p>
+              );
+            }),
         )}
-        <p class="source">
-          In euros of 2026, without the legal rounding steps. Expected values for someone of this birth year and sex
-          alive today, from the Destatis cohort life tables: the contributions already paid count as paid, so the return
-          is that of someone who has lived to today, not what a cohort could expect when it started work. The value
-          today is discounted at the real rate set below the assumptions. The break-even ages hold for someone who lives
-          that long, undiscounted.
-        </p>
-        <h4>By the age the pension starts</h4>
+        <p class="source">{t.basis}</p>
+        <h4>{t.byStart}</h4>
         <div class="calc-charts">
           <div>
             <Legend lines={irrLines} />
-            <LineChart
-              lines={irrLines}
-              decimals={2}
-              unit="% a year, real"
-              height={240}
-              label="Internal rate of return by start age"
-            />
+            <LineChart lines={irrLines} decimals={2} unit={t.returnUnit} height={240} label={t.returnLabel} />
           </div>
           <div>
             <Legend lines={sumLines} />
-            <LineChart
-              lines={sumLines}
-              decimals={0}
-              unit="thousand € of 2026"
-              height={240}
-              label="Expected pensions by start age"
-            />
+            <LineChart lines={sumLines} decimals={0} unit={t.sumUnit} height={240} label={t.sumLabel} />
           </div>
         </div>
-        <p class="source">Horizontal axis: age the pension starts, in years.</p>
+        <p class="source">{t.axis}</p>
         {ms.map((m) => (
-          <HowComputed key={m.scheme.id} m={m} inp={inp} title={both ? m.scheme.shortName : undefined} />
+          <HowComputed key={m.scheme.id} m={m} inp={inp} title={both ? schemeWords(m).shortName : undefined} />
         ))}
       </div>
     </div>
@@ -644,12 +784,12 @@ export function PensionCalculator({ scheme, schemes }: { scheme: string; schemes
   useEffect(() => {
     const missing = ids.find((id) => !loaders[id]);
     if (missing) {
-      setError(`No calculator for the scheme ${missing}.`);
+      setError(messages().calc.noScheme(missing));
       return;
     }
     Promise.all(ids.map((id) => loaders[id]())).then(setMs, (e) => setError(String(e)));
   }, [ids.join("+")]);
   if (error) return <p class="status status-error">{error}</p>;
-  if (!ms) return <p class="status">Loading the calculator…</p>;
+  if (!ms) return <p class="status">{messages().calc.loading}</p>;
   return <Calculator modules={ms} />;
 }

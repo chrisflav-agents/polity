@@ -3,6 +3,7 @@ import { formatNumber } from "../lib/format";
 import { linear, niceDomain, niceTicks, tickDecimals } from "../lib/scale";
 import { wrapText } from "../lib/text";
 import { useWidth } from "./LineChart";
+import { messages } from "../i18n";
 
 export interface ScatterPoint {
   id: string;
@@ -58,7 +59,7 @@ export function ScatterChart({
 }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<ScatterPoint | null>(null);
-  if (points.length === 0) return <p class="empty">No country has both figures.</p>;
+  if (points.length === 0) return <p class="empty">{messages().charts.noCountry}</p>;
 
   // Captions too long for the chart are broken into lines; the margins make room for them.
   const yLines = wrapText(yUnit, width - base.left - 4, unitPx);
@@ -153,7 +154,7 @@ export function ScatterChart({
             <path class="frontier" d={stepPath} />
             {labelAt && (
               <text class="frontier-label" x={labelAt.x} y={labelAt.y} text-anchor="middle">
-                frontier
+                {messages().charts.frontier}
               </text>
             )}
           </>

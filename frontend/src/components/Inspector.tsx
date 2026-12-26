@@ -5,10 +5,12 @@ import { formatDate } from "../lib/format";
 import { href } from "../lib/router";
 import { DataTable } from "./DataTable";
 import { figureData, toCsv } from "./FigureView";
+import { Untranslated } from "./Untranslated";
+import { isFallback, messages, sourceLocale } from "../i18n";
 
 type Tab = "data" | "sources" | "method";
 
-const tabNames: Record<Tab, string> = { data: "Data", sources: "Sources", method: "Method" };
+const tabs: Tab[] = ["data", "sources", "method"];
 
 /** The series a trace read, from the page's table, grouped by indicator. */
 function bySeries(trace: Trace, series: SeriesUse[]): { indicator: string; uses: SeriesUse[] }[] {
@@ -25,8 +27,8 @@ function bySeries(trace: Trace, series: SeriesUse[]): { indicator: string; uses:
 
 export function Sources({ trace, series }: { trace: Trace; series: SeriesUse[] }) {
   const groups = bySeries(trace, series);
-  if (groups.length === 0 && trace.references.length === 0)
-    return <p class="muted">This figure reads no data: it is computed from the model alone.</p>;
+  const t = messages().inspector;
+  if (groups.length === 0 && trace.references.length === 0) return <p class="muted">{t.noData}</p>;
   return (
     <>
       {groups.length > 0 && (
@@ -35,19 +37,23 @@ export function Sources({ trace, series }: { trace: Trace; series: SeriesUse[] }
             const first = uses[0];
             return (
               <li key={indicator}>
-                <strong>{first.name}</strong> <span class="muted">({first.unit})</span>
+                <span lang={isFallback(first) ? sourceLocale : undefined}>
+                  <strong>{first.name}</strong> <span class="muted">({first.unit})</span>
+                </span>
+                {isFallback(first) && <Untranslated />}
                 <br />
                 {first.provenance.provider}, {first.provenance.label || first.provenance.dataset}(
-                <a href={first.provenance.url}>query{uses.length > 1 ? ` for ${first.country}` : ""}</a>)
+                <a href={first.provenance.url}>{uses.length > 1 ? t.queryFor(first.country) : t.query}</a>)
                 {first.provenance.less && (
                   <>
                     {" "}
-                    less {first.provenance.less.label} (<a href={first.provenance.less.url}>query</a>)
+                    {messages().source.less} {first.provenance.less.label} (
+                    <a href={first.provenance.less.url}>{t.query}</a>)
                   </>
                 )}
-                , fetched {formatDate(first.provenance.retrievedAt.slice(0, 10))}.
+                {t.fetched(formatDate(first.provenance.retrievedAt.slice(0, 10)))}
                 <br />
-                <span class="muted">{uses.length === 1 ? "Country" : `${uses.length} countries`}:</span>{" "}
+                <span class="muted">{uses.length === 1 ? t.country : t.countries(uses.length)}:</span>{" "}
                 {uses.map((u, i) => (
                   <span key={u.country}>
                     {i > 0 && ", "}
@@ -63,7 +69,7 @@ export function Sources({ trace, series }: { trace: Trace; series: SeriesUse[] }
       )}
       {trace.references.length > 0 && (
         <>
-          <h4>Published tables</h4>
+          <h4>{t.publishedTables}</h4>
           <ul class="inspector-list">
             {trace.references.map((r) => (
               <li key={r.url}>
@@ -78,12 +84,20 @@ export function Sources({ trace, series }: { trace: Trace; series: SeriesUse[] }
 }
 
 export function Method({ trace, models, source }: { trace: Trace; models: Model[]; source: string }) {
+  const t = messages().inspector;
   return (
     <>
       <ol class="steps">
         {trace.steps.map((s, i) => (
           <li key={i}>
-            {s.description}
+            {isFallback(s) ? (
+              <>
+                <span lang={sourceLocale}>{s.description}</span>
+                <Untranslated />
+              </>
+            ) : (
+              s.description
+            )}
             {s.formula && (
               <div>
                 <code class="formula">{s.formula}</code>
@@ -91,7 +105,8 @@ export function Method({ trace, models, source }: { trace: Trace; models: Model[
             )}
             {s.model && (
               <div class="muted">
-                Model: <a href={href(["models", s.model])}>{models.find((m) => m.id === s.model)?.name ?? s.model}</a>
+                {t.model}{" "}
+                <a href={href(["models", s.model])}>{models.find((m) => m.id === s.model)?.name ?? s.model}</a>
               </div>
             )}
           </li>
@@ -105,7 +120,7 @@ export function Method({ trace, models, source }: { trace: Trace; models: Model[
         </ul>
       )}
       <p class="source">
-        Code: <a href={sourceUrl(source)}>{source}</a>
+        {t.code} <a href={sourceUrl(source)}>{source}</a>
       </p>
     </>
   );
@@ -128,6 +143,7 @@ export function Inspector({
   models: Model[];
 }) {
   const [tab, setTab] = useState<Tab | null>(null);
+  const t = messages().inspector;
   const short = name.split(".").pop() ?? name;
   const data = figureData(figure);
   const download = () => {
@@ -140,11 +156,11 @@ export function Inspector({
   };
   return (
     <div class="inspector">
-      <div class="inspector-tabs" role="tablist" aria-label={`About the figure ${figure.title}`}>
-        {(Object.keys(tabNames) as Tab[]).map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(tab === t ? null : t)}>
-            {tabNames[t]}
-            {t === "sources" && trace.sources.length > 0 && <span class="muted"> {trace.sources.length}</span>}
+      <div class="inspector-tabs" role="tablist" aria-label={t.about(figure.title)}>
+        {tabs.map((k) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(tab === k ? null : k)}>
+            {t.tabs[k]}
+            {k === "sources" && trace.sources.length > 0 && <span class="muted"> {trace.sources.length}</span>}
           </button>
         ))}
       </div>
@@ -154,7 +170,7 @@ export function Inspector({
             <>
               <DataTable columns={data.columns} rows={data.rows} decimals={figure.decimals} caption={figure.title} />
               <button class="link-button" onClick={download}>
-                Download as CSV
+                {t.download}
               </button>
             </>
           )}

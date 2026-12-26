@@ -3,6 +3,8 @@ import type { CrisisDecade } from "../api/client";
 import { crisisDomains } from "../lib/format";
 import { linear, niceTicks } from "../lib/scale";
 import { useWidth } from "./LineChart";
+import { messages } from "../i18n";
+import { formatNumber } from "../lib/format";
 
 const margin = { top: 24, right: 12, bottom: 44, left: 36 };
 
@@ -13,7 +15,7 @@ export function decadeYears(d: CrisisDecade): number {
 
 /** The label of a decade, with its years if not all of them are counted. */
 export function decadeLabel(d: CrisisDecade): string {
-  return decadeYears(d) < 10 ? `${d.fromYear}–${String(d.throughYear).slice(2)}` : `${d.decade}s`;
+  return decadeYears(d) < 10 ? `${d.fromYear}–${String(d.throughYear).slice(2)}` : messages().crises.decade(d.decade);
 }
 
 /** A path for a bar segment, its top corners rounded if it ends the bar. */
@@ -36,9 +38,10 @@ export function DecadeBars({ decades, height = 300 }: { decades: CrisisDecade[];
   const barW = Math.min(56, slot * 0.6);
   const cx = (i: number) => margin.left + slot * (i + 0.5);
   const h = hover !== null ? decades[hover] : null;
+  const t = messages().crises;
   return (
     <div class="chart" ref={ref}>
-      <svg width={width} height={height} role="img" aria-label="Crises by the decade they began in, by domain">
+      <svg width={width} height={height} role="img" aria-label={t.decadesLabel}>
         {ticks.map((t) => (
           <g key={t}>
             <line class="grid" x1={margin.left} x2={margin.left + innerW} y1={y(t)} y2={y(t)} />
@@ -48,7 +51,7 @@ export function DecadeBars({ decades, height = 300 }: { decades: CrisisDecade[];
           </g>
         ))}
         <text class="unit" x={margin.left} y={12}>
-          crises begun
+          {t.begun}
         </text>
         {decades.map((d, i) => {
           const shown = crisisDomains
@@ -78,7 +81,7 @@ export function DecadeBars({ decades, height = 300 }: { decades: CrisisDecade[];
               </text>
               {decadeYears(d) < 10 && (
                 <text class="tick" x={cx(i)} y={margin.top + innerH + 34} text-anchor="middle">
-                  {decadeYears(d)} yrs
+                  {t.years(decadeYears(d))}
                 </text>
               )}
               <rect
@@ -88,7 +91,7 @@ export function DecadeBars({ decades, height = 300 }: { decades: CrisisDecade[];
                 width={slot}
                 height={innerH}
                 tabIndex={0}
-                aria-label={`${decadeLabel(d)}: ${d.total} crises in ${decadeYears(d)} years`}
+                aria-label={t.inDecade(decadeLabel(d), d.total, decadeYears(d))}
                 onPointerEnter={() => setHover(i)}
                 onPointerLeave={() => setHover(null)}
                 onFocus={() => setHover(i)}
@@ -114,9 +117,7 @@ export function DecadeBars({ decades, height = 300 }: { decades: CrisisDecade[];
             transform: cx(hover) > width * 0.6 ? "translateX(-100%)" : "none",
           }}
         >
-          <strong>
-            {decadeLabel(h)}: {h.total} crises in {decadeYears(h)} years
-          </strong>
+          <strong>{t.inDecade(decadeLabel(h), h.total, decadeYears(h))}</strong>
           {crisisDomains.map((c) => {
             const n = h.counts.find((x) => x.domain === c.domain)?.count ?? 0;
             return n > 0 ? (
@@ -127,15 +128,9 @@ export function DecadeBars({ decades, height = 300 }: { decades: CrisisDecade[];
               </span>
             ) : null;
           })}
-          <span class="muted">
-            {(h.total / decadeYears(h)).toFixed(2)} a year; {h.distinct} counted once per event
-          </span>
-          <span class="muted">
-            {h.yearsInCrisis} of {decadeYears(h)} years in crisis, up to {h.mostConcurrent} domains at once
-          </span>
-          {h.incomplete.length > 0 && (
-            <span class="muted">Counted from {h.fromYear}, the first year with data in every domain</span>
-          )}
+          <span class="muted">{t.rate(formatNumber(h.total / decadeYears(h), 2), h.distinct)}</span>
+          <span class="muted">{t.inCrisis(h.yearsInCrisis, decadeYears(h), h.mostConcurrent)}</span>
+          {h.incomplete.length > 0 && <span class="muted">{t.countedFrom(h.fromYear)}</span>}
         </div>
       )}
     </div>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { formatNumber } from "../lib/format";
 import { linear, niceDomain, niceTicks } from "../lib/scale";
 import { textWidth } from "../lib/text";
+import { messages } from "../i18n";
 
 export interface Point {
   /** Position in fractional years. */
@@ -162,7 +163,7 @@ export function LineChart({
     setHoverT(anchorTs.length ? nearest(t) : null);
   };
 
-  if (all.length === 0) return <p class="empty">No data in these years.</p>;
+  if (all.length === 0) return <p class="empty">{messages().charts.noDataYears}</p>;
 
   const at = (l: Line, t: number) => l.points.find((p) => Math.abs(p.t - t) < 1e-6);
   const bandAt = (t: number) => band?.points.find((p) => Math.abs(p.t - t) < 1e-6);
@@ -335,7 +336,7 @@ export function LineChart({
       {hoverMarker && (
         <div class="tooltip" style={{ left: `${x(hoverMarker.t)}px`, top: "0px", transform: "translate(-50%, -100%)" }}>
           <strong>{hoverMarker.title}</strong>
-          <span class="muted">Open the reform</span>
+          <span class="muted">{messages().charts.openReform}</span>
         </div>
       )}
 

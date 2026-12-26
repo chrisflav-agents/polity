@@ -4,6 +4,7 @@ import { crisisDomains } from "../lib/format";
 import { href } from "../lib/router";
 import { linear } from "../lib/scale";
 import { useWidth } from "./LineChart";
+import { messages } from "../i18n";
 
 const margin = { top: 8, right: 12, bottom: 30, left: 150 };
 const rowH = 26;
@@ -41,9 +42,10 @@ export function CrisisTimeline({
   const tip = hover ?? null;
   const tipX = tip ? x((tip.firstYear + tip.lastYear + 1) / 2) : hoverYear ? x(hoverYear.year + 0.5) : 0;
   const flip = tipX > width * 0.6;
+  const t = messages().crises;
   return (
     <div class="chart" ref={ref}>
-      <svg width={width} height={height} role="img" aria-label="Crises by domain and year">
+      <svg width={width} height={height} role="img" aria-label={t.timelineLabel}>
         {decades.map((d) => (
           <g key={d}>
             <line class="grid" x1={x(d)} x2={x(d)} y1={margin.top} y2={base} />
@@ -103,7 +105,7 @@ export function CrisisTimeline({
           text-anchor="end"
           dominant-baseline="middle"
         >
-          Domains at once
+          {t.atOnce}
         </text>
         {years.map((y) =>
           y.domains.length > 0 ? (
@@ -146,14 +148,14 @@ export function CrisisTimeline({
               <span>
                 {tip.firstYear}
                 {tip.lastYear > tip.firstYear ? `–${tip.lastYear}` : ""}
-                {tip.ongoing ? ", not over" : ""}
+                {tip.ongoing ? t.notOver : ""}
               </span>
               <span class="muted tooltip-wrap">{tip.basis}</span>
             </>
           ) : hoverYear ? (
             <>
               <strong>
-                {hoverYear.year}: {hoverYear.domains.length} {hoverYear.domains.length === 1 ? "domain" : "domains"}
+                {hoverYear.year}: {t.domains(hoverYear.domains.length)}
               </strong>
               {hoverYear.domains.map((d) => {
                 const c = crisisDomains[row(d)];

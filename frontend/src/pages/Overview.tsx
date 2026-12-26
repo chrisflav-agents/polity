@@ -13,6 +13,8 @@ import {
   changeDecimals,
 } from "../lib/format";
 import { href } from "../lib/router";
+import { Untranslated } from "../components/Untranslated";
+import { getLocale, isFallback, messages, sourceLocale } from "../i18n";
 
 /** How far back a tile compares. */
 const SPAN = 10;
@@ -33,9 +35,15 @@ export function Tile({ indicator, series, country }: { indicator: Indicator; ser
   }
   return (
     <a class="tile" href={href(["data", country, indicator.id])}>
-      <span class="tile-name">{indicator.name}</span>
+      <span class="tile-name" lang={isFallback(indicator) ? sourceLocale : undefined}>
+        {indicator.name}
+        {isFallback(indicator) && <Untranslated />}
+      </span>
       <span class="tile-value">
-        {formatNumber(last.value, indicator.decimals)} <span class="tile-unit">{indicator.unit}</span>
+        {formatNumber(last.value, indicator.decimals)}{" "}
+        <span class="tile-unit" lang={isFallback(indicator) ? sourceLocale : undefined}>
+          {indicator.unit}
+        </span>
       </span>
       <span class="tile-period">{last.period}</span>
       <Sparkline values={obs.map((o) => ({ t: midpoint(o.period), v: o.value }))} />
@@ -48,7 +56,7 @@ export function Tile({ indicator, series, country }: { indicator: Indicator; ser
               suffix={relativeChange(indicator) ? "%" : pointsUnit(indicator)}
               polarity={indicator.polarity}
             />{" "}
-            since {start.year}
+            {messages().overview.since(start.year)}
           </>
         ) : (
           <span class="muted">
@@ -79,12 +87,12 @@ export function Overview({
     <>
       <header class="page-head">
         <h1>
-          {data.country.name} <span class="native">{data.country.nativeName}</span>
+          {data.country.name} {/* In German, Germany's name is its native name: it is not written twice. */}
+          {(getLocale() === sourceLocale || data.country.nativeName !== data.country.name) && (
+            <span class="native">{data.country.nativeName}</span>
+          )}
         </h1>
-        <p class="lede">
-          {data.series.length} measures of the state, the economy and everyday life, from the World Bank, Eurostat and
-          the OECD, set beside {data.reforms.length} reforms and events. Choose one to see its full history.
-        </p>
+        <p class="lede">{messages().overview.lede(data.series.length, data.reforms.length)}</p>
       </header>
       <ReformRail reforms={data.reforms} from={1960} to={thisYear + 1} />
       {categoryOrder.map((cat) => {

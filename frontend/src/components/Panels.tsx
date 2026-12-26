@@ -6,6 +6,7 @@ import { DataTable } from "./DataTable";
 import { LineChart, lineColor } from "./LineChart";
 import type { Line, Span } from "./LineChart";
 import { annual, formatNumber, midpoint } from "../lib/format";
+import { getLocale, messages } from "../i18n";
 
 export const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -40,7 +41,7 @@ export function breaks(views: SeriesView[]): string[] {
 
 export function Legend({ lines }: { lines: Line[] }) {
   return (
-    <ul class="legend" aria-label="Legend">
+    <ul class="legend" aria-label={messages().source.legend}>
       {lines.map((l) => (
         <li key={l.id}>
           <i class={`swatch swatch-${l.kind}`} style={{ borderTopColor: lineColor(l) }} /> {l.name}
@@ -104,6 +105,7 @@ export function ChartPanel({
   const periods = [...new Set(lines.flatMap((l) => l.points.map((p) => p.period)))].sort();
   const sources = sourcesOf(views);
   const marked = breaks(views);
+  const t = messages().source;
   return (
     <section class="panel">
       <h2>{title}</h2>
@@ -120,7 +122,7 @@ export function ChartPanel({
         spans={spans}
       />
       <p class="source">
-        Source:{" "}
+        {t.source}{" "}
         {sources.map((p, k) => (
           <span key={p.url}>
             {k > 0 && "; "}
@@ -128,26 +130,21 @@ export function ChartPanel({
             {p.less && (
               <>
                 {" "}
-                less <a href={p.less.url}>{p.less.label}</a>
+                {t.less} <a href={p.less.url}>{p.less.label}</a>
               </>
             )}
           </span>
         ))}
         .
       </p>
-      {marked.length > 0 && (
-        <p class="source">
-          The provider marks a break in the series in {marked.join(", ")}: the survey changed, and levels on either side
-          are not strictly comparable.
-        </p>
-      )}
+      {marked.length > 0 && <p class="source">{t.breaks(marked.join(", "))}</p>}
       <button class="link-button" onClick={() => setShowTable(!showTable)} aria-expanded={showTable}>
-        {showTable ? "Hide the numbers" : "Show the numbers"}
+        {showTable ? t.hideNumbers : t.showNumbers}
       </button>
       {showTable && (
         <DataTable
           caption={`${title}, ${unit}`}
-          columns={["Period", ...lines.map((l) => l.name)]}
+          columns={[messages().explorer.period, ...lines.map((l) => l.name)]}
           rows={periods.map((p) => [p, ...lines.map((l) => l.points.find((x) => x.period === p)?.v ?? null)])}
           decimals={decimals}
         />
@@ -165,8 +162,14 @@ export function Figure({ label, children }: { label: string; children: Component
   );
 }
 
-export const euros = (v: number | undefined) => (v === undefined ? "–" : `€${formatNumber(v, 0)}`);
+/** An amount in euros: `€1,234` in English, `1.234 €` in German. */
+export const euros = (v: number | undefined) =>
+  v === undefined ? "–" : getLocale() === "en" ? `€${formatNumber(v, 0)}` : `${formatNumber(v, 0)}\u00a0€`;
 
 export function Loading({ state, message }: { state: "loading" | "error"; message?: string }) {
-  return state === "loading" ? <p class="status">Loading…</p> : <p class="status status-error">{message}</p>;
+  return state === "loading" ? (
+    <p class="status">{messages().app.loading}</p>
+  ) : (
+    <p class="status status-error">{message}</p>
+  );
 }
