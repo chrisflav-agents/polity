@@ -460,8 +460,8 @@ def unemploymentPeakBreak : Calc Quantity := do
   Calc.cite b.source
   let (v, y') ← pick id "max" (before := some y)
   return { value := v, decimals := 1, unit := "%",
-           text := s!"{y} is the year of a break in the series: {b.reason}. Before it, registered \
-             unemployment was highest in {y'}, at {formatNumber v 1}%." }
+           text := s!"That peak falls in the year of a break in the series: {b.reason}. Before \
+             {y}, registered unemployment was highest in {y'}, at {formatNumber v 1}%." }
 
 def unemploymentLastYear : Calc Quantity := yearOf "unemployment-rate-long" "last"
 def militaryFirst : Calc Quantity := valueOf "military-expenditure" "first" 1 "%"

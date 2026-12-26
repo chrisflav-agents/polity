@@ -18,6 +18,11 @@ def focus : String := "DE"
 
 def countryName (code : String) : String := ((Catalog.country? code).map (·.name)).getD code
 
+/-- A country's name as it is written inside a sentence: "the Netherlands". -/
+def countryInSentence (code : String) : String :=
+  let n := countryName code
+  if #["Netherlands", "United Kingdom", "United States"].contains n then "the " ++ n else n
+
 def indicatorName (id : String) : String := ((Catalog.indicator? id).map (·.name)).getD id
 
 /-- A result that is a text, not a number. -/
@@ -764,7 +769,7 @@ def employmentPAll2 : Calc Quantity := screenedP 2
 
 /-- A placebo in words: the country, its ratio, its misfit before and its mean gap after. -/
 def placeboText (p : Placebo) : String :=
-  s!"{countryName p.unit} (a ratio of {formatNumber p.ratio 1}, from a misfit before of \
+  s!"{countryInSentence p.unit} (a ratio of {formatNumber p.ratio 1}, from a misfit before of \
     {formatNumber p.preRmspe 2} and a mean gap after of {signed p.meanPostGap} points)"
 where
   signed (x : Float) : String := (if x > 0 then "+" else "") ++ formatNumber x 1
@@ -778,12 +783,20 @@ def employmentAbove : Calc Quantity := do
   return { value := above.size.toFloat, decimals := 0,
            text := if above.isEmpty then "no placebo" else wordList (above.map placeboText) }
 
-/-- The two placebos of the main synthetic control of employment ranked next below Germany. -/
+/-- The three placebos of the main synthetic control of employment ranked next below Germany, and
+how many of them have a gap downward. -/
 def employmentBelow : Calc Quantity := do
   let (r, ps) ← synthPlacebos employmentId main
-  Calc.step "Listed the two placebos whose ratio comes next below Germany's."
-  let below := ((ps.filter (·.ratio < r.ratio)).qsort (·.ratio > ·.ratio)).extract 0 2
-  return textQuantity (wordList (below.map placeboText))
+  Calc.step "Listed the three placebos whose ratio comes next below Germany's, and counted those \
+    whose mean gap after is negative."
+  let below := ((ps.filter (·.ratio < r.ratio)).qsort (·.ratio > ·.ratio)).extract 0 3
+  let down := (below.filter (·.meanPostGap < 0)).size
+  let tail := match down with
+    | 0 => ""
+    | 1 => ", one of them with employment below its twin"
+    | 2 => ", two of them with employment below their twins"
+    | _ => ", all of them with employment below their twins"
+  return textQuantity (wordList (below.map placeboText) ++ tail)
 
 /-- Germany's own ratio, misfit before and mean gap after in the main synthetic control of
 employment, in the words of `placeboText`. -/

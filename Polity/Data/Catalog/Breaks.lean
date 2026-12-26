@@ -89,6 +89,14 @@ def seriesBreaks : Array SeriesBreak := #[
     reason := "the Mikrozensus, the labour force survey from which the ILO estimates Germany's \
       rate, became a survey spread over the whole year instead of one reference week in spring",
     source := mikrozensus2005 },
+  { country := "DE", indicator := "youth-unemployment-rate", period := .annual 2005,
+    reason := "the Mikrozensus, the labour force survey from which the ILO estimates Germany's \
+      rate, became a survey spread over the whole year instead of one reference week in spring",
+    source := mikrozensus2005 },
+  { country := "DE", indicator := "youth-unemployment-long", period := .annual 2005,
+    reason := "the Mikrozensus became a survey spread over the whole year instead of one \
+      reference week in spring",
+    source := mikrozensus2005 },
   { country := "DE", indicator := "employment-rate-lfs", period := .annual 2005,
     reason := "the Mikrozensus became a survey spread over the whole year instead of one \
       reference week in spring",

@@ -1186,6 +1186,12 @@ def thenAndNow (s : Suite) : IO Unit := do
       { period := .annual 2024, value := 30 }] }
   s.check "breaks between two years" (breaksBetween flagged 1995 2024 == #[2005])
   s.check "no break at the first year" (breaksBetween flagged 2005 2024).isEmpty
+  -- The catalog's break of 2005 in the poverty rate of the unemployed, in a gap from 2002 to 2008:
+  -- the observation of 2009 is flagged, and the break is given by its own year.
+  let gappedPoverty := (annualSeries "poverty-rate-unemployed" [(2001, 34), (2009, 61.9),
+    (2019, 73.8)]).withBreaks Catalog.seriesBreaks
+  s.check "a recorded break in a gap is given by its year"
+    (breaksBetween gappedPoverty 1995 2024 == #[2005]) s!"{breaksBetween gappedPoverty 1995 2024}"
   s.check "mean of five years"
     ((meanUpTo (annualSeries "x" [(2019, 9), (2020, 1), (2021, 2), (2022, 3), (2024, 6)]) 2024)
       |>.any fun (m, f, l) => approx m 3 && f == 2020 && l == 2024)
@@ -1275,7 +1281,7 @@ def thenAndNow (s : Suite) : IO Unit := do
   match betterCount.run data with
   | .ok (q, _) =>
     s.check "the tally names the rows that overlap"
-      ((q.text.splitOn "unemployment rates").length > 1 &&
+      ((q.text.splitOn "rows of GDP and national income").length > 1 &&
         (q.text.splitOn "the tally is not a weighting").length > 1) q.text
   | .error e => s.check "the tally runs" false e
   match data.find? "DE" "net-migration" with
