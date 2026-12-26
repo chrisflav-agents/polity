@@ -372,12 +372,17 @@ export interface Evaluation {
    */
   overlapping: Array<string>;
   /**
-   * Whether the observations after the trend can be compared with it: not if the provider
-   * flags a break among them. Without that, there is no gap and no count outside the range.
+   * Whether the observations after the trend can be compared with it: not if a break is
+   * flagged before the first of them, nor if a frozen trend was fitted across one. Without that,
+   * there is no gap and no count outside the range.
    */
   comparable: boolean;
   /** The periods with a flagged break after the years the trend is fitted to. */
   breaks: Array<string>;
+  /** If a break cuts the years after the reform short: the last period read, before it. */
+  readUntil: string | null;
+  /** The breaks among the years a frozen trend was fitted to. */
+  fittedAcross: Array<string>;
   notes: Array<string>;
 }
 

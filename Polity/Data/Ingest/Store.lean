@@ -81,7 +81,12 @@ def saveBaselines (dir : System.FilePath) (country reform : String) (bs : Array 
     IO Unit := do
   let path := baselinePath dir country reform
   if let some parent := path.parent then IO.FS.createDirAll parent
-  IO.FS.writeFile path ((toJson bs).pretty 100 ++ "\n")
+  -- Fields without a value are left out, as in the trends frozen before they existed.
+  let json := toJson <| bs.map fun b => match toJson b with
+    | .obj kvs => Json.mkObj (kvs.foldl (init := []) fun acc (k : String) (v : Json) =>
+        if v.isNull then acc else (k, v) :: acc)
+    | j => j
+  IO.FS.writeFile path (json.pretty 100 ++ "\n")
 
 def save (dir : System.FilePath) (s : Series) : IO Unit := do
   let path := seriesPath dir s.country s.indicator

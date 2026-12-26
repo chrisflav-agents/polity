@@ -68,14 +68,25 @@ def seriesIds (r : Reform) (id : String) : Array String :=
 def breakReason? (r : Reform) (id : String) (p : Period) : Option String :=
   (seriesIds r id).findSome? fun i => (Catalog.seriesBreak? r.country i p).map (·.reason)
 
-/-- The breaks after the years a trend is fitted to, as a sentence. -/
-def breakText (r : Reform) (e : Evaluation) : String :=
-  let years := e.breaks.map fun p =>
+/-- Periods of breaks, each with what changed if the catalog records it. -/
+def breakYears (r : Reform) (e : Evaluation) (ps : Array Period) : String :=
+  andList <| ps.map fun p =>
     match breakReason? r e.indicator p with
     | some why => s!"{p} ({why})"
     | none => toString p
-  s!"The series breaks in {andList years}, after the years the trend is fitted to: the years \
-    before are not comparable with those after, so no gap is given."
+
+/-- Why an evaluation gives no gap, or where a break cuts its reading short, as a sentence. -/
+def breakText (r : Reform) (e : Evaluation) : String :=
+  if !e.fittedAcross.isEmpty then
+    s!"The frozen trend was fitted across a break in the series in \
+      {breakYears r e e.fittedAcross}: it cannot be compared with later years, so no gap is given."
+  else if let some last := e.readUntil then
+    s!"The series breaks in {breakYears r e e.breaks}: only the {e.postCount} \
+      {if e.postCount == 1 then "observation" else "observations"} after the {noun r} up to \
+      {last} are read."
+  else
+    s!"The series breaks in {breakYears r e e.breaks}, before any year after the {noun r}: the \
+      years before are not comparable with those after, so no gap is given."
 
 /-- The titles of the other catalogued reforms and events in an evaluation's window. -/
 def overlappingTitles (r : Reform) (e : Evaluation) : Array String :=
@@ -106,12 +117,25 @@ def evaluation (r : Reform) (id : String) : Calc Evaluation := do
   | .error reply =>
     throw ((reply.body.getObjValAs? String "error").toOption.getD s!"no evaluation of {id}")
   | .ok e =>
-    Calc.uses Models.trendEvaluation
-      s!"Fitted a {trendName e.model} to the {(e.pre.map (·.n)).getD 0} observations of the \
-        {window} years before the {noun r} whose period had ended by then, and carried it forward \
-        with its 95% prediction interval; compared each observation whose period ends after the \
-        {noun r} took effect with it."
-      (some "gap(t) = observed(t) − trend(t)")
+    let compared := s!"compared each observation whose period ends after the {noun r} took \
+      effect with it."
+    match e.preTrend, e.frozenAt, e.dataUntil with
+    | some f, some fixedOn, some dataTo =>
+      Calc.uses Models.trendEvaluation
+        s!"Carried forward the {trendName e.model} fixed on {fixedOn}, fitted to the {f.fit.n} \
+          observations up to {dataTo}, with its 95% prediction interval; {compared}"
+        (some "gap(t) = observed(t) − trend(t)")
+    | some _, _, _ =>
+      Calc.uses Models.trendEvaluation
+        s!"Fitted a {trendName e.model} to the {(e.pre.map (·.n)).getD 0} observations of the \
+          {window} years before the {noun r} whose period had ended by then, and carried it \
+          forward with its 95% prediction interval; {compared}"
+        (some "gap(t) = observed(t) − trend(t)")
+    | none, _, _ =>
+      Calc.uses Models.trendEvaluation
+        s!"Looked for the observations of the {window} years before the {noun r} whose period \
+          had ended by then, to fit a {trendName e.model} to, and found \
+          {(e.pre.map (·.n)).getD 0}: too few for a trend."
     for n in e.notes do Calc.note n
     -- A series that ends years before the others of the country says how old it is.
     let lastYear (s : Series) : Nat := (s.observations.back?.map (·.period.year)).getD 0
@@ -153,11 +177,12 @@ def headline (r : Reform) (id : String) : Calc Quantity := do
       let n := (e.pre.map (·.n)).getD 0
       let reference := if e.model == .level then s!"the average of the {n} observations before it"
         else s!"the {trendName e.model} of the {n} observations before it"
+      let cut := if e.readUntil.isSome then s!" {breakText r e}" else ""
       s!"After the {noun r}, {inSentence (nameOf r id)} was on average \
         {formatNumber gap.abs d}{unit} {dir} {reference}. {e.outsideBand} of {e.postCount} \
         observations since then fall outside the range {if e.model == .level then "that \
           average" else "that trend"} \
-        makes likely."
+        makes likely.{cut}"
   return { value := (e.meanGap.getD 0), text }
 
 /-- The series around a reform, with the trend before it, its 95% range and the reform marked. -/
@@ -220,16 +245,20 @@ def soFar (r : Reform) (x : Expectation) (e : Option Evaluation) : String :=
   | none => "No data for this indicator yet."
   | some e =>
     let last := (e.points.back?.map (toString ·.period)).getD "–"
-    if !e.comparable then
-      s!"Not comparable: the series breaks in {andList (e.breaks.map toString)}, after the years \
-        the trend is fitted to."
+    if !e.fittedAcross.isEmpty then
+      s!"Not comparable: the frozen trend was fitted across a break in \
+        {andList (e.fittedAcross.map toString)}."
+    else if !e.comparable then
+      s!"Not comparable: the series breaks in {andList (e.breaks.map toString)}, before any year \
+        after the {noun r}."
     else if e.preTrend.isNone then "No trend to compare with: too few observations before it."
     else if e.postCount == 0 then s!"Waiting for data after the reform; the latest is from {last}."
     else
+      let upTo := (e.readUntil.map fun p => s!", read up to the break after {p}").getD ""
       let outside := s!"{e.outsideBand} of {e.postCount} observations outside the range of the \
-        trend"
+        trend{upTo}"
       let off := e.points.filter fun p =>
-        p.post && match p.lower, p.upper with
+        p.gap.isSome && match p.lower, p.upper with
           | some l, some u => p.actual < l ∨ p.actual > u
           | _, _ => false
       let ups := (off.filter fun p => p.gap.any (· > 0)).size
@@ -425,8 +454,14 @@ def expectedOff : Calc Quantity := do
 def notComparableTotal : Calc Quantity := do
   let es := (← tableReforms.mapM evaluations).flatten
   Calc.step "Counted the series of the reforms left out because the provider or the catalogue \
-    marks a break after the years the trend is fitted to."
+    marks a break after the years the trend is fitted to and before any year after the reform."
   return { value := (es.filter (!·.comparable)).size.toFloat, decimals := 0 }
+
+def shortenedTotal : Calc Quantity := do
+  let rs ← readings
+  Calc.step "Counted the series read that the provider or the catalogue marks a break in after \
+    the reform, and that are read only up to it."
+  return { value := (countOf rs (·.readUntil.isSome)).toFloat, decimals := 0 }
 
 def financialCrisisId : String := "financial-crisis-2008"
 
@@ -447,6 +482,11 @@ def frozenCount : Calc Quantity := do
   let bs ← frozenTrends
   Calc.step "Counted the trends frozen for the reforms to come."
   return { value := bs.size.toFloat, decimals := 0 }
+
+def refrozenCount : Calc Quantity := do
+  let bs ← frozenTrends
+  Calc.step "Counted the frozen trends that replace one fitted across a break."
+  return { value := (bs.filter (·.refrozenAcross.isSome)).size.toFloat, decimals := 0 }
 
 /-- Fewer observations than this make a trend uncertain (`Polity.evaluate` notes it). -/
 def thin : Nat := 5
@@ -501,13 +541,13 @@ Laws and policies above the line, events below. Each leads to its page.
 # The reforms
 
 :::figure table
-Every reform with the number of its series that left the range of the trend after it, of those with a trend before it and data after it. A series whose provider or the catalogue marks a break after the years the trend is fitted to is left out, since the years before cannot be compared with those after. A series is counted for every reform whose {value windowYears}[] years contain the departure, so one boom or recession is counted several times. Even with no change at all, at least one of {value windowYears}[] observations lies outside a 95% range with a chance of {value chanceOneOfWindow}[] if they scatter independently, and more often when the years move together. The last column names the other catalogued reforms and events of each reform's window.
+Every reform with the number of its series that left the range of the trend after it, of those with a trend before it and data after it. A series whose provider or the catalogue marks a break after the years the trend is fitted to is read only up to the break, and left out if the break comes before any year after the reform, since the years before cannot be compared with those after. A series is counted for every reform whose {value windowYears}[] years contain the departure, so one boom or recession is counted several times. Even with no change at all, at least one of {value windowYears}[] observations lies outside a 95% range with a chance of {value chanceOneOfWindow}[] if they scatter independently, and more often when the years move together. The last column names the other catalogued reforms and events of each reform's window.
 :::
 
 # What this shows, and what it does not
 
-Of the {value readTotal}[] series of these reforms that can be read against a trend, {value offTotal}[] left their range at least once in the years after; they belong to {value reformsOff}[] of the {value reformsRead}[] reforms with a series read. Had no reform changed anything and the years scattered independently around their trends, about {value expectedOff}[] would have done so by chance. Another {value notComparableTotal}[] are left out because their series break after the years the trend is fitted to.
+Of the {value readTotal}[] series of these reforms that can be read against a trend, {value offTotal}[] left their range at least once in the years after; they belong to {value reformsOff}[] of the {value reformsRead}[] reforms with a series read. Had no reform changed anything and the years scattered independently around their trends, about {value expectedOff}[] would have done so by chance. Another {value notComparableTotal}[] are left out because their series break after the years the trend is fitted to but before the first year after the reform.
 
-Those counts are not a count of effects. A change in how a series is measured looks like one: the poverty rate around Hartz IV in 2005 compares the European Community Household Panel of the years before with EU-SILC after, and the gap between the two surveys would read as a move after the reform. Such readings are left out here, but only where the provider or the catalogue marks the break. Annual data cannot place a reform within its year: a year counts as after a reform once it ends after the reform took effect, so the year of the refugee arrivals of September 2015 counts as after them, though most of it came before. The windows overlap: the financial crisis of 2008 falls in the window of {value crisisWindows}[] of the reforms, and a departure in those years is counted for each of them. The range assumes that the years scatter independently around the trend, but most of these series move in long swings, so that the range is too narrow and departures are found too often. Of the {value frozenCount}[] trends frozen for the reforms to come, {value frozenThin}[] rest on fewer than {value thinLimit}[] observations, the fewest on {value frozenFewest}[], all from the Structure of Earnings Survey, held every few years, whose last wave covers all firms and the earlier ones only the larger. Those of the minimum wage of 2026 run through its introduction in 2015, and the rise to €12 in October 2022 falls between their last wave and the next, so that the next wave will show both rises at once. And the catalogue is a selection, so that the reforms it holds are those that were discussed, not a sample of all.
+Those counts are not a count of effects. A change in how a series is measured looks like one: the poverty rate around Hartz IV in 2005 compares the European Community Household Panel of the years before with EU-SILC after, and the gap between the two surveys would read as a move after the reform. Such readings are left out here, but only where the provider or the catalogue marks the break. A break that comes later costs the years from it on: {value shortenedTotal}[] of the series read are read only up to a break after the reform, and the {value notComparableTotal}[] left out lose the whole reading, since their break comes before any year after the reform. Of the trends frozen for the reforms to come, {value refrozenCount}[] had been fixed across a break; they were fixed again from the break on, before any data after their reform were published, and each page says so. The two series of net earnings have too few observations since their break for a trend at all. Annual data cannot place a reform within its year: a year counts as after a reform once it ends after the reform took effect, so the year of the refugee arrivals of September 2015 counts as after them, though most of it came before. The windows overlap: the financial crisis of 2008 falls in the window of {value crisisWindows}[] of the reforms, and a departure in those years is counted for each of them. The range assumes that the years scatter independently around the trend, but most of these series move in long swings, so that the range is too narrow and departures are found too often. Of the {value frozenCount}[] trends frozen for the reforms to come, {value frozenThin}[] rest on fewer than {value thinLimit}[] observations, the fewest on {value frozenFewest}[], all from the Structure of Earnings Survey, held every few years. Those of the minimum wage of 2026 run through its introduction in 2015, and the rise to €12 in October 2022 and the further rises of 2024 and 2025 fall between their last wave and the next, so that the next wave will show all the rises since 2022 at once. And the catalogue is a selection, so that the reforms it holds are those that were discussed, not a sample of all.
 
 No reading on these pages is an estimate of what a reform did. Each says how far a series moved from its own past, and names the catalogued reforms and events that may have moved it too. The step that would come closer to an effect is a comparison with countries the reform did not reach, a difference-in-differences against a control group, once the catalogue holds their reforms and series.

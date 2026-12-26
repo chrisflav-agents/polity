@@ -100,7 +100,7 @@ def serve (args : List String) : IO UInt32 := do
   return 0
 
 /-- Freeze the trends of reforms that have not shown in the data yet, keeping those already
-frozen unless `--refreeze`. -/
+frozen unless `--refreeze` or fitted across a break. -/
 def freezeCmd (args : List String) : IO UInt32 := do
   let dir := dataDir args
   let reformIds := flagValues "--reform" args
@@ -111,14 +111,17 @@ def freezeCmd (args : List String) : IO UInt32 := do
   for c in Catalog.countries do
     for r in Catalog.reformsOf c.code do
       unless reformIds.isEmpty || reformIds.contains r.id do continue
-      let fresh := Api.baselinesToFreeze store c r today refreeze
-      if fresh.isEmpty then continue
+      let changes := Api.baselinesToFreeze store c r today refreeze
+      if changes.isEmpty then continue
       let kept := (store.baselines.getD (c.code, r.id) #[]).filter fun b =>
-        !fresh.any fun f => f.indicator == b.indicator && f.transforms == b.transforms
-      Store.saveBaselines dir c.code r.id (kept ++ fresh)
-      for b in fresh do
-        IO.println s!"{c.code} {r.id} {b.indicator}: {b.trend.model} trend fitted to the data \
-          until {b.dataUntil}"
+        !changes.any fun (i, t, _) => i == b.indicator && t == b.transforms
+      Store.saveBaselines dir c.code r.id (kept ++ changes.filterMap (·.2.2))
+      for (i, _, fresh) in changes do
+        match fresh with
+        | some b => IO.println s!"{c.code} {r.id} {i}: {b.trend.model} trend fitted to the data \
+            until {b.dataUntil}"
+        | none => IO.println s!"{c.code} {r.id} {i}: dropped the frozen trend, fitted across a \
+            break, with too few observations since it for a new one"
   return 0
 
 /-- Where `gen-ts` writes unless told otherwise. -/

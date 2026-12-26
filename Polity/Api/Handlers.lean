@@ -183,15 +183,17 @@ def reformDetail (store : Store) (country : Country) (reform : Reform) (window :
   return { reform, evaluations, comparisons, missing }
 
 /-- The trends to freeze for a reform today: of each of its indicators and comparisons that has
-no observation since the reform became known and no frozen trend yet (or any, with `refreeze`). -/
+no observation since the reform became known and no frozen trend yet (or any, with `refreeze`).
+A stored trend fitted across a break is fitted again from the break on, and records when the one
+it replaces was frozen; if no trend can be fitted from the break on, it is dropped (`none`). -/
 def baselinesToFreeze (store : Store) (country : Country) (reform : Reform) (today : String)
-    (refreeze : Bool) : Array Baseline := Id.run do
+    (refreeze : Bool) : Array (String × String × Option Baseline) := Id.run do
   let some known := reform.knownFrom? | return #[]
   let mut out := #[]
   let ids := reform.indicators ++ reform.comparisons.map (·.id)
   for id in ids do
     let transforms := (Catalog.indicator? id).map defaultTransforms |>.getD ""
-    if !refreeze && (store.baseline? country.code reform.id id transforms).isSome then continue
+    let stored := store.baseline? country.code reform.id id transforms
     let some (series, model) := (do
         match reform.comparisons.find? (·.id == id) with
         | some c => return (← comparisonSeries store country c, TrendModel.linear)
@@ -199,10 +201,19 @@ def baselinesToFreeze (store : Store) (country : Country) (reform : Reform) (tod
           let (i, _, t) ← transformed store country id transforms
           return (t, suggestedTrend i t) : Except Reply (Transformed × TrendModel)).toOption
       | continue
+    let across := (stored.map (·.breaksWithin series.observations)).getD #[]
+    if !refreeze && stored.isSome && across.isEmpty then continue
     -- Only a reform that has not shown in the data yet gets a trend fixed in advance.
     if series.observations.any (·.period.endpoint > known) then continue
-    if let some b := freeze reform id transforms today defaultWindow series model then
-      out := out.push b
+    let fresh := (freeze reform id transforms today defaultWindow series model).map fun b =>
+      match stored with
+      | some old =>
+        if across.isEmpty then { b with firstFrozenAt := old.firstFrozenAt,
+                                        refrozenAcross := old.refrozenAcross }
+        else { b with firstFrozenAt := some (old.firstFrozenAt.getD old.frozenAt),
+                      refrozenAcross := some across }
+      | none => b
+    if fresh.isSome || !across.isEmpty then out := out.push (id, transforms, fresh)
   return out
 
 /-- The crises of a country from `Catalog.crisisFrom` to `to`, by default to the last year with
