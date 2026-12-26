@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { getLocale, messages, sourceLocale, type Locale } from "../i18n";
-import { formatNumber } from "../lib/format";
+import { formatNumber, formatYear, isYear } from "../lib/format";
 import { LineChart, type Line } from "./LineChart";
 import { Figure as Stat } from "./Panels";
 import { Untranslated } from "./Untranslated";
@@ -280,7 +280,9 @@ function Control({
   const shown =
     info.name === "startAge"
       ? ageText(v)
-      : `${formatNumber(v, info.step < 1 ? (info.step < 0.1 ? 2 : 1) : 0)}${info.unit && info.unit !== "months" ? `${space()}${w.unit}` : ""}`;
+      : isYear(info.name, info.unit, info.min)
+        ? formatYear(v)
+        : `${formatNumber(v, info.step < 1 ? (info.step < 0.1 ? 2 : 1) : 0)}${info.unit && info.unit !== "months" ? `${space()}${w.unit}` : ""}`;
   const set = (x: number) => {
     if (Number.isFinite(x)) onChange(Math.min(info.max, Math.max(min, x)));
   };
@@ -449,7 +451,8 @@ function HowComputed({ m, inp, title }: { m: SchemeModule; inp: Inputs; title?: 
               const decimals = p.value % 1 === 0 ? 0 : 4;
               return (
                 <li key={p.name} lang={langOf(w.fallback)}>
-                  {w.description}: <strong>{formatNumber(p.value, decimals)}</strong>
+                  {w.description}:{" "}
+                  <strong>{isYear(p.name, p.unit, p.value) ? formatYear(p.value) : formatNumber(p.value, decimals)}</strong>
                   {unitText(w.unit)} (<code>{p.name}</code>), <a href={p.url}>{w.source}</a>
                   {w.fallback && <Untranslated />}
                 </li>

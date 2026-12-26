@@ -43,7 +43,7 @@ export const de: Messages = {
     terror: "Terrorismus",
     refugees: "Fluchtbewegung",
   },
-  trends: { linear: "Gerade", exponential: "Stetiges Wachstum", level: "Gleichbleibendes Niveau" },
+  trends: { linear: "Linearer Trend", exponential: "Stetiges Wachstum", level: "Gleichbleibendes Niveau" },
   status: {
     proposed: "Vorgeschlagen",
     inParliament: "Im Parlament",
@@ -195,11 +195,12 @@ export const de: Messages = {
       insurance: "Krankenversicherung und Steuer",
       assumptions: "Annahmen",
     },
-    // „63 Jahre 7 Monate“; nach „mit“ und „von“ im Dativ: „mit 63 Jahren 7 Monaten“.
+    // „63 Jahre und 7 Monate“; nach „mit“ und „von“ im Dativ: „mit 63 Jahren und 7 Monaten“, wie die
+    // Deutsche Rentenversicherung schreibt.
     age: (years: number, months: number, dative: boolean) => {
       const y = `${years} ${years === 1 ? "Jahr" : dative ? "Jahren" : "Jahre"}`;
       if (months === 0) return y;
-      return `${y} ${months} ${months === 1 ? "Monat" : dative ? "Monaten" : "Monate"}`;
+      return `${y} und ${months} ${months === 1 ? "Monat" : dative ? "Monaten" : "Monate"}`;
     },
     none: "keine",
     after101: "nach 101",
@@ -216,8 +217,8 @@ export const de: Messages = {
       employeeNet: "Arbeitnehmeranteil, nach Steuern",
       full: "Gesamtbeitrag, brutto",
       fullNet: "Gesamtbeitrag, nach Steuern",
-      breakEvenEmployee: "Renten erreichen den Arbeitnehmeranteil mit",
-      breakEvenFull: "Renten erreichen den Gesamtbeitrag mit",
+      breakEvenEmployee: "Arbeitnehmeranteil zurückerhalten im Alter von",
+      breakEvenFull: "Gesamtbeitrag zurückerhalten im Alter von",
     },
     lines: {
       employee: "Arbeitnehmeranteil, brutto",
@@ -249,7 +250,7 @@ export const de: Messages = {
     pension: "Die Rente",
     returnTitle: "Rendite der Beiträge, real, pro Jahr",
     basis:
-      "In Euro von 2026, ohne die gesetzlichen Rundungen. Erwartungswerte für eine heute lebende Person dieses Geburtsjahrgangs und Geschlechts, nach den Kohortensterbetafeln von Destatis: Die schon gezahlten Beiträge gelten als gezahlt, die Rendite ist also die einer Person, die bis heute gelebt hat, nicht die, die ein Jahrgang bei Beginn seines Erwerbslebens erwarten konnte. Der Barwert ist mit dem realen Zins aus den Annahmen abgezinst. Die Alter, ab denen sich die Beiträge auszahlen, gelten für jemanden, der so lange lebt, ohne Abzinsung.",
+      "In Euro von 2026, ohne die gesetzlichen Rundungen. Erwartungswerte für eine heute lebende Person dieses Geburtsjahrgangs und Geschlechts, nach den Kohortensterbetafeln von Destatis: Die schon gezahlten Beiträge gelten als gezahlt, die Rendite ist also die einer Person, die bis heute gelebt hat, nicht die, die ein Jahrgang bei Beginn seines Erwerbslebens erwarten konnte. Der Barwert ist mit dem realen Zins aus den Annahmen abgezinst. Das Alter, ab dem die Beiträge zurückgeflossen sind, gilt für jemanden, der so lange lebt; ohne Abzinsung.",
     byStart: "Nach dem Alter bei Rentenbeginn",
     returnUnit: "% pro Jahr, real",
     returnLabel: "Interner Zinsfuß nach dem Alter bei Rentenbeginn",

@@ -78,6 +78,21 @@ export function formatNumber(v: number, decimals: number, locale: Locale = getLo
 }
 
 /**
+ * Whether a number without a unit is a year (`1964`, `2026`): named as one (`birthYear`), or a
+ * whole number from 1800 to 2200. A year is an identifier, not a quantity, and is written without
+ * a thousands separator in every language.
+ */
+export function isYear(name: string, unit: string, v: number): boolean {
+  if (unit.trim() !== "") return false;
+  return /Year$/.test(name) || (Number.isInteger(v) && v >= 1800 && v <= 2200);
+}
+
+/** A year as every language writes it, its digits ungrouped: `1964`, not `1,964` or `1.964`. */
+export function formatYear(v: number, locale: Locale = getLocale()): string {
+  return numberFormat(locale, { useGrouping: false, maximumFractionDigits: 0 }).format(v);
+}
+
+/**
  * A unit as written after a number. The unit carries its own space where English wants one
  * (` points`, ` €`); German, as Duden and Destatis write it, also puts a (non-breaking) space
  * before `%`: `12.3%` but `12,3 %`.

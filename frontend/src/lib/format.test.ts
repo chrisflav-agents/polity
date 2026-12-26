@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setLocale } from "../i18n";
-import { categoryNames, crisisDomains, formatDate, formatNumber, formatQuantity, formatSigned } from "./format";
+import {
+  categoryNames,
+  crisisDomains,
+  formatDate,
+  formatNumber,
+  formatQuantity,
+  formatSigned,
+  formatYear,
+  isYear,
+} from "./format";
 
 const nbsp = " ";
 
@@ -37,6 +46,25 @@ describe("formatting in German", () => {
   it("writes dates as German does", () => {
     expect(formatDate("2026-12-26", "de")).toBe("26. Dezember 2026");
     expect(formatDate("2005-03-01", "de")).toBe("1. März 2005");
+  });
+});
+
+describe("years", () => {
+  it("are written without a thousands separator in every language", () => {
+    expect(formatYear(1964, "de")).toBe("1964");
+    expect(formatYear(2026, "en")).toBe("2026");
+    expect(formatNumber(1964, 0, "de")).toBe("1.964");
+  });
+
+  it("are told apart from quantities by their name or their value", () => {
+    expect(isYear("birthYear", "", 1964)).toBe(true);
+    expect(isYear("spouseBirthYear", "", 1940)).toBe(true);
+    expect(isYear("holdLineEnd", "", 2031)).toBe(true);
+    expect(isYear("oldLawBirth", "", 1962)).toBe(true);
+    expect(isYear("earnings", " €", 2026)).toBe(false);
+    expect(isYear("widowAge", " years", 47)).toBe(false);
+    expect(isYear("survivorAllowance", "", 26.4)).toBe(false);
+    expect(isYear("workAllowance", " €", 1230)).toBe(false);
   });
 });
 

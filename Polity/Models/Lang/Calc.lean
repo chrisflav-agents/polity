@@ -43,7 +43,8 @@ def Fn.calc (f : Fn) (inputs : Inputs) (args : Array Value := #[]) (tr : Transla
                 de := if d.de.isEmpty then "" else s!"{d.de} ({s.fn}): {value}" } formula
   for p in r.params do
     let d ← Calc.text (words p.description (·.param? p.name))
-    Calc.cite { label := s!"{d} ({p.name} = {formatNumberIn l p.value 4}{unitIn l (term p.unit)}): \
+    let shown := if isYear p.unit p.value then formatYear p.value else formatNumberIn l p.value 4
+    Calc.cite { label := s!"{d} ({p.name} = {shown}{unitIn l (term p.unit)}): \
       {term p.source.label}", url := p.source.url }
   for tb in r.tables do
     let d ← Calc.text (words tb.description (·.table? tb.name))

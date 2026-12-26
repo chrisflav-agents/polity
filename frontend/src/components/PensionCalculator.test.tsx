@@ -142,11 +142,19 @@ describe("the pension calculator in German", () => {
       slider.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await settle();
-    expect(slider.getAttribute("aria-valuetext")).toBe("63 Jahre 7 Monate");
-    expect(text()).toContain("Rentenbeginn mit 63 Jahren 7 Monaten");
+    expect(slider.getAttribute("aria-valuetext")).toBe("63 Jahre und 7 Monate");
+    expect(text()).toContain("Rentenbeginn mit 63 Jahren und 7 Monaten");
+    // A year is not a quantity: no point between its thousands.
+    const born = root.querySelector<HTMLInputElement>("#calc-birthYear")!;
+    expect(born.getAttribute("aria-valuetext")).toBe(String(defaultInputs.birthYear));
+    expect(root.querySelector('label[for="calc-birthYear"]')!.textContent).toContain(
+      `Geburtsjahr: ${defaultInputs.birthYear}`,
+    );
     const how = [...root.querySelectorAll("button")].find((b) => b.textContent === "Wie das berechnet wird")!;
     await act(() => how.click());
     expect(text()).toContain("Rechtsgrundlagen und Tabellen");
+    expect(text()).toContain("Jahr des Rechtsstands und der Preise: 2026");
+    expect(text()).not.toMatch(/Geburtsjahr[^:]*: \d\.\d{3}/);
     render(null, root);
   });
 
