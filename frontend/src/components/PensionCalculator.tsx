@@ -43,6 +43,11 @@ export interface SchemeModule {
   scheme: {
     id: string;
     name: string;
+    shortName: string;
+    /** Why a start is not allowed, in words, for the message the calculator shows. */
+    startRule: string;
+    /** Notes shown under the results when their function holds for the inputs. */
+    notes: readonly { when: Fn<boolean>; text: string }[];
     earliestStart: Fn<number>;
     startAllowed: Fn<boolean>;
     grossMonthly: Fn<number>;
@@ -64,6 +69,7 @@ export interface SchemeModule {
 /** The generated modules by scheme id, loaded when a calculator is shown. */
 const loaders: Record<string, () => Promise<SchemeModule>> = {
   grv: () => import("../models/pension.gen") as Promise<SchemeModule>,
+  baev: () => import("../models/baev.gen") as Promise<SchemeModule>,
 };
 
 /** The groups the controls are shown in; an input not named here goes to the last. */
@@ -240,7 +246,7 @@ function lineOf(id: string, name: string, color: string, points: Point[], f: (p:
     kind: "data",
     color,
     points: points
-      .filter((p) => Number.isFinite(f(p)))
+      .filter((p) => p.allowed && Number.isFinite(f(p)))
       .map((p) => ({ t: p.months / 12, v: f(p), period: ageText(p.months) })),
   };
 }
@@ -258,7 +264,7 @@ function Legend({ lines }: { lines: Line[] }) {
 }
 
 /** The steps of the computation for the current inputs, with their formulas and values. */
-function HowComputed({ m, inp }: { m: SchemeModule; inp: Inputs }) {
+function HowComputed({ m, inp, title }: { m: SchemeModule; inp: Inputs; title?: string }) {
   const [open, setOpen] = useState(false);
   const steps = useMemo(() => {
     if (!open) return [];
@@ -273,10 +279,11 @@ function HowComputed({ m, inp }: { m: SchemeModule; inp: Inputs }) {
       return d ? [{ ...d, value: t.value }] : [];
     });
   }, [m, inp, open]);
+  const what = title ? ` (${title})` : "";
   return (
     <div class="calc-how">
       <button class="link-button" onClick={() => setOpen(!open)} aria-expanded={open}>
-        {open ? "Hide how this is computed" : "How this is computed"}
+        {open ? `Hide how this is computed${what}` : `How this is computed${what}`}
       </button>
       {open && (
         <>
@@ -333,100 +340,232 @@ function HowComputed({ m, inp }: { m: SchemeModule; inp: Inputs }) {
   );
 }
 
-function Calculator({ m }: { m: SchemeModule }) {
-  const [inp, setInp] = useState<Inputs>(() => ({ ...(m.defaultInputs as Inputs) }));
-  const earliest = m.scheme.earliestStart(inp as never);
+/** The inputs of the shown schemes, each once, in the order of the schemes. */
+function inputsOf(ms: SchemeModule[]): InputInfo[] {
+  const out: InputInfo[] = [];
+  for (const m of ms) for (const i of m.inputInfo) if (!out.some((o) => o.name === i.name)) out.push(i);
+  return out;
+}
+
+/** The defaults of all schemes: an input shared by schemes takes the first scheme's default. */
+function defaultsOf(ms: SchemeModule[]): Inputs {
+  const out: Inputs = {};
+  for (const m of [...ms].reverse()) Object.assign(out, m.defaultInputs as Inputs);
+  return out;
+}
+
+/** The rows of the results, each a function of a scheme's results at a start. */
+const resultRows: { label: string; show: (p: Point) => string }[] = [
+  { label: "Gross pension a month", show: (p) => euros(p.gross) },
+  { label: "Net, after health insurance and tax", show: (p) => euros(p.net) },
+  { label: "Expected years of pension", show: (p) => formatNumber(p.years, 1) },
+  { label: "Expected pensions, gross", show: (p) => euros(p.lifetime) },
+  { label: "Expected pensions, net", show: (p) => euros(p.lifetimeNet) },
+  { label: "Value today, gross", show: (p) => euros(p.wealth) },
+];
+
+const returnRows: { label: string; show: (p: Point) => string }[] = [
+  { label: "Employee's half, gross", show: (p) => percent(p.irrEmployee) },
+  { label: "Employee's half, after tax", show: (p) => percent(p.irrEmployeeNet) },
+  { label: "Whole contribution, gross", show: (p) => percent(p.irrFull) },
+  { label: "Whole contribution, after tax", show: (p) => percent(p.irrFullNet) },
+  { label: "Pensions reach the employee's half by age", show: (p) => age(p.breakEvenEmployee) },
+  { label: "Pensions reach the whole contribution by age", show: (p) => age(p.breakEvenFull) },
+];
+
+/** The results of several schemes side by side, a column each. */
+function Comparison({
+  ms,
+  points,
+  rows,
+  caption,
+}: {
+  ms: SchemeModule[];
+  points: Point[];
+  rows: typeof resultRows;
+  caption: string;
+}) {
+  return (
+    <div class="table-wrap" aria-live="polite">
+      <table class="calc-compare">
+        <caption>{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col" />
+            {ms.map((m) => (
+              <th scope="col" class="num" key={m.scheme.id}>
+                {m.scheme.shortName}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.label}>
+              <th scope="row">{r.label}</th>
+              {points.map((p, k) => (
+                <td class="num" key={ms[k].scheme.id}>
+                  {p.allowed ? r.show(p) : "–"}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** The colours of the lines of a scheme, by its position among the shown ones: one scheme has
+four lines of returns, each of two has three lines of sums and two of returns. */
+const palette = [
+  ["--cat-1", "--cat-2", "--cat-3", "--cat-4"],
+  ["--cat-4", "--cat-5", "--cat-6"],
+];
+
+function Calculator({ modules }: { modules: SchemeModule[] }) {
+  const [shown, setShown] = useState<string[]>(() => [modules[0].scheme.id]);
+  const [inp, setInp] = useState<Inputs>(() => defaultsOf(modules));
+  const ms = modules.filter((m) => shown.includes(m.scheme.id));
+  const infos = inputsOf(ms);
+  const earliest = Math.min(...ms.map((m) => m.scheme.earliestStart(inp as never)));
   const set = (name: string, v: Value) => setInp((cur) => ({ ...cur, [name]: v }));
   // Keep the start within what the law allows.
   useEffect(() => {
     if (Number(inp.startAge) < earliest) set("startAge", earliest);
   }, [earliest]);
-  const current = useMemo(() => evaluate(m, inp), [m, inp]);
-  const curve = useMemo(() => {
-    const info = m.inputInfo.find((i) => i.name === "startAge");
-    const last = info?.max ?? 840;
+  const current = useMemo(() => ms.map((m) => evaluate(m, inp)), [shown, inp]);
+  const curves = useMemo(() => {
+    const last = Math.max(...infos.filter((i) => i.name === "startAge").map((i) => i.max), 840);
     const months: number[] = [];
     for (let a = earliest; a <= last; a += 6) months.push(a);
     if (months[months.length - 1] !== last) months.push(last);
-    return months.map((mo) => evaluate(m, { ...inp, startAge: mo }));
-  }, [m, inp, earliest]);
-  const irrLines = [
-    lineOf("e", "Employee's half, gross", "--cat-1", curve, (p) => p.irrEmployee),
-    lineOf("en", "Employee's half, after tax", "--cat-2", curve, (p) => p.irrEmployeeNet),
-    lineOf("f", "Whole contribution, gross", "--cat-3", curve, (p) => p.irrFull),
-    lineOf("fn", "Whole contribution, after tax", "--cat-4", curve, (p) => p.irrFullNet),
-  ];
-  const sumLines = [
-    lineOf("g", "Expected pensions, gross", "--cat-1", curve, (p) => p.lifetime / 1000),
-    lineOf("n", "Expected pensions, net", "--cat-2", curve, (p) => p.lifetimeNet / 1000),
-    lineOf("w", "Value today, gross", "--cat-3", curve, (p) => p.wealth / 1000),
-  ];
+    return ms.map((m) => months.map((mo) => evaluate(m, { ...inp, startAge: mo })));
+  }, [shown, inp, earliest]);
+  const both = ms.length > 1;
+  const tag = (m: SchemeModule) => (both ? `${m.scheme.shortName}: ` : "");
+  const irrLines = ms.flatMap((m, k) => [
+    lineOf(`e${k}`, `${tag(m)}employee's half, gross`, palette[k][0], curves[k], (p) => p.irrEmployee),
+    lineOf(`en${k}`, `${tag(m)}employee's half, after tax`, palette[k][1], curves[k], (p) => p.irrEmployeeNet),
+    ...(both
+      ? []
+      : [
+          lineOf(`f${k}`, "Whole contribution, gross", palette[k][2], curves[k], (p) => p.irrFull),
+          lineOf(`fn${k}`, "Whole contribution, after tax", palette[k][3], curves[k], (p) => p.irrFullNet),
+        ]),
+  ]);
+  const sumLines = ms.flatMap((m, k) => [
+    lineOf(`g${k}`, `${tag(m)}expected pensions, gross`, palette[k][0], curves[k], (p) => p.lifetime / 1000),
+    lineOf(`n${k}`, `${tag(m)}expected pensions, net`, palette[k][1], curves[k], (p) => p.lifetimeNet / 1000),
+    lineOf(`w${k}`, `${tag(m)}value today, gross`, palette[k][2], curves[k], (p) => p.wealth / 1000),
+  ]);
   const grouped = groups.map((g) => ({
     ...g,
-    infos: g.inputs.flatMap((n) => m.inputInfo.filter((i) => i.name === n)),
+    infos: g.inputs.flatMap((n) => infos.filter((i) => i.name === n)),
   }));
   const named = new Set(groups.flatMap((g) => g.inputs));
-  const rest = m.inputInfo.filter((i) => !named.has(i.name));
+  const rest = infos.filter((i) => !named.has(i.name));
   if (rest.length > 0) grouped[grouped.length - 1].infos.push(...rest);
+  const choices = [
+    ...modules.map((m) => ({ ids: [m.scheme.id], label: m.scheme.name })),
+    ...(modules.length > 1 ? [{ ids: modules.map((m) => m.scheme.id), label: "Both, side by side" }] : []),
+  ];
   return (
     <div class="calc">
       <form class="calc-controls" onSubmit={(e) => e.preventDefault()} aria-label="Inputs">
-        {grouped.map((g) => (
-          <fieldset key={g.title}>
-            <legend>{g.title}</legend>
-            {g.infos
-              .filter((i) => relevant(i.name, inp))
-              .map((i) => (
-                <Control
-                  key={i.name}
-                  info={i}
-                  value={inp[i.name]}
-                  min={i.name === "startAge" ? earliest : i.min}
-                  onChange={(v) => set(i.name, v)}
-                />
-              ))}
+        {modules.length > 1 && (
+          <fieldset>
+            <legend>Scheme</legend>
+            {choices.map((c) => (
+              <label class="calc-check" key={c.ids.join("+")}>
+                <input
+                  type="radio"
+                  name="calc-scheme"
+                  value={c.ids.join("+")}
+                  checked={c.ids.join("+") === shown.join("+")}
+                  onChange={() => setShown(c.ids)}
+                />{" "}
+                {c.label}
+              </label>
+            ))}
           </fieldset>
-        ))}
-        <button type="button" class="link-button" onClick={() => setInp({ ...(m.defaultInputs as Inputs) })}>
+        )}
+        {grouped
+          .filter((g) => g.infos.length > 0)
+          .map((g) => (
+            <fieldset key={g.title}>
+              <legend>{g.title}</legend>
+              {g.infos
+                .filter((i) => relevant(i.name, inp))
+                .map((i) => (
+                  <Control
+                    key={i.name}
+                    info={i}
+                    value={inp[i.name]}
+                    min={i.name === "startAge" ? earliest : i.min}
+                    onChange={(v) => set(i.name, v)}
+                  />
+                ))}
+            </fieldset>
+          ))}
+        <button type="button" class="link-button" onClick={() => setInp(defaultsOf(modules))}>
           Reset to the defaults
         </button>
       </form>
       <div class="calc-results">
         <p class="calc-note" role="note">
           An illustration with a stylised working life, not advice for a person. A person's pension is set by the
-          Deutsche Rentenversicherung: the Renteninformation or Rentenauskunft is authoritative.
+          scheme from the insurance account: for the statutory pension the Renteninformation or Rentenauskunft of the
+          Deutsche Rentenversicherung, for a professional scheme its yearly statement, is authoritative.
         </p>
-        {!current.allowed && (
-          <p class="status status-error">
-            The pension cannot start at {ageText(current.months)}: it needs 35 years of contributions to start before
-            the Regelaltersgrenze, and cannot start before {ageText(earliest)}.
-          </p>
+        {ms.map(
+          (m, k) =>
+            !current[k].allowed && (
+              <p class="status status-error" key={m.scheme.id}>
+                {tag(m)}The pension cannot start at {ageText(current[k].months)}: {m.scheme.startRule} For these
+                inputs it can start from {ageText(m.scheme.earliestStart(inp as never))}.
+              </p>
+            ),
         )}
-        <h4>Starting at {ageText(current.months)}</h4>
-        <dl class="figures" aria-live="polite">
-          <Stat label="Gross pension a month">{euros(current.gross)}</Stat>
-          <Stat label="Net, after health insurance and tax">{euros(current.net)}</Stat>
-          <Stat label="Expected years of pension">{formatNumber(current.years, 1)}</Stat>
-          <Stat label="Expected pensions, gross">{euros(current.lifetime)}</Stat>
-          <Stat label="Expected pensions, net">{euros(current.lifetimeNet)}</Stat>
-          <Stat label="Value today, gross">{euros(current.wealth)}</Stat>
-        </dl>
-        <h4>Return on the contributions, real, a year</h4>
-        <dl class="figures">
-          <Stat label="Employee's half, gross">{percent(current.irrEmployee)}</Stat>
-          <Stat label="Employee's half, after tax">{percent(current.irrEmployeeNet)}</Stat>
-          <Stat label="Whole contribution, gross">{percent(current.irrFull)}</Stat>
-          <Stat label="Whole contribution, after tax">{percent(current.irrFullNet)}</Stat>
-          <Stat label="Pensions reach the employee's half by age">{age(current.breakEvenEmployee)}</Stat>
-          <Stat label="Pensions reach the whole contribution by age">{age(current.breakEvenFull)}</Stat>
-        </dl>
-        {current.upperBound && (
-          <p class="calc-note" role="note">
-            Upper bound:{" "}
-            {inp.projection === true
-              ? "the pension starts after the hold line of 2031, and most of it is paid after 2040, where the government's projection ends and the model holds its rate and pension level of 2040 while the population keeps ageing. The returns are likely lower."
-              : "with the law of 2026 held fixed, the contribution rate stays at 18.6 % and the Rentenwert follows wages for ever, which no law provides. The returns are higher than under the government's projection."}
-          </p>
+        <h4>Starting at {ageText(Number(inp.startAge))}</h4>
+        {both ? (
+          <>
+            <Comparison ms={ms} points={current} rows={resultRows} caption="The pension" />
+            <Comparison
+              ms={ms}
+              points={current}
+              rows={returnRows}
+              caption="Return on the contributions, real, a year"
+            />
+          </>
+        ) : (
+          <>
+            <dl class="figures" aria-live="polite">
+              {resultRows.map((r) => (
+                <Stat key={r.label} label={r.label}>
+                  {r.show(current[0])}
+                </Stat>
+              ))}
+            </dl>
+            <h4>Return on the contributions, real, a year</h4>
+            <dl class="figures">
+              {returnRows.map((r) => (
+                <Stat key={r.label} label={r.label}>
+                  {r.show(current[0])}
+                </Stat>
+              ))}
+            </dl>
+          </>
+        )}
+        {ms.flatMap((m) =>
+          m.scheme.notes
+            .filter((n) => n.when(inp as never))
+            .map((n) => (
+              <p class="calc-note" role="note" key={`${m.scheme.id}-${n.text}`}>
+                {tag(m)}
+                {n.text}
+              </p>
+            )),
         )}
         <p class="source">
           In euros of 2026, without the legal rounding steps. Expected values for someone of this birth year and sex
@@ -459,25 +598,31 @@ function Calculator({ m }: { m: SchemeModule }) {
           </div>
         </div>
         <p class="source">Horizontal axis: age the pension starts, in years.</p>
-        <HowComputed m={m} inp={inp} />
+        {ms.map((m) => (
+          <HowComputed key={m.scheme.id} m={m} inp={inp} title={both ? m.scheme.shortName : undefined} />
+        ))}
       </div>
     </div>
   );
 }
 
-/** The calculator of a scheme, by its id: `grv` for the statutory pension. */
-export function PensionCalculator({ scheme }: { scheme: string }) {
-  const [m, setM] = useState<SchemeModule | null>(null);
+/**
+ * The calculator of a scheme, by its id (`grv` for the statutory pension, `baev` for the
+ * Versorgungsanstalt), or of several to choose from and compare.
+ */
+export function PensionCalculator({ scheme, schemes }: { scheme: string; schemes?: string[] }) {
+  const ids = schemes && schemes.length > 0 ? [scheme, ...schemes.filter((s) => s !== scheme)] : [scheme];
+  const [ms, setMs] = useState<SchemeModule[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    const load = loaders[scheme];
-    if (!load) {
-      setError(`No calculator for the scheme ${scheme}.`);
+    const missing = ids.find((id) => !loaders[id]);
+    if (missing) {
+      setError(`No calculator for the scheme ${missing}.`);
       return;
     }
-    load().then(setM, (e) => setError(String(e)));
-  }, [scheme]);
+    Promise.all(ids.map((id) => loaders[id]())).then(setMs, (e) => setError(String(e)));
+  }, [ids.join("+")]);
   if (error) return <p class="status status-error">{error}</p>;
-  if (!m) return <p class="status">Loading the calculator…</p>;
-  return <Calculator m={m} />;
+  if (!ms) return <p class="status">Loading the calculator…</p>;
+  return <Calculator modules={ms} />;
 }

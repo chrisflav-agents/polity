@@ -20,6 +20,8 @@ open Lean Polity Polity.Lang
 structure Scheme where
   id : String
   name : String
+  /-- The name in a column of the comparison. -/
+  shortName : String
   /-- Where its TypeScript is written, relative to the repository. -/
   file : String
   inputs : Array Input
@@ -40,6 +42,14 @@ structure Scheme where
   breakEvenFull : Fn
   /-- Whether the returns shown are an upper bound, for the calculator to say so. -/
   upperBound : Fn
+  /-- Why a start is not allowed, in words: the end of the calculator's message "The pension
+  cannot start at …:". -/
+  startRule : String
+  /-- Notes the calculator shows under the results: each when its function (of type `bool`)
+  holds for the inputs. -/
+  notes : Array (Fn × String) := #[]
+  /-- Hand-picked golden cases: a name and the inputs changed from the defaults. -/
+  golden : Array (String × List (String × Float)) := #[]
 
 /-- The functions of a scheme by the role the calculator gives them. -/
 def Scheme.roles (s : Scheme) : Array (String × Fn) :=
@@ -54,47 +64,20 @@ def Scheme.roles (s : Scheme) : Array (String × Fn) :=
 
 def Scheme.module (s : Scheme) : Lang.Module :=
   { title := s!"The pension calculator: {s.name}", origin := "Polity/Models/PensionCalc",
-    inputs := s.inputs, entries := s.roles.map (·.2) }
+    inputs := s.inputs, entries := s.roles.map (·.2) ++ s.notes.map (·.1) }
 
 /-- The scheme as a TypeScript file: the module, and the scheme object the calculator takes. -/
 def Scheme.typeScript (s : Scheme) : String :=
   s.module.typeScript ++ "\n/** The scheme, its functions by the role the calculator gives them. */\n" ++
     s!"export const scheme = \{\n  id: {TypeScript.jsonString s.id},\n  name: {TypeScript.jsonString s.name},\n" ++
+    s!"  shortName: {TypeScript.jsonString s.shortName},\n  startRule: {TypeScript.jsonString s.startRule},\n" ++
+    "  notes: [\n" ++ String.join (s.notes.toList.map fun (f, t) =>
+      s!"    \{ when: {f.name}, text: {TypeScript.jsonString t} },\n") ++ "  ],\n" ++
     String.join (s.roles.toList.map fun (r, f) => s!"  {r}: {f.name},\n") ++ "};\n"
 
-/-- The statutory pension insurance. -/
-def grv : Scheme :=
-  { id := "grv", name := "Statutory pension insurance (gesetzliche Rentenversicherung)",
-    file := "frontend/src/models/pension.gen.ts", inputs,
-    earliestStart := Grv.earliestStart, startAllowed := Grv.startAllowed,
-    grossMonthly := Grv.grossMonthly, netMonthly := Grv.netMonthly,
-    expectedYears := Grv.expectedYears, expectedLifetime := Grv.expectedLifetime,
-    expectedLifetimeNet := Grv.expectedLifetimeNet, pensionWealth := Grv.pensionWealth,
-    returnEmployee := Grv.returnEmployee, returnFull := Grv.returnFull,
-    returnEmployeeNet := Grv.returnEmployeeNet, returnFullNet := Grv.returnFullNet,
-    breakEvenEmployee := Grv.breakEvenEmployee, breakEvenFull := Grv.breakEvenFull,
-    upperBound := Grv.upperBound }
-
-def schemes : Array Scheme := #[grv]
-
-/-! ## Inputs as Lean values -/
-
-/-- The value of an input as the evaluator takes it. -/
-def inputValue (i : Input) (v : Float) : Value :=
-  if i.ty == Ty.bool then Value.bool (v != 0) else Value.num v
-
-/-- The default inputs of a scheme with some changed, by name. -/
-def inputsWith (s : Scheme) (changes : List (String × Float)) : Inputs :=
-  s.inputs.toList.map fun i => (i.name, inputValue i ((changes.lookup i.name).getD i.default))
-
-/-! ## Golden cases
-
-Inputs with the results Lean computes, written next to the generated TypeScript; a test of the
-frontend (`pension.test.ts`) checks that the TypeScript gives the same. Besides the hand-picked
-cases, 40 input vectors drawn at random from a fixed seed, every input over its whole grid. -/
-
-/-- The cases: the defaults, and one or two inputs changed from them each. -/
-def goldenChanges : Array (String × List (String × Float)) :=
+/-- The golden cases of the statutory pension: the defaults, and one or two inputs changed from
+them each. -/
+def grvGolden : Array (String × List (String × Float)) :=
   #[("defaults", []),
     ("start at 63", [("startAge", 756)]),
     ("start at 65", [("startAge", 780)]),
@@ -121,6 +104,51 @@ def goldenChanges : Array (String × List (String × Float)) :=
     ("survivor under the old law",
       [("married", 1), ("marriedBefore2002", 1), ("spouseBirthYear", 1961), ("spousePension", 600)]),
     ("faster growth, higher discount rate", [("indexation", 1.5), ("discount", 3)])]
+
+/-- The statutory pension insurance. -/
+def grv : Scheme :=
+  { id := "grv", name := "Statutory pension insurance (gesetzliche Rentenversicherung)",
+    shortName := "Statutory pension (GRV)",
+    file := "frontend/src/models/pension.gen.ts", inputs,
+    earliestStart := Grv.earliestStart, startAllowed := Grv.startAllowed,
+    grossMonthly := Grv.grossMonthly, netMonthly := Grv.netMonthly,
+    expectedYears := Grv.expectedYears, expectedLifetime := Grv.expectedLifetime,
+    expectedLifetimeNet := Grv.expectedLifetimeNet, pensionWealth := Grv.pensionWealth,
+    returnEmployee := Grv.returnEmployee, returnFull := Grv.returnFull,
+    returnEmployeeNet := Grv.returnEmployeeNet, returnFullNet := Grv.returnFullNet,
+    breakEvenEmployee := Grv.breakEvenEmployee, breakEvenFull := Grv.breakEvenFull,
+    upperBound := Grv.upperBound,
+    startRule := s!"before the Regelaltersgrenze it needs {formatNumber longWaiting.value 0} years \
+      counted for the waiting period, years of contributions and the further years credited \
+      together, and it cannot start before {formatNumber (earliestAge.value / 12) 0}.",
+    notes := #[
+      (Grv.afterHoldLine, s!"Upper bound: the pension starts after the hold line of \
+        {formatNumber holdLineEnd.value 0}, and most of it is paid after 2040, where the \
+        government's projection ends and the model holds its rate and pension level of 2040 while \
+        the population keeps ageing. The returns are likely lower."),
+      (Grv.frozenLaw, s!"Upper bound: with the law of 2026 held fixed, the contribution rate stays \
+        at {formatNumber (rateByYear.at #[baseYear.value]) 1} % and the Rentenwert follows wages \
+        for ever, which no law provides. The returns are higher than under the government's \
+        projection.")],
+    golden := grvGolden }
+
+def schemes : Array Scheme := #[grv]
+
+/-! ## Inputs as Lean values -/
+
+/-- The value of an input as the evaluator takes it. -/
+def inputValue (i : Input) (v : Float) : Value :=
+  if i.ty == Ty.bool then Value.bool (v != 0) else Value.num v
+
+/-- The default inputs of a scheme with some changed, by name. -/
+def inputsWith (s : Scheme) (changes : List (String × Float)) : Inputs :=
+  s.inputs.toList.map fun i => (i.name, inputValue i ((changes.lookup i.name).getD i.default))
+
+/-! ## Golden cases
+
+Inputs with the results Lean computes, written next to the generated TypeScript; a test of the
+frontend (`pension.test.ts`) checks that the TypeScript gives the same. Besides the hand-picked
+cases, 40 input vectors drawn at random from a fixed seed, every input over its whole grid. -/
 
 /-- A seeded linear congruential generator (Knuth's MMIX constants): the next state. -/
 def lcgNext (x : UInt64) : UInt64 := x * 6364136223846793005 + 1442695040888963407
@@ -151,7 +179,7 @@ def randomChanges (s : Scheme) (n : Nat) (seed : UInt64 := 20261226) :
   return out
 
 def goldenJson (s : Scheme) : Json := Id.run do
-  let cases := (goldenChanges ++ randomChanges s 40).map fun (name, changes) =>
+  let cases := (s.golden ++ randomChanges s 40).map fun (name, changes) =>
     let inp := inputsWith s changes
     let inputsJson := Json.mkObj (s.inputs.toList.map fun (i : Input) =>
       let v := (changes.lookup i.name).getD i.default

@@ -2357,6 +2357,22 @@ export function upperBound(inp: Inputs, trace?: TraceStep[]): boolean {
   return ((!inp.projection) || (startYear(inp, trace) > params.holdLineEnd));
 }
 
+/**
+ * Whether the pension starts after the hold line under the projection: most of it is paid
+ * after 2040, where the projection ends.
+ */
+export function afterHoldLine(inp: Inputs, trace?: TraceStep[]): boolean {
+  return (inp.projection && (startYear(inp, trace) > params.holdLineEnd));
+}
+
+/**
+ * Whether the law of 2026 is held fixed instead of the projection.
+ */
+export function frozenLaw(inp: Inputs, trace?: TraceStep[]): boolean {
+  void trace;
+  return (!inp.projection);
+}
+
 /** Every step of every function, in order, with its formula. */
 export const stepInfo = [
   { fn: "points", name: "work", description: "Earnings points from contributions", unit: "EP", formula: "workPoints()" },
@@ -2427,20 +2443,28 @@ export const functionInfo = [
   { name: "contributionFlows", params: ["full","net"], doc: "The contributions by age, expected: the employee's half or the whole, before or after\nthe income tax they save. The employee's half was deductible in the share the law of each year\nallowed (none before 2005, in the model's approximation; all from 2023); the employer's half would\nbe taxed as wages if paid out. The tax is the tariff of 2026 in euros of 2026 for every year, on\nthe wage less the employee's health, care and unemployment contributions.", source: "Polity/Models/PensionCalc/Grv.lean:196" },
   { name: "netFlows", params: ["net","full"], doc: "Benefits less contributions, by age.", source: "Polity/Models/PensionCalc/Grv.lean:223" },
   { name: "internalRate", params: ["flows","base"], doc: "The internal rate of return, in %, of flows by age: the rate at which their present value is\nzero, by bisection between −10 % and 20 %; not a number if there is none in between. With the\nflows weighted by survival from the condition age and the past contributions counted as paid, it\nis the return of someone alive today, not the return a cohort could expect when it started work.", source: "Polity/Models/PensionCalc/Common.lean:207" },
-  { name: "returnEmployee", params: [], doc: "The internal rate of return on the employee's half of the contributions, gross.", source: "Polity/Models/PensionCalc/Grv.lean:288" },
-  { name: "returnFull", params: [], doc: "The internal rate of return on the whole contribution, gross.", source: "Polity/Models/PensionCalc/Grv.lean:294" },
-  { name: "returnEmployeeNet", params: [], doc: "The internal rate of return on the employee's half after tax: net pensions against the\ncontributions less the tax they save.", source: "Polity/Models/PensionCalc/Grv.lean:300" },
-  { name: "returnFullNet", params: [], doc: "The internal rate of return on the whole contribution after tax.", source: "Polity/Models/PensionCalc/Grv.lean:307" },
+  { name: "returnEmployee", params: [], doc: "The internal rate of return on the employee's half of the contributions, gross.", source: "Polity/Models/PensionCalc/Grv.lean:297" },
+  { name: "returnFull", params: [], doc: "The internal rate of return on the whole contribution, gross.", source: "Polity/Models/PensionCalc/Grv.lean:303" },
+  { name: "returnEmployeeNet", params: [], doc: "The internal rate of return on the employee's half after tax: net pensions against the\ncontributions less the tax they save.", source: "Polity/Models/PensionCalc/Grv.lean:309" },
+  { name: "returnFullNet", params: [], doc: "The internal rate of return on the whole contribution after tax.", source: "Polity/Models/PensionCalc/Grv.lean:316" },
   { name: "breakEven", params: ["full"], doc: "The first age by which the pensions received, summed in euros of 2026, reach the\ncontributions paid, for a person who lives that long; not a number if never by 101.", source: "Polity/Models/PensionCalc/Grv.lean:236" },
-  { name: "breakEvenEmployee", params: [], doc: "The age by which the gross pensions received reach the employee's contributions.", source: "Polity/Models/PensionCalc/Grv.lean:313" },
-  { name: "breakEvenFull", params: [], doc: "The age by which the gross pensions received reach the whole contributions.", source: "Polity/Models/PensionCalc/Grv.lean:316" },
+  { name: "breakEvenEmployee", params: [], doc: "The age by which the gross pensions received reach the employee's contributions.", source: "Polity/Models/PensionCalc/Grv.lean:322" },
+  { name: "breakEvenFull", params: [], doc: "The age by which the gross pensions received reach the whole contributions.", source: "Polity/Models/PensionCalc/Grv.lean:325" },
   { name: "upperBound", params: [], doc: "Whether the returns shown are an upper bound: the law of 2026 is held fixed, or the pension\nstarts after the hold line of 2031 ends, so that most of it is paid after 2040, where the projection\nends and its values are held while the population keeps ageing.", source: "Polity/Models/PensionCalc/Grv.lean:282" },
+  { name: "afterHoldLine", params: [], doc: "Whether the pension starts after the hold line under the projection: most of it is paid\nafter 2040, where the projection ends.", source: "Polity/Models/PensionCalc/Grv.lean:288" },
+  { name: "frozenLaw", params: [], doc: "Whether the law of 2026 is held fixed instead of the projection.", source: "Polity/Models/PensionCalc/Grv.lean:293" },
 ];
 
 /** The scheme, its functions by the role the calculator gives them. */
 export const scheme = {
   id: "grv",
   name: "Statutory pension insurance (gesetzliche Rentenversicherung)",
+  shortName: "Statutory pension (GRV)",
+  startRule: "before the Regelaltersgrenze it needs 35 years counted for the waiting period, years of contributions and the further years credited together, and it cannot start before 63.",
+  notes: [
+    { when: afterHoldLine, text: "Upper bound: the pension starts after the hold line of 2 031, and most of it is paid after 2040, where the government's projection ends and the model holds its rate and pension level of 2040 while the population keeps ageing. The returns are likely lower." },
+    { when: frozenLaw, text: "Upper bound: with the law of 2026 held fixed, the contribution rate stays at 18.6 % and the Rentenwert follows wages for ever, which no law provides. The returns are higher than under the government's projection." },
+  ],
   earliestStart: earliestStart,
   startAllowed: startAllowed,
   grossMonthly: grossMonthly,

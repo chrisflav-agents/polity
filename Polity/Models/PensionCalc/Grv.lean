@@ -285,6 +285,15 @@ ends and its values are held while the population keeps ageing. -/
 model_fn upperBound : bool :=
   !projection || startYear() > holdLineEnd
 
+/-- Whether the pension starts after the hold line under the projection: most of it is paid
+after 2040, where the projection ends. -/
+model_fn afterHoldLine : bool :=
+  projection && startYear() > holdLineEnd
+
+/-- Whether the law of 2026 is held fixed instead of the projection. -/
+model_fn frozenLaw : bool :=
+  !projection
+
 /-- The internal rate of return on the employee's half of the contributions, gross. -/
 model_fn returnEmployee : num :=
   step irr "Internal rate of return on the employee's contributions, gross" "%" :=
