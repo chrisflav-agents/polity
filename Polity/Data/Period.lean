@@ -60,6 +60,10 @@ def startMonth : Period → Nat
 def midpoint (p : Period) : Float :=
   p.year.toFloat + (p.startMonth.toFloat + p.months.toFloat / 2) / 12
 
+/-- The end of the period in fractional years: `2015` ends at `2016.0`, `2015-Q1` at `2015.25`. -/
+def endpoint (p : Period) : Float :=
+  p.year.toFloat + (p.startMonth + p.months).toFloat / 12
+
 /-- The same period one year earlier, the comparison base of a change on the previous year. -/
 def previousYear : Period → Period
   | .annual y => .annual (y - 1)

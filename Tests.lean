@@ -148,10 +148,88 @@ def evaluation (s : Suite) : IO Unit := do
   let far := { reform with id := "t", date := "2030-01-01" }
   let flagged := { line with observations := line.observations.modify 7 fun o =>
     { o with flag := some "b" } }
+  -- A break in 2017: only 2015 and 2016 are read.
   match eval flagged .linear with
-  | .ok e => s.check "evaluate notes a break" (e.notes.any (·.startsWith "The provider marks"))
-  | .error err => s.check "evaluate notes a break" false err
-  s.check "overlapping reforms" (overlappingReforms reform "x" 5 #[reform, other, far] == #["s"])
+  | .ok e =>
+    s.check "a break after the reform cuts the reading short"
+      (e.comparable && e.breaks == #[.annual 2017] && e.readUntil == some (.annual 2016) &&
+        e.postCount == 2 && e.outsideBand == 2 && (e.meanGap.map (approx · 5)) == some true &&
+        e.points.all (fun p => p.period.year < 2017 || p.gap.isNone) &&
+        e.notes.any (·.startsWith "A break is marked")) s!"{e.postCount} {e.notes}"
+  | .error err => s.check "evaluate a break after the reform" false err
+  -- A break in 2015, the first year after the reform: nothing can be read.
+  let flaggedAt := { line with observations := line.observations.modify 5 fun o =>
+    { o with flag := some "b" } }
+  match eval flaggedAt .linear with
+  | .ok e =>
+    s.check "a break before any year after the reform is not comparable"
+      (!e.comparable && e.breaks == #[.annual 2015] && e.meanGap.isNone && e.outsideBand == 0 &&
+        e.readUntil.isNone)
+  | .error err => s.check "evaluate a break at the reform" false err
+  -- A trend frozen on 2010–2014 while the series breaks in 2012 is not read against.
+  let frozenOn (series : Transformed) : Option Baseline :=
+    freeze reform "x" "" "2014-12-01" 5 series .linear
+  match frozenOn line with
+  | none => s.check "freeze a trend" false
+  | some b =>
+    s.check "a trend frozen before a break does not span it" (b.breaksWithin line.observations).isEmpty
+    let flaggedBefore := { line with observations := line.observations.modify 2 fun o =>
+      { o with flag := some "b" } }
+    s.check "a frozen trend spans a later-flagged break"
+      (b.breaksWithin flaggedBefore.observations == #[.annual 2012])
+    match evaluate reform "x" "" 5 flaggedBefore .linear none #[reform] (baseline := some b) with
+    | .ok e =>
+      s.check "a frozen trend fitted across a break is not read"
+        (!e.comparable && e.fittedAcross == #[.annual 2012] && e.meanGap.isNone &&
+          e.outsideBand == 0)
+    | .error err => s.check "evaluate a frozen trend across a break" false err
+    -- Fitted again from the break on, it spans none.
+    match frozenOn flaggedBefore with
+    | some b' =>
+      s.check "a trend refrozen from the break does not span it"
+        (b'.trend.fit.n == 3 && (b'.breaksWithin flaggedBefore.observations).isEmpty)
+    | none => s.check "refreeze from the break" false
+  -- A break in 2012, among the years before: the trend is fitted to 2012–2014 only.
+  let flaggedBefore := { line with observations := line.observations.modify 2 fun o =>
+    { o with flag := some "b" } }
+  match eval flaggedBefore .linear with
+  | .ok e =>
+    s.check "a break before the reform starts the fit"
+      (e.comparable && e.pre.any (·.first == .annual 2012) && e.pre.any (·.n == 3) &&
+        (e.meanGap.map (approx · 5 1e-6)) == some true) s!"{e.pre.map (·.n)} {e.meanGap}"
+  | .error err => s.check "evaluate a break before" false err
+  let event := { reform with kind := .event }
+  match evaluate event "x" "" 5 flaggedBefore .linear (some .linear) #[event] with
+  | .ok e =>
+    s.check "the notes of an event call it an event"
+      (e.notes.any (·.startsWith "Only 3 observations before the event") &&
+        !e.notes.any (·.contains "reform")) s!"{e.notes}"
+  | .error err => s.check "evaluate an event" false err
+  s.check "overlapping reforms" (overlappingReforms reform #["x"] 5 #[reform, other, far] == #["s"])
+  let recession : Reform := { reform with
+    id := "c", date := "2016-06-01", kind := .event, indicators := #["y"], economyWide := true }
+  let unrelated := { reform with id := "u", date := "2016-06-01", indicators := #["y"] }
+  s.check "an economy-wide event overlaps every series"
+    (overlappingReforms reform #["x"] 5 #[reform, recession, unrelated] == #["c"])
+  s.check "a comparison overlaps by either group"
+    (overlappingReforms reform #["z", "y"] 5 #[reform, unrelated] == #["u"])
+  -- In effect from 4 September 2015: the year 2015 is after it, not part of the trend.
+  let september := { reform with date := "2015-09-04" }
+  match evaluate september "x" "" 5 line .linear (some .linear) #[september] with
+  | .ok e =>
+    s.check "a year straddling the reform is not fitted"
+      (e.pre.any (·.last == .annual 2014) &&
+        e.points.any fun p => p.period == .annual 2015 && p.post && p.gap.isSome)
+      s!"{e.pre.map (·.last)}"
+  | .error err => s.check "evaluate a reform in September" false err
+  s.check "a period ends with its last month"
+    (approx (Period.annual 2015).endpoint 2016 && approx (Period.quarter 2015 1).endpoint 2015.25)
+  let census := annualSeries "population" [(2010, 81.8), (2011, 80.3), (2012, 80.4)]
+  let source : Link := { label := "", url := "" }
+  let census2011 : SeriesBreak := ⟨"DE", "population", .annual 2011, "", source⟩
+  let marked := census.withBreaks #[census2011]
+  s.check "a recorded break is flagged"
+    (marked.observations.map (·.isBreak) == #[false, true, false])
   -- Steady growth of 5% a year: on track for constant growth, above a straight line.
   let growing := yearly fun y => 100 * Float.pow 1.05 (y - 2010).toFloat
   match eval growing .exponential, eval growing .linear with
@@ -396,10 +474,14 @@ def handlers (s : Suite) : IO Unit := do
   match fromJson? (α := Api.ReformDetail)
       (get ["countries", "DE", "reforms", "income-tax-reform-2027"]).body with
   | .ok d =>
+    -- Net earnings break in 2024: two years since are too few for a trend to freeze.
     s.check "upcoming reform evaluated against frozen trends"
-      (!d.evaluations.isEmpty && d.evaluations.all (·.frozenAt.isSome))
+      (d.evaluations.any (·.frozenAt.isSome) &&
+        d.evaluations.all fun e => e.frozenAt.isSome || e.preTrend.isNone)
+    s.check "no trend frozen across the break in net earnings"
+      (d.evaluations.any fun e => e.indicator == "net-earnings" && e.preTrend.isNone)
     s.check "frozen trend projected into the years to come"
-      (d.evaluations.all fun e => e.projection.any fun p => p.t > 2027)
+      (d.evaluations.all fun e => e.preTrend.isNone || e.projection.any fun p => p.t > 2027)
     s.check "upcoming reform has its comparison"
       (d.comparisons.map (·.indicator) == #["families-to-childless"])
   | .error e => s.check "reform detail decodes" false e

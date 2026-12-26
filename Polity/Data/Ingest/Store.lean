@@ -14,7 +14,8 @@ import Polity.Data.Ingest.Dawum
 Series live as JSON files under `data/series/<country>/<indicator>.json`, one per series, written by
 `polity fetch` and committed: the data the API serves is reproducible from the repository, a
 refresh is a diff that can be reviewed, and the server needs no database. The whole store is a few
-hundred kilobytes and is read into memory at start.
+hundred kilobytes and is read into memory at start. The breaks the catalog records and the providers
+do not flag (`Catalog.seriesBreaks`) are flagged as the series are read.
 -/
 
 namespace Polity
@@ -64,7 +65,9 @@ def load (dir : System.FilePath) : IO (Store × Array String) := do
       unless ← path.pathExists do continue
       let text ← IO.FS.readFile path
       match Json.parse text >>= fromJson? (α := Series) with
-      | .ok s => store := { store with series := store.series.insert (c.code, i.id) s }
+      | .ok s =>
+        let s := s.withBreaks Catalog.seriesBreaks
+        store := { store with series := store.series.insert (c.code, i.id) s }
       | .error e => problems := problems.push s!"{path}: {e}"
     for r in Catalog.reformsOf c.code do
       let path := baselinePath dir c.code r.id
@@ -78,7 +81,12 @@ def saveBaselines (dir : System.FilePath) (country reform : String) (bs : Array 
     IO Unit := do
   let path := baselinePath dir country reform
   if let some parent := path.parent then IO.FS.createDirAll parent
-  IO.FS.writeFile path ((toJson bs).pretty 100 ++ "\n")
+  -- Fields without a value are left out, as in the trends frozen before they existed.
+  let json := toJson <| bs.map fun b => match toJson b with
+    | .obj kvs => Json.mkObj (kvs.foldl (init := []) fun acc (k : String) (v : Json) =>
+        if v.isNull then acc else (k, v) :: acc)
+    | j => j
+  IO.FS.writeFile path (json.pretty 100 ++ "\n")
 
 def save (dir : System.FilePath) (s : Series) : IO Unit := do
   let path := seriesPath dir s.country s.indicator

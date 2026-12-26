@@ -1,4 +1,4 @@
-import Polity.Data.Reform
+import Polity.Data.Catalog.Crises.DE
 
 /-!
 # Reforms and events in Germany
@@ -14,6 +14,34 @@ open Polity
 
 private def gii (label path : String) : Link :=
   { label, url := s!"https://www.gesetze-im-internet.de/{path}" }
+
+/-- A printed paper (Drucksache) of the 21st Bundestag, by its number in five digits. -/
+private def drucksache (label number : String) : Link :=
+  { label, url := s!"https://dserver.bundestag.de/btd/21/{number.take 3}/21{number}.pdf" }
+
+private def bmfIncomeTax : Link :=
+  { label := "Federal Ministry of Finance, 2 September 2026",
+    url := "https://www.bundesfinanzministerium.de/Content/DE/Pressemitteilungen/" ++
+      "Finanzpolitik/2026/09/2026-09-02-einkommensteuerreform.html" }
+
+private def minimumWageCommission : Link :=
+  { label := "Minimum Wage Commission, Fifth report on the effects of the minimum wage, 2025",
+    url := "https://www.sozialpolitik-aktuell.de/files/sozialpolitik-aktuell/_Politikfelder/\
+      Einkommen-Armut/Dokumente/2025_06_Mindestlohnkommission_Bericht2025.pdf" }
+
+private def minimumWage2026 : Link :=
+  { label := "Federal Government, Minimum wage 2027, 21 December 2026",
+    url := "https://www.bundesregierung.de/breg-de/schwerpunkte/wirksam-regieren/" ++
+      "mindestlohn-steigt-2391010" }
+
+private def bmgStabilisation : Link :=
+  { label := "Federal Ministry of Health, FAQ on the GKV-Beitragssatzstabilisierungsgesetz",
+    url := "https://www.bundesgesundheitsministerium.de/service/gesetze-und-verordnungen/" ++
+      "guv-21-lp/gkv-beitragssatzstabilisierungsgesetz-faq" }
+
+private def co2Price2027 : Link :=
+  { label := "Bundestag, hib 692/2026, 8 September 2026",
+    url := "https://www.bundestag.de/presse/hib/kurzmeldungen-1210950" }
 
 def reforms : Array Reform := #[
   { id := "reunification-1990", country := "DE", title := "Reunification",
@@ -105,7 +133,7 @@ def reforms : Array Reform := #[
     summary := "A minimum wage set by law for all sectors, €8.50 an hour, raised since on the \
       advice of a commission of employers and unions.",
     indicators := #["minimum-wage", "unemployment-rate", "employment-rate", "poverty-risk-rate",
-      "net-earnings"],
+      "net-earnings", "low-wage-share", "earnings-p10", "earnings-p50"],
     links := #[gii "MiLoG" "milog/"] },
   { id := "rent-brake-2015", country := "DE", title := "Rent brake",
     nativeTitle := "Mietpreisbremse", date := "2015-06-01", kind := .law, category := .housing,
@@ -119,6 +147,11 @@ def reforms : Array Reform := #[
     summary := "Germany admitted the refugees stranded in Hungary; about 890,000 asylum seekers \
       arrived in 2015.",
     indicators := #["net-migration", "population"],
+    links := #[
+      { label := "BAMF, Migrationsbericht 2015",
+        url := "https://www.bamf.de/SharedDocs/Anlagen/DE/Forschung/Migrationsberichte/" ++
+          "migrationsbericht-2015.pdf" },
+      bamfInZahlen "2016"],
     crisis := some
       { domain := .refugees, lastYear := some 2016,
         basis := "441,899 first applications for asylum in 2015 and 722,370 in 2016 (BAMF)." } },
@@ -138,7 +171,8 @@ def reforms : Array Reform := #[
     crisis := some
       { domain := .pandemic, lastYear := some 2023,
         basis := "The WHO declared a pandemic on 11 March 2020 and ended the emergency on 5 May \
-          2023." } },
+          2023." },
+    economyWide := true },
   { id := "energy-price-shock-2022", country := "DE", title := "Energy price shock",
     nativeTitle := "Energiepreiskrise", date := "2022-02-24", kind := .event,
     category := .prices,
@@ -147,12 +181,14 @@ def reforms : Array Reform := #[
     indicators := #["inflation", "cpi", "hicp", "gdp-growth"],
     crisis := some
       { domain := .economy, basis := "Names the economic crisis the series show around it.",
-        linkedTo := some "ukraine-invasion-2022" } },
+        linkedTo := some "ukraine-invasion-2022" },
+    economyWide := true },
   { id := "minimum-wage-12-2022", country := "DE", title := "Minimum wage €12",
     nativeTitle := "Mindestlohnerhöhung auf 12 Euro", date := "2022-10-01", kind := .law,
     category := .labour,
     summary := "Parliament raised the minimum wage to €12 an hour, bypassing the commission.",
-    indicators := #["minimum-wage", "employment-rate", "unemployment-rate", "poverty-risk-rate"],
+    indicators := #["minimum-wage", "employment-rate", "unemployment-rate", "poverty-risk-rate",
+      "low-wage-share", "earnings-p10", "earnings-p50"],
     links := #[gii "MiLoG" "milog/"] },
   { id := "citizens-income-2023", country := "DE", title := "Citizen's income",
     nativeTitle := "Bürgergeld", date := "2023-01-01", kind := .law, category := .labour,
@@ -163,8 +199,12 @@ def reforms : Array Reform := #[
   { id := "deutschlandticket-2023", country := "DE", title := "Deutschlandticket",
     nativeTitle := "Deutschlandticket", date := "2023-05-01", kind := .policy,
     category := .environment,
-    summary := "A monthly ticket for all local and regional public transport in Germany for €49.",
-    indicators := #["inflation", "co2-per-capita"] },
+    summary := "A monthly ticket for all local and regional public transport in Germany, launched \
+      at €49 a month.",
+    indicators := #["inflation", "co2-per-capita"],
+    links := #[{ label := "bpb, Deutschlandticket",
+                 url := "https://www.bpb.de/kurz-knapp/taegliche-dosis-politik/574792/" ++
+                   "deutschlandticket/" }] },
   -- Under way and to come: what is expected of them is recorded with them.
   { id := "minimum-wage-2026-2027", country := "DE", title := "Minimum wage €13.90 and €14.60",
     nativeTitle := "Mindestlohnerhöhung 2026 und 2027", date := "2026-01-01",
@@ -174,7 +214,9 @@ def reforms : Array Reform := #[
       for minijobs follows, to €633 a month.",
     indicators := #["minimum-wage", "earnings-p10", "low-wage-share", "employment-rate",
       "income-p10"],
-    links := #[gii "MiLoG" "milog/"],
+    links := #[gii "MiLoG" "milog/",
+      drucksache "Bundestag, Drucksache 21/1403 (the Commission's decision of 27 June 2025)" "01403",
+      minimumWage2026],
     comparisons := #[
       { id := "earnings-bottom-to-middle", treated := "earnings-p10", control := "earnings-p50",
         label := "Earnings at the 10th percentile, relative to the median",
@@ -186,13 +228,22 @@ def reforms : Array Reform := #[
           percentile as a percentage of the median." }],
     expectations := #[
       { indicator := "earnings-bottom-to-middle", direction := .up, horizon := 1,
-        claim := "The aim: the lowest wages rise faster than the middle." },
+        claim := "The aim: the Minimum Wage Commission looks to the EU's reference value of 60% \
+          of the median wage of full-time employees, so the lowest wages rise towards the middle.",
+        source := some minimumWage2026 },
       { indicator := "low-wage-share", direction := .down, horizon := 1,
-        claim := "Follows if the bottom rises towards the middle; the 2026 earnings survey will \
-          show it." },
+        claim := "Polity's reading: follows if the bottom rises towards the middle; the 2026 \
+          earnings survey will show it." },
       { indicator := "employment-rate", direction := .unclear, horizon := 2,
-        claim := "Disputed: employers warned of job losses, as they did before 2015, when the \
-          overall figures showed none." }] },
+        claim := "Disputed: employers' economists expect simple jobs to be lost (German \
+          Economic Institute); studies of the 2015 introduction found no notable effect on jobs \
+          with social insurance, fewer minijobs, and at most a moderately negative effect on \
+          overall employment (Minimum Wage Commission).",
+        source := some minimumWageCommission,
+        moreSources := #[
+          { label := "German Economic Institute (IW), 27 June 2025",
+            url := "https://www.iwkoeln.de/presse/iw-nachrichten/" ++
+              "hagen-lesch-schleichender-verlust-von-einfachen-jobs.html" }] }] },
   { id := "grundsicherungsgeld-2026", country := "DE", title := "Basic income support",
     nativeTitle := "Neue Grundsicherung (Grundsicherungsgeld)", date := "2026-07-01",
     announced := some "2026-03-05", kind := .law, category := .labour,
@@ -209,8 +260,21 @@ def reforms : Array Reform := #[
                          url := "https://www.bundestag.de/dokumente/textarchiv/2026/" ++
                            "kw10-de-grundsicherung-1150460" } },
       { indicator := "severe-deprivation-rate", direction := .unclear, horizon := 3,
-        claim := "Disputed: welfare charities expect the benefit cuts to deepen deprivation; the \
-          government expects work to reduce it." }] },
+        claim := "Disputed: welfare associations warn that the sanctions can end in homelessness \
+          (Diakonie) and ask for support instead of pressure (VdK); the coalition expects work to \
+          reduce hardship.",
+        source := some
+          { label := "epd, Diakonie criticises the reform, 5 March 2026",
+            url := "https://www.evangelisch.de/inhalte/253370/05-03-2026/" ++
+              "grundsicherung-diakonie-ruegt-von-misstrauen-gepraegte-reform" },
+        moreSources := #[
+          { label := "ZDFheute, Welfare associations criticise the basic income support, \
+              5 March 2026",
+            url := "https://www.zdfheute.de/politik/deutschland/" ++
+              "grundsicherung-kritik-sozialverbaende-100.html" },
+          { label := "Bundestag, 5 March 2026",
+            url := "https://www.bundestag.de/dokumente/textarchiv/2026/" ++
+              "kw10-de-grundsicherung-1150460" }] }] },
   { id := "pension-package-2026", country := "DE", title := "Pension package and active pension",
     nativeTitle := "Rentenpaket 2025 und Aktivrente", date := "2026-01-01", kind := .law,
     category := .labour,
@@ -218,6 +282,7 @@ def reforms : Array Reform := #[
       gives more pension credit for raising children born before 1992; since January 2026 up to \
       €2,000 a month earned past the retirement age is free of income tax.",
     indicators := #["employment-rate-65-69", "pension-expenditure", "poverty-rate-65plus"],
+    links := #[drucksache "Bundestag, Drucksache 21/1929 (the pension package)" "01929"],
     comparisons := #[
       { id := "older-workers", treated := "employment-rate-65-69",
         control := "employment-rate-60-64",
@@ -226,26 +291,43 @@ def reforms : Array Reform := #[
           64-year-olds: the tax exemption applies only past the retirement age." }],
     expectations := #[
       { indicator := "older-workers", direction := .up, horizon := 2,
-        claim := "The aim of the active pension: more people keep working past the retirement \
-          age." },
+        claim := "The aim of the active pension: working longer, by choice, is to pay off.",
+        source := some
+          { label := "Federal Ministry of Finance, 15 October 2025",
+            url := "https://www.bundesfinanzministerium.de/Content/DE/Pressemitteilungen/" ++
+              "Finanzpolitik/2025/10/2025-10-15-gesetzentwurf-zur-neuen-aktivrente.html" } },
       { indicator := "pension-expenditure", direction := .up, horizon := 5,
-        claim := "Holding the pension level and the extra credits cost money that the old \
-          formula would have saved." }] },
+        size := some "about €11 billion in 2031 for the pension level, about €5 billion a year \
+          from 2027 for the extra credits",
+        claim := "The bill: holding the pension level and the extra credits cost money that the \
+          old formula would have saved.",
+        source := some (drucksache "Bundestag, Drucksache 21/1929" "01929") }] },
   { id := "heating-law-2026", country := "DE", title := "Building Modernisation Act",
     nativeTitle := "Gebäudemodernisierungsgesetz (GModG)", date := "2026-07-29",
     announced := some "2026-07-10", kind := .law, category := .environment,
     summary := "Replaced the Buildings Energy Act: new heating systems no longer have to run on \
       65% renewable energy, and older gas and oil boilers need not be replaced; a quota for \
-      climate-neutral fuels will follow. The CO₂ price on heating and fuel stays at €55–65 in \
-      2027, and EU emissions trading for them starts only in 2028.",
+      climate-neutral fuels will follow. A government bill keeps the CO₂ price on heating and \
+      fuel at €55–65 in 2027 and puts off EU emissions trading for them to 2028.",
     indicators := #["renewable-heating", "energy-prices", "co2-per-capita"],
+    links := #[
+      { label := "Federal Government, The new Building Modernisation Act",
+        url := "https://www.bundesregierung.de/breg-de/aktuelles/" ++
+          "neues-gebaeudemodernisierungsgesetz-2430284" },
+      co2Price2027],
     expectations := #[
       { indicator := "renewable-heating", direction := .down, horizon := 3,
-        claim := "Critics: without the 65% rule fewer households switch from gas and oil; the \
-          coalition expects leaving the choice of technology open to do no worse." },
+        claim := "Critics: the law keeps fossil heating alive (Deutsche Umwelthilfe); the \
+          coalition expects leaving the choice of technology open to do no worse.",
+        source := some
+          { label := "Deutsche Umwelthilfe, 10 July 2026",
+            url := "https://www.duh.de/presse/pressemitteilungen/pressemitteilung/" ++
+              "katastrophales-gebaeudemodernisierungsgesetz-deutsche-umwelthilfe-bereitet-" ++
+              "verfassungsbeschwerde-vor/" } },
       { indicator := "energy-prices", direction := .unclear, horizon := 2,
-        claim := "A capped CO₂ price keeps heating costs down until 2028; then EU emissions \
-          trading sets it." }] },
+        claim := "The government bill: a CO₂ price held in a corridor keeps heating costs down \
+          until 2028; then EU emissions trading sets it.",
+        source := some co2Price2027 }] },
   { id := "health-contribution-stabilisation-2027", country := "DE",
     title := "Health insurance contribution stabilisation",
     nativeTitle := "GKV-Beitragssatzstabilisierungsgesetz", date := "2027-01-01",
@@ -254,13 +336,20 @@ def reforms : Array Reform := #[
       once by about 50%, and the income above which no contributions are due rises by €300 a \
       month more than usual.",
     indicators := #["out-of-pocket-health", "health-expenditure"],
-    links := #[gii "SGB V § 61" "sgb_5/__61.html"],
+    links := #[gii "SGB V § 61" "sgb_5/__61.html", bmgStabilisation],
     expectations := #[
       { indicator := "out-of-pocket-health", direction := .up, horizon := 1,
         size := some "co-payments about 50% higher",
-        claim := "Follows from the law: patients pay more of the cost themselves." },
+        claim := "Federal Ministry of Health: co-payments rise, so patients pay more of the cost \
+          themselves.",
+        source := some bmgStabilisation },
       { indicator := "health-expenditure", direction := .down, horizon := 2,
-        claim := "The aim: spending grows more slowly than it would have." }] },
+        claim := "The aim: spending grows more slowly than it would have, so that contribution \
+          rates stay stable.",
+        source := some
+          { label := "Federal Ministry of Health, 10 July 2026",
+            url := "https://www.bundesgesundheitsministerium.de/presse/pressemitteilungen/" ++
+              "bundestag-beschliesst-gkv-beitragssatzstabilisierunggesetz-pm-10-07-2026" } }] },
   { id := "income-tax-reform-2027", country := "DE", title := "Income tax reform 2027",
     nativeTitle := "Einkommensteuerreformgesetz 2027", date := "2027-01-01",
     announced := some "2026-09-02", status := .inParliament, kind := .law,
@@ -269,9 +358,7 @@ def reforms : Array Reform := #[
       benefit from €259 to €267 and then €272 a month per child. In parliament since 8 October \
       2026; the Bundesrat must agree.",
     indicators := #["net-earnings", "net-earnings-family", "tax-revenue", "poverty-rate-families"],
-    links := #[{ label := "Federal Ministry of Finance, 2 September 2026",
-                 url := "https://www.bundesfinanzministerium.de/Content/DE/Pressemitteilungen/" ++
-                   "Finanzpolitik/2026/09/2026-09-02-einkommensteuerreform.html" }],
+    links := #[bmfIncomeTax],
     comparisons := #[
       { id := "families-to-childless", treated := "poverty-rate-families",
         control := "poverty-rate-childless",
@@ -281,13 +368,16 @@ def reforms : Array Reform := #[
     expectations := #[
       { indicator := "net-earnings-family", direction := .up, horizon := 1,
         size := some "about €10 billion a year for all taxpayers",
-        claim := "Federal Ministry of Finance: families with children gain most." },
+        claim := "Federal Ministry of Finance: a higher basic allowance and higher child benefit, \
+          about €10 billion of relief in all.",
+        source := some bmfIncomeTax },
       { indicator := "families-to-childless", direction := .down, horizon := 3,
-        claim := "Follows from higher child benefit, if it reaches poor families (the state \
-          deducts it from basic income support)." },
+        claim := "Polity's reading: follows from higher child benefit, if it reaches poor \
+          families (the state deducts it from basic income support)." },
       { indicator := "tax-revenue", direction := .down, horizon := 1,
         size := some "about €10 billion a year",
-        claim := "Federal Ministry of Finance." }] }
+        claim := "Federal Ministry of Finance: the relief is revenue the state forgoes.",
+        source := some bmfIncomeTax }] }
 ]
 
 end Polity.Catalog.DE
