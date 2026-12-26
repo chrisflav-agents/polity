@@ -1,4 +1,5 @@
 import Polity.Models.Lang.Pretty
+import Polity.Models.Lang.Translation
 
 /-!
 # TypeScript from the model language
@@ -30,6 +31,8 @@ structure Module where
   inputs : Array Input
   /-- The functions the frontend calls; every function they call is included. -/
   entries : Array Fn
+  /-- The model's words in the languages other than English, written next to the English. -/
+  translations : Translations := #[]
 
 namespace TypeScript
 
@@ -323,10 +326,19 @@ def Module.typeScript (m : Module) : String := Id.run do
   let paramLines := params.toList.map fun p => s!"  {p.name}: {shortest p.value},"
   let paramsBlock := "/** The parameters of the model, each cited in `paramInfo`. */\n" ++
     "export const params = {\n" ++ "\n".intercalate paramLines ++ "\n} as const;\n"
+  -- Each entry's words in every other language: `i18n: { de: { … } }`, empty where there is no
+  -- translation.
+  let i18n (f : Translation → Option String) : String :=
+    let parts := m.translations.filterMap fun (l, t) => (f t).map fun body => s!"{l.code}: \{ {body} }"
+    s!"i18n: \{ {", ".intercalate parts.toList} }"
+  let strs (xs : Array String) : String := "[" ++ ", ".intercalate (xs.toList.map jsonString) ++ "]"
   let paramInfo := "export const paramInfo = [\n" ++ String.join (params.toList.map fun p =>
     s!"  \{ name: {jsonString p.name}, value: {shortest p.value}, unit: {jsonString p.unit}, " ++
     s!"description: {jsonString p.description}, source: {jsonString p.source.label}, " ++
-    s!"url: {jsonString p.source.url} },\n") ++ "];\n"
+    s!"url: {jsonString p.source.url}, " ++
+    i18n (fun t => (t.param? p.name).map fun d =>
+      s!"description: {jsonString d}, unit: {jsonString (t.term p.unit)}, " ++
+      s!"source: {jsonString (t.term p.source.label)}") ++ " },\n") ++ "];\n"
   let tableLines := tables.toList.map fun t =>
     s!"  {t.name}: \{\n    start: {t.start},\n    rows: {t.rows},\n    colStart: {t.colStart},\n" ++
     s!"    cols: {t.cols},\n    values: {valuesLiteral t.values},\n  },"
@@ -335,7 +347,10 @@ def Module.typeScript (m : Module) : String := Id.run do
   let tableInfo := "export const tableInfo = [\n" ++ String.join (tables.toList.map fun t =>
     s!"  \{ name: {jsonString t.name}, keys: {(toJson t.keys).compress}, " ++
     s!"description: {jsonString t.description}, source: {jsonString t.source.label}, " ++
-    s!"url: {jsonString t.source.url} },\n") ++ "];\n"
+    s!"url: {jsonString t.source.url}, " ++
+    i18n (fun tr => (tr.table? t.name).map fun d =>
+      s!"description: {jsonString d}, keys: {strs (t.keys.map tr.term)}, " ++
+      s!"source: {jsonString (tr.term t.source.label)}") ++ " },\n") ++ "];\n"
   let inputsBlock := "/** The inputs of the model, as the website's controls set them. */\n" ++
     "export interface Inputs {\n" ++ String.join (m.inputs.toList.map fun i =>
       s!"  /** {i.label}{if i.unit.isEmpty then "" else s!" ({i.unit})"} */\n  {i.name}: {tsType i.ty};\n") ++ "}\n"
@@ -349,7 +364,10 @@ def Module.typeScript (m : Module) : String := Id.run do
   let inputInfo := "export const inputInfo = [\n" ++ String.join (m.inputs.toList.map fun i =>
     s!"  \{ name: {jsonString i.name}, type: {jsonString (toString i.ty)}, label: {jsonString i.label}, " ++
     s!"description: {jsonString i.description}, unit: {jsonString i.unit}, min: {shortest i.min}, " ++
-    s!"max: {shortest i.max}, step: {shortest i.step}, options: {options i} },\n") ++
+    s!"max: {shortest i.max}, step: {shortest i.step}, options: {options i}, " ++
+    i18n (fun t => (t.input? i.name).map fun it =>
+      s!"label: {jsonString it.label}, description: {jsonString it.description}, " ++
+      s!"unit: {jsonString (t.term i.unit)}, options: {strs it.options}") ++ " },\n") ++
     "] as const;\n"
   let functions := "\n".intercalate (fns.toList.map function)
   let stepInfo := "/** Every step of every function, in order, with its formula. */\n" ++
@@ -357,7 +375,9 @@ def Module.typeScript (m : Module) : String := Id.run do
       f.body.steps.toList.map fun s =>
         s!"  \{ fn: {jsonString f.name}, name: {jsonString s.name}, " ++
         s!"description: {jsonString s.description}, unit: {jsonString s.unit}, " ++
-        s!"formula: {jsonString s.expr.formula} },\n") ++ "];\n"
+        s!"formula: {jsonString s.expr.formula}, " ++
+        i18n (fun t => (t.step? f.name s.name).map fun d =>
+          s!"description: {jsonString d}, unit: {jsonString (t.term s.unit)}") ++ " },\n") ++ "];\n"
   let fnInfo := "/** Every function, with its parameters and where it is defined. */\n" ++
     "export const functionInfo = [\n" ++ String.join (fns.toList.map fun f =>
       s!"  \{ name: {jsonString f.name}, params: {(toJson (f.params.map (·.1))).compress}, " ++

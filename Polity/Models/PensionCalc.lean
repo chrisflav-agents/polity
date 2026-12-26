@@ -1,5 +1,6 @@
 import Polity.Models.PensionCalc.Baev
 import Polity.Models.Lang.TypeScript
+import Polity.Models.PensionCalc.German
 
 /-!
 # The pension calculator
@@ -19,9 +20,9 @@ open Lean Polity Polity.Lang
 /-- A pension scheme: what the calculator shows of it, each a function of the model language. -/
 structure Scheme where
   id : String
-  name : String
+  name : LText
   /-- The name in a column of the comparison. -/
-  shortName : String
+  shortName : LText
   /-- Where its TypeScript is written, relative to the repository. -/
   file : String
   inputs : Array Input
@@ -44,15 +45,17 @@ structure Scheme where
   upperBound : Fn
   /-- Why a start is not allowed, in words: the end of the calculator's message "The pension
   cannot start at …:". -/
-  startRule : String
+  startRule : LText
   /-- Notes the calculator shows under the results: each when its function (of type `bool`)
   holds for the inputs. -/
-  notes : Array (Fn × String) := #[]
+  notes : Array (Fn × LText) := #[]
   /-- A note the calculator shows when this scheme is shown side by side with another. -/
-  comparisonNote : String := ""
+  comparisonNote : LText := ""
   /-- Sentences the calculator adds to `comparisonNote`: each when its function (of type `bool`)
   holds for the inputs. -/
-  comparisonNotes : Array (Fn × String) := #[]
+  comparisonNotes : Array (Fn × LText) := #[]
+  /-- The words of the model in the languages other than English. -/
+  translations : Translations := #[(.de, german)]
   /-- Hand-picked golden cases: a name and the inputs changed from the defaults. -/
   golden : Array (String × List (String × Float)) := #[]
 
@@ -68,20 +71,33 @@ def Scheme.roles (s : Scheme) : Array (String × Fn) :=
     ("upperBound", s.upperBound)]
 
 def Scheme.module (s : Scheme) : Lang.Module :=
-  { title := s!"The pension calculator: {s.name}", origin := "Polity/Models/PensionCalc",
+  { title := s!"The pension calculator: {s.name.en}", origin := "Polity/Models/PensionCalc",
     inputs := s.inputs,
-    entries := s.roles.map (·.2) ++ s.notes.map (·.1) ++ s.comparisonNotes.map (·.1) }
+    entries := s.roles.map (·.2) ++ s.notes.map (·.1) ++ s.comparisonNotes.map (·.1),
+    translations := s.translations }
 
-/-- The scheme as a TypeScript file: the module, and the scheme object the calculator takes. -/
+/-- The scheme as a TypeScript file: the module, and the scheme object the calculator takes,
+each text in English and, in `i18n`, in every language it is translated into. -/
 def Scheme.typeScript (s : Scheme) : String :=
+  let js := TypeScript.jsonString
+  let others := Locale.all.filter (· != .en)
+  -- `i18n: { de: { name: "…" } }` for the fields that have words in the language.
+  let i18n (fields : Array (String × LText)) : String :=
+    let parts := others.filterMap fun l =>
+      let fs := fields.filter (·.2.has l)
+      if fs.isEmpty then none
+      else some s!"{l.code}: \{ {", ".intercalate (fs.toList.map fun (k, t) => s!"{k}: {js (t.get l)}")} }"
+    s!"i18n: \{ {", ".intercalate parts.toList} }"
+  let note (f : Fn) (t : LText) := s!"    \{ when: {f.name}, text: {js t.en}, {i18n #[("text", t)]} },\n"
   s.module.typeScript ++ "\n/** The scheme, its functions by the role the calculator gives them. */\n" ++
-    s!"export const scheme = \{\n  id: {TypeScript.jsonString s.id},\n  name: {TypeScript.jsonString s.name},\n" ++
-    s!"  shortName: {TypeScript.jsonString s.shortName},\n  startRule: {TypeScript.jsonString s.startRule},\n" ++
-    s!"  comparisonNote: {TypeScript.jsonString s.comparisonNote},\n" ++
-    "  notes: [\n" ++ String.join (s.notes.toList.map fun (f, t) =>
-      s!"    \{ when: {f.name}, text: {TypeScript.jsonString t} },\n") ++ "  ],\n" ++
-    "  comparisonNotes: [\n" ++ String.join (s.comparisonNotes.toList.map fun (f, t) =>
-      s!"    \{ when: {f.name}, text: {TypeScript.jsonString t} },\n") ++ "  ],\n" ++
+    s!"export const scheme = \{\n  id: {js s.id},\n  name: {js s.name.en},\n" ++
+    s!"  shortName: {js s.shortName.en},\n  startRule: {js s.startRule.en},\n" ++
+    s!"  comparisonNote: {js s.comparisonNote.en},\n" ++
+    s!"  {i18n #[("name", s.name), ("shortName", s.shortName), ("startRule", s.startRule),
+      ("comparisonNote", s.comparisonNote)]},\n" ++
+    "  notes: [\n" ++ String.join (s.notes.toList.map fun (f, t) => note f t) ++ "  ],\n" ++
+    "  comparisonNotes: [\n" ++ String.join (s.comparisonNotes.toList.map fun (f, t) => note f t) ++
+    "  ],\n" ++
     String.join (s.roles.toList.map fun (r, f) => s!"  {r}: {f.name},\n") ++ "};\n"
 
 /-- The golden cases of the statutory pension: the defaults, and one or two inputs changed from

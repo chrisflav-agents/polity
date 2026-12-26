@@ -1,4 +1,5 @@
 import Polity.Data.Ingest.Store
+import Polity.I18n
 
 /-!
 # Figures and their computation
@@ -40,6 +41,9 @@ structure Model where
   implementation : String
   /-- The file and line of the implementation (`source%`). -/
   source : String
+  /-- Set in a language other than English when the model's words are the English ones, not yet
+  translated; absent in English. -/
+  fallback : Option Bool := none
   deriving Repr, Inhabited, ToJson, FromJson
 
 /-- One series a computation read. -/
@@ -53,6 +57,9 @@ structure SeriesUse where
   /-- The first and last period of the series as stored. -/
   first : String
   last : String
+  /-- Set in a language other than English when the indicator's name is the English one, not
+  yet translated; absent in English. -/
+  fallback : Option Bool := none
   deriving Repr, Inhabited, ToJson, FromJson
 
 /-- A series by country and indicator. -/
@@ -69,6 +76,9 @@ structure Step where
   formula : Option String := none
   /-- The model the step applies, by id. -/
   model : Option String := none
+  /-- Set in a language other than English when the description is the English one, not yet
+  translated; absent in English. -/
+  fallback : Option Bool := none
   deriving Repr, Inhabited, ToJson, FromJson
 
 /-- Everything a computation read and did, in order. -/
@@ -84,30 +94,63 @@ structure Trace where
   references : Array Link := #[]
   /-- What a reader should know about the result: gaps, breaks, caveats. -/
   notes : Array String := #[]
+  /-- Set in a language other than English when a note, a reference or a text of the figure is
+  the English one, not yet translated; absent in English. -/
+  fallback : Option Bool := none
   deriving Repr, Inhabited, ToJson, FromJson
 
-/-- What a computation can read: the stored series. -/
+instance (priority := high) : ToJson Model :=
+  ⟨fun m => Json.withoutNulls ["fallback"] (instToJsonModel.toJson m)⟩
+instance (priority := high) : ToJson SeriesUse :=
+  ⟨fun u => Json.withoutNulls ["fallback"] (instToJsonSeriesUse.toJson u)⟩
+instance (priority := high) : ToJson Step :=
+  ⟨fun s => Json.withoutNulls ["fallback"] (instToJsonStep.toJson s)⟩
+instance (priority := high) : ToJson Trace :=
+  ⟨fun t => Json.withoutNulls ["fallback"] (instToJsonTrace.toJson t)⟩
+
+/-- What a computation can read: the stored series, and the language it writes its words in. -/
 structure Calc.Env where
   store : Store
+  locale : Locale := .en
 
 /-- A computation over the stored data that records what it reads and does. -/
 abbrev Calc := ReaderT Calc.Env (StateT Trace (Except String))
 
 namespace Calc
 
-/-- Run a computation on the store. -/
-def run {α : Type} (c : Calc α) (store : Store) : Except String (α × Trace) :=
-  (ReaderT.run c { store }).run {}
+/-- Run a computation on the store, writing its words in a language (English by default). -/
+def run {α : Type} (c : Calc α) (store : Store) (locale : Locale := .en) :
+    Except String (α × Trace) :=
+  (ReaderT.run c { store, locale }).run {}
+
+/-- The language the computation writes its words in. -/
+def locale : Calc Locale := return (← read).locale
+
+/-- Mark the trace as holding a text not yet translated into its language. -/
+private def markFallback : Calc Unit :=
+  modify fun t => { t with fallback := some true }
+
+/-- A text in the computation's language; English, and the trace marked, where it has none. -/
+def text (t : LText) : Calc String := do
+  let l ← locale
+  unless t.has l do markFallback
+  return t.get l
+
+/-- A number as the computation's language writes it (`formatNumberIn`). -/
+def fmt (v : Float) (decimals : Nat := 1) : Calc String :=
+  return formatNumberIn (← locale) v decimals
 
 /-- Record that a series was read, once. -/
 private def recordSeries (s : Series) : Calc Unit := do
-  let ind := Catalog.indicator? s.indicator
+  let l ← locale
+  let ind := (Catalog.indicator? s.indicator).map (Catalog.localize l)
   let periodText (o : Option Observation) := (o.map (toString ·.period)).getD ""
   let use : SeriesUse :=
     { country := s.country, indicator := s.indicator,
-      name := (ind.map (·.name)).getD s.indicator, unit := (ind.map (·.unit)).getD "",
+      name := (ind.map (·.1.name)).getD s.indicator, unit := (ind.map (·.1.unit)).getD "",
       provenance := s.provenance, first := periodText s.observations[0]?,
-      last := periodText s.observations.back? }
+      last := periodText s.observations.back?,
+      fallback := if ind.any (·.2) then some true else none }
   let key : SeriesKey := { country := s.country, indicator := s.indicator }
   modify fun t =>
     if t.sources.contains key then t
@@ -146,14 +189,22 @@ def storeOf (countries indicators : Array String) : Calc Store := do
         out := { out with series := out.series.insert (c, i) s }
   return out
 
+/-- A step's description in the computation's language, and whether it is the English one in
+another language. -/
+private def stepText (d : LText) : Calc (String × Option Bool) := do
+  let l ← locale
+  return (d.get l, if d.has l then none else some true)
+
 /-- Record a step. -/
-def step (description : String) (formula : Option String := none) : Calc Unit :=
-  modify fun t => { t with steps := t.steps.push { description, formula } }
+def step (description : LText) (formula : Option String := none) : Calc Unit := do
+  let (description, fallback) ← stepText description
+  modify fun t => { t with steps := t.steps.push { description, formula, fallback } }
 
 /-- Record that a model was used, with the step that applies it. -/
-def uses (m : Model) (description : String) (formula : Option String := none) : Calc Unit :=
+def uses (m : Model) (description : LText) (formula : Option String := none) : Calc Unit := do
+  let (description, fallback) ← stepText description
   modify fun t =>
-    { t with steps := t.steps.push { description, formula, model := some m.id },
+    { t with steps := t.steps.push { description, formula, model := some m.id, fallback },
              models := if t.models.contains m.id then t.models else t.models.push m.id }
 
 /-- Record a published table or report that numbers were taken from, once. -/
@@ -162,9 +213,14 @@ def cite (link : Link) : Calc Unit :=
     if t.references.any (·.url == link.url) then t
     else { t with references := t.references.push link }
 
+/-- Record a published table or report, with its label in each language, once. -/
+def citeText (label : LText) (url : String) : Calc Unit := do
+  cite { label := ← text label, url }
+
 /-- Record a note for the reader, once. -/
-def note (text : String) : Calc Unit :=
-  modify fun t => if t.notes.contains text then t else { t with notes := t.notes.push text }
+def note (note : LText) : Calc Unit := do
+  let note ← text note
+  modify fun t => if t.notes.contains note then t else { t with notes := t.notes.push note }
 
 /-- Fail with a message unless the value is there. -/
 def need {α : Type} (what : String) : Option α → Calc α
@@ -345,20 +401,7 @@ structure Quantity where
 /-- A number with a fixed count of decimals, a minus sign for negatives and a thin space between
 thousands, as the website writes numbers: `formatNumber 12345.678 1 = "12 345.7"`. -/
 def formatNumber (v : Float) (decimals : Nat := 1) : String :=
-  let scale := Float.pow 10 decimals.toFloat
-  let r := (v.abs * scale).round
-  let whole := (r / scale).floor
-  let frac := r - whole * scale
-  let digits := toString whole.toUInt64.toNat
-  let grouped := String.ofList <| (digits.toList.reverse.zipIdx.foldl (init := []) fun acc (c, i) =>
-    if i > 0 && i % 3 == 0 then c :: ' ' :: acc else c :: acc)
-  let fracText :=
-    if decimals == 0 then ""
-    else
-      let f := toString frac.toUInt64.toNat
-      "." ++ String.ofList (List.replicate (decimals - f.length) '0') ++ f
-  let sign := if v < 0 && r > 0 then "−" else ""
-  sign ++ grouped ++ fracText
+  formatNumberIn .en v decimals
 
 /-- The text of an optional number: `–` if there is none. -/
 def formatOpt (v : Option Float) (decimals : Nat := 1) : String :=
