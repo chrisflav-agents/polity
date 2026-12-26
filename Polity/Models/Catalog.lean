@@ -4,6 +4,7 @@ import Polity.Models.Pensions
 import Polity.Models.Crises
 import Polity.Models.Evaluation
 import Polity.Models.Health
+import Polity.Models.SyntheticControl
 import Polity.Models.AiLabour.Doc
 import Polity.Data.Catalog
 
@@ -406,10 +407,71 @@ def spendingInWages : Model where
   implementation := "Polity.Health.wageShare"
   source := source% Polity.Health.wageShare
 
+/-- A country's outcome without a reform, as a weighted average of countries without it. -/
+def syntheticControl : Model where
+  id := "synthetic-control"
+  name := "Synthetic control"
+  summary := "What a country's outcome would have been without a reform, estimated as the \
+    weighted average of other countries that best follows it in the years before."
+  description := #[
+    "The treated country is compared with a synthetic twin: a weighted average of countries the \
+    reform did not reach, the donors. The weights are not negative and add up to one, so the \
+    twin is a mix of real countries and never extrapolates beyond them. They are chosen so that \
+    the twin's outcome follows the country's own as closely as possible, by least squares, in \
+    the years before the reform. After it, the gap between the country and its twin is the \
+    estimate of what the reform changed.",
+    "Whether a gap is unusual is judged by placebos. Every donor is treated in turn as if it had \
+    had the reform in the same year, with the other donors as its pool. For each, the root mean \
+    squared gap after the reform is divided by that before, so that a country its twin follows \
+    badly before does not count as a large effect. The treated country's rank among these \
+    ratios, divided by the number of countries, is a permutation p-value: the chance of a ratio \
+    at least as large if the reform had been given to a country at random.",
+    "The same comparison with equal weights on every donor is a difference-in-differences: the \
+    change in the gap between the country and the mean of the others from the years before to \
+    the years after.",
+    "The weights are found by accelerated projected gradient descent on the simplex. The problem \
+    is convex, so the smallest misfit is found, to many digits in a few thousand steps; where \
+    donors move much alike, other weights can fit almost as well, which the leave-one-out fits \
+    show."]
+  formulas := #[
+    "w = argmin Σₜ₍before₎ (yₜ − Σⱼ wⱼ xⱼₜ)²  subject to wⱼ ≥ 0, Σⱼ wⱼ = 1",
+    "synthetic(t) = Σⱼ wⱼ xⱼₜ;  gap(t) = y(t) − synthetic(t)",
+    "ratio = √(mean gap² after) ÷ √(mean gap² before);  p = rank of the ratio ÷ number of countries",
+    "difference-in-differences = mean gap after − mean gap before, with wⱼ = 1 ÷ number of donors"]
+  assumptions := #[
+    "No donor had a reform or shock of its own after the reform year that moved the outcome: a \
+    donor hit by a crisis of its own makes the treated country look better than it was. Donors \
+    are kept or left out by a stated rule, and the result is shown for other pools.",
+    "The reform did not move the donors' outcomes: no spillover through trade or wages from the \
+    treated country to its neighbours.",
+    "What set the country's outcome in the years before, observed or not, keeps working the same \
+    way after: a twin that followed the country only by chance does not stand for it. A long \
+    and close fit before makes that more likely; the misfit before is reported.",
+    "The weights are fitted to the outcome itself in every year before, not to other predictors \
+    such as income or industry, which keeps the choice of predictors from steering the result.",
+    "A placebo p-value is only as fine as the number of donors: with n countries it cannot be \
+    smaller than 1 ÷ n.",
+    "The outcome is measured the same way in every country and year; a break in one country's \
+    series is a gap of its own."]
+  references := #[
+    "Abadie, A. and J. Gardeazabal (2003), The Economic Costs of Conflict: A Case Study of the \
+    Basque Country, American Economic Review 93(1).",
+    "Abadie, A., A. Diamond and J. Hainmueller (2010), Synthetic Control Methods for Comparative \
+    Case Studies, Journal of the American Statistical Association 105(490).",
+    "Abadie, A. (2021), Using Synthetic Controls: Feasibility, Data Requirements, and \
+    Methodological Aspects, Journal of Economic Literature 59(2).",
+    "Beck, A. and M. Teboulle (2009), A Fast Iterative Shrinkage-Thresholding Algorithm for \
+    Linear Inverse Problems, SIAM Journal on Imaging Sciences 2(1).",
+    "Duchi, J., S. Shalev-Shwartz, Y. Singer and T. Chandra (2008), Efficient Projections onto \
+    the l1-Ball for Learning in High Dimensions, ICML."]
+  implementation := "Polity.SyntheticControl.fit"
+  source := source% Polity.SyntheticControl.fit
+
 /-- Every model, in the order of the list of models. -/
 def all : Array Model := #[costPerOldPerson, costFrontier, lifeCycle, wageBillReturn, median,
   crisisRules, crisesAtRandom, economicCrisis, realPrices, indexNumbers, trendEvaluation, healthRegression,
-  highPerformers, spendingInWages, aiLabourMarket, aiLabourCalibration, aiValueChain]
+  highPerformers, spendingInWages, aiLabourMarket, aiLabourCalibration, aiValueChain,
+  syntheticControl]
 
 /-- A series after transforms, as `real` or `index:2005,real`; `none` if it is not stored. Reads
 the consumer price index or the population if a transform needs them, and records each

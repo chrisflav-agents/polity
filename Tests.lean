@@ -1472,6 +1472,76 @@ def figureHelpers (s : Suite) : IO Unit := do
   s.check "parse an entity of Our World in Data"
     ((Ingest.Owid.parse csv "OWID_GFR" "v").toOption.map (·.map (·.value)) == some #[0.79])
 
+/-- The synthetic control: the projection onto the simplex, weights recovered where they are
+known, donors left out for want of data, the gap, placebos and the difference-in-differences. -/
+def syntheticControl (s : Suite) : IO Unit := do
+  let close (a b : Array Float) (eps : Float := 1e-4) : Bool :=
+    a.size == b.size && (a.zip b).all fun (x, y) => approx x y eps
+  -- The projection onto the simplex, against cases worked by hand.
+  s.check "a point of the simplex stays" (close (SyntheticControl.projectSimplex #[0.25, 0.75])
+    #[0.25, 0.75] 1e-12)
+  s.check "the projection cuts to a corner" (close (SyntheticControl.projectSimplex #[2, 0])
+    #[1, 0] 1e-12)
+  s.check "equal coordinates project to equal weights"
+    (close (SyntheticControl.projectSimplex #[-1, -1, -1, -1]) #[0.25, 0.25, 0.25, 0.25] 1e-12)
+  s.check "the projection moves every coordinate by the same amount"
+    (close (SyntheticControl.projectSimplex #[0.6, 0.6, -0.5]) #[0.5, 0.5, 0] 1e-12)
+  -- Weights where the answer is known.
+  let a : Array Float := #[1, 3, 2, 5, 4, 6]
+  let b : Array Float := #[4, 1, 5, 2, 6, 3]
+  let c : Array Float := #[2, 2, 7, 1, 1, 8]
+  let mix := (a.zip b).map fun (x, y) => 0.3 * x + 0.7 * y
+  s.check "an exact mix of donors is recovered"
+    (close (SyntheticControl.fitWeights mix #[a, b, c]) #[0.3, 0.7, 0])
+  s.check "a copy of one donor puts all weight on it"
+    (close (SyntheticControl.fitWeights c #[a, b, c]) #[0, 0, 1])
+  let above := (a.zip b).map fun (x, y) => max x y + 10
+  let high := (a.zip b).map fun (x, y) => max x y + 5
+  s.check "a country above every donor gets the highest donor"
+    (close (SyntheticControl.fitWeights above #[a, b, high]) #[0, 0, 1])
+  s.check "weights of one donor" (SyntheticControl.fitWeights a #[b] == #[1])
+  -- A panel: the treated country is half A and half B before, and two points higher after.
+  let yrs := SyntheticControl.years 2000 2009
+  let unit (id : String) (f : Nat → Float) : SyntheticControl.Outcome :=
+    { id, values := yrs.map fun y => (y, f y) }
+  let fa (y : Nat) : Float := (y - 2000).toFloat
+  let fb (y : Nat) : Float := 10 - ((y - 2000) % 3).toFloat
+  let fc (y : Nat) : Float := 4 + ((y * 7) % 5).toFloat
+  let fd (y : Nat) : Float := 3 + ((y * 3) % 4).toFloat
+  let ft (y : Nat) : Float := 0.5 * fa y + 0.5 * fb y + (if y ≥ 2006 then 2 else 0)
+  let gappy : SyntheticControl.Outcome :=
+    { id := "G", values := (yrs.filter (· != 2003)).map fun y => (y, fa y) }
+  let units := #[unit "T" ft, unit "A" fa, unit "B" fb, unit "C" fc, unit "D" fd, gappy]
+  let spec : SyntheticControl.Spec :=
+    { treated := "T", pool := #["A", "B", "C", "D", "G", "T"],
+      preYears := SyntheticControl.years 2000 2005, postYears := SyntheticControl.years 2006 2009 }
+  match SyntheticControl.fit units spec with
+  | none => s.check "synthetic control fits" false
+  | some r =>
+    s.check "a donor without every year is left out" (r.donors == #["A", "B", "C", "D"]
+      && r.missing == #["G"])
+    s.check "the weights recover the mix" (close r.weights #[0.5, 0.5, 0, 0] 1e-3)
+    s.check "the twin follows the country before" (r.preRmspe < 1e-3)
+    s.check "the gap after is the step" (approx r.meanPostGap 2 1e-3)
+    s.check "the gap of a year" ((r.gap? 2007).any (approx · 2 1e-3))
+    s.check "the main donors, heaviest first"
+      ((r.mainDonors.map (·.1)).toList.mergeSort (· < ·) == ["A", "B"])
+    let ps := SyntheticControl.placebos units r
+    s.check "a placebo per donor" (ps.size == 4)
+    let (k, p) := SyntheticControl.rank r ps
+    s.check "the treated country's ratio ranks first" (k == 1 && approx p (1 / 5))
+    let loo := SyntheticControl.leaveOneOut units r
+    s.check "one fit without each main donor" (loo.size == 2)
+  s.check "no fit without the treated country's years"
+    (SyntheticControl.fit units { spec with treated := "G" }).isNone
+  s.check "no fit without donors"
+    (SyntheticControl.fit units { spec with pool := #["G"] }).isNone
+  -- With equal weights the comparison is a difference-in-differences: here the treated country
+  -- is the mean of A and B plus the step, so against the mean of A and B the change is the step.
+  match SyntheticControl.equalWeights units { spec with pool := #["A", "B"] } with
+  | none => s.check "equal weights" false
+  | some r => s.check "difference-in-differences is the step" (approx r.difference 2 1e-9)
+
 def main : IO UInt32 := do
   let s : Suite := { passed := ← IO.mkRef 0, failed := ← IO.mkRef #[] }
   periods s
@@ -1491,6 +1561,7 @@ def main : IO UInt32 := do
   site s
   figureHelpers s
   typeScript s
+  syntheticControl s
   let failed ← s.failed.get
   for f in failed do IO.eprintln s!"FAIL {f}"
   IO.println s!"{← s.passed.get} passed, {failed.size} failed"
