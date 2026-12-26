@@ -162,7 +162,8 @@ def reforms : Array Reform := #[
   { id := "deutschlandticket-2023", country := "DE", title := "Deutschlandticket",
     nativeTitle := "Deutschlandticket", date := "2023-05-01", kind := .policy,
     category := .environment,
-    summary := "A monthly ticket for all local and regional public transport in Germany for €49.",
+    summary := "A monthly ticket for all local and regional public transport in Germany, launched \
+      at €49 a month.",
     indicators := #["inflation", "co2-per-capita"] },
   -- Under way and to come: what is expected of them is recorded with them.
   { id := "minimum-wage-2026-2027", country := "DE", title := "Minimum wage €13.90 and €14.60",
