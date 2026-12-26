@@ -1,4 +1,4 @@
-import Polity.Models.PensionCalc.Grv
+import Polity.Models.PensionCalc.Baev
 import Polity.Models.Lang.TypeScript
 
 /-!
@@ -132,7 +132,56 @@ def grv : Scheme :=
         projection.")],
     golden := grvGolden }
 
-def schemes : Array Scheme := #[grv]
+/-- The golden cases of the Versorgungsanstalt: the doctor of the analysis and one or two inputs
+changed from the defaults each. -/
+def baevGolden : Array (String × List (String × Float)) :=
+  #[("defaults", []),
+    ("start at 62", [("startAge", 744)]),
+    ("start at 62, still practising", [("startAge", 744), ("giveUpPractice", 0)]),
+    ("start at 65", [("startAge", 780)]),
+    ("start at 70", [("startAge", 840)]),
+    ("born 1963, too late for 62", [("birthYear", 1963), ("startAge", 744)]),
+    ("born 1975, at the ceiling for 35 years, private insurance",
+      [("birthYear", 1975), ("earnings", 2), ("careerStart", 30), ("contributionYears", 35),
+        ("insurance", 2)]),
+    ("self-employed", [("selfEmployed", 1), ("earnings", 2.5)]),
+    ("self-employed on low income", [("selfEmployed", 1), ("earnings", 0.3)]),
+    ("employed above 1.55 times the ceiling", [("earnings", 2.5)]),
+    ("a woman", [("female", 1)]),
+    ("married", [("married", 1), ("spouseBirthYear", 1967), ("spousePension", 900)]),
+    ("voluntary statutory health insurance", [("insurance", 1)]),
+    ("church tax at 8 %", [("churchTax", 1), ("churchRate", 8)]),
+    ("Punktwert with prices", [("pointGrowth", 0)]),
+    ("the law of 2026 held fixed", [("projection", 0)]),
+    ("born 1990", [("birthYear", 1990), ("careerStart", 28), ("contributionYears", 39)])]
+
+/-- The Versorgungsanstalt of physicians, dentists and veterinarians in Baden-Württemberg. -/
+def baev : Scheme :=
+  { id := "baev",
+    name := "Versorgungsanstalt für Ärzte, Zahnärzte und Tierärzte (Baden-Württemberg)",
+    shortName := "Versorgungsanstalt BW",
+    file := "frontend/src/models/baev.gen.ts", inputs := Baev.inputs,
+    earliestStart := Baev.earliestStart, startAllowed := Baev.startAllowed,
+    grossMonthly := Baev.grossMonthly, netMonthly := Baev.netMonthly,
+    expectedYears := Baev.expectedYears, expectedLifetime := Baev.expectedLifetime,
+    expectedLifetimeNet := Baev.expectedLifetimeNet, pensionWealth := Baev.pensionWealth,
+    returnEmployee := Baev.returnEmployee, returnFull := Baev.returnFull,
+    returnEmployeeNet := Baev.returnEmployeeNet, returnFullNet := Baev.returnFullNet,
+    breakEvenEmployee := Baev.breakEvenEmployee, breakEvenFull := Baev.breakEvenFull,
+    upperBound := Baev.upperBound,
+    startRule := s!"it can start from the vorgezogene Altersgrenze, \
+      {formatNumber (baevEarlyAge.at #[1961] / 12) 0} for those born from 1961, and the \
+      calculator takes pensions that start in {formatNumber baseYear.value 0} or later.",
+    notes := #[
+      (Baev.always, "The Punktwert after 2026 is an assumption, set under the assumptions: the \
+        Versorgungsanstalt sets it each year from its accounts and promises no indexation. Its \
+        rules can change for pensions already running too (§ 9 Abs. 3 of its Gesetz)."),
+      (Baev.partialEarly, s!"Before the Altersgrenze a full pension needs giving up practising for \
+        good; otherwise only a partial pension of 30, 50 or 70 % is paid. The cut of \
+        {formatNumber practiceDeduction.value 2} % a month is applied here to the whole.")],
+    golden := baevGolden }
+
+def schemes : Array Scheme := #[grv, baev]
 
 /-! ## Inputs as Lean values -/
 

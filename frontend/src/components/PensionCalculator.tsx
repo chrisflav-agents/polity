@@ -74,12 +74,12 @@ const loaders: Record<string, () => Promise<SchemeModule>> = {
 
 /** The groups the controls are shown in; an input not named here goes to the last. */
 const groups: { title: string; inputs: string[] }[] = [
-  { title: "You", inputs: ["birthYear", "female", "startAge"] },
-  { title: "Working life", inputs: ["earnings", "careerStart", "contributionYears", "creditedYears"] },
+  { title: "You", inputs: ["birthYear", "female", "startAge", "giveUpPractice"] },
+  { title: "Working life", inputs: ["earnings", "careerStart", "contributionYears", "creditedYears", "selfEmployed"] },
   { title: "Children", inputs: ["childrenBefore1992", "childrenSince1992", "childCredit"] },
   { title: "Spouse", inputs: ["married", "marriedBefore2002", "spouseBirthYear", "spouseFemale", "spousePension"] },
   { title: "Health insurance and tax", inputs: ["insurance", "topUp", "privatePremium", "churchTax", "churchRate"] },
-  { title: "Assumptions", inputs: ["projection", "indexation", "inflation", "discount"] },
+  { title: "Assumptions", inputs: ["projection", "indexation", "pointGrowth", "inflation", "discount"] },
 ];
 
 /** Inputs shown only when another input makes them matter. */
@@ -343,7 +343,14 @@ function HowComputed({ m, inp, title }: { m: SchemeModule; inp: Inputs; title?: 
 /** The inputs of the shown schemes, each once, in the order of the schemes. */
 function inputsOf(ms: SchemeModule[]): InputInfo[] {
   const out: InputInfo[] = [];
-  for (const m of ms) for (const i of m.inputInfo) if (!out.some((o) => o.name === i.name)) out.push(i);
+  for (const m of ms)
+    for (const i of m.inputInfo) {
+      const k = out.findIndex((o) => o.name === i.name);
+      // A shared input means the same in every scheme; only the start age's range differs, and
+      // the widest is shown.
+      if (k < 0) out.push(i);
+      else if (i.min < out[k].min) out[k] = i;
+    }
   return out;
 }
 

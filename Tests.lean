@@ -1713,6 +1713,116 @@ def pensionCalc (s : Suite) : IO Unit := do
       (Grv.upperBound.eval (inputsWith grv [("startAge", 840)])).1.toBool)
   s.check "every input the model reads is declared" (TypeScript.undeclaredInputs grv.module).isEmpty
 
+open Polity.Lang Polity.PensionCalc in
+/-- The model of the Versorgungsanstalt against its Satzung, its published figures and
+hand-computed answers. -/
+def pensionCalcBaev (s : Suite) : IO Unit := do
+  let eval (f : Fn) (changes : List (String × Float)) : Float := (f.eval (inputsWith baev changes)).1.toFloat
+  let evalB (f : Fn) (changes : List (String × Float)) : Bool := (f.eval (inputsWith baev changes)).1.toBool
+  -- The Durchschnittsabgabe (§ 23 Abs. 5) as the scheme published it: 12 288 € for 2014,
+  -- 13 116 € for 2017, 13 836 € for 2019; and 0.172 × 101 400 € = 17 440.80 €, rounded up to
+  -- 17 448 € for 2026.
+  for (year, levy) in [(2014, 12288), (2017, 13116), (2019, 13836), (2026, 17448)] do
+    s.check s!"Durchschnittsabgabe {year}" ((Baev.averageLevy.eval [] #[.num year]).1.toFloat == levy)
+  -- The Jahresleistungszahl of the statutory maximum contribution, published as 108.64 % for 2017
+  -- and 108.08 % for 2019 (VA-Aktuell 1/2019): 18.7 % × 76 200 € ÷ 13 116 € and 18.6 % × 80 400 € ÷
+  -- 13 836 €.
+  let jlz (year : Float) (changes : List (String × Float)) : Float :=
+    (Baev.yearPoints.eval (inputsWith baev changes) #[.num year]).1.toFloat
+  s.check "Jahresleistungszahl 2017 at the ceiling" (approx (jlz 2017 [("earnings", 2.5)]) 1.0864 0.00005)
+  s.check "Jahresleistungszahl 2019 at the ceiling" (approx (jlz 2019 [("earnings", 2.5)]) 1.0808 0.00005)
+  s.check "Jahresleistungszahl by hand" (approx (jlz 2019 [("earnings", 2.5)]) (0.186 * 80400 / 13836) 1e-12)
+  -- Self-employed: 12 % of the income; at the average of 2026, 0.12 × 51 944 ÷ 17 448.
+  s.check "self-employed: 12 % of the income" (approx (jlz 2026 [("selfEmployed", 1)])
+    (0.12 * 51944 / 17448) 1e-12)
+  -- The Mindestabgabe of 20 % and the Höchstabgabe of 170 % (§ 23 Abs. 2).
+  s.check "Mindestabgabe" (jlz 2026 [("selfEmployed", 1), ("earnings", 0.2)] == 0.2)
+  s.check "Höchstabgabe" (approx (jlz 2026 [("selfEmployed", 1), ("earnings", 1e6)]) 1.7 1e-12)
+  -- An employee above the ceiling pays 12 % of the whole income once that is more than the
+  -- statutory contribution: from 18.6 ÷ 12 = 1.55 times the ceiling.
+  s.check "employee: the statutory contribution below 1.55 times the ceiling"
+    (approx (jlz 2026 [("earnings", 1.5 * 101400 / 51944)]) (0.186 * 101400 / 17448) 1e-12)
+  s.check "employee: 12 % above it" (approx (jlz 2026 [("earnings", 1.6 * 101400 / 51944)])
+    (0.12 * 1.6 * 101400 / 17448) 1e-12)
+  -- The Altersgrenze (§ 25 Abs. 4): 65 up to 1949, 66 for 1955, 67 from 1961; the vorgezogene
+  -- 62 from 1961.
+  for (year, months) in [(1949, 780), (1955, 792), (1960, 802), (1961, 804), (1990, 804)] do
+    s.check s!"Altersgrenze {year}" (baevNormalAge.at #[year] == months)
+  s.check "vorgezogene Altersgrenze 1961" (baevEarlyAge.at #[1961] == 744)
+  -- The factor (§ 29 Abs. 5, 7): 60 months early cost 20.4 % after giving up practising and 27 %
+  -- without; 36 months late give 16.2 %.
+  for (start, quit, factor) in [(744, 1, 0.796), (744, 0, 0.73), (780, 1, 0.9184), (804, 1, 1.0),
+      (805, 1, 1.0045), (840, 1, 1.162)] do
+    s.check s!"factor at {start} months, giving up {quit}" (approx (eval Baev.accessFactor
+      [("startAge", start), ("giveUpPractice", quit)]) factor 1e-12)
+  s.check "born 1963: not before 2026" (eval Baev.earliestStart [("birthYear", 1963)] == 756 &&
+    !(evalB Baev.startAllowed [("birthYear", 1963), ("startAge", 744)]))
+  s.check "born 1964: from 62" (evalB Baev.startAllowed [("startAge", 744)])
+  -- One year at 100 % gives the Punktwert, 96.69 € a month at the Altersgrenze; 35 years give
+  -- 35 × 96.69 € = 3 384.15 € (with the Punktwert held in real terms).
+  let flat := [("pointGrowth", 0)]
+  let ruhegeld (sum : Float) (changes : List (String × Float)) : Float :=
+    (Baev.ruhegeld.eval (inputsWith baev (flat ++ changes)) #[.num sum]).1.toFloat
+  s.check "100 % for one year" (approx (ruhegeld 1 []) 96.69 1e-9)
+  s.check "35 years at 100 % from 67" (approx (ruhegeld 35 []) 3384.15 1e-9)
+  s.check "35 years at 100 % from 62 after giving up practising"
+    (approx (ruhegeld 35 [("startAge", 744)]) (3384.15 * 0.796) 1e-9)
+  -- The gross pension: the sum of the points times the Punktwert. Born 1964, employed on the
+  -- average for 45 years from 18, the points are those of each year's statutory contribution.
+  let pts := eval Baev.points []
+  let byHand := Id.run do
+    let mut t := 0
+    for a in [18:63] do
+      let y := 1964 + a.toFloat
+      let rate := (Grv.rateAt.eval (inputsWith baev []) #[.num y]).1.toFloat
+      let avg := averageByYear.at #[y]
+      let ceil := bbgByYear.at #[y]
+      let d := 12 * (0.172 * ceil / 12).ceil
+      t := t + max (max (0.12 * avg) (rate / 100 * min avg ceil)) (0.2 * d) / d
+    return t
+  s.check "the points by hand" (approx pts byHand 1e-9) s!"{pts} {byHand}"
+  s.check "gross pension = points × Punktwert" (approx (eval Baev.grossMonthly flat) (pts * 96.69) 1e-9)
+  -- Privately insured, single: the net pension is the gross less the tax only. Born 1964, from 67
+  -- in 2031: taxable 86.5 %, the tax-free part deflated by 1.5 years of inflation, less 102 € and 36 €.
+  let g := eval Baev.grossMonthly (flat ++ [("insurance", 2)])
+  let zve := 12 * g - 0.135 * 12 * g / Float.pow 1.02 1.5 - 102 - 36
+  let tax := (incomeTax.eval [] #[.num zve]).1.toFloat
+  s.check "net pension of a privately insured member by hand"
+    (approx (eval Baev.netMonthly (flat ++ [("insurance", 2)])) (g - tax / 12) 1e-9) s!"{tax}"
+  -- In the statutory health insurance the member pays the whole rate: 14.6 + 2.9 + 3.6 + 0.6 %.
+  s.check "the whole health contribution on the pension"
+    (approx ((Baev.memberHealthCost.eval (inputsWith baev []) #[.num 30000]).1.toFloat) (30000 * 0.217) 1e-9)
+  s.check "no contribution on the pension in a private insurance"
+    ((Baev.memberHealthCost.eval (inputsWith baev [("insurance", 2)]) #[.num 30000]).1.toFloat == 0)
+  -- The employer pays half the statutory contribution; the self-employed pay all.
+  s.check "the employer's half" (eval Baev.returnEmployee [] > eval Baev.returnFull [] &&
+    eval Baev.returnEmployee [("selfEmployed", 1)] == eval Baev.returnFull [("selfEmployed", 1)])
+  -- A survivor's pension of 60 %, without an income test: the spouse's own pension does not lower it.
+  s.check "a spouse adds a survivor's pension" (eval Baev.expectedLifetime [("married", 1)] >
+    eval Baev.expectedLifetime [])
+  s.check "no income test for the survivor"
+    (eval Baev.expectedLifetime [("married", 1), ("spousePension", 4000)] ==
+      eval Baev.expectedLifetime [("married", 1), ("spousePension", 0)])
+  s.check "the Punktwert grows as assumed" (eval Baev.grossMonthly [("pointGrowth", 1)] >
+    eval Baev.grossMonthly [("pointGrowth", 0)])
+  -- The deductible share of a basic pension contribution (§ 10 Abs. 3 EStG).
+  for (year, share) in [(2004, 0), (2005, 60), (2013, 76), (2022, 94), (2023, 100)] do
+    s.check s!"deductible share of both halves {year}" (provisionShare.at #[year] == share)
+  s.check "every input the scheme reads is declared" (TypeScript.undeclaredInputs baev.module).isEmpty
+  -- The schemes share inputs by name: each shared input means the same in both (only the start
+  -- age's range and description differ).
+  for i in baev.inputs do
+    if let some j := grv.inputs.find? (·.name == i.name) then
+      s.check s!"shared input {i.name} is the same"
+        (i.name == "startAge" || (toJson i).compress == (toJson j).compress)
+  -- Two functions of one name would be one in TypeScript.
+  -- Every function called by a name is the one the module defines under it.
+  for sc in schemes do
+    let all := closureOf sc.module.entries
+    let clash := all.any fun g => (closureOf #[g]).any fun h =>
+      all.any fun k => k.name == h.name && k.source != h.source
+    s.check s!"function names of {sc.id} are unique" !clash
+
 /-- The synthetic control: the projection onto the simplex, weights recovered where they are
 known, donors left out for want of data, the gap, placebos and the difference-in-differences. -/
 def syntheticControl (s : Suite) : IO Unit := do
@@ -1935,6 +2045,7 @@ def main : IO UInt32 := do
   typeScript s
   modelLanguage s
   pensionCalc s
+  pensionCalcBaev s
   syntheticControl s
   let failed ← s.failed.get
   for f in failed do IO.eprintln s!"FAIL {f}"
