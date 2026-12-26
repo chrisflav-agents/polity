@@ -268,26 +268,26 @@ export interface Table {
 }
 
 /** The smaller of two numbers: `a` if `a <= b`, else `b`, as `fmin` in Lean. */
-const min = (a: number, b: number): number => (a <= b ? a : b);
+export const min = (a: number, b: number): number => (a <= b ? a : b);
 /** The larger of two numbers: `a` if `a >= b`, else `b`, as `fmax` in Lean. */
-const max = (a: number, b: number): number => (a >= b ? a : b);
+export const max = (a: number, b: number): number => (a >= b ? a : b);
 /** Rounding half away from zero, as `Float.round` in Lean. */
-const round = (x: number): number => (x < 0 ? -Math.round(-x) : Math.round(x));
+export const round = (x: number): number => (x < 0 ? -Math.round(-x) : Math.round(x));
 /** An index into `n` elements: `floor(k) - start`, held within `0 … n - 1`, as `clampIndex`. */
-function index(k: number, start: number, n: number): number {
+export function index(k: number, start: number, n: number): number {
   const i = Math.floor(k) - start;
   if (n === 0 || !(i > 0)) return 0;
   return i >= n - 1 ? n - 1 : i;
 }
 /** The number of steps of a loop from `lo` while below `hi`, as `loopCount`. */
-function count(lo: number, hi: number): number {
+export function count(lo: number, hi: number): number {
   const n = Math.ceil(hi - lo);
   return !(n > 0) ? 0 : n > 1e6 ? 1e6 : n;
 }
 /** The element `k` of a vector, the index held within it; `NaN` for an empty vector. */
-const at = (v: number[], k: number): number => (v.length === 0 ? NaN : v[index(k, 0, v.length)]);
+export const at = (v: number[], k: number): number => (v.length === 0 ? NaN : v[index(k, 0, v.length)]);
 /** The value of a table at one or two keys, as `Table.at`. */
-function lookup(t: Table, k: number, l: number = 0): number {
+export function lookup(t: Table, k: number, l: number = 0): number {
   const r = index(k, t.start, t.rows);
   const c = t.cols > 1 ? index(l, t.colStart, t.cols) : 0;
   return t.values[r * t.cols + c] ?? NaN;
