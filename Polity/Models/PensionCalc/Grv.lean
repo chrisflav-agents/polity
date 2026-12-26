@@ -66,11 +66,14 @@ model_fn halfContribution (a : num) : num :=
   rateAt(year) / 200 * min(earnings, ceilingRatio[year]) * averageEarnings * growth(a)
     * contributionShare(a)
 
-/-- The age, in months, the person can draw a pension from: 63 after 35 years, else the
+/-- The age, in months, the person can draw a pension from: the age at which the years of
+contributions and the further years credited reach 35, but not before 63, else the
 Regelaltersgrenze. -/
 model_fn earliestStart : num :=
-  let years := max(0, min(contributionYears, earliestAge / 12 - careerStart)) + creditedYears
-  if years >= longWaiting then earliestAge else normalAge[birthYear]
+  let normal := normalAge[birthYear]
+  let reached := careerStart + max(0, longWaiting - creditedYears)
+  if contributionYears + creditedYears >= longWaiting then min(normal, max(earliestAge, 12 * reached))
+  else normal
 
 /-- Whether the pension can start at `startAge`: from the Regelaltersgrenze, or from 63 after 35
 years. -/

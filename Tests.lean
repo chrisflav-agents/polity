@@ -1589,6 +1589,13 @@ def pensionCalc (s : Suite) : IO Unit := do
     [("careerStart", 30), ("contributionYears", 33), ("startAge", 756)])).1.toBool == false)
   s.check "33 years: earliest at the Regelaltersgrenze"
     (eval Grv.earliestStart [("careerStart", 30), ("contributionYears", 33)] == 804)
+  -- From 30 for 35 years, the 35 years are reached at 65: the earliest start, and allowed then.
+  s.check "35 years reached at 65" (eval Grv.earliestStart [("careerStart", 30),
+    ("contributionYears", 35)] == 780 && (Grv.startAllowed.eval (inputsWith grv [("careerStart", 30),
+    ("contributionYears", 35), ("startAge", 780)])).1.toBool && !(Grv.startAllowed.eval (inputsWith grv
+    [("careerStart", 30), ("contributionYears", 35), ("startAge", 779)])).1.toBool)
+  s.check "credited years bring the earliest start forward" (eval Grv.earliestStart [("careerStart", 30),
+    ("contributionYears", 35), ("creditedYears", 2)] == 756)
   -- The Standardrente: 45 points at the Rentenwert of July 2026, 45 × 42.52 € = 1 913.40 €.
   s.check "Standardrente" (approx (eval Grv.grossMonthly [("birthYear", 1959), ("careerStart", 21),
     ("startAge", 794), ("indexation", 0)]) 1913.40 1e-9)
