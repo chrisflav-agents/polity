@@ -21,6 +21,8 @@ structure ModelText where
   assumptions : Array String := #[]
   /-- The parameters' names, in the order of `Model.parameters`; their values stay. -/
   parameters : Array String := #[]
+  /-- The parameters' values, in the same order, where they hold words; empty keeps the values. -/
+  parameterValues : Array String := #[]
   references : Array String := #[]
 
 /-- The names of the parameters of a model of the model language in a language, from its
@@ -174,10 +176,174 @@ def versorgungsanstaltDe : ModelText where
     "SGB V §§ 5, 229, 237, 240, 248, 250; SGB VI §§ 6, 172a; SGB XI §§ 57, 59; EStG §§ 10, 22 \
     (gesetze-im-internet.de, 26. Dezember 2026)"]
 
+/-- The cost of pensions per old person in German. -/
+def costPerOldPersonDe : ModelText where
+  name := "Rentenausgaben je älteren Menschen"
+  summary := "Was ein Land für jeden Menschen ab 65 für Renten ausgibt, als Anteil am \
+    Nationaleinkommen je Person im erwerbsfähigen Alter."
+  description := #[
+    "Die Länder geben sehr unterschiedliche Anteile ihres BIP für Renten aus, vor allem, weil sie \
+    unterschiedlich viele ältere Menschen haben. Teilt man den Anteil durch die Zahl der Menschen \
+    ab 65 je Person zwischen 15 und 64 Jahren, rechnet man das Alter der Bevölkerung heraus. \
+    Übrig bleiben die Ausgaben für jeden älteren Menschen, als Anteil an der Wirtschaftsleistung \
+    je Person im erwerbsfähigen Alter.",
+    "Die OECD gibt die Ausgaben als Anteil am BIP an. Multipliziert mit dem Verhältnis von BIP \
+    zum Bruttonationaleinkommen (BNE) desselben Jahres, beide in Landeswährung, werden sie zu \
+    einem Anteil am Nationaleinkommen. Das BNE ist das BIP ohne die Einkommen, die das Land \
+    verlassen: die Gewinne ausländischer Unternehmen, die das BIP Irlands um 40 % größer machen \
+    als sein Nationaleinkommen, und die Löhne der Grenzpendler aus dem Ausland, die dasselbe für \
+    Luxemburg tun. Gemessen am BIP sähen beide billiger aus, als sie sind.",
+    "Da beide Seiten Anteile am Einkommen desselben Landes im selben Jahr sind, heben sich \
+    Währungen und Preisniveaus auf."]
+  formulas := #[
+    "Kosten = Ausgaben (% des BIP) × BIP ÷ BNE ÷ (Menschen ab 65 ÷ Menschen von 15 bis 64) × 100"]
+  assumptions := #[
+    "Altenquotient und BIP stammen aus demselben Jahr wie die Ausgaben oder, wenn dieses Jahr \
+    fehlt, aus einem bis zu zwei Jahre entfernten.",
+    "Private Rentenausgaben, wo sie mitgezählt werden, sind die verpflichtenden und freiwilligen \
+    privaten Ausgaben der OECD; sie werden nicht für jedes Land veröffentlicht.",
+    "Die Ausgaben sind brutto, vor den Steuern, die Rentner auf ihre Renten zahlen. Wo Renten \
+    hoch besteuert werden, fließt ein Teil der Ausgaben an den Staat zurück, und die Kosten \
+    sehen höher aus, als sie netto sind.",
+    "Die Kosten sind ein Verhältnis, kein Geldbetrag, den jeder ältere Mensch erhält: Die \
+    Ausgaben umfassen Hinterbliebenenrenten, Renten, die vor 65 gezahlt werden, und Renten an im \
+    Ausland lebende Menschen, gezählt werden aber die Menschen ab 65, die im Land leben.",
+    "Sie berücksichtigen nicht, wann die Menschen in Rente gehen und wie viel die Älteren noch \
+    arbeiten."]
+
+/-- The frontier of cost and outcome in German. -/
+def costFrontierDe : ModelText where
+  name := "Grenze von Kosten und Ergebnis"
+  summary := "Die Länder, die kein anderes Land bei Kosten und Ergebnis zugleich übertrifft: \
+    Entlang dieser Grenze kostet ein besseres Ergebnis mehr."
+  description := #[
+    "Ein Land wird übertroffen, wenn ein anderes ebenso wenig oder weniger kostet und ein ebenso \
+    gutes oder besseres Ergebnis hat und bei einem der beiden echt besser ist. Die Länder, die \
+    niemand übertrifft, bilden die Grenze, nach dem Ökonomen Vilfredo Pareto auch \
+    Pareto-Grenze genannt.",
+    "Ein Land abseits der Grenze könnte, nur an diesen beiden Größen gemessen, dasselbe Ergebnis \
+    für weniger Geld haben oder ein besseres für dasselbe. Warum, sagt die Grenze nicht: Andere \
+    Größen, die das Bild nicht zeigt, können den Abstand erklären."]
+  formulas := #[
+    "a übertrifft b ⇔ Kosten(a) ≤ Kosten(b) ∧ Ergebnis(a) ≥ Ergebnis(b) ∧ \
+      (Kosten(a) < Kosten(b) ∨ Ergebnis(a) > Ergebnis(b))",
+    "Grenze = { b | kein a übertrifft b }, nach Kosten geordnet"]
+  assumptions := #["Niedrigere Kosten sind besser, und ein höheres Ergebnis ist besser."]
+
+/-- The model of a working life in German. -/
+def lifeCycleDe : ModelText where
+  name := "Beitrag über ein Erwerbsleben"
+  summary := "Der Anteil jedes Lohns, den ein Arbeitnehmer bei einer gegebenen Rendite über der \
+    Inflation für eine gegebene Rente einzahlen muss."
+  description := #[
+    "Ein Arbeitnehmer zahlt in jedem Arbeitsjahr denselben Anteil seines Lohns ein. Die Löhne \
+    steigen mit einer festen Rate über der Inflation. Der Beitrag jedes Jahres erzielt bis zum \
+    Ruhestand eine feste reale Rendite. Die Rente ist ein fester Anteil des letzten Lohns und \
+    steigt in jedem Jahr des Ruhestands mit den Löhnen; was von den Ersparnissen übrig ist, \
+    erzielt weiter dieselbe Rendite.",
+    "Der Beitragssatz ist der, bei dem die Ersparnisse zum Rentenbeginn die Renten genau \
+    bezahlen. Eine Rente, die aus den laufenden Löhnen gezahlt wird, erzielt in diesem Sinn das \
+    Wachstum der Lohnsumme (Samuelson 1958, Aaron 1966); eine angesparte und angelegte erzielt, \
+    was die Märkte zahlen."]
+  formulas := #[
+    "C(r) = Σₖ₌₀ⁿ⁻¹ gᵏ (1 + r)ⁿ⁻¹⁻ᵏ ÷ gⁿ⁻¹, die Ersparnisse zum Rentenbeginn je Einheit des \
+    letzten Lohns",
+    "P(r) = Σⱼ₌₀ᵐ⁻¹ gʲ⁺¹ ÷ (1 + r)ʲ, der Wert der Renten zum Rentenbeginn je Einheit des letzten \
+    Lohns",
+    "Beitragssatz = Ersatzquote × P(r) ÷ C(r)"]
+  assumptions := #[
+    "Erwerbsleben, Ruhestand und Lohnwachstum sind für alle gleich und fest.",
+    "Die Renditen sind stetig und sicher: kein Verlustjahr, keine Gebühren, keine Steuern, keine \
+    Kosten für die Umwandlung der Ersparnisse in eine lebenslange Rente. Eine Marktrendite trägt \
+    ein Risiko, das das Wachstum der Lohnsumme nicht in gleicher Weise trägt; die beiden Sätze \
+    sind also, was jede Rendite kaufen würde, wenn sie sicher erzielt würde.",
+    "Der Wechsel von einem System zum anderen lässt eine Generation doppelt zahlen, für die \
+    Renten ihrer Eltern und für die eigenen; das Modell lässt das außer Acht.",
+    "Jeder Parameter ist angenommen, nicht gemessen. Die Analyse zeigt das Ergebnis auch für 25 \
+    Jahre Ruhestand."]
+  parameters := #["Arbeitsjahre", "Jahre im Ruhestand", "Reales Lohnwachstum", "Rente"]
+  parameterValues := #["45, angenommen: Arbeit von 20 bis 65",
+    "20, angenommen: etwa die Lebenserwartung mit 65", "1 % im Jahr, angenommen",
+    "48 % des letzten Lohns, angenommen. Die gesetzliche Haltelinie in Deutschland \
+    (Sicherungsniveau vor Steuern) ist ein anderes Maß: eine Standardrente im Verhältnis zum \
+    Durchschnittslohn, nicht zum eigenen letzten Lohn"]
+  references := #[
+    "Samuelson, P. A. (1958), An Exact Consumption-Loan Model of Interest, Journal of Political \
+    Economy 66(6).",
+    "Aaron, H. (1966), The Social Insurance Paradox, Canadian Journal of Economics 32(3)."]
+
+/-- The return of paying from current wages in German. -/
+def wageBillReturnDe : ModelText where
+  name := "Rendite der Umlagefinanzierung"
+  summary := "Das durchschnittliche Wachstum der Lohnsumme über der Inflation in zwanzig Jahren: \
+    was eine aus den laufenden Löhnen gezahlte Rente erzielt."
+  description := #[
+    "Wenn die heutigen Arbeitnehmer die heutigen Rentner bezahlen, finanzieren die Beiträge jedes \
+    Jahres die Renten dieses Jahres. Die Renten können nur so schnell wachsen wie die Lohnsumme, \
+    aus der die Beiträge stammen: die Zahl der Arbeitnehmer mal ihre Löhne. Dieses Wachstum ist \
+    die Rendite des Systems.",
+    "Die Lohnsumme ist hier das Arbeitnehmerentgelt der Volkswirtschaftlichen \
+    Gesamtrechnungen, einschließlich der Arbeitgeberbeiträge, bereinigt mit dem \
+    Verbraucherpreisindex. Die Rendite ist das durchschnittliche jährliche Wachstum über zwanzig \
+    Jahre: vom Stand 2004 bis zu dem von 2024, dieselben zwanzig Jahre 2005–2024, über die die \
+    OECD die Renditen der Pensionsfonds mittelt.",
+    "Die Lohnsumme wächst, weil mehr Menschen arbeiten oder weil jeder mehr verdient. Teilt man \
+    sie durch das Wachstum des Durchschnittslohns je Vollzeitstelle, trennt man beides."]
+  formulas := #["Rendite = ((W_letztes ÷ P_letztes) ÷ (W_erstes ÷ P_erstes))^(1 ÷ Jahre) − 1"]
+  assumptions := #[
+    "Die vergangenen zwanzig Jahre sagen etwas über die nächsten vierzig. In ihnen stieg die \
+    Beschäftigung in vielen Ländern, auch in Deutschland; eine schrumpfende Erwerbsbevölkerung \
+    senkt die Rendite, wenn die Löhne nicht schneller wachsen.",
+    "Die Volkswirtschaftlichen Gesamtrechnungen der letzten Jahre sind vorläufig und können \
+    revidiert werden."]
+
+/-- The median in German. -/
+def medianDe : ModelText where
+  name := "Median"
+  summary := "Der mittlere Wert: Die Hälfte der Länder liegt darüber, die Hälfte darunter."
+  description := #[
+    "Der Median einer Menge von Zahlen ist die mittlere, wenn sie sortiert sind, oder der \
+    Mittelwert der beiden mittleren, wenn es eine gerade Anzahl ist. Anders als der \
+    Durchschnitt wird er von wenigen extremen Werten nicht verschoben."]
+
+/-- Amounts in today's prices in German. -/
+def realPricesDe : ModelText where
+  name := "In heutigen Preisen"
+  summary := "Ein Geldbetrag in den Preisen eines Jahres, meist des letzten, mit dem \
+    Verbraucherpreisindex umgerechnet."
+  description := #[
+    "Ein Euro von 2005 kaufte mehr als ein Euro heute. Multipliziert man den Betrag jedes Jahres \
+    mit dem Verbraucherpreisindex des Basisjahres geteilt durch den seines eigenen Jahres, erhält \
+    man, was er in den Preisen des Basisjahres wert war: Beträge verschiedener Jahre lassen sich \
+    dann vergleichen.",
+    "Der Verbraucherpreisindex misst die Preise dessen, was die Haushalte im Durchschnitt kaufen. \
+    Für einen Haushalt, der mehr als der Durchschnitt für Miete oder Energie ausgibt, sind die \
+    Preise anders gestiegen."]
+  formulas := #["realer Wert(t) = Wert(t) × VPI(Basis) ÷ VPI(t)"]
+  assumptions := #["Unterjährige Reihen werden mit dem Jahresindex ihres Jahres bereinigt."]
+
+/-- Index numbers in German. -/
+def indexNumbersDe : ModelText where
+  name := "Index, Basisjahr = 100"
+  summary := "Eine Reihe geteilt durch ihren Mittelwert in einem Basisjahr, mal 100: Reihen in \
+    verschiedenen Einheiten lassen sich auf einer Skala zeichnen."
+  description := #[
+    "Ein Index von 120 bedeutet 20 % mehr als im Basisjahr. Zwei auf dasselbe Jahr bezogene \
+    Reihen zeigen, welche seitdem schneller gewachsen ist, aber nicht, welche größer war: Die \
+    Wahl des Basisjahres entscheidet, wo sie beginnen."]
+  formulas := #["Index(t) = Wert(t) ÷ Mittelwert der Werte im Basisjahr × 100"]
+
 /-- The models in German. -/
 def textsDe : Array (String × ModelText) := #[
   ("pension-calculator", pensionCalculatorDe),
-  ("pension-calculator-baev", versorgungsanstaltDe)]
+  ("pension-calculator-baev", versorgungsanstaltDe),
+  ("cost-per-old-person", costPerOldPersonDe),
+  ("cost-frontier", costFrontierDe),
+  ("life-cycle", lifeCycleDe),
+  ("wage-bill-return", wageBillReturnDe),
+  ("median", medianDe),
+  ("real-prices", realPricesDe),
+  ("index", indexNumbersDe)]
 
 /-- The table of model texts of a language. -/
 def texts : Locale → Array (String × ModelText)
@@ -194,7 +360,9 @@ def localize (l : Locale) (m : Model) : Model :=
     { m with name := t.name, summary := t.summary, description := pick m.description t.description,
              formulas := pick m.formulas t.formulas, assumptions := pick m.assumptions t.assumptions,
              parameters := if t.parameters.size == m.parameters.size then
-                 (t.parameters.zip m.parameters).map fun (n, (_, v)) => (n, v)
+                 let values := if t.parameterValues.size == m.parameters.size then t.parameterValues
+                   else m.parameters.map (·.2)
+                 t.parameters.zip values
                else m.parameters,
              references := pick m.references t.references }
 

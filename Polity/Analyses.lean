@@ -21,10 +21,12 @@ namespace Polity.Analyses
 
 /-- The analyses, each with the file it is written in. -/
 def all : Array Site.Entry := #[
-  { doc := Pensions.doc.toPart, source := source% Pensions.doc },
+  { doc := Pensions.doc.toPart, source := source% Pensions.doc,
+    translations := #[(.de, Pensions.docDe.toPart)] },
   { doc := Crises.doc.toPart, source := source% Crises.doc },
   { doc := Society.doc.toPart, source := source% Society.doc },
-  { doc := LivingStandards.doc.toPart, source := source% LivingStandards.doc },
+  { doc := LivingStandards.doc.toPart, source := source% LivingStandards.doc,
+    translations := #[(.de, LivingStandards.docDe.toPart)] },
   { doc := ThenAndNow.doc.toPart, source := source% ThenAndNow.doc },
   { doc := Reforms.doc.toPart, source := source% Reforms.doc },
   { doc := Health.doc.toPart, source := source% Health.doc },
