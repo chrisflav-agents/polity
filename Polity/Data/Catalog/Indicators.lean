@@ -89,6 +89,11 @@ private def owid (chart column : String) (params : List (String × String) := []
   { provider := .owid, dataset := chart,
     filters := (("column", column) :: params).toArray.map fun (key, value) => { key, value } }
 
+/-- A V-Dem index as Our World in Data publishes it. V-Dem scores West Germany (1949–1990) apart
+from Germany; its scores fill the years in which Germany has none. -/
+private def vdem (chart column : String) : Array SourceSpec :=
+  #[owid chart column, owid chart column [("country", "DE"), ("entity", "OWID_GFR")]]
+
 /-- A score of RSF's World Press Freedom Index (`Score`, `Safety`). -/
 private def rsf (score : String) : SourceSpec := { provider := .rsf, dataset := score }
 
@@ -823,17 +828,20 @@ def indicators : Array Indicator := #[
   { id := "liberal-democracy", name := "Liberal democracy index",
     description := "V-Dem's index of free and fair elections, freedom of association and \
       expression, civil liberties, the rule of law and checks on the executive, from 0 to 1, \
-      from the judgement of experts on each country.",
+      from the judgement of experts on each country. For Germany, the years 1949–1990 are the \
+      scores of West Germany.",
     category := .politics, unit := "index, 0–1", measure := .share, decimals := 2,
     polarity := .higherIsBetter,
-    sources := #[owid "liberal-democracy-index" "libdem_vdem__estimate_best"] },
+    merge := true,
+    sources := vdem "liberal-democracy-index" "libdem_vdem__estimate_best" },
   { id := "electoral-democracy", name := "Electoral democracy index",
     description := "V-Dem's index of how far citizens choose their rulers in free and fair \
       elections in which all adults may vote, with freedom of association and expression, from \
-      0 to 1.",
+      0 to 1. For Germany, the years 1949–1990 are the scores of West Germany.",
     category := .politics, unit := "index, 0–1", measure := .share, decimals := 2,
     polarity := .higherIsBetter,
-    sources := #[owid "electoral-democracy-index" "electdem_vdem__estimate_best"] },
+    merge := true,
+    sources := vdem "electoral-democracy-index" "electdem_vdem__estimate_best" },
   { id := "corruption-perceptions", name := "Corruption Perceptions Index",
     description := "Transparency International's score of how corrupt the public sector seems, \
       from 0 (highly corrupt) to 100 (very clean); comparable from 2012.",

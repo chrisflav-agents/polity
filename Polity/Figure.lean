@@ -211,6 +211,9 @@ structure Line where
   /-- A colour token of the stylesheet; the series colour by default. -/
   color : Option String := none
   points : Array LinePoint
+  /-- The times (`t`) of the points the line starts again at, after observations are missing: the
+  line is not drawn across the gap. -/
+  breaks : Array Float := #[]
   deriving Repr, Inhabited, ToJson, FromJson
 
 structure BandPoint where
@@ -361,26 +364,45 @@ def formatNumber (v : Float) (decimals : Nat := 1) : String :=
 def formatOpt (v : Option Float) (decimals : Nat := 1) : String :=
   (v.map (formatNumber · decimals)).getD "–"
 
-/-- The line of a series, its observations as points, from the year `since` if given. -/
+/-- The times of the points that follow a gap: a step from the point before more than twice the
+median step between points. Observations every three years (PISA) are no gap, a year missing
+from an annual series is not either, but two missing years are. -/
+def gapsOf (points : Array LinePoint) : Array Float := Id.run do
+  let steps : Array Float := (points.zip (points.extract 1 points.size)).map fun (a, b) =>
+    b.t - a.t
+  if steps.isEmpty then return #[]
+  let sorted := steps.qsort (· < ·)
+  let median : Float := sorted[sorted.size / 2]!
+  let mut out : Array Float := #[]
+  for i in [0:steps.size] do
+    if steps[i]! > 2 * median then out := out.push points[i + 1]!.t
+  return out
+
+/-- The line of a series, its observations as points, from the year `since` if given. With
+`gaps`, the line is broken where observations are missing (`gapsOf`). -/
 def Line.ofSeries (s : Series) (name : String) (id := s.indicator) (since : Nat := 0)
-    (color : Option String := none) : Line :=
-  { id, name, color, points := (s.observations.filter (·.period.year ≥ since)).map fun o =>
-      { t := o.period.midpoint, v := o.value, period := toString o.period } }
+    (color : Option String := none) (gaps := false) : Line :=
+  let points := (s.observations.filter (·.period.year ≥ since)).map fun o =>
+    { t := o.period.midpoint, v := o.value, period := toString o.period : LinePoint }
+  { id, name, color, points, breaks := if gaps then gapsOf points else #[] }
 
 /-- The series of a country as lines, as published, each with the name given; the series that are
 not stored are left out, and the figure fails if none is. Several lines get the categorical
-colours. -/
+colours. The axis takes the unit of the first series unless `yUnit` is given. With `gaps`, lines
+are broken where observations are missing. -/
 def Calc.seriesFigure (title country : String) (series : Array (String × String))
-    (decimals : Nat := 1) (since : Nat := 0) : Calc Figure := do
+    (decimals : Nat := 1) (since : Nat := 0) (yUnit : Option String := none) (gaps := false) :
+    Calc Figure := do
   let found ← series.filterMapM fun (id, name) => do
     return (← Calc.series? country id).map (·, name)
   if found.isEmpty then throw s!"no series of {title} for {country}"
-  Calc.step "Drew the series as published."
-  let unit := ((Catalog.indicator? found[0]!.1.indicator).map (·.unit)).getD ""
+  Calc.step (if gaps then "Drew the series as published, broken where observations are missing."
+    else "Drew the series as published.")
+  let unit := yUnit.getD (((Catalog.indicator? found[0]!.1.indicator).map (·.unit)).getD "")
   let several := found.size > 1
   return { title, kind := .line, decimals, yUnit := unit,
            lines := found.zipIdx.map fun ((s, name), i) =>
-             Line.ofSeries s name (since := since)
+             Line.ofSeries s name (since := since) (gaps := gaps)
                (color := if several then some s!"--cat-{i + 1}" else none) }
 
 /-- The value of a line in a year: the mean of its points in that year. -/
@@ -401,24 +423,51 @@ def Figure.withLatest (f : Figure) (unit : String := "") : Figure :=
 /-- The value of a series in a year, or the mean of the year's observations. -/
 def Series.yearValue? (s : Series) (year : Nat) : Option Float := s.annualValue? year
 
-/-- A table of indicators of a country: the latest value, the value ten years before, and the
-change. Indicators that are not stored are left out. -/
+/-- The same period `years` years before: the same year, half, quarter or month. -/
+def Period.yearsBefore (p : Period) (years : Nat) : Period :=
+  (List.range years).foldl (fun q _ => q.previousYear) p
+
+/-- The years after `start` and up to `stop` in which the provider marks a break in the series
+(flag `b`). -/
+def Series.breaksBetween (s : Series) (start stop : Period) : Array Nat :=
+  s.observations.foldl (init := #[]) fun acc o =>
+    if start < o.period && !(stop < o.period) && o.flag.any (·.contains 'b')
+      && !acc.contains o.period.year then acc.push o.period.year
+    else acc
+
+/-- Years as words: `2018`, `2018 and 2024`, `2018, 2020 and 2024`. -/
+def yearList (ys : Array Nat) : String :=
+  match ys.toList.map toString |>.reverse with
+  | [] => ""
+  | [y] => y
+  | last :: rest => s!"{", ".intercalate rest.reverse} and {last}"
+
+/-- A table of indicators of a country: the latest value, the value of the same period ten
+years before, and the change. Indicators that are not stored are left out. Where the provider
+marks a break in a series between the two periods, a note says so. -/
 def Calc.latestTable (title country : String) (ids : Array String) : Calc Figure := do
   let rows ← ids.filterMapM fun id => do
     let some s ← Calc.series? country id | return none
     let some last := s.observations.back? | return none
     let ind := Catalog.indicator? id
+    let name := (ind.map (·.name)).getD id
     let d := (ind.map (·.decimals)).getD 1
     let unit := (ind.map (·.unit)).getD ""
-    let y := last.period.year
-    let before := s.yearValue? (y - 10)
+    let start := last.period.yearsBefore 10
+    let before := (s.find? start).map (·.value)
+    if before.isSome then
+      let breaks := s.breaksBetween start last.period
+      unless breaks.isEmpty do
+        Calc.note s!"{name}: the provider marks a break in the series in {yearList breaks}, \
+          between the two periods compared."
     let cell (v : Option Float) : Cell := { text := formatOpt v d, value := v }
-    return some #[{ text := (ind.map (·.name)).getD id }, { text := unit }, cell (some last.value),
+    return some #[{ text := name }, { text := unit }, cell (some last.value),
       { text := toString last.period }, cell before,
       cell (before.map (last.value - ·))]
   if rows.isEmpty then throw s!"no series of {title} for {country}"
-  Calc.step "Took the latest observation of each series, and the value of the year ten years \
-    before." (some "change = latest − value ten years before")
+  Calc.step "Took the latest observation of each series, and the observation of the same period \
+    ten years before: the same year, or the same month of a monthly series."
+    (some "change = latest − value ten years before")
   return { title, kind := .table,
            columns := #["Indicator", "Unit", "Latest", "Period", "Ten years before", "Change"],
            cells := rows }

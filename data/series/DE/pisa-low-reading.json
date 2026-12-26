@@ -1,10 +1,11 @@
 {"provenance":
  {"url":
-  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/educ_outc_pisa?geo=DE&field=READ&sex=T&unit=PC&format=JSON&lang=EN",
-  "updated": "2026-10-08T11:00:00+0200",
-  "retrievedAt": "2026-11-01T22:33:25Z",
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/educ_outc_pisa?geo=DE&levels=LOW&field=READ&sex=T&unit=PC&format=JSON&lang=EN",
+  "updated": "2026-11-06T23:00:00+0100",
+  "retrievedAt": "2026-12-26T00:22:53Z",
   "provider": "Eurostat",
-  "label": "Low achieving 15-year-olds in reading, mathematics or science by sex",
+  "label":
+  "Low achieving and top performing 15-year-olds in reading, mathematics and science by sex",
   "dataset": "educ_outc_pisa"},
  "observations":
  [{"value": 22.6, "period": "2000", "flag": null},
