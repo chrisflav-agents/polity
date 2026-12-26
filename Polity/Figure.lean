@@ -162,9 +162,9 @@ def cite (link : Link) : Calc Unit :=
     if t.references.any (·.url == link.url) then t
     else { t with references := t.references.push link }
 
-/-- Record a note for the reader. -/
+/-- Record a note for the reader, once. -/
 def note (text : String) : Calc Unit :=
-  modify fun t => { t with notes := t.notes.push text }
+  modify fun t => if t.notes.contains text then t else { t with notes := t.notes.push text }
 
 /-- Fail with a message unless the value is there. -/
 def need {α : Type} (what : String) : Option α → Calc α

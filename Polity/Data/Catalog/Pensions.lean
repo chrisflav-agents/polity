@@ -31,47 +31,72 @@ def contributionRates : Array ContributionRate :=
     { country, year := 2024, publicRate, privateRate, effective, source := pag2025 }
 
 private def pmf2025 : Link :=
-  { label := "OECD, Pension Markets in Focus 2025, Figure 2.2", url := "https://stat.link/4ers8n" }
+  { label := "OECD, Pension Markets in Focus 2025, Figure 2.2, Panels A and C (20-year averages)",
+    url := "https://stat.link/4ers8n" }
+
+/-- The first and last year of the returns the OECD averages over twenty years. The growth of total
+wages is taken over the same years (`Polity.Analyses.Pensions`). -/
+def pmfFirstYear : Nat := 2005
+def pmfLastYear : Nat := 2024
 
 private def pmf (id country scheme : String) (financing : Financing) (value : Float) :
     RealReturn :=
-  { id, country, scheme, financing, value, period := "2005–2024", source := pmf2025,
-    note := some "Mostly after investment costs." }
+  { id, country, scheme, financing, value, period := s!"{pmfFirstYear}–{pmfLastYear}",
+    source := pmf2025, note := some "Mostly after investment costs." }
 
-/-- Average real returns of funded schemes and public reserve funds, and of two pay-as-you-go
-schemes measured otherwise than by the wage bill. -/
-def realReturns : Array RealReturn := #[
-  pmf "de-private" "DE" "Pension funds and insurers" .funded 1.61,
-  pmf "nl-funds" "NL" "Pension funds" .funded 2.58,
-  pmf "ch-funds" "CH" "Pension funds" .funded 2.93,
-  pmf "dk-funds" "DK" "Pension funds" .funded 3.08,
-  pmf "au-super" "AU" "Superannuation" .funded 3.94,
-  pmf "ca-funds" "CA" "Private pension funds" .funded 4.29,
-  pmf "us-oasi" "US" "Social Security trust fund" .reserveFund 1.12,
-  pmf "jp-gpif" "JP" "Government Pension Investment Fund" .reserveFund 4.05,
-  pmf "no-gpfn" "NO" "Government Pension Fund Norway" .reserveFund 4.95,
-  pmf "ca-cpp" "CA" "CPP Investments" .reserveFund 5.93,
-  { id := "se-ap", country := "SE", scheme := "AP1–AP4 buffer funds", financing := .reserveFund,
-    value := 4.5, period := "2001–2024", note := some "Average of the four funds, after costs.",
-    source := { label := "Regeringen, Skr. 2024/25:130, Tables 6.2–6.14",
-                url := "https://www.regeringen.se" } },
-  { id := "cl-afp-c", country := "CL", scheme := "AFP fund C", financing := .funded,
-    value := 4.01, period := "2002–2024",
-    note := some "After investment costs, and after inflation as measured by the UF.",
-    source := { label := "Superintendencia de Pensiones, rentabilidad real",
-                url := "https://www.spensiones.cl" } },
+/-- The private pension providers of Figure 2.2, Panel A: every country of the catalog with a
+20-year average, none left out. -/
+private def pmfProviders : Array RealReturn :=
+  #[("CA", 4.29), ("AU", 3.94), ("NO", 3.12), ("DK", 3.08), ("CH", 2.93), ("IS", 2.67),
+    ("NL", 2.58), ("CL", 2.51), ("BE", 2.34), ("DE", 1.61), ("PT", 1.33), ("IT", 1.01),
+    ("US", 0.79), ("AT", 0.61), ("EE", -0.62), ("LV", -1.03), ("CZ", -1.25)].map
+    fun (country, value) =>
+      pmf s!"{country.toLower}-providers" country "Pension funds and insurers" .funded value
+
+/-- The public pension reserve funds of Figure 2.2, Panel C: every fund of a country of the
+catalog with a 20-year average, none left out. -/
+private def pmfReserveFunds : Array RealReturn :=
+  #[("nz-nzsf", "NZ", "New Zealand Superannuation Fund", 7.15),
+    ("se-ap6", "SE", "AP6", 6.78),
+    ("ca-cpp", "CA", "CPP Investments", 5.93),
+    ("se-ap4", "SE", "AP4", 5.73),
+    ("se-ap3", "SE", "AP3", 5.43),
+    ("se-ap1", "SE", "AP1", 5.06),
+    ("ca-qpp", "CA", "Quebec Pension Plan reserve", 4.95),
+    ("no-gpfn", "NO", "Government Pension Fund Norway", 4.95),
+    ("se-ap2", "SE", "AP2", 4.66),
+    ("jp-gpif", "JP", "Government Pension Investment Fund", 4.05),
+    ("kr-nps", "KR", "National Pension Fund", 3.74),
+    ("fi-ver", "FI", "State Pension Fund (VER)", 3.50),
+    ("lu-fdc", "LU", "Fonds de compensation", 2.49),
+    ("fr-frr", "FR", "Fonds de réserve pour les retraites", 1.99),
+    ("us-oasi", "US", "Social Security trust fund", 1.12),
+    ("pl-frd", "PL", "Demographic Reserve Fund", 0.95),
+    ("es-frss", "ES", "Social Security Reserve Fund", 0.31)].map
+    fun (id, country, scheme, value) => pmf id country scheme .reserveFund value
+
+/-- Average real returns: every private pension provider and public reserve fund of the catalog's
+countries that the OECD reports over twenty years, and two pay-as-you-go schemes measured
+otherwise than by the wage bill. -/
+def realReturns : Array RealReturn := pmfProviders ++ pmfReserveFunds ++ #[
   { id := "se-ndc", country := "SE",
     scheme := "Income pension (personal accounts, paid from current wages)",
     financing := .payAsYouGo, value := 1.49, period := "2001–2023",
-    note := some "The income index credited to the accounts, after inflation measured by the \
-      price base amount.",
-    source := { label := "Pensionsmyndigheten, inkomstindex 2001–2023",
-                url := "https://www.pensionsmyndigheten.se" } },
+    note := some "The income index credited to the accounts (103.20 in 2001, 203.13 in 2023), \
+      after inflation measured by the price base amount (SEK 36 900 and 52 500).",
+    source := { label := "Pensionsmyndigheten, Bilaga till pressmeddelande: inkomst- och \
+                  tilläggspensionens utveckling 2023, table Basbelopp och index",
+                url := "https://www.pensionsmyndigheten.se/content/dam/pensionsmyndigheten/\
+                  pressmeddelanden/Bilaga%20till%20pressmeddelande%20inkomstpensionens%20\
+                  utveckling%202023.pdf" } },
   { id := "de-cohort-1945", country := "DE", scheme := "Statutory pension, men born 1945",
     financing := .payAsYouGo, value := 1.2, period := "lifetime",
-    note := some "The yearly return on a lifetime of contributions by men born that year.",
-    source := { label := "DIW Wochenbericht 37/2015",
-                url := "https://www.diw.de" } }
+    note := some "The internal rate of return above inflation on a lifetime of contributions to \
+      the old-age pension, for men born that year.",
+    source := { label := "Lüthen, H., Die „Verzinsung“ von Rentenbeiträgen, DIW Wochenbericht \
+                  37/2015, p. 816",
+                url := "https://www.diw.de/documents/publikationen/73/diw_01.c.513464.de/\
+                  15-37-3.pdf" } }
 ]
 
 /-- The share of public pension schemes paid from general taxes. -/
