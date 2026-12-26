@@ -135,8 +135,10 @@ def grvGolden : Array (String × List (String × Float)) :=
 
 /-- The statutory pension insurance. -/
 def grv : Scheme :=
-  { id := "grv", name := "Statutory pension insurance (gesetzliche Rentenversicherung)",
-    shortName := "Statutory pension (GRV)",
+  { id := "grv",
+    name := tr "Statutory pension insurance (gesetzliche Rentenversicherung)"
+      "Gesetzliche Rentenversicherung",
+    shortName := tr "Statutory pension (GRV)" "Gesetzliche Rente (GRV)",
     file := "frontend/src/models/pension.gen.ts", inputs,
     earliestStart := Grv.earliestStart, startAllowed := Grv.startAllowed,
     grossMonthly := Grv.grossMonthly, netMonthly := Grv.netMonthly,
@@ -146,18 +148,33 @@ def grv : Scheme :=
     returnEmployeeNet := Grv.returnEmployeeNet, returnFullNet := Grv.returnFullNet,
     breakEvenEmployee := Grv.breakEvenEmployee, breakEvenFull := Grv.breakEvenFull,
     upperBound := Grv.upperBound,
-    startRule := s!"before the Regelaltersgrenze it needs {formatNumber longWaiting.value 0} years \
+    startRule := tr
+      s!"before the Regelaltersgrenze it needs {formatNumber longWaiting.value 0} years \
       counted for the waiting period, years of contributions and the further years credited \
-      together, and it cannot start before {formatNumber (earliestAge.value / 12) 0}.",
+      together, and it cannot start before {formatNumber (earliestAge.value / 12) 0}."
+      s!"vor der Regelaltersgrenze setzt sie {formatNumberIn .de longWaiting.value 0} auf die \
+      Wartezeit angerechnete Jahre voraus, Beitragsjahre und weitere angerechnete Jahre \
+      zusammen, und sie kann nicht vor {formatNumberIn .de (earliestAge.value / 12) 0} \
+      beginnen.",
     notes := #[
-      (Grv.afterHoldLine, s!"Upper bound: the pension starts after the hold line of \
+      (Grv.afterHoldLine, tr s!"Upper bound: the pension starts after the hold line of \
         {formatNumber holdLineEnd.value 0}, and most of it is paid after 2040, where the \
         government's projection ends and the model holds its rate and pension level of 2040 while \
-        the population keeps ageing. The returns are likely lower."),
-      (Grv.frozenLaw, s!"Upper bound: with the law of 2026 held fixed, the contribution rate stays \
+        the population keeps ageing. The returns are likely lower."
+        -- A year is written without a separator in German.
+        s!"Obergrenze: Die Rente beginnt nach dem Ende der Haltelinie \
+        {holdLineEnd.value.toUInt64}, und sie wird überwiegend nach 2040 gezahlt, wo die \
+        Vorausberechnung der Bundesregierung endet und das Modell Beitragssatz und Rentenniveau \
+        von 2040 festhält, während die Bevölkerung weiter altert. Die Renditen dürften niedriger \
+        sein."),
+      (Grv.frozenLaw, tr s!"Upper bound: with the law of 2026 held fixed, the contribution rate stays \
         at {formatNumber (rateByYear.at #[baseYear.value]) 1} % and the Rentenwert follows wages \
         for ever, which no law provides. The returns are higher than under the government's \
-        projection.")],
+        projection."
+        s!"Obergrenze: Wird das Recht von 2026 festgehalten, bleibt der Beitragssatz bei \
+        {formatNumberIn .de (rateByYear.at #[baseYear.value]) 1} %, und der aktuelle Rentenwert \
+        folgt für immer den Löhnen, was kein Gesetz vorsieht. Die Renditen sind höher als nach \
+        der Vorausberechnung der Bundesregierung.")],
     golden := grvGolden }
 
 /-- The golden cases of the Versorgungsanstalt: the doctor of the analysis and one or two inputs
@@ -191,8 +208,9 @@ def baevGolden : Array (String × List (String × Float)) :=
 /-- The Versorgungsanstalt of physicians, dentists and veterinarians in Baden-Württemberg. -/
 def baev : Scheme :=
   { id := "baev",
-    name := "Versorgungsanstalt für Ärzte, Zahnärzte und Tierärzte (Baden-Württemberg)",
-    shortName := "Versorgungsanstalt BW",
+    name := tr "Versorgungsanstalt für Ärzte, Zahnärzte und Tierärzte (Baden-Württemberg)"
+      "Versorgungsanstalt für Ärzte, Zahnärzte und Tierärzte (Baden-Württemberg)",
+    shortName := tr "Versorgungsanstalt BW" "Versorgungsanstalt BW",
     file := "frontend/src/models/baev.gen.ts", inputs := Baev.inputs,
     earliestStart := Baev.earliestStart, startAllowed := Baev.startAllowed,
     grossMonthly := Baev.grossMonthly, netMonthly := Baev.netMonthly,
@@ -202,29 +220,55 @@ def baev : Scheme :=
     returnEmployeeNet := Baev.returnEmployeeNet, returnFullNet := Baev.returnFullNet,
     breakEvenEmployee := Baev.breakEvenEmployee, breakEvenFull := Baev.breakEvenFull,
     upperBound := Baev.upperBound,
-    startRule := s!"it can start from the vorgezogene Altersgrenze, \
+    startRule := tr
+      s!"it can start from the vorgezogene Altersgrenze, \
       {formatNumber (baevEarlyAge.at #[1961] / 12) 0} for those born from 1961, for a member who \
       gives up practising for good; otherwise before the Altersgrenze only a partial pension of \
       30, 50 or 70 %, which the calculator does not compute. It takes pensions that start in \
-      {formatNumber baseYear.value 0} or later.",
-    comparisonNote := "A doctor usually cannot choose between these schemes. Membership of the \
+      {formatNumber baseYear.value 0} or later."
+      -- A year is written without a separator in German.
+      s!"sie kann ab der vorgezogenen Altersgrenze beginnen, \
+      {formatNumberIn .de (baevEarlyAge.at #[1961] / 12) 0} für ab 1961 Geborene, wenn das \
+      Mitglied die Berufsausübung endgültig aufgibt; sonst vor der Altersgrenze nur eine Teilrente \
+      von 30, 50 oder 70 %, die der Rechner nicht berechnet. Er erfasst Renten, die \
+      {baseYear.value.toUInt64} oder später beginnen.",
+    comparisonNote := tr "A doctor usually cannot choose between these schemes. Membership of the \
       Versorgungsanstalt follows from the profession, with the membership of a chamber in \
       Baden-Württemberg, and an employed doctor is \
       exempted from the statutory pension on application (§ 6 Abs. 1 Nr. 1 SGB VI); a \
-      self-employed doctor is not in the statutory pension at all.",
+      self-employed doctor is not in the statutory pension at all."
+      "Ein Arzt kann in der Regel nicht zwischen diesen Systemen wählen. Die Mitgliedschaft in \
+      der Versorgungsanstalt folgt aus dem Beruf, mit der Mitgliedschaft in einer Kammer in \
+      Baden-Württemberg, und ein angestellter Arzt wird auf Antrag von der gesetzlichen \
+      Rentenversicherung befreit (§ 6 Abs. 1 Nr. 1 SGB VI); ein selbständiger Arzt ist in der \
+      gesetzlichen Rentenversicherung überhaupt nicht versichert.",
     comparisonNotes := #[
-      (Baev.sameContributions, "For these inputs the contributions are the same in both: the \
-        columns show what the same contributions buy in each, not two options."),
-      (Baev.otherContributions, "For these inputs the contributions differ, as they do for a \
+      (Baev.sameContributions, tr "For these inputs the contributions are the same in both: the \
+        columns show what the same contributions buy in each, not two options."
+        "Bei diesen Eingaben sind die Beiträge in beiden gleich: Die Spalten zeigen, was dieselben \
+        Beiträge in jedem System erbringen, nicht zwei Wahlmöglichkeiten."),
+      (Baev.otherContributions, tr "For these inputs the contributions differ, as they do for a \
         self-employed member, who pays 12 % of the whole income alone, for an employee above 1.55 \
         times the ceiling, who pays 12 % of the whole income, and for a member who stops work before \
         the start, who owes a levy until a full pension can be claimed. The columns show what each scheme gives for its own \
-        contributions, not two options.")],
+        contributions, not two options."
+        "Bei diesen Eingaben unterscheiden sich die Beiträge, wie bei einem selbständigen \
+        Mitglied, das 12 % des gesamten Einkommens allein zahlt, bei einem Angestellten oberhalb \
+        des 1,55-Fachen der Beitragsbemessungsgrenze, der 12 % des gesamten Einkommens zahlt, und \
+        bei einem Mitglied, das vor dem Rentenbeginn aufhört zu arbeiten und eine Abgabe schuldet, \
+        bis es eine volle Rente beanspruchen kann. Die Spalten zeigen, was jedes System für seine \
+        eigenen Beiträge leistet, nicht zwei Wahlmöglichkeiten.")],
     notes := #[
-      (Baev.always, "The Punktwert after 2026 is an assumption, set under the assumptions: the \
+      (Baev.always, tr "The Punktwert after 2026 is an assumption, set under the assumptions: the \
         Versorgungsanstalt sets it each year from its accounts and promises no indexation. Its \
         rules can change for pensions already running too (§ 9 Abs. 3 of its Gesetz). Its \
-        yearly statement of entitlements is authoritative for a member.")],
+        yearly statement of entitlements is authoritative for a member."
+        "Der Punktwert nach 2026 ist eine Annahme, einzustellen unter den Annahmen: Die \
+        Versorgungsanstalt setzt ihn jedes Jahr nach ihrem Jahresabschluss fest und sagt keine \
+        Anpassung zu. Ihre Regeln können sich auch für bereits laufende Renten ändern (§ 9 Abs. 3 \
+        ihres Gesetzes). Für ein Mitglied maßgeblich ist ihre jährliche Mitteilung über die \
+        Anwartschaften.")],
+    translations := #[(.de, germanBaev)],
     golden := baevGolden }
 
 def schemes : Array Scheme := #[grv, baev]
