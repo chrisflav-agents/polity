@@ -1793,14 +1793,17 @@ export function yearPoints(inp: Inputs, year: number, trace?: TraceStep[]): numb
 
 /**
  * The share of the year of age `a` after the end of work and before the start in which a levy is
- * owed, because no full pension can yet be claimed: up to the vorgezogene Altersgrenze (§ 22
- * Abs. 1, 3). Reading the Satzung, a member past it who has given up practising can claim a full
- * pension, cut for the months before the Altersgrenze, and so owes none; the model takes this
- * reading.
+ * owed, because no full pension can yet be claimed (§ 22 Abs. 1, 3): up to the vorgezogene
+ * Altersgrenze for a member who gives up practising for good, up to the Altersgrenze for one who
+ * does not. Reading the Satzung, a member past the vorgezogene Altersgrenze who has given up
+ * practising can claim a full pension, cut for the months before the Altersgrenze, and so owes
+ * none; the model takes this reading. A member still practising has no such claim before the
+ * Altersgrenze (`earliestStart`).
  */
 export function gapShare(inp: Inputs, a: number, trace?: TraceStep[]): number {
   const ended: number = (inp.careerStart + inp.contributionYears);
-  const stop: number = (min(inp.startAge, lookup(tables.baevEarlyAge, inp.birthYear)) / 12);
+  const claim: number = (inp.giveUpPractice ? lookup(tables.baevEarlyAge, inp.birthYear) : lookup(tables.baevNormalAge, inp.birthYear));
+  const stop: number = (min(inp.startAge, claim) / 12);
   void trace;
   return ((a < inp.careerStart) ? 0 : max(0, (min((a + 1), stop) - max(a, ended))));
 }
@@ -2384,6 +2387,41 @@ export function always(inp: Inputs, trace?: TraceStep[]): boolean {
   return true;
 }
 
+/**
+ * The difference, summed over the years and in euros of 2026, between the levy and the
+ * contribution the statutory pension would charge for the same work, both whole; with the levy
+ * between the end of work and the start, which the statutory pension does not charge.
+ */
+export function contributionGap(inp: Inputs, trace?: TraceStep[]): number {
+  const t1 = 0;
+  const t2 = count(t1, 102);
+  let sum_a: number = 0;
+  for (let t3 = 0; t3 < t2; t3++) {
+    const a = t1 + t3;
+    const levy: number = workLevyAt(inp, a);
+    const statutory: number = (2 * halfContribution(inp, a));
+    sum_a = (sum_a + (max((levy - statutory), (statutory - levy)) + gapLevyAt(inp, a)));
+  }
+  void trace;
+  return sum_a;
+}
+
+/**
+ * Whether the member pays the same into the Versorgungsanstalt as into the statutory pension:
+ * an employee whose levy is the statutory contribution every year (below 1.55 times the ceiling and
+ * above the Mindestabgabe) and who owes no levy after the end of work.
+ */
+export function sameContributions(inp: Inputs, trace?: TraceStep[]): boolean {
+  return (contributionGap(inp, trace) < 1);
+}
+
+/**
+ * Whether the contributions to the two schemes differ.
+ */
+export function otherContributions(inp: Inputs, trace?: TraceStep[]): boolean {
+  return (contributionGap(inp, trace) >= 1);
+}
+
 /** Every step of every function, in order, with its formula. */
 export const stepInfo = [
   { fn: "accessFactor", name: "normal", description: "Altersgrenze of the Versorgungsanstalt", unit: "months", formula: "baevNormalAge[birthYear]" },
@@ -2408,60 +2446,63 @@ export const stepInfo = [
 
 /** Every function, with its parameters and where it is defined. */
 export const functionInfo = [
-  { name: "earliestStart", params: [], doc: "The age, in months, the pension can start from: the vorgezogene Altersgrenze for a member who\ngives up practising for good, else the Altersgrenze (before it, only a partial pension, which the\nmodel does not compute); but not before 2026, the year of the rules.", source: "Polity/Models/PensionCalc/Baev.lean:151" },
-  { name: "startAllowed", params: [], doc: "Whether the pension can start at `startAge`. There is no waiting period and no upper age.", source: "Polity/Models/PensionCalc/Baev.lean:158" },
+  { name: "earliestStart", params: [], doc: "The age, in months, the pension can start from: the vorgezogene Altersgrenze for a member who\ngives up practising for good, else the Altersgrenze (before it, only a partial pension, which the\nmodel does not compute); but not before 2026, the year of the rules.", source: "Polity/Models/PensionCalc/Baev.lean:173" },
+  { name: "startAllowed", params: [], doc: "Whether the pension can start at `startAge`. There is no waiting period and no upper age.", source: "Polity/Models/PensionCalc/Baev.lean:180" },
   { name: "contributionShare", params: ["a"], doc: "The share of the year of age `a` with contributions.", source: "Polity/Models/PensionCalc/Grv.lean:65" },
   { name: "averageLevy", params: ["year"], doc: "The Durchschnittsabgabe of a year, in euros of that year: 0.172 times the contribution\nceiling, rounded up to euros divisible by twelve.", source: "Polity/Models/PensionCalc/Baev.lean:92" },
   { name: "rateAt", params: ["year"], doc: "The contribution rate of a year, in %: the rates in force to 2026, then the government's\nprojection (the rate of 2026 if the projection is not chosen).", source: "Polity/Models/PensionCalc/Grv.lean:29" },
   { name: "yearPoints", params: ["year"], doc: "The levy of a year over its Durchschnittsabgabe: the Jahresleistungszahl of a full year\n(1 is 100 %). The levy is 12 % of the income, for an employee at least the contribution the\nstatutory pension would charge on the wage up to the ceiling, never below the Mindestabgabe or\nabove the Höchstabgabe. The income is that of the same year. The Satzung takes the income of the\nyear before last (§ 23 Abs. 1) but sets the levy against the Durchschnittsabgabe of the year\nitself (§ 28 Abs. 3), which moves with that year's ceiling: for a member whose levy is 12 % of the\nincome, the model's points are higher by about two years' nominal wage growth, some 5 %, and so is\nthe levy; for an employee whose levy is the statutory contribution of the year, nothing changes.", source: "Polity/Models/PensionCalc/Baev.lean:97" },
-  { name: "gapShare", params: ["a"], doc: "The share of the year of age `a` after the end of work and before the start in which a levy is\nowed, because no full pension can yet be claimed: up to the vorgezogene Altersgrenze (§ 22\nAbs. 1, 3). Reading the Satzung, a member past it who has given up practising can claim a full\npension, cut for the months before the Altersgrenze, and so owes none; the model takes this\nreading.", source: "Polity/Models/PensionCalc/Baev.lean:119" },
-  { name: "points", params: [], doc: "The sum of the Jahresleistungszahlen from contributions, of the work and of the years between\nthe end of work and the start (1 is 100 %).", source: "Polity/Models/PensionCalc/Baev.lean:144" },
-  { name: "accessFactor", params: [], doc: "The factor on the sum of the Jahresleistungszahlen: cut for each month before the Altersgrenze,\n0.34 % after giving up practising (born from 1961), and 0.45 % more for each month after it. (The\ncut of 0.45 % for a member still practising applies to a partial pension, which the model does not\nstart before the Altersgrenze.)", source: "Polity/Models/PensionCalc/Baev.lean:162" },
-  { name: "pointFactor", params: ["a"], doc: "The Punktwert in the middle of the year of age `a` over that of mid-2026, real.", source: "Polity/Models/PensionCalc/Baev.lean:174" },
-  { name: "grossMonthly", params: [], doc: "The gross pension a month at the start, in euros of 2026: the sum of the Jahresleistungszahlen\ntimes the factor times the Punktwert, grown to the start by the assumed real growth.", source: "Polity/Models/PensionCalc/Baev.lean:182" },
-  { name: "memberHealthCost", params: ["gross"], doc: "The health and care contributions on a pension of the scheme a year. In the statutory health\ninsurance, compulsory (KVdR, which needs a statutory pension and nine tenths of the second half of\nworking life insured) or voluntary, the member pays the whole general rate, the fund's additional\ncontribution and the care contribution alone (§§ 229, 237, 248, 250 SGB V; §§ 57, 59 SGB XI),\nup to the ceiling; a voluntary member pays on other income too, which the model leaves out. A\nprivate insurance takes a premium that does not depend on the pension, and the scheme pays no\nsubsidy towards it.", source: "Polity/Models/PensionCalc/Baev.lean:197" },
+  { name: "gapShare", params: ["a"], doc: "The share of the year of age `a` after the end of work and before the start in which a levy is\nowed, because no full pension can yet be claimed (§ 22 Abs. 1, 3): up to the vorgezogene\nAltersgrenze for a member who gives up practising for good, up to the Altersgrenze for one who\ndoes not. Reading the Satzung, a member past the vorgezogene Altersgrenze who has given up\npractising can claim a full pension, cut for the months before the Altersgrenze, and so owes\nnone; the model takes this reading. A member still practising has no such claim before the\nAltersgrenze (`earliestStart`).", source: "Polity/Models/PensionCalc/Baev.lean:119" },
+  { name: "points", params: [], doc: "The sum of the Jahresleistungszahlen from contributions, of the work and of the years between\nthe end of work and the start (1 is 100 %).", source: "Polity/Models/PensionCalc/Baev.lean:147" },
+  { name: "accessFactor", params: [], doc: "The factor on the sum of the Jahresleistungszahlen: cut for each month before the Altersgrenze,\n0.34 % after giving up practising (born from 1961), and 0.45 % more for each month after it. (The\ncut of 0.45 % for a member still practising applies to a partial pension, which the model does not\nstart before the Altersgrenze.)", source: "Polity/Models/PensionCalc/Baev.lean:184" },
+  { name: "pointFactor", params: ["a"], doc: "The Punktwert in the middle of the year of age `a` over that of mid-2026, real.", source: "Polity/Models/PensionCalc/Baev.lean:196" },
+  { name: "grossMonthly", params: [], doc: "The gross pension a month at the start, in euros of 2026: the sum of the Jahresleistungszahlen\ntimes the factor times the Punktwert, grown to the start by the assumed real growth.", source: "Polity/Models/PensionCalc/Baev.lean:204" },
+  { name: "memberHealthCost", params: ["gross"], doc: "The health and care contributions on a pension of the scheme a year. In the statutory health\ninsurance, compulsory (KVdR, which needs a statutory pension and nine tenths of the second half of\nworking life insured) or voluntary, the member pays the whole general rate, the fund's additional\ncontribution and the care contribution alone (§§ 229, 237, 248, 250 SGB V; §§ 57, 59 SGB XI),\nup to the ceiling; a voluntary member pays on other income too, which the model leaves out. A\nprivate insurance takes a premium that does not depend on the pension, and the scheme pays no\nsubsidy towards it.", source: "Polity/Models/PensionCalc/Baev.lean:219" },
   { name: "paidShare", params: ["a"], doc: "The share of the year of age `a` in which the pension is paid.", source: "Polity/Models/PensionCalc/Grv.lean:132" },
   { name: "taxablePart", params: ["monthly","gross","a"], doc: "The taxable part of the own pension of a year: the pension less the allowance fixed in euros\nat the start, worth less each year by inflation.", source: "Polity/Models/PensionCalc/Grv.lean:141" },
   { name: "growth", params: ["a"], doc: "How much wages and pensions have grown, in real terms, from mid-2026 to the middle of the\nyear of age `a`.", source: "Polity/Models/PensionCalc/Common.lean:136" },
   { name: "spouseGross", params: ["a"], doc: "The spouse's own pension a year in the year of the person's age `a`, gross.", source: "Polity/Models/PensionCalc/Common.lean:205" },
-  { name: "spouseIncome", params: ["a"], doc: "The spouse's taxable income a year from the spouse's own pension, as in\n`Polity.PensionCalc.spouseTaxable`, but with the member's health insurance under the rules of this\nscheme.", source: "Polity/Models/PensionCalc/Baev.lean:209" },
+  { name: "spouseIncome", params: ["a"], doc: "The spouse's taxable income a year from the spouse's own pension, as in\n`Polity.PensionCalc.spouseTaxable`, but with the member's health insurance under the rules of this\nscheme.", source: "Polity/Models/PensionCalc/Baev.lean:231" },
   { name: "premiumDeduction", params: [], doc: "What a private health insurance's premium takes off the taxable income a year: the whole\npremium, taken to be for basic cover (§ 10 Abs. 1 Nr. 3 Buchst. a EStG); a tax-free subsidy\ntowards it is subtracted with the pension's health cost. Nothing for a statutory insurance, whose\ncontributions on the pension are subtracted with the health cost.", source: "Polity/Models/PensionCalc/Common.lean:198" },
   { name: "incomeTax", params: ["income"], doc: "The income tax of 2026 on a taxable income, single (§ 32a EStG), both rounded down to euros.", source: "Polity/Models/PensionCalc/Common.lean:171" },
   { name: "taxes", params: ["income","joint"], doc: "Income tax, solidarity surcharge and church tax on a taxable income, single or assessed\njointly (splitting: twice the tax on half the income).", source: "Polity/Models/PensionCalc/Common.lean:182" },
-  { name: "ownTax", params: ["monthly","gross","a","spouseAlive"], doc: "The tax the pension adds in the year of age `a`, as for the statutory pension: the same\ntaxable share by the year of the start (§ 22 Nr. 1 Satz 3 a aa EStG), jointly assessed while the\nspouse lives; a private premium is deductible, and the scheme pays no subsidy to subtract from it\n(§ 10 Abs. 1 Nr. 3 EStG). The Öffnungsklausel, which taxes the part of a pension from levies above\nthe statutory maximum paid for ten years before 2005 at the lower Ertragsanteil, is left out.", source: "Polity/Models/PensionCalc/Baev.lean:217" },
-  { name: "netMonthly", params: [], doc: "The net pension a month in the first full year, after health and care insurance and tax.", source: "Polity/Models/PensionCalc/Baev.lean:322" },
+  { name: "ownTax", params: ["monthly","gross","a","spouseAlive"], doc: "The tax the pension adds in the year of age `a`, as for the statutory pension: the same\ntaxable share by the year of the start (§ 22 Nr. 1 Satz 3 a aa EStG), jointly assessed while the\nspouse lives; a private premium is deductible, and the scheme pays no subsidy to subtract from it\n(§ 10 Abs. 1 Nr. 3 EStG). The Öffnungsklausel, which taxes the part of a pension from levies above\nthe statutory maximum paid for ten years before 2005 at the lower Ertragsanteil, is left out.", source: "Polity/Models/PensionCalc/Baev.lean:239" },
+  { name: "netMonthly", params: [], doc: "The net pension a month in the first full year, after health and care insurance and tax.", source: "Polity/Models/PensionCalc/Baev.lean:344" },
   { name: "conditionAge", params: [], doc: "The age the statistics are conditional on: the person is alive at it.", source: "Polity/Models/PensionCalc/Common.lean:152" },
   { name: "deathRate", params: ["cohort","isFemale","a"], doc: "The probability of dying within the year of age `a`, for a cohort and sex.", source: "Polity/Models/PensionCalc/Common.lean:143" },
   { name: "survival", params: ["cohort","isFemale","fromAge"], doc: "The probability of being alive at each exact age `0 … 101`, given alive at `fromAge`.", source: "Polity/Models/PensionCalc/Common.lean:147" },
   { name: "ownSurvival", params: [], doc: "The person's survival, given alive today.", source: "Polity/Models/PensionCalc/Common.lean:156" },
   { name: "midYear", params: ["alive","a"], doc: "The probability of being alive in the middle of the year of age `a`.", source: "Polity/Models/PensionCalc/Common.lean:165" },
-  { name: "expectedYears", params: [], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:332" },
+  { name: "expectedYears", params: [], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:354" },
   { name: "spouseSurvival", params: [], doc: "The spouse's survival, given alive today, by the person's age.", source: "Polity/Models/PensionCalc/Common.lean:160" },
-  { name: "pensionAt", params: ["monthly","a"], doc: "The gross pension in the year of age `a`, in euros of 2026, if the member is alive.", source: "Polity/Models/PensionCalc/Baev.lean:191" },
-  { name: "ownFlows", params: ["net"], doc: "The expected own pension by age, gross or net.", source: "Polity/Models/PensionCalc/Baev.lean:232" },
-  { name: "survivorFlows", params: ["net"], doc: "The expected survivor's pension by the deceased's age: 60 % of the pension from the month\nafter the death (of the pension as cut or raised for its start: the Satzung says 60 % \"der Summe\nder Jahresleistungszahlen\", § 28 Abs. 2, and the scheme's website \"des zugrundeliegenden\nRuhegeldes\"; the model's reading is an assumption), at any age of the spouse and without an income test, and the Sterbegeld of two\nmonthly pensions in the year of death; for deaths after the start, of a marriage made before it\n(one made while drawing the pension gives no survivor's pension, § 27 Abs. 2 Nr. 2). The tax is\nthat the pension adds to the spouse's own, at the deceased's taxable share.", source: "Polity/Models/PensionCalc/Baev.lean:244" },
-  { name: "benefitFlows", params: ["net"], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:305" },
-  { name: "expectedLifetime", params: [], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:336" },
-  { name: "expectedLifetimeNet", params: [], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:342" },
+  { name: "pensionAt", params: ["monthly","a"], doc: "The gross pension in the year of age `a`, in euros of 2026, if the member is alive.", source: "Polity/Models/PensionCalc/Baev.lean:213" },
+  { name: "ownFlows", params: ["net"], doc: "The expected own pension by age, gross or net.", source: "Polity/Models/PensionCalc/Baev.lean:254" },
+  { name: "survivorFlows", params: ["net"], doc: "The expected survivor's pension by the deceased's age: 60 % of the pension from the month\nafter the death (of the pension as cut or raised for its start: the Satzung says 60 % \"der Summe\nder Jahresleistungszahlen\", § 28 Abs. 2, and the scheme's website \"des zugrundeliegenden\nRuhegeldes\"; the model's reading is an assumption), at any age of the spouse and without an income test, and the Sterbegeld of two\nmonthly pensions in the year of death; for deaths after the start, of a marriage made before it\n(one made while drawing the pension gives no survivor's pension, § 27 Abs. 2 Nr. 2). The tax is\nthat the pension adds to the spouse's own, at the deceased's taxable share.", source: "Polity/Models/PensionCalc/Baev.lean:266" },
+  { name: "benefitFlows", params: ["net"], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:327" },
+  { name: "expectedLifetime", params: [], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:358" },
+  { name: "expectedLifetimeNet", params: [], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:364" },
   { name: "presentValue", params: ["flows","rate","base"], doc: "The value at the condition age of flows by age, discounted at `rate` (a fraction).", source: "Polity/Models/PensionCalc/Common.lean:219" },
-  { name: "pensionWealth", params: [], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:346" },
+  { name: "pensionWealth", params: [], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:368" },
   { name: "workLevyAt", params: ["a"], doc: "The levy on the work in the year of age `a`, in euros of 2026: the year's points times the\nDurchschnittsabgabe, valued like wages.", source: "Polity/Models/PensionCalc/Baev.lean:112" },
   { name: "halfContribution", params: ["a"], doc: "The contribution of the year of age `a`, the employee's half, in euros of 2026, at the rate\nand ceiling of that year.", source: "Polity/Models/PensionCalc/Grv.lean:75" },
-  { name: "employerAt", params: ["a"], doc: "The employer's part in the year of age `a`: half the contribution the statutory pension would\ncharge (§ 172a SGB VI), none for the self-employed.", source: "Polity/Models/PensionCalc/Baev.lean:139" },
-  { name: "gapLevyAt", params: ["a"], doc: "The levy of the year of age `a` between the end of work and the start, in euros of 2026: the\nreduced levy of a member who does not practise, on application (§ 23 Abs. 3), paid alone.", source: "Polity/Models/PensionCalc/Baev.lean:129" },
-  { name: "contributionFlows", params: ["full","net"], doc: "The contributions by age, expected: the member's part (the levy less the employer's half of\nthe statutory contribution) or the whole levy, before or after the income tax. The levy is\ndeductible as a basic pension contribution in the share of each year's law, less the tax-free\nemployer's part (§ 10 Abs. 1 Nr. 2 a, Abs. 3 EStG; none before 2005 in the model's approximation);\nthe employer's part would be taxed as wages if paid out. The levy between the end of work and the\nstart is paid alone, from no income, and saves no tax. The tax is that of 2026 on the income\nless the lump sums and the employee's health, care and (if employed) unemployment contributions.", source: "Polity/Models/PensionCalc/Baev.lean:268" },
-  { name: "netFlows", params: ["net","full"], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:299" },
+  { name: "employerAt", params: ["a"], doc: "The employer's part in the year of age `a`: half the contribution the statutory pension would\ncharge (§ 172a SGB VI), none for the self-employed.", source: "Polity/Models/PensionCalc/Baev.lean:142" },
+  { name: "gapLevyAt", params: ["a"], doc: "The levy of the year of age `a` between the end of work and the start, in euros of 2026: the\nreduced levy of a member who does not practise, on application (§ 23 Abs. 3), paid alone.", source: "Polity/Models/PensionCalc/Baev.lean:132" },
+  { name: "contributionFlows", params: ["full","net"], doc: "The contributions by age, expected: the member's part (the levy less the employer's half of\nthe statutory contribution) or the whole levy, before or after the income tax. The levy is\ndeductible as a basic pension contribution in the share of each year's law, less the tax-free\nemployer's part (§ 10 Abs. 1 Nr. 2 a, Abs. 3 EStG; none before 2005 in the model's approximation);\nthe employer's part would be taxed as wages if paid out. The levy between the end of work and the\nstart is paid alone, from no income, and saves no tax. The tax is that of 2026 on the income\nless the lump sums and the employee's health, care and (if employed) unemployment contributions.", source: "Polity/Models/PensionCalc/Baev.lean:290" },
+  { name: "netFlows", params: ["net","full"], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:321" },
   { name: "internalRate", params: ["flows","base"], doc: "The internal rate of return, in %, of flows by age: the rate at which their present value is\nzero, by bisection between −10 % and 20 %; not a number if there is none in between. With the\nflows weighted by survival from the condition age and the past contributions counted as paid, it\nis the return of someone alive today, not the return a cohort could expect when it started work.", source: "Polity/Models/PensionCalc/Common.lean:223" },
-  { name: "returnEmployee", params: [], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:356" },
-  { name: "returnFull", params: [], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:361" },
-  { name: "returnEmployeeNet", params: [], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:366" },
-  { name: "returnFullNet", params: [], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:371" },
-  { name: "levyAt", params: ["a"], doc: "The whole levy in the year of age `a`, in euros of 2026.", source: "Polity/Models/PensionCalc/Baev.lean:135" },
-  { name: "breakEven", params: ["full"], doc: "The first age by which the pensions received reach the contributions paid, the member's part\nor the whole, for a member who lives that long; not a number if never by 101.", source: "Polity/Models/PensionCalc/Baev.lean:310" },
-  { name: "breakEvenEmployee", params: [], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:376" },
-  { name: "breakEvenFull", params: [], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:378" },
-  { name: "upperBound", params: [], doc: "The returns are not bounds of a projection here: the Punktwert is an assumption the reader sets.", source: "Polity/Models/PensionCalc/Baev.lean:350" },
-  { name: "always", params: [], doc: "Always: the Punktwert after 2026 is an assumption.", source: "Polity/Models/PensionCalc/Baev.lean:353" },
+  { name: "returnEmployee", params: [], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:378" },
+  { name: "returnFull", params: [], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:383" },
+  { name: "returnEmployeeNet", params: [], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:388" },
+  { name: "returnFullNet", params: [], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:393" },
+  { name: "levyAt", params: ["a"], doc: "The whole levy in the year of age `a`, in euros of 2026.", source: "Polity/Models/PensionCalc/Baev.lean:138" },
+  { name: "breakEven", params: ["full"], doc: "The first age by which the pensions received reach the contributions paid, the member's part\nor the whole, for a member who lives that long; not a number if never by 101.", source: "Polity/Models/PensionCalc/Baev.lean:332" },
+  { name: "breakEvenEmployee", params: [], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:398" },
+  { name: "breakEvenFull", params: [], doc: "", source: "Polity/Models/PensionCalc/Baev.lean:400" },
+  { name: "upperBound", params: [], doc: "The returns are not bounds of a projection here: the Punktwert is an assumption the reader sets.", source: "Polity/Models/PensionCalc/Baev.lean:372" },
+  { name: "always", params: [], doc: "Always: the Punktwert after 2026 is an assumption.", source: "Polity/Models/PensionCalc/Baev.lean:375" },
+  { name: "contributionGap", params: [], doc: "The difference, summed over the years and in euros of 2026, between the levy and the\ncontribution the statutory pension would charge for the same work, both whole; with the levy\nbetween the end of work and the start, which the statutory pension does not charge.", source: "Polity/Models/PensionCalc/Baev.lean:152" },
+  { name: "sameContributions", params: [], doc: "Whether the member pays the same into the Versorgungsanstalt as into the statutory pension:\nan employee whose levy is the statutory contribution every year (below 1.55 times the ceiling and\nabove the Mindestabgabe) and who owes no levy after the end of work.", source: "Polity/Models/PensionCalc/Baev.lean:161" },
+  { name: "otherContributions", params: [], doc: "Whether the contributions to the two schemes differ.", source: "Polity/Models/PensionCalc/Baev.lean:167" },
 ];
 
 /** The scheme, its functions by the role the calculator gives them. */
@@ -2470,9 +2511,13 @@ export const scheme = {
   name: "Versorgungsanstalt für Ärzte, Zahnärzte und Tierärzte (Baden-Württemberg)",
   shortName: "Versorgungsanstalt BW",
   startRule: "it can start from the vorgezogene Altersgrenze, 62 for those born from 1961, for a member who gives up practising for good; otherwise before the Altersgrenze only a partial pension of 30, 50 or 70 %, which the calculator does not compute. It takes pensions that start in 2 026 or later.",
-  comparisonNote: "A doctor usually cannot choose between these schemes. Membership of the Versorgungsanstalt follows from the profession, with the membership of a chamber in Baden-Württemberg, and an employed doctor is exempted from the statutory pension on application (§ 6 Abs. 1 Nr. 1 SGB VI); a self-employed doctor is not in the statutory pension at all. The columns show what the same contributions buy in each, not two options.",
+  comparisonNote: "A doctor usually cannot choose between these schemes. Membership of the Versorgungsanstalt follows from the profession, with the membership of a chamber in Baden-Württemberg, and an employed doctor is exempted from the statutory pension on application (§ 6 Abs. 1 Nr. 1 SGB VI); a self-employed doctor is not in the statutory pension at all.",
   notes: [
     { when: always, text: "The Punktwert after 2026 is an assumption, set under the assumptions: the Versorgungsanstalt sets it each year from its accounts and promises no indexation. Its rules can change for pensions already running too (§ 9 Abs. 3 of its Gesetz). Its yearly statement of entitlements is authoritative for a member." },
+  ],
+  comparisonNotes: [
+    { when: sameContributions, text: "For these inputs the contributions are the same in both: the columns show what the same contributions buy in each, not two options." },
+    { when: otherContributions, text: "For these inputs the contributions differ, as they do for a self-employed member, who pays 12 % of the whole income alone, for an employee above 1.55 times the ceiling, who pays 12 % of the whole income, and for a member who stops work before the start, who owes a levy until a full pension can be claimed. The columns show what each scheme gives for its own contributions, not two options." },
   ],
   earliestStart: earliestStart,
   startAllowed: startAllowed,

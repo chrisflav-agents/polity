@@ -2516,6 +2516,8 @@ export const scheme = {
     { when: afterHoldLine, text: "Upper bound: the pension starts after the hold line of 2 031, and most of it is paid after 2040, where the government's projection ends and the model holds its rate and pension level of 2040 while the population keeps ageing. The returns are likely lower." },
     { when: frozenLaw, text: "Upper bound: with the law of 2026 held fixed, the contribution rate stays at 18.6 % and the Rentenwert follows wages for ever, which no law provides. The returns are higher than under the government's projection." },
   ],
+  comparisonNotes: [
+  ],
   earliestStart: earliestStart,
   startAllowed: startAllowed,
   grossMonthly: grossMonthly,

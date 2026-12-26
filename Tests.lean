@@ -1810,6 +1810,16 @@ def pensionCalcBaev (s : Suite) : IO Unit := do
       approx (eval Baev.points practising - eval Baev.points quitting) 0.5 1e-9)
   s.check "still practising: no levy after 67"
     (approx (eval Baev.points practising) (eval Baev.points (practising ++ [("startAge", 840)])) 1e-12)
+  -- The comparison note says whether the two schemes take the same contributions.
+  let doctor := [("birthYear", 1975), ("earnings", 2), ("careerStart", 30), ("contributionYears", 35),
+    ("insurance", 2)]
+  s.check "the same contributions for an employee below 1.55 times the ceiling"
+    (evalB Baev.sameContributions [] && evalB Baev.sameContributions doctor &&
+      !(evalB Baev.otherContributions doctor))
+  s.check "other contributions: self-employed, above 1.55 times the ceiling, a levy after work"
+    (evalB Baev.otherContributions [("selfEmployed", 1)] &&
+      evalB Baev.otherContributions [("earnings", 3.2)] && evalB Baev.otherContributions early &&
+      !(evalB Baev.sameContributions [("earnings", 3.2)]))
   -- The earnings reach the Höchstabgabe in the calculator.
   s.check "the earnings range reaches the Höchstabgabe in every year from 2000"
     ((List.range 41).all fun k => approx (jlz (2000 + k.toFloat) [("selfEmployed", 1),
