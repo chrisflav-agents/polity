@@ -1315,7 +1315,7 @@ def ambulatorySplits (items : Array (String × Array String × String)) (totalId
       Calc.note (tr s!"{nameOf c} reports no {andList (missing.map indicatorName)} for {y}: its \
         total leaves {if missing.size == 1 then "it" else "them"} out."
         s!"{(proseName l c).capitalize} meldet für {y} keine Angaben zu {andListIn .de (missing.map (deName · |>.dat))}: \
-          {if missing.size == 1 then "Dieser Teil fehlt" else "Diese Teile fehlen"} in seiner Summe.")
+          {if missing.size == 1 then "Dieser Teil fehlt" else "Diese Teile fehlen"} in der Summe des Landes.")
   return rows.map fun (c, y, total, vals, rest, _) => (c, y, total, vals, rest)
 
 /-- The countries with a share not split, each with the items it does not report in full and its
@@ -1369,7 +1369,7 @@ def ambulatoryStacked (title : LText) (items : Array (String × Array String × 
 
 def ambulatoryByFunction : Calc Figure :=
   ambulatoryStacked (tr "What care outside hospital pays for"
-    "Wofür die Versorgung außerhalb des Krankenhauses ausgibt") ambulatoryFunctions
+    "Wofür außerhalb des Krankenhauses ausgegeben wird") ambulatoryFunctions
     ambulatoryFunctionTotal "function"
 
 def ambulatoryByProvider : Calc Figure :=
