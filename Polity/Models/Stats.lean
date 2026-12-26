@@ -180,4 +180,57 @@ def constant? (pts : Array (Float × Float)) : Option LinearFit := do
            residualSd := Float.sqrt (sse / (pts.size.toFloat - 1)), n := pts.size, meanT := mt,
            sxx := sum (pts.map fun (t, _) => (t - mt) * (t - mt)), params := 1 }
 
+/-- A fitted plane `y = intercept + slope1 * x1 + slope2 * x2`: two regressors at once, so that
+each slope is the change with its regressor when the other is held fixed. -/
+structure PlaneFit where
+  intercept : Float
+  slope1 : Float
+  slope2 : Float
+  /-- The standard errors of the two slopes. -/
+  se1 : Float
+  se2 : Float
+  /-- Coefficient of determination. -/
+  r2 : Float
+  n : Nat
+  deriving Repr, Inhabited, ToJson, FromJson
+
+namespace PlaneFit
+
+/-- The degrees of freedom of the residuals: three parameters are estimated. -/
+def df (f : PlaneFit) : Nat := f.n - 3
+
+/-- The p-value of the first slope against none, the second held fixed. -/
+def pValue1 (f : PlaneFit) : Float := if f.se1 ≤ 0 then 1 else tPValue f.df (f.slope1 / f.se1)
+
+/-- The p-value of the second slope against none, the first held fixed. -/
+def pValue2 (f : PlaneFit) : Float := if f.se2 ≤ 0 then 1 else tPValue f.df (f.slope2 / f.se2)
+
+end PlaneFit
+
+/-- Ordinary least squares on `(x1, x2, y)` triples. Needs four points, and regressors that are
+not proportional to each other once centred. -/
+def ols2? (pts : Array (Float × Float × Float)) : Option PlaneFit := do
+  guard (pts.size ≥ 4)
+  let n := pts.size.toFloat
+  let m1 ← mean? (pts.map (·.1))
+  let m2 ← mean? (pts.map (·.2.1))
+  let my ← mean? (pts.map (·.2.2))
+  let s11 := sum (pts.map fun (a, _, _) => (a - m1) * (a - m1))
+  let s22 := sum (pts.map fun (_, b, _) => (b - m2) * (b - m2))
+  let s12 := sum (pts.map fun (a, b, _) => (a - m1) * (b - m2))
+  let s1y := sum (pts.map fun (a, _, y) => (a - m1) * (y - my))
+  let s2y := sum (pts.map fun (_, b, y) => (b - m2) * (y - my))
+  let syy := sum (pts.map fun (_, _, y) => (y - my) * (y - my))
+  let det := s11 * s22 - s12 * s12
+  guard (s11 > 0 && s22 > 0 && det > 1e-12 * s11 * s22)
+  let slope1 := (s22 * s1y - s12 * s2y) / det
+  let slope2 := (s11 * s2y - s12 * s1y) / det
+  let intercept := my - slope1 * m1 - slope2 * m2
+  let sse := sum (pts.map fun (a, b, y) =>
+    let r := y - (intercept + slope1 * a + slope2 * b); r * r)
+  let r2 := if syy > 0 then 1 - sse / syy else 1
+  let v := sse / (n - 3)
+  return { intercept, slope1, slope2, se1 := Float.sqrt (v * s22 / det),
+           se2 := Float.sqrt (v * s11 / det), r2, n := pts.size }
+
 end Polity.Stats

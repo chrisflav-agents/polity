@@ -131,17 +131,18 @@ def fitStats (f : Stats.LinearFit) (unit : String) : Array Stat :=
     { label := "p-value of the slope", value := f.slopePValue, decimals := 3 },
     { label := "Countries", value := f.n.toFloat, decimals := 0 }]
 
-/-- Spending against an outcome, with the frontier, the medians and the regression line. -/
-def costOutcome (title outcomeId : String) (lowerIsBetter : Bool) (lens : Lens := .pps) :
+/-- Points of some spending against an outcome as a scatter, with the frontier, the medians and
+the regression line: `what` names the spending in the trace, `describe` writes a point's spending. -/
+def outcomeScatter (title : String) (pts : Array Point) (outcomeId : String) (lowerIsBetter : Bool)
+    (xUnit : String) (xDecimals : Nat) (describe : Float → String) (what := "spending") :
     Calc Figure := do
-  let pts ← lensPoints lens outcomeId
   let f ← Calc.need "a regression line" (fit? pts)
   let ind ← Calc.need outcomeId (Catalog.indicator? outcomeId)
   Calc.uses Models.healthRegression
-    s!"Fitted {ind.name.toLower} against the logarithm of spending by least squares."
-    (some "outcome = a + b · ln(spending) + residual")
+    s!"Fitted {ind.name.toLower} against the logarithm of {what} by least squares."
+    (some s!"outcome = a + b · ln({what}) + residual")
   Calc.uses Models.costFrontier
-    s!"Marked the countries no other country beats on both lower spending and \
+    s!"Marked the countries no other country beats on both lower {what} and \
       {if lowerIsBetter then "lower" else "higher"} {ind.name.toLower}."
   Calc.uses Models.median "Drew the medians of both measures as dashed lines."
   let sign := if lowerIsBetter then -1.0 else 1.0
@@ -149,16 +150,22 @@ def costOutcome (title outcomeId : String) (lowerIsBetter : Bool) (lens : Lens :
   let unit := ind.unit
   return {
     title, kind := .scatter, decimals := ind.decimals,
-    xUnit := lens.unit, yUnit := s!"{ind.name.toLower}, {unit}",
+    xUnit, yUnit := s!"{ind.name.toLower}, {unit}",
     points := pts.map fun p =>
       { id := p.country, label := p.country, name := nameOf p.country, x := p.spending,
         y := p.outcome, emphasis := p.country == focus,
-        detail := #[s!"Spending {lens.describe p.spending} ({p.year})",
+        detail := #[s!"{what.capitalize} {describe p.spending} ({p.year})",
           s!"{ind.name}: {formatNumber p.outcome ind.decimals} {unit}",
           s!"Against the line: {formatNumber (residual f p) 1}"] },
-    frontier, lines := #[fitLine f pts lens.decimals],
+    frontier, lines := #[fitLine f pts xDecimals],
     xReference := median? (pts.map (·.spending)), yReference := median? (pts.map (·.outcome)),
     stats := fitStats f unit }
+
+/-- Spending against an outcome, with the frontier, the medians and the regression line. -/
+def costOutcome (title outcomeId : String) (lowerIsBetter : Bool) (lens : Lens := .pps) :
+    Calc Figure := do
+  let pts ← lensPoints lens outcomeId
+  outcomeScatter title pts outcomeId lowerIsBetter lens.unit lens.decimals lens.describe
 
 def costMortality : Calc Figure :=
   costOutcome "Spending and treatable mortality" treatableId true
@@ -461,7 +468,8 @@ def latest (c id : String) : Calc (Option (Nat × Float)) := do
 /-- Germany, the high performers and the median of all, side by side. -/
 def sideBySide : Calc Figure := do
   let perf ← performers
-  let ids := #[spendingId, "health-out-of-pocket", "physicians", "nurses", "hospital-beds",
+  let ids := #[spendingId, "health-out-of-pocket", "health-prevention-pps",
+    "health-prevention-share", "physicians", "nurses", "hospital-beds",
     "hospital-stay", treatableId, "preventable-mortality", lifeId, "life-expectancy-65",
     "healthy-life-years-65", "unmet-medical-needs", "unmet-medical-needs-poorest"]
   let cols := #[focus] ++ perf.map (·.country)
@@ -1885,6 +1893,740 @@ def gafEndP : Calc Quantity := do
   Calc.step "Took the p-value of the difference between the groups at the end, from table 88."
   return { value := 0.010, decimals := 3 }
 
+/-! ## Prevention -/
+
+def preventionId : String := "health-prevention-pps"
+def preventionShareId : String := "health-prevention-share"
+def preventionNacId : String := "health-prevention-nac"
+
+/-- The OECD's working paper on what its members spend on prevention, and how they count it. -/
+def gmeinder : Link :=
+  { label := "Gmeinder, M., D. Morgan and M. Mueller (2017), How much do OECD countries spend on \
+      prevention?, OECD Health Working Papers No. 101: box 2 (p. 17) on reporting, paragraph 40 \
+      (p. 28) on employers and occupational health care",
+    url := "https://doi.org/10.1787/f19e803c-en" }
+
+/-- The last year before the pandemic. From 2020, the cost of testing and vaccinating against
+COVID-19 swells spending on prevention, and COVID-19 deaths enter mortality. -/
+def beforePandemic : Nat := 2019
+
+/-- Germany's latest year of spending on prevention. -/
+def preventionYear : Calc Nat := do
+  let s ← Calc.series focus preventionId
+  Calc.need "a year of prevention" (s.observations.back?.map (·.period.year))
+
+/-- Each country's value of a series in one year, for the countries that report it. -/
+def valuesIn (id : String) (year : Nat) : Calc (Array (String × Float)) :=
+  countries.filterMapM fun c => do return (← valueIn c id year).map (c, ·)
+
+/-- Germany against the other countries on a series in one year: its value, the median, its rank
+from the highest, the number of countries that report it, and those that do not. -/
+structure YearComparison where
+  year : Nat
+  focus : Option Float
+  median : Float
+  rank : Option Nat
+  count : Nat
+  missing : Array String
+  deriving Inhabited
+
+/-- Compares Germany with the other countries on a series in one year. -/
+def compareIn (id : String) (year : Nat) : Calc YearComparison := do
+  let vals ← valuesIn id year
+  Calc.uses Models.median s!"Took the median of the {indicatorName id} over the countries that \
+    report it for {year}, and ranked them from the highest." (some "rank = 1 + countries with more")
+  let m ← Calc.need s!"a median of {id} in {year}" (median? (vals.map (·.2)))
+  return { year, focus := (vals.find? (·.1 == focus)).map (·.2), median := m,
+           rank := rank? vals focus, count := vals.size,
+           missing := countries.filter fun c => !vals.any (·.1 == c) }
+
+/-- The first year from which every country that reports spending on prevention for 2019 reports
+it every year: the start of the comparison over time. -/
+def preventionSince : Calc Nat := do
+  let ys ← countries.filterMapM fun c => do
+    let some s ← Calc.series? c preventionId | return none
+    unless (s.annualValue? beforePandemic).isSome do return none
+    -- the first year of the unbroken run of years that reaches 2019
+    let mut y := beforePandemic
+    while y > 0 && (s.annualValue? (y - 1)).isSome do y := y - 1
+    return some y
+  Calc.step s!"Took the first year from which every country with spending on prevention for \
+    {beforePandemic} reports it every year." (some "start = latest of the countries' first years")
+  return ys.foldl max 0
+
+/-- The years of the comparison over time, from `preventionSince` to Germany's latest year. -/
+def preventionYears : Calc (Array Nat) := do
+  let a ← preventionSince
+  let b ← preventionYear
+  return (List.range (b + 1 - a)).toArray.map (a + ·)
+
+/-- The countries that do not report a series in some of the years given, with those years, as a
+note. -/
+def missingNote (id : String) (rows : Array YearComparison) : Calc Unit := do
+  let gaps := countries.filterMap fun c =>
+    let ys := (rows.filter (·.missing.contains c)).map (·.year)
+    if ys.isEmpty then none else some (c, ys)
+  unless gaps.isEmpty do
+    Calc.note s!"Without {indicatorName id} in some years, and left out of those years' medians \
+      and ranks: {andList (gaps.map fun (c, ys) => s!"{nameOf c} ({yearRuns ys})")}."
+
+/-- A country's name as it stands in a sentence: "the Netherlands". -/
+def theName (c : String) : String := if c == "NL" then s!"the {nameOf c}" else nameOf c
+
+/-- The years Eurostat flags as a break in a series (flag `b`) from `lo` to `hi`, by country. -/
+def seriesBreaks (id : String) (lo hi : Nat) : Calc (Array (String × Array Nat)) :=
+  countries.filterMapM fun c => do
+    let some s ← Calc.series? c id | return none
+    let ys := (s.observations.filter fun o =>
+      lo ≤ o.period.year && o.period.year ≤ hi && o.flag.any (·.contains 'b')).map (·.period.year)
+    return if ys.isEmpty then none else some (c, ys)
+
+/-- The breaks in a series from `lo` to `hi`, as a note. -/
+def breakNote (id : String) (lo hi : Nat) : Calc Unit := do
+  let bs ← seriesBreaks id lo hi
+  Calc.step s!"Listed the years Eurostat flags as a break in the series of {indicatorName id} \
+    (flag b)."
+  unless bs.isEmpty do
+    Calc.note s!"Eurostat flags a break in the series of {indicatorName id}, where the way it is \
+      counted changed, for {andList (bs.map fun (c, ys) => s!"{theName c} ({yearRuns ys})")}: \
+      the years before and after are not counted alike."
+
+/-- Germany, the median and Germany's rank, year by year, in PPS per person and as a share of
+health spending. -/
+def preventionTable : Calc Figure := do
+  let years ← preventionYears
+  let pps ← years.mapM (compareIn preventionId)
+  let share ← years.mapM (compareIn preventionShareId)
+  missingNote preventionId pps
+  breakNote preventionId (years[0]?.getD 0) (years.back?.getD 0)
+  breakNote preventionShareId (years[0]?.getD 0) (years.back?.getD 0)
+  Calc.cite gmeinder
+  let num (v : Option Float) (d : Nat) : Cell := match v with
+    | some v => { text := formatNumber v d, value := some v }
+    | none => { text := "–" }
+  let rank (r : YearComparison) : Cell := match r.rank with
+    | some k => { text := s!"{k} of {r.count}", value := some k.toFloat }
+    | none => { text := s!"– of {r.count}" }
+  return {
+    title := "Germany's spending on prevention, year by year", kind := .table,
+    columns := #["", "PPS per person", "Median", "Germany's rank", "% of health spending",
+      "Median", "Germany's rank"],
+    cells := (pps.zip share).reverse.map fun (a, b) =>
+      #[{ text := toString a.year, value := some a.year.toFloat }, num a.focus 0,
+        num (some a.median) 0, rank a, num b.focus 2, num (some b.median) 2, rank b] }
+
+/-- One of Germany's figures on prevention in a year: in PPS per person (`share` false) or as a
+share of health spending, Germany's value, the median or its rank. -/
+def preventionFigure (share : Bool) (year : Option Nat) (what : String) : Calc Quantity := do
+  let y ← match year with | some y => pure y | none => preventionYear
+  let id := if share then preventionShareId else preventionId
+  let r ← compareIn id y
+  breakNote id (← preventionSince) y
+  let (d, unit) := if share then (1, "%") else (0, " PPS")
+  match what with
+  | "focus" => return { value := ← Calc.need s!"{id} for {focus} in {y}" r.focus, decimals := d, unit }
+  | "median" => return { value := r.median, decimals := d, unit }
+  | _ =>
+    let k ← Calc.need s!"a rank of {id} in {y}" r.rank
+    return { value := k.toFloat, text := s!"{ordinal k} of {r.count}" }
+
+def beforePandemicText : Calc Quantity := do
+  Calc.step s!"Took {beforePandemic}, the last year before the pandemic."
+  return { value := beforePandemic.toFloat, text := toString beforePandemic }
+
+def preventionYearText : Calc Quantity := do
+  let y ← preventionYear
+  return { value := y.toFloat, text := toString y }
+
+def prevFocus : Calc Quantity := preventionFigure false none "focus"
+def prevMedian : Calc Quantity := preventionFigure false none "median"
+def prevRank : Calc Quantity := preventionFigure false none "rank"
+def prevShare : Calc Quantity := preventionFigure true none "focus"
+def prevShareMedian : Calc Quantity := preventionFigure true none "median"
+def prevShareRank : Calc Quantity := preventionFigure true none "rank"
+def prevFocus2019 : Calc Quantity := preventionFigure false (some beforePandemic) "focus"
+def prevMedian2019 : Calc Quantity := preventionFigure false (some beforePandemic) "median"
+def prevRank2019 : Calc Quantity := preventionFigure false (some beforePandemic) "rank"
+def prevShare2019 : Calc Quantity := preventionFigure true (some beforePandemic) "focus"
+def prevShareMedian2019 : Calc Quantity := preventionFigure true (some beforePandemic) "median"
+def prevShareRank2019 : Calc Quantity := preventionFigure true (some beforePandemic) "rank"
+
+/-- The countries that spent more per person on prevention than Germany in a year, as a clause. -/
+def preventionAbove (year : Option Nat) : Calc Quantity := do
+  let y ← match year with | some y => pure y | none => preventionYear
+  let vals ← valuesIn preventionId y
+  let de ← Calc.need s!"prevention in {focus}" ((vals.find? (·.1 == focus)).map (·.2))
+  let above := (vals.filter (·.2 > de)).qsort (·.2 > ·.2)
+  Calc.step s!"Took the countries that spent more per person on prevention than Germany in {y}."
+    (some "spending > Germany's spending")
+  let text := match above.size with
+    | 0 => s!"more than any other of the {vals.size} countries"
+    | 1 | 2 | 3 => s!"behind only {andList (above.map (theName ·.1))}"
+    | n => s!"less than {countWord n} countries"
+  return { value := above.size.toFloat, text }
+
+def prevAbove : Calc Quantity := preventionAbove none
+def prevAbove2019 : Calc Quantity := preventionAbove (some beforePandemic)
+
+/-- The countries whose series of spending on prevention per person Eurostat flags as broken in
+the years of the comparison over time, as a sentence. -/
+def prevBreaks : Calc Quantity := do
+  let since ← preventionSince
+  let bs ← seriesBreaks preventionId since (← preventionYear)
+  Calc.step s!"Listed the years from {since} that Eurostat flags as a break in the series of \
+    spending on prevention per person (flag b)."
+  if bs.isEmpty then return { value := 0, text := s!"Since {since}, Eurostat flags no break in \
+    these series" }
+  return { value := bs.size.toFloat, text := s!"Since {since}, Eurostat flags a break in the \
+    series, where the way it is counted changed, for {andList (bs.map fun (c, ys) => s!"{theName c} ({yearRuns ys})")}; \
+    the years on either side are not counted alike" }
+
+/-- Germany's rank in health spending per person in 2019, among the countries that report it. -/
+def spendingRank2019 : Calc Quantity := do
+  let r ← compareIn spendingId beforePandemic
+  let k ← Calc.need s!"a rank in {beforePandemic}" r.rank
+  return { value := k.toFloat, text := s!"{ordinal k} of {r.count}" }
+
+/-- The countries without spending on prevention in Germany's latest year, as a clause. -/
+def prevMissing : Calc Quantity := do
+  let y ← preventionYear
+  let r ← compareIn preventionId y
+  let text := if r.missing.isEmpty then s!"Every country reports {y}"
+    else s!"{andList (r.missing.map fun c => nameOf c)} {if r.missing.size == 1 then "has" else "have"} \
+      no figure for {y} yet"
+  return { value := r.missing.size.toFloat, text }
+
+/-- Germany's highest year of spending on prevention, with the amount and its share of health
+spending. -/
+def preventionPeakOf : Calc (Nat × Float × Float) := do
+  let s ← Calc.series focus preventionId
+  let o ← Calc.need "a peak" (s.observations.foldl (init := none) fun a o =>
+    match a with | some (b : Observation) => if o.value > b.value then some o else a | none => some o)
+  let y := o.period.year
+  let sh ← Calc.need "a share" (← valueIn focus preventionShareId y)
+  Calc.step "Took the year of Germany's highest spending per person on prevention."
+  return (y, o.value, sh)
+
+def prevPeak : Calc Quantity := do
+  let (y, v, sh) ← preventionPeakOf
+  return { value := v, text := s!"{formatNumber v 0} PPS per person in {y}, \
+    {formatNumber sh 1}% of its health spending" }
+
+/-- What Eurostat's memorandum items count for COVID-19 testing and vaccination in Germany in its
+year of highest spending on prevention, against the rise of prevention since 2019. -/
+def covidPart : Calc Quantity := do
+  let (y, v, _) ← preventionPeakOf
+  let t ← Calc.need "testing" (← valueIn focus "health-covid-testing-pps" y)
+  let vac ← Calc.need "vaccination" (← valueIn focus "health-covid-vaccination-pps" y)
+  let v0 ← Calc.need "prevention in 2019" (← valueIn focus preventionId beforePandemic)
+  Calc.step s!"Took Eurostat's memorandum items for COVID-19 testing and contact tracing and for \
+    vaccination in Germany in {y}, and the rise of spending on prevention from {beforePandemic}."
+    (some "rise = prevention − prevention in 2019")
+  return { value := t + vac, text := s!"{formatNumber t 0} PPS per person for testing and contact \
+    tracing and {formatNumber vac 0} for vaccination, together {formatNumber (t + vac) 0}, against \
+    a rise of spending on prevention by {formatNumber (v - v0) 0} since {beforePandemic}" }
+
+/-- The real change of a series of Germany's from 2019 to its latest year, in percent: deflated by
+consumer prices. -/
+def realChange (id : String) : Calc Quantity := do
+  let (_, t) ← Calc.need s!"{id} in real terms" (← Models.transformed focus id "real")
+  let a ← Calc.need "2019" ((t.observations.find? (·.period.year == beforePandemic)).map (·.value))
+  let b ← Calc.need "latest" t.observations.back?
+  Calc.step s!"Took the change from {beforePandemic} to {b.period.year} in real terms."
+    (some "change = (latest ÷ value of 2019 − 1) × 100")
+  let c := (b.value / a - 1) * 100
+  return { value := c, decimals := 0, unit := "%",
+           text := s!"{if c ≥ 0 then "+" else "−"}{formatNumber c.abs 0}%" }
+
+def prevRealChange : Calc Quantity := realChange preventionNacId
+def healthRealChange : Calc Quantity := realChange nacId
+
+/-- The year of Germany's highest spending on prevention per person. -/
+def prevPeakYear : Calc Quantity := do
+  let (y, _, _) ← preventionPeakOf
+  return { value := y.toFloat, text := toString y }
+
+/-- Spending on prevention as a share of health spending since the start of the comparison over
+time, for Germany, the high performers and the median. -/
+def preventionOverTime : Calc Figure := do
+  let years ← preventionYears
+  let since ← preventionSince
+  -- the high performers are chosen on each country's latest year; that note is not this figure's
+  let notes := (← get).notes
+  let perf ← performers
+  modify fun t => { t with notes }
+  let pys := perf.map (·.year)
+  let (lo, hi) := (pys.foldl min (pys[0]?.getD 0), pys.foldl max 0)
+  Calc.note s!"The high performers are chosen on health spending and treatable mortality in each \
+    country's latest year with both ({if lo == hi then toString lo else s!"{lo} to {hi}"}), and \
+    shown here in every year."
+  let cs := #[focus] ++ perf.map (·.country)
+  let lines ← cs.zipIdx.filterMapM fun (c, i) => do
+    return (← Calc.series? c preventionShareId).map fun s =>
+      Line.ofSeries s (nameOf c) (id := c) (since := since)
+        (color := some (if c == focus then "--series" else s!"--cat-{i + 1}"))
+  let rows ← years.mapM (compareIn preventionShareId)
+  missingNote preventionShareId rows
+  breakNote preventionShareId since (years.back?.getD 0)
+  Calc.step "Drew the share for Germany and the high performers as published, and the median of \
+    the countries that report it, year by year."
+  let medianPoints : Array LinePoint := rows.map fun r =>
+    { t := r.year.toFloat + 0.5, v := r.median, period := toString r.year }
+  let median : Line :=
+    { id := "median", name := "Median", kind := .trend, points := medianPoints }
+  return { title := "Prevention as a share of health spending", kind := .line, decimals := 2,
+           yUnit := "% of health spending", lines := lines.push median }
+
+/-- The sub-functions of prevention, with the series of each and a colour. The sixth, preparing
+for disasters and emergencies (HC.6.6), is not reported by Germany and is left in what is not
+split. -/
+def preventionParts : Array (String × Array String × String) := #[
+  ("Information and education", #["health-prevention-information-pps"], "--cat-1"),
+  ("Immunisation", #["health-prevention-immunisation-pps"], "--cat-2"),
+  ("Early disease detection", #["health-prevention-detection-pps"], "--cat-3"),
+  ("Healthy condition monitoring", #["health-prevention-monitoring-pps"], "--cat-4"),
+  ("Surveillance and disease control", #["health-prevention-surveillance-pps"], "--cat-5")]
+
+/-- Who pays for prevention: the financing schemes, with the series of each and a colour. -/
+def preventionPayers : Array (String × Array String × String) := #[
+  ("Government", #["health-prevention-government-pps"], "--cat-1"),
+  ("Compulsory insurance", #["health-prevention-insurance-pps"], "--cat-2"),
+  ("Employers", #["health-prevention-enterprises-pps"], "--cat-3"),
+  ("Households", #["health-prevention-households-pps"], "--cat-4")]
+
+/-- Each country's spending on prevention in a year, split into the parts: the total, each part
+(`none` where not reported) and the rest. -/
+def preventionSplits (parts : Array (String × Array String × String)) (year : Nat) (what : String) :
+    Calc (Array (String × Float × Array (Option Float) × Float)) := do
+  let rows ← countries.filterMapM fun c => do
+    let some total ← valueIn c preventionId year | return none
+    let vals ← parts.mapM fun (_, ids, _) => ids.mapM (valueIn c · year)
+    let (items, rest) := breakdown total vals
+    return some (c, total, items, rest)
+  Calc.step s!"Split each country's spending per person on prevention in {year} by {what}; what \
+    the parts leave is shown as not split." (some "not split = total − Σ parts")
+  return rows
+
+/-- Spending on prevention by the parts given, stacked, in a year. -/
+def preventionStacked (title : String) (parts : Array (String × Array String × String))
+    (year : Nat) (what restName : String) : Calc Figure := do
+  let rows ← preventionSplits parts year what
+  Calc.cite gmeinder
+  let none' := rows.filter fun (_, _, items, _) => items.all Option.isNone
+  let absent := countries.filter fun c => !rows.any (·.1 == c)
+  unless absent.isEmpty do
+    Calc.note s!"Without spending on prevention for {year}: {andList (absent.map nameOf)}."
+  unless none'.isEmpty do
+    Calc.note s!"Reporting no split by {what} for {year}, and so shown as not split: \
+      {andList (none'.map (nameOf ·.1))}."
+  let rows := rows.qsort (·.2.1 > ·.2.1)
+  return {
+    title, kind := .bars, decimals := 0, xUnit := "PPS per person",
+    segments := (parts.map fun (n, _, col) => ({ name := n, color := col } : Segment)).push
+      { name := restName, color := "--marker" },
+    rows := rows.map fun (c, total, items, rest) =>
+      { id := c, label := nameOf c, values := (items.map (·.getD 0)).push rest,
+        emphasis := c == focus, note := some s!"{formatNumber total 0} ({year})" } }
+
+def preventionByPart : Calc Figure := do
+  preventionStacked "What prevention pays for, before the pandemic" preventionParts beforePandemic
+    "programme" "Not split"
+
+def preventionByPartLatest : Calc Figure := do
+  preventionStacked "What prevention pays for, latest year" preventionParts (← preventionYear)
+    "programme" "Not split"
+
+def preventionByPayer : Calc Figure := do
+  preventionStacked "Who pays for prevention" preventionPayers (← preventionYear) "financing scheme"
+    "Voluntary insurance, charities and other"
+
+/-- Germany and the median of one part of prevention in a year, over the countries that report
+it; and Germany's rank among them. -/
+def partIn (parts : Array (String × Array String × String)) (name : String) (year : Nat)
+    (what : String) : Calc (Option Float × Float × Option Nat × Nat) := do
+  let rows ← preventionSplits parts year what
+  let some i := parts.findIdx? (·.1 == name) | throw s!"no part {name}"
+  let vals := rows.filterMap fun (c, _, items, _) => (items[i]?.join).map (c, ·)
+  Calc.uses Models.median s!"Took the median of {name.toLower} over the countries that report it."
+  let m ← Calc.need s!"a median of {name}" (median? (vals.map (·.2)))
+  return ((vals.find? (·.1 == focus)).map (·.2), m, rank? vals focus, vals.size)
+
+/-- Germany against the median on each part of prevention, in 2019 and the latest year. -/
+def preventionPartTable : Calc Figure := do
+  let y ← preventionYear
+  let rows ← preventionParts.mapM fun (n, _, _) => do
+    return (n, ← partIn preventionParts n beforePandemic "programme",
+      ← partIn preventionParts n y "programme")
+  let num (v : Option Float) : Cell := match v with
+    | some v => { text := formatNumber v 1, value := some v }
+    | none => { text := "–" }
+  let rank (k : Option Nat) (n : Nat) : Cell := match k with
+    | some k => { text := s!"{k} of {n}", value := some k.toFloat }
+    | none => { text := s!"– of {n}" }
+  return {
+    title := "Germany and the median on each kind of prevention", kind := .table,
+    columns := #["", s!"Germany, {beforePandemic}", "Median", "Germany's rank",
+      s!"Germany, {y}", "Median", "Germany's rank"],
+    cells := rows.map fun (n, (a, m, k, c), (b, m', k', c')) =>
+      #[{ text := n }, num a, num (some m), rank k c, num b, num (some m'), rank k' c'] }
+
+/-- The parts of prevention on which Germany spent more than the median in 2019, the largest gap
+first, as prose with the amounts. -/
+def partsAboveMedian : Calc Quantity := do
+  let rows ← preventionParts.filterMapM fun (n, _, _) => do
+    let (v, m, _, _) ← partIn preventionParts n beforePandemic "programme"
+    return v.bind fun v => if v > m then some (n, v, m) else none
+  Calc.step "Took the kinds of prevention on which Germany spent more than the median, the largest \
+    gap first." (some "gap = Germany − median > 0")
+  let rows := rows.qsort fun a b => a.2.1 - a.2.2 > b.2.1 - b.2.2
+  return { value := rows.size.toFloat,
+           text := andList (rows.map fun (n, v, m) =>
+             s!"{n.toLower} ({formatNumber v 0} PPS against {formatNumber m 0})") }
+
+/-- The kinds of prevention that grew most in Germany from 2019 to a year, the `n` largest rises
+first, as prose with the amounts. -/
+def partGrowthTo (y : Nat) (n : Nat) : Calc Quantity := do
+  let rows ← preventionParts.filterMapM fun (name, ids, _) => do
+    let some id := ids[0]? | return none
+    let some a ← valueIn focus id beforePandemic | return none
+    let some b ← valueIn focus id y | return none
+    return some (name, a, b)
+  Calc.step s!"Took the change of each kind of prevention in Germany from {beforePandemic} to {y}, \
+    and the largest." (some "change = value in the year − value of 2019")
+  let top := (rows.qsort fun a b => a.2.2 - a.2.1 > b.2.2 - b.2.1).extract 0 n
+  if top.isEmpty then throw "no kinds of prevention"
+  return { value := top.size.toFloat,
+           text := andList (top.map fun (name, a, b) => s!"{name.toLower} (from \
+             {formatNumber a 0} to {formatNumber b 0} PPS per person)") }
+
+def partGrowth : Calc Quantity := do partGrowthTo (← preventionYear) 1
+def partGrowthPeak : Calc Quantity := do partGrowthTo (← preventionPeakOf).1 2
+
+/-- A payer's share of Germany's spending on prevention in a year, in percent. -/
+def payerShare (name : String) (year : Option Nat) : Calc Quantity := do
+  let y ← match year with | some y => pure y | none => preventionYear
+  let rows ← preventionSplits preventionPayers y "financing scheme"
+  let some i := preventionPayers.findIdx? (·.1 == name) | throw s!"no payer {name}"
+  let (_, total, items, _) ← Calc.need focus (rows.find? (·.1 == focus))
+  let v ← Calc.need s!"{name} in {focus}" (items[i]?.join)
+  Calc.step s!"Divided what {name.toLower} paid for prevention in Germany by all its spending on \
+    prevention, {y}." (some "share = payer ÷ prevention × 100")
+  return { value := v / total * 100, decimals := 0, unit := "%" }
+
+def insuranceShare : Calc Quantity := payerShare "Compulsory insurance" none
+def insuranceShare2019 : Calc Quantity := payerShare "Compulsory insurance" (some beforePandemic)
+def governmentShare : Calc Quantity := payerShare "Government" none
+def governmentShare2019 : Calc Quantity := payerShare "Government" (some beforePandemic)
+def employerShare : Calc Quantity := payerShare "Employers" none
+
+/-- Below this share of spending on prevention, in percent, employers count as paying (almost)
+nothing. -/
+def nearZeroShare : Float := 1
+
+/-- The median share of employers in spending on prevention, over the countries that report it,
+and the countries where it is highest. -/
+def employerShareMedian : Calc Quantity := do
+  let y ← preventionYear
+  let rows ← preventionSplits preventionPayers y "financing scheme"
+  let some i := preventionPayers.findIdx? (·.1 == "Employers") | throw "no employers"
+  let shares := rows.filterMap fun (c, total, items, _) =>
+    (items[i]?.join).map fun v => (c, v / total * 100)
+  Calc.uses Models.median "Took the median of employers' share of spending on prevention over the \
+    countries that report it." (some "share = employers ÷ prevention × 100")
+  let m ← Calc.need "a median" (median? (shares.map (·.2)))
+  let top := ((shares.qsort (·.2 > ·.2)).extract 0 3).map fun (c, v) =>
+    s!"{nameOf c} ({formatNumber v 0}%)"
+  -- countries that report (almost) nothing from employers probably lack the data (Gmeinder et al.,
+  -- paragraph 40), so the median is also given without them
+  let (few, rest) := shares.partition (·.2 < nearZeroShare)
+  Calc.uses Models.median s!"Took the median again without the countries where employers paid \
+    less than {formatNumber nearZeroShare 0}% of spending on prevention."
+  let none' := if few.all (·.2 == 0) then "none" else "almost none"
+  let without := if few.isEmpty || rest.isEmpty then "" else
+    s!" ({formatNumber ((median? (rest.map (·.2))).getD m) 0}% without \
+      {andList (few.map (nameOf ·.1))}, which report {none'})"
+  return { value := m, decimals := 0, unit := "%",
+           text := s!"{formatNumber m 0}%{without}, and most in {andList top}" }
+
+/-- Germany's government's share of spending on prevention in its year of highest spending. -/
+def governmentSharePeak : Calc Quantity := do
+  let (y, _, _) ← preventionPeakOf
+  let q ← payerShare "Government" (some y)
+  return { q with text := s!"{formatNumber q.value 0}% in {y}" }
+
+/-! ### Prevention and outcomes -/
+
+/-- Each country's spending on prevention and an outcome in 2019, in PPS per person, as a share
+of the average wage, or as a share of health spending (`share`). -/
+def preventionPoints (outcomeId : String) (lens : Lens) (share := false) :
+    Calc (Array Point) := do
+  let y := beforePandemic
+  let mut pts : Array Point := #[]
+  let mut missing : Array String := #[]
+  for c in countries do
+    let o ← valueIn c outcomeId y
+    let s ← if share then valueIn c preventionShareId y else match lens with
+      | .pps => valueIn c preventionId y
+      | .wages => do
+        let nac ← valueIn c preventionNacId y
+        let wage ← valueIn c wageId y
+        pure (match nac, wage with | some n, some w => some (wageShare n w) | _, _ => none)
+    match s, o with
+    | some s, some o =>
+      if s > 0 then
+        pts := pts.push { country := c, year := y, spending := s, outcome := o }
+      else missing := missing.push c
+    | _, _ => missing := missing.push c
+  let outcome := indicatorName outcomeId
+  Calc.step s!"Took each country's spending on prevention {if share then "as a share of its health \
+    spending" else if lens == .pps then "per person, in purchasing power standards" else "per \
+    person as a share of the average annual wage, both in national currency"}, and its \
+    {outcome}, both in {y}, the last year before the pandemic."
+  if lens == .wages && !share then
+    Calc.uses Models.spendingInWages "Divided spending on prevention per person by the average \
+      annual wage per full-time employee, both in national currency, in the same year."
+      (some "prevention in wages = prevention per person ÷ average annual wage × 100")
+  unless missing.isEmpty do
+    Calc.note s!"Without both figures for {y}: {andList (missing.map nameOf)}."
+  breakNote (if share then preventionShareId else if lens == .pps then preventionId
+    else preventionNacId) (← preventionSince) y
+  return pts
+
+def preventionScatter (title outcomeId : String) (lowerIsBetter : Bool) (lens : Lens) :
+    Calc Figure := do
+  let pts ← preventionPoints outcomeId lens
+  let (unit, d) := if lens == .pps then ("spending on prevention per person, PPS", 0)
+    else ("spending on prevention per person, % of the average annual wage", 2)
+  let describe (v : Float) := if lens == .pps then s!"{formatNumber v 0} PPS per person"
+    else s!"{formatNumber v 2}% of the average wage per person"
+  outcomeScatter title pts outcomeId lowerIsBetter unit d describe "spending on prevention"
+
+def preventionMortality : Calc Figure :=
+  preventionScatter "Prevention and preventable mortality, 2019" "preventable-mortality" true .pps
+
+def preventionMortalityWages : Calc Figure :=
+  preventionScatter "Prevention in wages and preventable mortality, 2019" "preventable-mortality"
+    true .wages
+
+def preventionHealthyYears : Calc Figure :=
+  preventionScatter "Prevention and healthy life years at birth, 2019" "healthy-life-years" false
+    .pps
+
+/-- The fit of preventable mortality on spending on prevention in 2019. -/
+def preventionFit (lens : Lens) (share := false) : Calc (Array Point × Stats.LinearFit) := do
+  let pts ← preventionPoints "preventable-mortality" lens share
+  let f ← Calc.need "a regression line" (fit? pts)
+  Calc.uses Models.healthRegression "Fitted preventable mortality against the logarithm of spending \
+    on prevention by least squares." (some "mortality = a + b · ln(prevention) + residual")
+  return (pts, f)
+
+/-- R², the p-value and the number of countries of a fit, as prose. -/
+def fitText (f : Stats.LinearFit) : String :=
+  let p := f.slopePValue
+  s!"R² = {formatNumber f.r2 2}, {if p < 0.001 then "p < 0.001" else s!"p = {formatNumber p 3}"}, \
+    {f.n} countries"
+
+def prevFitPps : Calc Quantity := do
+  let (_, f) ← preventionFit .pps
+  return { value := f.r2, text := fitText f }
+
+/-- The line in wages against the line in PPS: weaker or stronger, with both fits. -/
+def prevFitWages : Calc Quantity := do
+  let (_, f) ← preventionFit .wages
+  let (_, g) ← preventionFit .pps
+  Calc.step "Compared R² of the line in wages with that of the line in PPS."
+  return { value := f.r2, text := s!"{if f.r2 < g.r2 then "weaker" else "stronger"} \
+    ({fitText f}, against R² = {formatNumber g.r2 2} in PPS)" }
+
+/-- The line of preventable mortality on spending on prevention as a share of health spending, as
+a clause on how much of the spread it explains. -/
+def prevFitShare : Calc Quantity := do
+  let (_, f) ← preventionFit .pps (share := true)
+  let how := if f.r2 < 0.05 then "almost none" else if f.r2 < 0.25 then "little" else "much"
+  Calc.step "Described R² below 0.05 as almost none of the spread, below 0.25 as little."
+  return { value := f.r2, text := s!"explains {how} of the spread ({fitText f})" }
+
+/-- The sign of the slope of a fit: whether more spending goes with lower mortality. -/
+def slopeWord (f : Stats.LinearFit) : String :=
+  if f.slope < 0 then "lower" else "higher"
+
+def prevSlopePps : Calc Quantity := do
+  let (_, f) ← preventionFit .pps
+  Calc.uses Models.healthRegression "Took the slope of the line times ln 2: the change in \
+    preventable mortality when spending on prevention doubles." (some "b · ln 2")
+  return { value := f.slope * Float.log 2, text := s!"{slopeWord f} preventable mortality, by \
+    {formatNumber (f.slope * Float.log 2).abs 0} deaths per 100,000" }
+
+def prevSlopeShare : Calc Quantity := do
+  let (_, f) ← preventionFit .pps (share := true)
+  return { value := f.slope, text := slopeWord f }
+
+/-- The share of the spread in preventable mortality in 2019 that health spending as a whole
+explains, among the same countries as spending on prevention. -/
+def totalSpendingFit : Calc Quantity := do
+  let (pts, _) ← preventionFit .pps
+  let tot ← pts.filterMapM fun p => do
+    return (← valueIn p.country spendingId beforePandemic).map fun s => { p with spending := s }
+  let f ← Calc.need "a regression line" (fit? tot)
+  Calc.uses Models.healthRegression "Fitted preventable mortality in 2019 against the logarithm of \
+    all health spending per person in PPS, for the same countries." (some "mortality = a + b · \
+    ln(health spending) + residual")
+  let (_, g) ← preventionFit .pps
+  return { value := f.r2, text := s!"{if f.r2 > g.r2 then "more" else "less"} of the spread of \
+    preventable mortality than spending on prevention does: {fitText f}, against R² = \
+    {formatNumber g.r2 2}" }
+
+/-- How closely spending on prevention follows health spending as a whole across countries in
+2019: R² of the logarithms. -/
+def preventionWithTotal : Calc Quantity := do
+  let (pts, _) ← preventionFit .pps
+  let xy ← pts.filterMapM fun p => do
+    return (← valueIn p.country spendingId beforePandemic).map fun s =>
+      (Float.log s, Float.log p.spending)
+  let f ← Calc.need "a regression line" (Stats.ols? xy)
+  Calc.step "Fitted the logarithm of spending on prevention against the logarithm of all health \
+    spending per person, both in PPS, in 2019." (some "ln(prevention) = a + b · ln(health \
+    spending)")
+  return { value := f.r2 * 100, decimals := 0, unit := "%" }
+
+/-- Preventable mortality in 2019 against the logarithms of health spending as a whole and of
+spending on prevention, both per person in PPS in `year`: the fit on both, and the lines of each
+alone, for the countries with all three. -/
+def preventionWithinTotal (year : Nat) :
+    Calc (Stats.PlaneFit × Stats.LinearFit × Stats.LinearFit) := do
+  let mut rows : Array (Float × Float × Float) := #[]
+  for c in countries do
+    let o ← valueIn c "preventable-mortality" beforePandemic
+    let t ← valueIn c spendingId year
+    let v ← valueIn c preventionId year
+    if let (some o, some t, some v) := (o, t, v) then
+      if t > 0 && v > 0 then rows := rows.push (Float.log t, Float.log v, o)
+  breakNote preventionId (← preventionSince) year
+  Calc.uses Models.healthRegression s!"Fitted preventable mortality in {beforePandemic} against \
+    the logarithms of health spending as a whole and of spending on prevention, both per person \
+    in PPS in {year}, by least squares, for the countries with all three; and against each alone."
+    (some "mortality = a + b₁ · ln(health spending) + b₂ · ln(prevention) + residual")
+  let f ← Calc.need "a fit on both" (Stats.ols2? rows)
+  let total ← Calc.need "a line" (Stats.ols? (rows.map fun (t, _, o) => (t, o)))
+  let prev ← Calc.need "a line" (Stats.ols? (rows.map fun (_, v, o) => (v, o)))
+  return (f, total, prev)
+
+/-- The slope of spending on prevention, health spending held fixed, as a clause: the change in
+preventable mortality when it doubles, and its p-value. -/
+def heldFixedText (f : Stats.PlaneFit) : String :=
+  let p := f.pValue2
+  s!"{if f.slope2 < 0 then "lower" else "higher"} preventable mortality, by \
+    {formatNumber (f.slope2 * Float.log 2).abs 0} deaths per 100,000 when it doubles \
+    ({if p < 0.001 then "p < 0.001" else s!"p = {formatNumber p 2}"}, {f.n} countries)"
+
+/-- Whether the association of spending on prevention with preventable mortality in 2019 is that
+of health spending as a whole: the slope of prevention with health spending held fixed. -/
+def prevPartialFit : Calc Quantity := do
+  let (f, total, _) ← preventionWithinTotal beforePandemic
+  Calc.uses Models.healthRegression "Took the slope of prevention times ln 2, health spending held \
+    fixed; described the association as largely that of health spending as a whole if its \
+    p-value is 0.05 or more." (some "b₂ · ln 2")
+  let how := if f.pValue2 ≥ 0.05 then "largely" else "only in part"
+  return { value := f.slope2 * Float.log 2, text := s!"{how} that of health spending as a whole: with health spending held fixed, more \
+    spending on prevention goes with {heldFixedText f}, and the two together explain R² = \
+    {formatNumber f.r2 2} of the spread of preventable mortality, against \
+    {formatNumber total.r2 2} for health spending alone" }
+
+/-- The years between spending on prevention and the mortality it is set against, in the check
+of the lag. -/
+def lagYears : Nat := 5
+
+/-- Spending on prevention `lagYears` before 2019 against preventable mortality in 2019: the line,
+and the slope with health spending of that year held fixed, as a clause. -/
+def prevLagFit : Calc Quantity := do
+  let y := beforePandemic - lagYears
+  let (f, _, prev) ← preventionWithinTotal y
+  let (_, same) ← preventionFit .pps
+  Calc.step s!"Compared R² of the line on spending of {y} with that on spending of \
+    {beforePandemic}."
+  return { value := prev.r2, text := s!"set against spending on prevention in {y}, \
+    {countWord lagYears} years earlier, preventable mortality in {beforePandemic} follows the \
+    line {if prev.r2 > same.r2 then "more" else "less"} closely ({fitText prev}, against \
+    R² = {formatNumber same.r2 2} for the same year); but with health spending of {y} held \
+    fixed, more spending on prevention goes with {heldFixedText f}" }
+
+def prevFocusResidual : Calc Quantity := do
+  let (pts, f) ← preventionFit .pps
+  let p ← Calc.need focus (pts.find? (·.country == focus))
+  Calc.uses Models.healthRegression "Took Germany's preventable mortality less the value of the \
+    line at its spending on prevention." (some "residual = mortality − (a + b · ln(prevention))")
+  return lineSide (residual f p)
+
+def prevFocusResidualWages : Calc Quantity := do
+  let (pts, f) ← preventionFit .wages
+  let p ← Calc.need focus (pts.find? (·.country == focus))
+  Calc.uses Models.healthRegression "Took Germany's preventable mortality less the value of the \
+    line at its spending on prevention in wages." (some "residual = mortality − (a + b · ln(prevention))")
+  return lineSide (residual f p)
+
+/-- Germany's preventable mortality in 2019, the median and its rank from the best, among the
+countries of the comparison with spending on prevention. -/
+def prevMortality (what : String) : Calc Quantity := do
+  let (pts, _) ← preventionFit .pps
+  Calc.uses Models.median "Took the median of preventable mortality in 2019 over the countries \
+    compared, and ranked them from the lowest." (some "rank = 1 + countries with lower mortality")
+  let p ← Calc.need focus (pts.find? (·.country == focus))
+  match what with
+  | "focus" => return { value := p.outcome, decimals := 0 }
+  | "median" => return { value := ← Calc.need "a median" (median? (pts.map (·.outcome))), decimals := 0 }
+  | _ =>
+    let k ← Calc.need "a rank" (rank? (pts.map fun q => (q.country, -q.outcome)) focus)
+    return { value := k.toFloat, text := s!"{ordinal k} of {pts.size}" }
+
+def prevMortalityFocus : Calc Quantity := prevMortality "focus"
+def prevMortalityMedian : Calc Quantity := prevMortality "median"
+def prevMortalityRank : Calc Quantity := prevMortality "rank"
+
+/-- Healthy life years at birth against spending on prevention in 2019: the direction of the line
+and its fit, as a clause. -/
+def prevHlyFit : Calc Quantity := do
+  let pts ← preventionPoints "healthy-life-years" .pps
+  let f ← Calc.need "a regression line" (fit? pts)
+  Calc.uses Models.healthRegression "Fitted healthy life years at birth against the logarithm of \
+    spending on prevention by least squares." (some "years = a + b · ln(prevention) + residual")
+  return { value := f.slope, text := s!"{if f.slope > 0 then "more" else "fewer"} healthy years \
+    ({fitText f})" }
+
+/-- Germany's distance from the line of healthy life years at birth on spending on prevention,
+2019. -/
+def prevHlyResidual : Calc Quantity := do
+  let pts ← preventionPoints "healthy-life-years" .pps
+  let f ← Calc.need "a regression line" (fit? pts)
+  let p ← Calc.need focus (pts.find? (·.country == focus))
+  Calc.uses Models.healthRegression "Took Germany's healthy life years at birth less the value of \
+    the line at its spending on prevention." (some "residual = years − (a + b · ln(prevention))")
+  let r := residual f p
+  return { value := r, text := s!"{formatNumber r.abs 1} years \
+    {if r > 0 then "above" else "below"} the line" }
+
+/-- The countries on the frontier of spending on prevention and preventable mortality, 2019. -/
+def prevFrontier : Calc Quantity := do
+  let (pts, _) ← preventionFit .pps
+  Calc.uses Models.costFrontier "Took the countries no other country beats on both lower spending \
+    on prevention and lower preventable mortality."
+  let ids := Pensions.frontier (pts.map fun p => (p.country, p.spending, -p.outcome))
+  return { value := ids.size.toFloat, text := andList (ids.map nameOf) }
+
+/-- The countries that spent less on prevention than Germany in 2019 and had lower preventable
+mortality, as a clause. -/
+def prevCheaperBetter : Calc Quantity := do
+  let (pts, _) ← preventionFit .pps
+  let p ← Calc.need focus (pts.find? (·.country == focus))
+  let sel := (pts.filter fun q => q.spending < p.spending && q.outcome < p.outcome).qsort
+    (·.outcome < ·.outcome)
+  Calc.step "Took the countries that spent less per person on prevention than Germany and had lower \
+    preventable mortality, in 2019." (some "prevention < Germany's ∧ mortality < Germany's")
+  let text := match sel.size with
+    | 0 => "no country"
+    | 1 | 2 | 3 | 4 => andList (sel.map (nameOf ·.country))
+    | n => s!"{countWord n} of the {countWord (pts.size - 1)} other countries"
+  return { value := sel.size.toFloat, text }
+
 end Polity.Analyses.Health
 
 open Polity Polity.Doc Polity.Analyses.Health
@@ -1893,7 +2635,7 @@ def Polity.Analyses.Health.doc : Verso.Doc.VersoDoc Analysis := #doc (Analysis) 
 %%%
 slug := "health"
 date := "2026-12-25"
-summary := "What Europe's health systems cost, in purchasing power and in wages, and what they achieve, by mortality, healthy years, access and sick leave; where Germany's money goes, in hospital and outside it, how much of it is psychotherapy, and what the countries that do well for less do differently."
+summary := "What Europe's health systems cost, in purchasing power and in wages, and what they achieve, by mortality, healthy years, access and sick leave; where Germany's money goes, in hospital and outside it, how much of it is psychotherapy, what it spends on prevention against preventable deaths, and what the countries that do well for less do differently."
 tags := #["health", "Germany", "Europe"]
 %%%
 
@@ -2129,6 +2871,72 @@ What exists are studies of patients. One German study with the GAF followed pati
 Functioning before and after outpatient psychotherapy, rated by the therapists on the GAF from 1 to 100, and the share of patients able to work, for the patients rated at both times; the study records the two for different numbers of patients. In one group the therapists received feedback on their patients' progress during the study.
 :::
 
+# Prevention
+
+Preventable mortality, above, counts deaths that prevention and public health could have avoided. What do countries spend on prevention, and does more of it go with fewer such deaths? The health accounts count it as one function, preventive care: programmes whose main purpose is to keep people from falling ill or to find an illness early. They split it into six kinds of programme: information, education and counselling; immunisation; early detection of disease, such as screening for cancer; monitoring of healthy people, such as check-ups and occupational health care; epidemiological surveillance and the control of disease; and preparing for disasters and emergencies.
+
+The accounts count less prevention than happens, and they do not count it the same way everywhere. A survey of the OECD's correspondents found ([OECD Health Working Paper 101](https://doi.org/10.1787/f19e803c-en), box 2) that prevention is underestimated in most countries: advice and routine check-ups given in an ordinary consultation are mostly counted as curative care, vaccinations outside an organised programme too, and some countries count the laboratory work of screening as ancillary services. Preventive medicines, such as those against high blood pressure, are counted as medical goods, and public health work beyond care, such as food safety, environmental protection or the laws against smoking, lies outside the accounts or is counted as administration. Occupational health care is counted as monitoring of healthy people and paid mostly by employers, and several countries report nothing that employers pay for prevention, more for want of data than of such care (paragraph 40). How large the differences of booking are is not known, so they may account for part of Germany's lead below, notably in surveillance and the control of disease and in the monitoring of healthy people, which holds occupational health care.
+
+In {value preventionYearText}[], Germany spent {value prevFocus}[] per person on prevention, against a median of {value prevMedian}[]: {value prevRank}[] from the highest, {value prevAbove}[]. {value prevBreaks}[]. That was {value prevShare}[] of its health spending, against a median of {value prevShareMedian}[] ({value prevShareRank}[]). Since 2020 the figures hold the cost of the pandemic, as testing and vaccination against COVID-19 are counted largely as prevention. Germany's spending on prevention peaked at {value prevPeak}[]. For that year Eurostat's memorandum items count {value covidPart}[]; the items count the cost of the pandemic wherever it is booked, so not all of it is prevention. In Germany the kinds of prevention that grew most to that year were {value partGrowthPeak}[]: Germany appears to book the tests as early detection of disease. {value prevMissing}[].
+
+Before the pandemic, in {value beforePandemicText}[], Germany spent {value prevFocus2019}[] per person on prevention, against a median of {value prevMedian2019}[]: {value prevRank2019}[] from the highest, {value prevAbove2019}[]. Its share of health spending was {value prevShare2019}[], against {value prevShareMedian2019}[] ({value prevShareRank2019}[]). Germany spends much on prevention per person, as it spends much on health: it ranked {value spendingRank2019}[] in health spending per person that year. Counted in national currency and deflated by consumer prices, its spending on prevention per person changed by {value prevRealChange}[] from {value beforePandemicText}[] to {value preventionYearText}[], its health spending as a whole by {value healthRealChange}[].
+
+:::figure preventionTable
+Germany's spending on prevention per person in PPS and as a share of its health spending, the median of the countries that report it for the year, and Germany's rank from the highest. The years from 2020 contain the cost of testing and vaccination against COVID-19.
+:::
+
+:::figure preventionOverTime
+Spending on prevention as a share of health spending, for Germany, the high performers and the median of the countries that report it for each year. The rise from 2020 to {value prevPeakYear}[] is mostly the cost of the pandemic.
+:::
+
+## What the money pays for
+
+:::figure preventionByPart
+Spending on prevention per person by kind of programme, in {value beforePandemicText}[], before the pandemic. Where a country does not report the kinds, or not all of them, the rest is shown as not split, and so is the sixth kind, preparing for disasters and emergencies, which Germany does not report; countries also book the same programme under different kinds.
+:::
+
+:::figure preventionPartTable
+Germany's spending per person on each kind of prevention in PPS, the median of the countries that report the kind, and Germany's rank from the highest, before the pandemic and in the latest year.
+:::
+
+Before the pandemic, Germany spent more than the median on {value partsAboveMedian}[]. From {value beforePandemicText}[] to {value preventionYearText}[] the kind that grew most in Germany was {value partGrowth}[].
+
+:::figure preventionByPartLatest
+The same in the latest year.
+:::
+
+## Who pays for it
+
+In {value preventionYearText}[], compulsory insurance, in Germany chiefly the statutory health insurance, paid {value insuranceShare}[] of Germany's spending on prevention ({value insuranceShare2019}[] in {value beforePandemicText}[]), and the federal, regional and local governments {value governmentShare}[] ({value governmentShare2019}[] in {value beforePandemicText}[], {value governmentSharePeak}[]). Employers paid {value employerShare}[], mostly for occupational health care. Across the countries that report it, employers' median share was {value employerShareMedian}[]. Where a country counts what employers pay and another does not, the two are not alike.
+
+:::figure preventionByPayer
+Spending on prevention per person by who pays it, in {value preventionYearText}[]: government schemes, compulsory health insurance, employers and households directly; the rest is voluntary insurance, charities, the rest of the world (scheme HF.4, such as care paid from abroad) and payers not known.
+:::
+
+## Prevention and preventable deaths
+
+The comparison with outcomes is made in {value beforePandemicText}[], before the pandemic, when neither spending on prevention nor mortality held the cost and the deaths of COVID-19. In that year Germany lost {value prevMortalityFocus}[] people per 100,000 to preventable causes before the age of 75, against a median of {value prevMortalityMedian}[]: {value prevMortalityRank}[] from the lowest.
+
+:::figure preventionMortality
+Each dot is a country, in {value beforePandemicText}[]. The dashed curve is the {model "health-regression"}[least-squares line] of preventable mortality against the logarithm of spending on prevention per person; the dashed straight lines are the medians; the step line joins the countries no other country beats on both lower spending on prevention and lower preventable mortality.
+:::
+
+Across countries, more spending on prevention per person goes with {value prevSlopePps}[] when spending doubles ({value prevFitPps}[]). Germany lies {value prevFocusResidual}[]. The countries no other beats on both are {value prevFrontier}[]; {value prevCheaperBetter}[] spent less on prevention than Germany and lost fewer people to preventable causes.
+
+:::figure preventionMortalityWages
+The same, with spending on prevention counted as a share of the average annual wage per full-time employee, both in national currency.
+:::
+
+Counted {model "spending-in-wages"}[in wages], the line is {value prevFitWages}[], and Germany lies {value prevFocusResidualWages}[]. The association in PPS is {value prevPartialFit}[]. Countries that spend more on health spend more on prevention too: health spending as a whole explains {value preventionWithTotal}[] of the spread of spending on prevention across countries, and it explains {value totalSpendingFit}[]. Counted as a share of health spending, what a country chooses to give to prevention rather than to other care, more prevention goes with {value prevSlopeShare}[] preventable mortality, but the line {value prevFitShare}[].
+
+:::figure preventionHealthyYears
+Spending on prevention per person and healthy life years at birth, in {value beforePandemicText}[], before Germany's survey moved into the Mikrozensus.
+:::
+
+Healthy life years at birth, which in {value beforePandemicText}[] are not yet touched by the break in Germany's survey, can be compared too: more spending on prevention goes with {value prevHlyFit}[], and Germany lies {value prevHlyResidual}[].
+
+None of this shows what prevention does. A comparison of countries in one year cannot separate the effect of prevention from what else differs between them. Preventable mortality is above all the result of how people live: of smoking, drinking, diet and exercise, of road safety and of work, which taxes on tobacco and alcohol, rules on advertising and smoking, and income and education shape far more than programmes of the health system. Prevention also works with a lag: a screening programme or a campaign against smoking saves lives years or decades later, and the deaths of {value beforePandemicText}[] reflect the habits and the care of the years before. Within the years the accounts cover, the lag can be checked: {value prevLagFit}[]. And what one country counts as prevention another counts as curative care, so the spending compared is not quite the same thing. That Germany ranked {value prevRank2019}[] in spending on prevention per person in {value beforePandemicText}[] and {value prevMortalityRank}[] in preventable mortality says as much about what the accounts count, and about how people live in Germany, as about the money.
+
 # Does the money buy results?
 
 Of the measures compared, {value metricsContext}[] is shown for context, and on {value metricsBroken}[] Germany's value of 2019, before its survey moved into the Mikrozensus, lies on the other side of the median from its latest value; these are left out of the count. On the rest, Germany does better than the median on {value metricsBetter}[], and worse on {value metricsWorse}[]. Set against what its spending predicts, it does better on {value metricsAboveLinePps}[] counted in PPS and {value metricsAboveLineWages}[] counted in wages.
@@ -2138,6 +2946,8 @@ This is a comparison across countries, each in one year, and it shows what goes 
 # What this shows, and what it does not
 
 Germany ranks {value focusSpendingRank}[] in health spending per person, and its people die of treatable causes more often than in {value performerNames}[], which spend {value performerSpendingShare}[] as much. Of the difference in money, the largest parts are long-term care, which is counted unevenly, and care in hospital, where Germany keeps {value hospitalBeyondPerformers}[]. Medicines and administration add a smaller part each. In return Germans wait less and pay less at the point of care. Counted in wages rather than in purchasing power, the picture keeps its shape: Germany ranks {value focusRankWages}[] in spending and still lies {value focusResidualWages}[]. Outside hospital, what Germany spends beyond the median goes above all to {value gapItems}[], not to the care of doctors.
+
+Germany also spends much on prevention: before the pandemic it ranked {value prevRank2019}[] in spending on prevention per person, and gave {value prevShare2019}[] of its health spending to it, against a median of {value prevShareMedian2019}[]. Across countries, more spending on prevention per person goes with {value prevSlopePps}[] when it doubles, but countries that spend more on health spend more on prevention too, and counted as a share of health spending, the line {value prevFitShare}[]. A comparison of one year cannot say whether prevention lowers mortality, which it would do with a lag and against the weight of smoking, drinking and diet, nor whether Germany's prevention is too little or spent on the wrong things; and it counts only what the health accounts call prevention, which leaves out the prevention done in ordinary consultations and the public health work beyond care.
 
 The comparison does not show that cutting hospitals would save lives. Treatable mortality depends on more than care: on how early people seek it, and on the health they bring. Preventable mortality, the deaths that prevention and public health could have avoided, is {value focusPreventable}[] per 100,000 in Germany against {value performerPreventable}[] in the high performers. That gap points to how people live, not only to how they are treated. What the comparison does show is that lower treatable mortality than Germany's is reached elsewhere with {value performerSpendingShare}[] of its spending, spent differently, although across all countries more spending goes with lower mortality.
 

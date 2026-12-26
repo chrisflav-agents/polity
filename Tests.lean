@@ -49,6 +49,29 @@ def periods (s : Suite) : IO Unit := do
   s.check "normalise" (sorted.map (·.value) == #[1, 3])
 
 def stats (s : Suite) : IO Unit := do
+  -- Two regressors: an exact plane is recovered, a noisy one matches the normal equations solved
+  -- by hand, and regressors that move together have no fit.
+  let plane := #[(0.0, 0.0), (1, 0), (0, 1), (1, 1), (2, 1), (1, 3)].map fun (a, b) =>
+    (a, b, 1 + 2 * a - 3 * b)
+  match Stats.ols2? plane with
+  | none => s.check "ols2 exact plane" false "no fit"
+  | some f =>
+    s.check "ols2 exact slopes" (approx f.slope1 2 && approx f.slope2 (-3) && approx f.intercept 1)
+    s.check "ols2 exact r2" (approx f.r2 1)
+  let noisyPlane := #[(0.0, 0.0, 1.0), (1, 0, 3.1), (0, 1, 2.9), (1, 1, 6.2), (2, 1, 7.8),
+    (1, 2, 7.1)]
+  match Stats.ols2? noisyPlane with
+  | none => s.check "ols2 noisy" false "no fit"
+  | some f =>
+    s.check "ols2 noisy slopes" (approx f.slope1 2.443182 1e-5 && approx f.slope2 1.993182 1e-5)
+      s!"{f.slope1} {f.slope2}"
+    s.check "ols2 noisy intercept and r2" (approx f.intercept 0.986364 1e-5 && approx f.r2 0.977811 1e-5)
+    s.check "ols2 standard errors" (approx f.se1 0.325646 1e-5 && approx f.se2 0.325646 1e-5)
+    s.check "ols2 p-value on three degrees of freedom"
+      (f.df == 3 && approx f.pValue1 (Stats.tPValue 3 (f.slope1 / f.se1)) && f.pValue1 < 0.01)
+  s.check "ols2 needs regressors that do not move together"
+    (Stats.ols2? (#[0.0, 1, 2, 3, 4].map fun a => (a, 2 * a + 1, a))).isNone
+  s.check "ols2 needs four points" (Stats.ols2? (noisyPlane.extract 0 3)).isNone
   let line := (List.range 6).toArray.map fun i => (i.toFloat, 3 + 2 * i.toFloat)
   match Stats.ols? line with
   | none => s.check "ols exact line" false "no fit"
@@ -1602,6 +1625,106 @@ def pensionCalc (s : Suite) : IO Unit := do
   s.check "women live longer" (eval Grv.expectedYears [("female", 1)] > eval Grv.expectedYears [])
   s.check "every input the model reads is declared" (TypeScript.undeclaredInputs grv.module).isEmpty
 
+def prevention (s : Suite) : IO Unit := do
+  let H := "health-prevention-pps"
+  let store := storeOf [countrySeries "DE" H [(2019, 100)], countrySeries "FR" H [(2019, 50)],
+    countrySeries "ES" H [(2019, 80)], countrySeries "IT" H [(2018, 90)]]
+  match (Analyses.Health.compareIn H 2019).run store with
+  | .ok (r, _) =>
+    s.check "prevention median of the countries reporting the year" (approx r.median 80)
+    s.check "prevention rank from the highest" (r.rank == some 1 && r.count == 3)
+    s.check "a country without the year is named missing"
+      (r.missing.contains "IT" && !r.missing.contains "DE")
+  | .error e => s.check "prevention comparison runs" false e
+  -- The comparison over time starts when every country with a figure for 2019 has reported
+  -- every year since; a country without 2019 does not hold it back.
+  let since := storeOf [countrySeries "DE" H ((List.range 6).map fun i => (2014 + i, 100)),
+    countrySeries "FR" H ((List.range 4).map fun i => (2016 + i, 50)),
+    countrySeries "ES" H ((List.range 9).map fun i => (2010 + i, 80))]
+  match Analyses.Health.preventionSince.run since with
+  | .ok (y, _) =>
+    s.check "prevention over time starts in the latest first year" (y == 2016) (toString y)
+  | .error e => s.check "prevention start runs" false e
+  -- In wages, prevention per person is divided by the average wage of the same year.
+  let wages := storeOf [countrySeries "DE" "health-prevention-nac" [(2019, 500)],
+    countrySeries "DE" "average-wage" [(2019, 50000)],
+    countrySeries "DE" "preventable-mortality" [(2019, 150)],
+    countrySeries "FR" "preventable-mortality" [(2019, 120)]]
+  match (Analyses.Health.preventionPoints "preventable-mortality" .wages).run wages with
+  | .ok (pts, _) =>
+    s.check "prevention in wages" (pts.size == 1 && pts.all fun p => approx p.spending 1)
+  | .error e => s.check "prevention in wages runs" false e
+  -- A payer's share is of the spending on prevention, not of all health spending.
+  let payers := storeOf [countrySeries "DE" H [(2019, 200)],
+    countrySeries "DE" "health-prevention-insurance-pps" [(2019, 120)]]
+  match (Analyses.Health.payerShare "Compulsory insurance" (some 2019)).run payers with
+  | .ok (q, _) => s.check "payer's share of prevention" (approx q.value 60)
+  | .error e => s.check "payer's share runs" false e
+  -- With health spending held fixed, spending on prevention that adds nothing to mortality gets a
+  -- slope of zero, although alone it goes with lower mortality; the fit takes both spending
+  -- figures from the year asked for and mortality from 2019.
+  let cs := ["DE", "FR", "ES", "IT", "NL", "AT"]
+  let total : List Float := [400, 300, 250, 350, 450, 280]
+  let prev : List Float := [12, 7, 8, 10, 16, 6]
+  let held := storeOf ((cs.zip (total.zip prev)).flatMap fun (c, t, v) =>
+    [countrySeries c "health-spending-pps" [(2014, t)],
+     countrySeries c H [(2014, v)],
+     countrySeries c "preventable-mortality" [(2019, 900 - 100 * Float.log t)]])
+  match (Analyses.Health.preventionWithinTotal 2014).run held with
+  | .ok ((f, t, v), _) =>
+    s.check "partial fit: prevention adds nothing once total spending is fixed"
+      (f.n == 6 && approx f.slope2 0 1e-6 && approx f.slope1 (-100) 1e-6) s!"{f.slope1} {f.slope2}"
+    s.check "partial fit: total spending alone explains everything" (approx t.r2 1 1e-9)
+    s.check "partial fit: prevention alone goes with lower mortality" (v.slope < 0 && v.r2 > 0.5)
+      s!"{v.slope} {v.r2}"
+  | .error e => s.check "partial fit runs" false e
+  s.check "partial fit needs the year asked for"
+    ((Analyses.Health.preventionWithinTotal 2019).run held matches .error _)
+  -- On the stored data the fit uses the same countries as the line of 2019, and the clause
+  -- reads as largely that of health spending only when the slope of prevention is not significant.
+  let (data, _) ← Store.load "data"
+  match (Analyses.Health.preventionWithinTotal 2019).run data,
+      (Analyses.Health.preventionFit .pps).run data, Analyses.Health.prevPartialFit.run data with
+  | .ok ((f, _, v), _), .ok ((pts, g), _), .ok (q, _) =>
+    s.check "partial fit on the countries of the line" (f.n == pts.size && approx v.r2 g.r2 1e-9)
+    s.check "partial fit clause agrees with its p-value"
+      (q.text.startsWith "largely" == (f.pValue2 ≥ 0.05)) q.text
+  | _, _, _ => s.check "partial fit on stored data runs" false
+  -- Eurostat's breaks in the stored series are found, and only in the years asked for.
+  match (Analyses.Health.seriesBreaks H 2014 2024).run data,
+      (Analyses.Health.seriesBreaks H 2020 2024).run data with
+  | .ok (all, _), .ok (late, _) =>
+    s.check "breaks in spending on prevention" (all.contains ("NL", #[2021]) &&
+      all.contains ("IT", #[2019]) && all.contains ("FI", #[2015])) (toString all)
+    s.check "breaks only in the years asked for" (late == #[("NL", #[2021])]) (toString late)
+  | _, _ => s.check "breaks run" false
+  s.check "the Netherlands takes the article" (Analyses.Health.theName "NL" == "the Netherlands")
+  -- On the stored data: the kinds of prevention and what is not split add up to Germany's total;
+  -- the clause on the countries that spent more agrees with Germany's rank; and the comparison
+  -- with preventable mortality uses every country with both figures for 2019.
+  match (Analyses.Health.preventionSplits Analyses.Health.preventionParts 2019 "programme").run data with
+  | .ok (rows, _) =>
+    match rows.find? (·.1 == "DE") with
+    | some (_, total, items, rest) =>
+      s.check "Germany's kinds of prevention add up to its total"
+        (approx (items.foldl (· + ·.getD 0) 0 + rest) total 0.01)
+    | none => s.check "Germany has kinds of prevention" false
+  | .error e => s.check "prevention split runs" false e
+  for year in [none, some 2019] do
+    match (Analyses.Health.preventionFigure false year "rank").run data,
+        (Analyses.Health.preventionAbove year).run data with
+    | .ok (r, _), .ok (a, _) =>
+      s.check "the countries that spent more agree with the rank" (r.value == a.value + 1)
+        s!"{r.text}; {a.text}"
+    | _, _ => s.check "prevention rank runs" false
+  match (Analyses.Health.preventionPoints "preventable-mortality" .pps).run data with
+  | .ok (pts, _) =>
+    let both := Analyses.Health.countries.filter fun c =>
+      ((data.find? c "health-prevention-pps").bind (·.annualValue? 2019)).isSome &&
+      ((data.find? c "preventable-mortality").bind (·.annualValue? 2019)).isSome
+    s.check "prevention and mortality: every country with both" (pts.size == both.size)
+  | .error e => s.check "prevention points run" false e
+
 def main : IO UInt32 := do
   let s : Suite := { passed := ← IO.mkRef 0, failed := ← IO.mkRef #[] }
   periods s
@@ -1616,6 +1739,7 @@ def main : IO UInt32 := do
   aiLabour s
   livingStandards s
   health s
+  prevention s
   thenAndNow s
   reformPages s
   site s
