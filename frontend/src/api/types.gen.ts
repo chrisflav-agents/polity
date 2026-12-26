@@ -791,6 +791,11 @@ export interface Line {
   /** A colour token of the stylesheet; the series colour by default. */
   color: string | null;
   points: Array<LinePoint>;
+  /**
+   * The times (`t`) of the points the line starts again at, after observations are missing: the
+   * line is not drawn across the gap.
+   */
+  breaks: Array<number>;
 }
 
 export interface BandPoint {
