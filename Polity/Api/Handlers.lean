@@ -157,13 +157,16 @@ def comparisonSeries (store : Store) (country : Country) (c : Comparison) :
 def evaluation (store : Store) (country : Country) (reform : Reform) (id : String)
     (window : Nat) (transforms : String) (model : Option TrendModel) :
     Except Reply Evaluation := do
-  let (series, suggested, transforms) ← match reform.comparisons.find? (·.id == id) with
+  let comparison := reform.comparisons.find? (·.id == id)
+  let (series, suggested, transforms) ← match comparison with
     | some c => pure (← comparisonSeries store country c, TrendModel.linear, "")
     | none =>
       let (indicator, _, t) ← transformed store country id transforms
       pure (t, suggestedTrend indicator t, transforms)
+  -- A comparison overlaps with the reforms that name either of its groups.
+  let related := (comparison.map fun c => #[c.treated, c.control]).getD #[]
   liftErr 400 <| evaluate reform id transforms window series suggested model
-    (Catalog.reformsOf country.code) (frozen store country reform id transforms model)
+    (Catalog.reformsOf country.code) (frozen store country reform id transforms model) related
 
 def reformDetail (store : Store) (country : Country) (reform : Reform) (window : Nat)
     (model : Option TrendModel) : ReformDetail := Id.run do
@@ -196,7 +199,7 @@ def baselinesToFreeze (store : Store) (country : Country) (reform : Reform) (tod
           return (t, suggestedTrend i t) : Except Reply (Transformed × TrendModel)).toOption
       | continue
     -- Only a reform that has not shown in the data yet gets a trend fixed in advance.
-    if series.observations.any (·.period.midpoint ≥ known) then continue
+    if series.observations.any (·.period.endpoint > known) then continue
     if let some b := freeze reform id transforms today defaultWindow series model then
       out := out.push b
   return out

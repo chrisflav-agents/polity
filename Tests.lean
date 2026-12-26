@@ -149,9 +149,45 @@ def evaluation (s : Suite) : IO Unit := do
   let flagged := { line with observations := line.observations.modify 7 fun o =>
     { o with flag := some "b" } }
   match eval flagged .linear with
-  | .ok e => s.check "evaluate notes a break" (e.notes.any (·.startsWith "The provider marks"))
-  | .error err => s.check "evaluate notes a break" false err
-  s.check "overlapping reforms" (overlappingReforms reform "x" 5 #[reform, other, far] == #["s"])
+  | .ok e =>
+    s.check "a break after the fitted years is not comparable"
+      (!e.comparable && e.breaks == #[.annual 2017] && e.meanGap.isNone && e.outsideBand == 0 &&
+        e.notes.any (·.startsWith "The provider marks"))
+  | .error err => s.check "evaluate a break after the fit" false err
+  -- A break in 2012, among the years before: the trend is fitted to 2012–2014 only.
+  let flaggedBefore := { line with observations := line.observations.modify 2 fun o =>
+    { o with flag := some "b" } }
+  match eval flaggedBefore .linear with
+  | .ok e =>
+    s.check "a break before the reform starts the fit"
+      (e.comparable && e.pre.any (·.first == .annual 2012) && e.pre.any (·.n == 3) &&
+        (e.meanGap.map (approx · 5 1e-6)) == some true) s!"{e.pre.map (·.n)} {e.meanGap}"
+  | .error err => s.check "evaluate a break before" false err
+  s.check "overlapping reforms" (overlappingReforms reform #["x"] 5 #[reform, other, far] == #["s"])
+  let recession : Reform := { reform with
+    id := "c", date := "2016-06-01", kind := .event, indicators := #["y"], economyWide := true }
+  let unrelated := { reform with id := "u", date := "2016-06-01", indicators := #["y"] }
+  s.check "an economy-wide event overlaps every series"
+    (overlappingReforms reform #["x"] 5 #[reform, recession, unrelated] == #["c"])
+  s.check "a comparison overlaps by either group"
+    (overlappingReforms reform #["z", "y"] 5 #[reform, unrelated] == #["u"])
+  -- In effect from 4 September 2015: the year 2015 is after it, not part of the trend.
+  let september := { reform with date := "2015-09-04" }
+  match evaluate september "x" "" 5 line .linear (some .linear) #[september] with
+  | .ok e =>
+    s.check "a year straddling the reform is not fitted"
+      (e.pre.any (·.last == .annual 2014) &&
+        e.points.any fun p => p.period == .annual 2015 && p.post && p.gap.isSome)
+      s!"{e.pre.map (·.last)}"
+  | .error err => s.check "evaluate a reform in September" false err
+  s.check "a period ends with its last month"
+    (approx (Period.annual 2015).endpoint 2016 && approx (Period.quarter 2015 1).endpoint 2015.25)
+  let census := annualSeries "population" [(2010, 81.8), (2011, 80.3), (2012, 80.4)]
+  let source : Link := { label := "", url := "" }
+  let census2011 : SeriesBreak := ⟨"DE", "population", .annual 2011, "", source⟩
+  let marked := census.withBreaks #[census2011]
+  s.check "a recorded break is flagged"
+    (marked.observations.map (·.isBreak) == #[false, true, false])
   -- Steady growth of 5% a year: on track for constant growth, above a straight line.
   let growing := yearly fun y => 100 * Float.pow 1.05 (y - 2010).toFloat
   match eval growing .exponential, eval growing .linear with

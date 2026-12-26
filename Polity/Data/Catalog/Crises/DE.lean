@@ -28,9 +28,17 @@ private def crisis (id title nativeTitle date : String) (category : Category) (s
 
 private def economic (id title nativeTitle date summary : String) (indicators : Array String) :
     Reform :=
-  crisis id title nativeTitle date .economy summary
-    { domain := .economy, basis := "Names the economic crisis the series show around it." }
-    indicators
+  { crisis id title nativeTitle date .economy summary
+      { domain := .economy, basis := "Names the economic crisis the series show around it." }
+      indicators with economyWide := true }
+
+/-- The BAMF's yearly statistics, which give the asylum applications of earlier years too. -/
+def bamfInZahlen (year : String) : Link :=
+  { label := s!"BAMF, Das Bundesamt in Zahlen {year}",
+    url := s!"https://www.bamf.de/SharedDocs/Anlagen/DE/Statistik/BundesamtinZahlen/\
+      bundesamt-in-zahlen-{year}.pdf?__blob=publicationFile" }
+
+private def withLinks (links : Array Link) (r : Reform) : Reform := { r with links }
 
 def crises : Array Reform := #[
   -- War and military threat
@@ -183,13 +191,13 @@ def crises : Array Reform := #[
       until then; the Basic Law's right of asylum was restricted in 1993."
     { domain := .refugees, lastYear := some 1993,
       basis := "438,191 asylum applications in 1992 and 322,599 in 1993 (BAMF)." }
-    #["net-migration", "population"],
+    #["net-migration", "population"] |> withLinks #[bamfInZahlen "2016"],
   crisis "ukraine-refugees-2022" "Refugees from Ukraine" "Flüchtlinge aus der Ukraine" "2022-03-04"
     .demography "The EU granted temporary protection to everyone fleeing the war in Ukraine."
     { domain := .refugees, lastYear := some 2023,
       basis := "About a million people from Ukraine were registered under temporary protection \
         in 2022; 329,120 first applications for asylum followed in 2023 (BAMF)." }
-    #["net-migration", "population"]
+    #["net-migration", "population"] |> withLinks #[bamfInZahlen "2023"]
 ]
 
 end Polity.Catalog.DE

@@ -213,20 +213,30 @@ def trendEvaluation : Model where
     effect, or before it was announced if people could act on it then. It is carried forward \
     over the years after, with the 95% prediction interval of the fit: the range in which a new \
     observation would fall 95 times in 100 if the trend went on as before.",
+    "An observation counts as before the reform only if its period has ended when the reform \
+    became known, and as after it once its period ends after the reform took effect: the year of \
+    a reform that took effect in September belongs to the years after, not to the trend.",
+    "A trend is not fitted across a break in the series that the provider flags or the catalogue \
+    records. If the series breaks among the years before, the trend is fitted to the years from \
+    the break on; if it breaks after them, the years before are not comparable with those after \
+    and no gap is given.",
     "After the reform, each observation is compared with the trend: the gap is the observation \
     less the trend, and an observation outside the interval is unlikely under the trend alone. \
     The same model is fitted to the years after the reform, to compare the rates.",
     "Three trends are possible: a straight line, steady growth (a straight line through the \
     logarithms), and a constant level, the average of the years before. Each series has the one \
     that suits it; amounts of money are read after inflation.",
-    "For a reform that has not shown in the data yet, the trend is fitted and stored when the \
-    reform becomes known (`polity freeze`), so that it cannot be fitted again once the data are \
-    in: the yardstick is fixed before the result.",
-    "The gap shows what happened, not what caused it: other reforms and events of the same years, \
-    listed with each reading, move the same series."]
+    "For a reform that has not shown in the data yet, the trend is fitted and stored before any \
+    data after the reform are published (`polity freeze`), and is not refitted once they are in: \
+    the yardstick is fixed before the result.",
+    "The gap shows what happened, not what caused it: other reforms and events of the same years \
+    move the same series. Those in the catalogue are listed with each reading: the reforms \
+    expected to move the same series, and the recessions and the pandemic, which move all."]
   formulas := #[
     "trend(t) = a + b·t, fitted by least squares to the years before",
     "95% interval(t) = trend(t) ± t₀.₉₇₅(n − 2) · s · √(1 + 1/n + (t − t̄)² / Σ(tᵢ − t̄)²)",
+    "level: trend(t) = ȳ, the mean of the years before; 95% interval = ȳ ± t₀.₉₇₅(n − 1) · s · \
+    √(1 + 1/n)",
     "gap(t) = observed(t) − trend(t)"]
   parameters := #[("Years on each side", "8")]
   assumptions := #[

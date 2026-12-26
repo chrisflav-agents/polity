@@ -56,9 +56,11 @@ structure Expectation where
   size : Option String := none
   /-- Years after the reform took effect by which the change should show. -/
   horizon : Nat
-  /-- Who expects it, and why. -/
+  /-- Who expects it, and why. A claim no one is quoted for begins "Polity's reading:". -/
   claim : String
   source : Option Link := none
+  /-- Further sources of the claim, when it quotes more than one side. -/
+  moreSources : Array Link := #[]
   deriving Repr, Inhabited, ToJson, FromJson
 
 /-- A group a reform targets read against a similar group it leaves alone: the bottom of the
@@ -99,6 +101,9 @@ structure Reform where
   comparisons : Array Comparison := #[]
   /-- What makes an event a crisis, if it is one by the rule of its domain. -/
   crisis : Option Crisis := none
+  /-- Whether the event moves every series of its years, not only its `indicators`: a recession
+  or a pandemic that closes much of the economy. It then overlaps every reading in its window. -/
+  economyWide : Bool := false
   deriving Repr, Inhabited, ToJson, FromJson
 
 end Polity

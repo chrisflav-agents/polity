@@ -164,9 +164,11 @@ export interface Expectation {
   size: string | null;
   /** Years after the reform took effect by which the change should show. */
   horizon: number;
-  /** Who expects it, and why. */
+  /** Who expects it, and why. A claim no one is quoted for begins "Polity's reading:". */
   claim: string;
   source: Link | null;
+  /** Further sources of the claim, when it quotes more than one side. */
+  moreSources: Array<Link>;
 }
 
 /**
@@ -242,6 +244,11 @@ export interface Reform {
   comparisons: Array<Comparison>;
   /** What makes an event a crisis, if it is one by the rule of its domain. */
   crisis: Crisis | null;
+  /**
+   * Whether the event moves every series of its years, not only its `indicators`: a recession
+   * or a pandemic that closes much of the economy. It then overlaps every reading in its window.
+   */
+  economyWide: boolean;
 }
 
 /** A fitted line `y = intercept + slope * t`, or a constant `y = intercept`. */
@@ -295,7 +302,7 @@ export interface EvalPoint {
   upper: number | null;
   /** `actual - trend`, after the reform. */
   gap: number | null;
-  /** Whether the period lies after the reform took effect. */
+  /** Whether the period ends after the reform took effect. */
   post: boolean;
 }
 
@@ -348,8 +355,18 @@ export interface Evaluation {
   /** Post-reform observations outside the 95% prediction interval. */
   outsideBand: number;
   postCount: number;
-  /** Ids of other catalogued reforms in the window expected to move the same indicator. */
+  /**
+   * Ids of other catalogued reforms in the window expected to move the same indicator, and of
+   * the events in it that move every series (`Reform.economyWide`).
+   */
   overlapping: Array<string>;
+  /**
+   * Whether the observations after the trend can be compared with it: not if the provider
+   * flags a break among them. Without that, there is no gap and no count outside the range.
+   */
+  comparable: boolean;
+  /** The periods with a flagged break after the years the trend is fitted to. */
+  breaks: Array<string>;
   notes: Array<string>;
 }
 

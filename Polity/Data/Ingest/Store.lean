@@ -14,7 +14,8 @@ import Polity.Data.Ingest.Dawum
 Series live as JSON files under `data/series/<country>/<indicator>.json`, one per series, written by
 `polity fetch` and committed: the data the API serves is reproducible from the repository, a
 refresh is a diff that can be reviewed, and the server needs no database. The whole store is a few
-hundred kilobytes and is read into memory at start.
+hundred kilobytes and is read into memory at start. The breaks the catalog records and the providers
+do not flag (`Catalog.seriesBreaks`) are flagged as the series are read.
 -/
 
 namespace Polity
@@ -64,7 +65,9 @@ def load (dir : System.FilePath) : IO (Store × Array String) := do
       unless ← path.pathExists do continue
       let text ← IO.FS.readFile path
       match Json.parse text >>= fromJson? (α := Series) with
-      | .ok s => store := { store with series := store.series.insert (c.code, i.id) s }
+      | .ok s =>
+        let s := s.withBreaks Catalog.seriesBreaks
+        store := { store with series := store.series.insert (c.code, i.id) s }
       | .error e => problems := problems.push s!"{path}: {e}"
     for r in Catalog.reformsOf c.code do
       let path := baselinePath dir c.code r.id
