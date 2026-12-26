@@ -1472,6 +1472,69 @@ def figureHelpers (s : Suite) : IO Unit := do
   s.check "parse an entity of Our World in Data"
     ((Ingest.Owid.parse csv "OWID_GFR" "v").toOption.map (·.map (·.value)) == some #[0.79])
 
+def prevention (s : Suite) : IO Unit := do
+  let H := "health-prevention-pps"
+  let store := storeOf [countrySeries "DE" H [(2019, 100)], countrySeries "FR" H [(2019, 50)],
+    countrySeries "ES" H [(2019, 80)], countrySeries "IT" H [(2018, 90)]]
+  match (Analyses.Health.compareIn H 2019).run store with
+  | .ok (r, _) =>
+    s.check "prevention median of the countries reporting the year" (approx r.median 80)
+    s.check "prevention rank from the highest" (r.rank == some 1 && r.count == 3)
+    s.check "a country without the year is named missing"
+      (r.missing.contains "IT" && !r.missing.contains "DE")
+  | .error e => s.check "prevention comparison runs" false e
+  -- The comparison over time starts when every country with a figure for 2019 has reported
+  -- every year since; a country without 2019 does not hold it back.
+  let since := storeOf [countrySeries "DE" H ((List.range 6).map fun i => (2014 + i, 100)),
+    countrySeries "FR" H ((List.range 4).map fun i => (2016 + i, 50)),
+    countrySeries "ES" H ((List.range 9).map fun i => (2010 + i, 80))]
+  match Analyses.Health.preventionSince.run since with
+  | .ok (y, _) =>
+    s.check "prevention over time starts in the latest first year" (y == 2016) (toString y)
+  | .error e => s.check "prevention start runs" false e
+  -- In wages, prevention per person is divided by the average wage of the same year.
+  let wages := storeOf [countrySeries "DE" "health-prevention-nac" [(2019, 500)],
+    countrySeries "DE" "average-wage" [(2019, 50000)],
+    countrySeries "DE" "preventable-mortality" [(2019, 150)],
+    countrySeries "FR" "preventable-mortality" [(2019, 120)]]
+  match (Analyses.Health.preventionPoints "preventable-mortality" .wages).run wages with
+  | .ok (pts, _) =>
+    s.check "prevention in wages" (pts.size == 1 && pts.all fun p => approx p.spending 1)
+  | .error e => s.check "prevention in wages runs" false e
+  -- A payer's share is of the spending on prevention, not of all health spending.
+  let payers := storeOf [countrySeries "DE" H [(2019, 200)],
+    countrySeries "DE" "health-prevention-insurance-pps" [(2019, 120)]]
+  match (Analyses.Health.payerShare "Compulsory insurance" (some 2019)).run payers with
+  | .ok (q, _) => s.check "payer's share of prevention" (approx q.value 60)
+  | .error e => s.check "payer's share runs" false e
+  s.check "the Netherlands takes the article" (Analyses.Health.theName "NL" == "the Netherlands")
+  -- On the stored data: the kinds of prevention and what is not split add up to Germany's total;
+  -- the clause on the countries that spent more agrees with Germany's rank; and the comparison
+  -- with preventable mortality uses every country with both figures for 2019.
+  let (data, _) ← Store.load "data"
+  match (Analyses.Health.preventionSplits Analyses.Health.preventionParts 2019 "programme").run data with
+  | .ok (rows, _) =>
+    match rows.find? (·.1 == "DE") with
+    | some (_, total, items, rest) =>
+      s.check "Germany's kinds of prevention add up to its total"
+        (approx (items.foldl (· + ·.getD 0) 0 + rest) total 0.01)
+    | none => s.check "Germany has kinds of prevention" false
+  | .error e => s.check "prevention split runs" false e
+  for year in [none, some 2019] do
+    match (Analyses.Health.preventionFigure false year "rank").run data,
+        (Analyses.Health.preventionAbove year).run data with
+    | .ok (r, _), .ok (a, _) =>
+      s.check "the countries that spent more agree with the rank" (r.value == a.value + 1)
+        s!"{r.text}; {a.text}"
+    | _, _ => s.check "prevention rank runs" false
+  match (Analyses.Health.preventionPoints "preventable-mortality" .pps).run data with
+  | .ok (pts, _) =>
+    let both := Analyses.Health.countries.filter fun c =>
+      ((data.find? c "health-prevention-pps").bind (·.annualValue? 2019)).isSome &&
+      ((data.find? c "preventable-mortality").bind (·.annualValue? 2019)).isSome
+    s.check "prevention and mortality: every country with both" (pts.size == both.size)
+  | .error e => s.check "prevention points run" false e
+
 def main : IO UInt32 := do
   let s : Suite := { passed := ← IO.mkRef 0, failed := ← IO.mkRef #[] }
   periods s
@@ -1486,6 +1549,7 @@ def main : IO UInt32 := do
   aiLabour s
   livingStandards s
   health s
+  prevention s
   thenAndNow s
   reformPages s
   site s

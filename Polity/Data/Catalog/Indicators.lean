@@ -633,11 +633,6 @@ def indicators : Array Indicator := #[
       the pandemic, much of the testing and contact tracing; in PPS per inhabitant.",
     category := .health, unit := "PPS per person", decimals := 0, polarity := .neutral,
     sources := #[sha "hlth_sha11_hc" "icha11_hc" "HC65"] },
-  { id := "health-prevention-preparedness-pps", name := "Disaster and emergency preparedness",
-    description := "Programmes that prepare for disasters and health emergencies (HC.6.6); in \
-      PPS per inhabitant.",
-    category := .health, unit := "PPS per person", decimals := 0, polarity := .neutral,
-    sources := #[sha "hlth_sha11_hc" "icha11_hc" "HC66"] },
   { id := "health-prevention-government-pps", name := "Prevention paid by government",
     description := "Preventive care (HC.6) paid through government schemes (HF.1.1): state, \
       regional and local authorities, the public health service among them; in PPS per \
