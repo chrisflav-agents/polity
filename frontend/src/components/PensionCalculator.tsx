@@ -46,6 +46,8 @@ export interface SchemeModule {
     shortName: string;
     /** Why a start is not allowed, in words, for the message the calculator shows. */
     startRule: string;
+    /** A note shown when the scheme is shown side by side with another, or empty. */
+    comparisonNote: string;
     /** Notes shown under the results when their function holds for the inputs. */
     notes: readonly { when: Fn<boolean>; text: string }[];
     earliestStart: Fn<number>;
@@ -346,10 +348,11 @@ function inputsOf(ms: SchemeModule[]): InputInfo[] {
   for (const m of ms)
     for (const i of m.inputInfo) {
       const k = out.findIndex((o) => o.name === i.name);
-      // A shared input means the same in every scheme; only the start age's range differs, and
-      // the widest is shown.
+      // A shared input means the same in every scheme; only the ranges of the start age and the
+      // earnings differ, and the widest is shown, with its scheme's description.
       if (k < 0) out.push(i);
-      else if (i.min < out[k].min) out[k] = i;
+      else if (i.min < out[k].min || i.max > out[k].max)
+        out[k] = { ...i, min: Math.min(i.min, out[k].min), max: Math.max(i.max, out[k].max) };
     }
   return out;
 }
@@ -441,6 +444,13 @@ function Calculator({ modules }: { modules: SchemeModule[] }) {
   useEffect(() => {
     if (Number(inp.startAge) < earliest) set("startAge", earliest);
   }, [earliest]);
+  // Keep every other number within the range of the schemes shown, such as earnings above the
+  // statutory pension's range when only it is shown.
+  useEffect(() => {
+    for (const i of infos)
+      if (i.type !== "bool" && i.options.length === 0 && i.name !== "startAge" && Number(inp[i.name]) > i.max)
+        set(i.name, i.max);
+  }, [shown.join("+")]);
   const current = useMemo(() => ms.map((m) => evaluate(m, inp)), [shown, inp]);
   const curves = useMemo(() => {
     const last = Math.max(...infos.filter((i) => i.name === "startAge").map((i) => i.max), 840);
@@ -525,6 +535,14 @@ function Calculator({ modules }: { modules: SchemeModule[] }) {
           from the insurance account: for the statutory pension the Renteninformation or Rentenauskunft of the Deutsche
           Rentenversicherung, for a professional scheme its yearly statement, is authoritative.
         </p>
+        {both &&
+          ms
+            .filter((m) => m.scheme.comparisonNote)
+            .map((m) => (
+              <p class="calc-note" role="note" key={`${m.scheme.id}-compare`}>
+                {m.scheme.comparisonNote}
+              </p>
+            ))}
         {ms.map(
           (m, k) =>
             !current[k].allowed && (

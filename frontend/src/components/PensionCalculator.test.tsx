@@ -74,6 +74,10 @@ describe("the pension calculator", () => {
     expect(heads).toContain("Statutory pension (GRV)");
     expect(heads).toContain("Versorgungsanstalt BW");
     expect(root.querySelectorAll("#calc-earnings").length).toBe(1);
+    // The earnings reach the Höchstabgabe of the Versorgungsanstalt, and the note says the schemes
+    // are not a choice.
+    expect(root.querySelector<HTMLInputElement>("#calc-earnings")!.max).toBe("5.5");
+    expect(text()).toContain("A doctor usually cannot choose between these schemes");
     // A start at 62 is allowed in the Versorgungsanstalt, not in the statutory pension.
     const slider = root.querySelector<HTMLInputElement>("#calc-startAge")!;
     expect(slider.min).toBe("744");
@@ -85,6 +89,17 @@ describe("the pension calculator", () => {
     expect(text()).toContain("Statutory pension (GRV): The pension cannot start at 62 years");
     expect(text()).toContain("years counted for the waiting period");
     expect(text()).toContain(`${formatNumber(baev.scheme.grossMonthly({ ...inp, startAge: 744 }), 0)} €`);
+    // Back to the statutory pension alone: earnings above its range are brought back into it.
+    const earnings = root.querySelector<HTMLInputElement>("#calc-earnings")!;
+    await act(() => {
+      earnings.value = "4";
+      earnings.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await settle();
+    await act(() => radios[0].click());
+    await settle();
+    expect(root.querySelector<HTMLInputElement>("#calc-earnings")!.value).toBe("2.5");
+    expect(text()).not.toContain("A doctor usually cannot choose");
     render(null, root);
   });
 

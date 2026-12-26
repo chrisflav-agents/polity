@@ -51,6 +51,15 @@ for (const [golden, m] of schemes) {
       });
     }
 
+    it("allows a start at the earliest age it names, and not a month before", () => {
+      for (const c of golden.cases) {
+        const inp = { ...m.defaultInputs, ...c.inputs };
+        const first = roles.earliestStart(inp) as number;
+        expect(roles.startAllowed({ ...inp, startAge: first }), c.name).toBe(true);
+        expect(roles.startAllowed({ ...inp, startAge: first - 1 }), c.name).toBe(false);
+      }
+    });
+
     it("records only steps it declares", () => {
       const trace: Trace = [];
       roles.returnFullNet(m.defaultInputs, trace);
