@@ -105,12 +105,18 @@ def nearestYear (s : Series) (year slack : Nat) : Option Nat := Id.run do
     if d > 0 && d ≤ year && (s.annualValue? (year - d)).isSome then return some (year - d)
   return none
 
-def compare (store : Store) (country : Country) (fromYear toYear : Nat) : Array YearComparison :=
+/-- How many years from the one asked for `compare` looks for a value. -/
+def compareSlack : Nat := 2
+
+/-- Every indicator of a country in two years, or the nearest years within `slack`, with its
+change: relative for levels and indices, and after inflation for nominal amounts. -/
+def compare (store : Store) (country : Country) (fromYear toYear : Nat)
+    (slack : Nat := compareSlack) : Array YearComparison :=
   let cpi := store.find? country.code Catalog.deflatorId
   Catalog.indicators.filterMap fun i => do
     let s ← store.find? country.code i.id
-    let fy := nearestYear s fromYear 2
-    let ty := nearestYear s toYear 2
+    let fy := nearestYear s fromYear slack
+    let ty := nearestYear s toYear slack
     let fv := fy.bind s.annualValue?
     let tv := ty.bind s.annualValue?
     let change := match fv, tv with

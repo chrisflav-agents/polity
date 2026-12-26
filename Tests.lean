@@ -993,6 +993,111 @@ def health (s : Suite) : IO Unit := do
   | .ok (_, t) => s.check "a note is recorded once" (t.notes.size == 1)
   | .error e => s.check "notes run" false e
 
+open Analyses.ThenAndNow in
+def thenAndNow (s : Suite) : IO Unit := do
+  let some de := Catalog.country? "DE" | s.check "country DE" false
+  -- 100 → 150 with consumer prices 100 → 120: +50% in money, +25% after inflation.
+  let store := storeOf [annualSeries "net-earnings" [(2000, 100), (2001, 150)],
+    annualSeries "cpi" [(2000, 100), (2001, 120)],
+    annualSeries "unemployment-rate" [(2000, 8), (2001, 6)],
+    annualSeries "population" [(1990, 1), (2000, 2)]]
+  let rows := Api.compare store de 2000 2001
+  let row (id : String) := rows.find? (·.indicator == id)
+  s.check "compare: change in percent"
+    ((row "net-earnings").bind (·.pctChange) |>.any (approx · 50))
+  s.check "compare: change after inflation"
+    ((row "net-earnings").bind (·.realPctChange) |>.any (approx · 25))
+  s.check "compare: a rate changes in points"
+    ((row "unemployment-rate").any fun r => r.pctChange.isNone && r.change.any (approx · (-2)))
+  let rate := annualSeries "unemployment-rate" [(1996, 8), (2001, 6)]
+  s.check "nearest year: the series starts later" (Api.nearestYear rate 1995 2 == some 1996)
+  s.check "nearest year: the later one on a tie"
+    (Api.nearestYear (annualSeries "x" [(1994, 1), (1996, 2)]) 1995 2 == some 1996)
+  s.check "nearest year: none beyond the slack"
+    (Api.nearestYear (annualSeries "x" [(1990, 1), (2000, 2)]) 1995 2).isNone
+  s.check "compare: no value across a gap of more than the slack"
+    ((Api.compare store de 1995 2000).find? (·.indicator == "population")
+      |>.any fun r => r.fromValue.isNone && r.toValue.isSome && r.change.isNone)
+  -- Then and now: breaks, means and changes from the rounded values.
+  let flagged : Series := { annualSeries "median-income" [(1995, 10), (2005, 20), (2024, 30)] with
+    observations := #[{ period := .annual 1995, value := 10 },
+      { period := .annual 2005, value := 20, flag := some "b" },
+      { period := .annual 2024, value := 30 }] }
+  s.check "breaks between two years" (breaksBetween flagged 1995 2024 == #[2005])
+  s.check "no break at the first year" (breaksBetween flagged 2005 2024).isEmpty
+  s.check "mean of five years"
+    ((meanUpTo (annualSeries "x" [(2019, 9), (2020, 1), (2021, 2), (2022, 3), (2024, 6)]) 2024)
+      |>.any fun (m, f, l) => approx m 3 && f == 2020 && l == 2024)
+  s.check "no mean of too few years"
+    (meanUpTo (annualSeries "x" [(2023, 1), (2024, 2)]) 2024).isNone
+  let some median := Catalog.indicator? "median-income" | s.check "median-income" false
+  let some assets := Catalog.indicator? "pension-assets" | s.check "pension-assets" false
+  let some life := Catalog.indicator? "life-expectancy" | s.check "life-expectancy" false
+  let cmp (a b : Float) : Api.YearComparison :=
+    { indicator := "", fromYear := some 1995, fromValue := some a, toYear := some 2024,
+      toValue := some b, change := some (b - a), pctChange := some ((b / a - 1) * 100) }
+  s.check "no change across a break"
+    ((Row.of median flagged (cmp 10 30)).withheld == some .break)
+  let plain (id : String) := annualSeries id [(1995, 1), (2024, 2)]
+  s.check "a change in points from the rounded values"
+    ((Row.of assets (plain "pension-assets") (cmp 2.676 6.361)).change.any (approx · 3))
+  s.check "life expectancy changes in years"
+    ((Row.of life (plain "life-expectancy") (cmp 76.44 80.81)).change.any (approx · 4.4 1e-9))
+  s.check "no change in percent from a small start"
+    ((Row.of median (plain "median-income") (cmp 5 30)).withheld == some .small)
+  -- Net migration is immigration less emigration, period by period.
+  let imm : Array Observation := #[{ period := .annual 2021, value := 10 },
+    { period := .annual 2022, value := 20, flag := some "e" }, { period := .annual 2023, value := 5 }]
+  let emi : Array Observation := #[{ period := .annual 2022, value := 3, flag := some "be" },
+    { period := .annual 2023, value := 1 }]
+  let net := subtractObservations imm emi
+  s.check "a difference keeps the periods of both"
+    (net.map (·.period) == #[.annual 2022, .annual 2023] && net.map (·.value) == #[17, 4])
+  s.check "a difference keeps the flags of either" (net.map (·.flag) == #[some "eb", none])
+  s.check "net migration is Eurostat's immigration less its emigration"
+    ((Catalog.indicator? "net-migration").bind (·.sources[0]?) |>.any fun src =>
+      src.dataset == "migr_imm8" && src.minus == some "migr_emi2")
+  let (data, _) ← Store.load "data"
+  match data.find? "DE" "net-migration" with
+  | none => s.check "net migration stored for DE" false
+  | some m =>
+    -- Eurostat, 2022: immigration 1 977 121, emigration 452 713.
+    s.check "net migration in 2022 is immigration less emigration"
+      ((m.annualValue? 2022).any (approx · 1524408)) s!"{m.annualValue? 2022}"
+    s.check "net migration names both datasets" (m.provenance.dataset == "migr_imm8 − migr_emi2")
+  -- Health spending by provider and the items within a function are left out, in any unit.
+  let healthIds := (indicatorsOf .health).map (·.id)
+  s.check "no provider item in the Health table, in any unit"
+    (!healthIds.contains "health-other-practitioners-nac" && !healthIds.contains "health-hospitals-pps"
+      && !healthIds.contains "psychotherapy-public" && !healthIds.contains "remedies-public")
+  s.check "the total and the main functions stay in the Health table"
+    (healthIds.contains "health-spending-nac" && healthIds.contains "health-inpatient-pps"
+      && healthIds.contains "health-administration-pps")
+  -- The largest change in the unit, relative to where it started.
+  let some doctors := Catalog.indicator? "physicians" | s.check "physicians" false
+  let some homicide := Catalog.indicator? "homicide-rate" | s.check "homicide-rate" false
+  let some confidence := Catalog.indicator? "industry-confidence" |
+    s.check "industry-confidence" false
+  let unitRow (i : Indicator) (a b : Float) : Row :=
+    { indicator := i, fromValue := some a, toValue := some b, change := some (b - a) }
+  let lifeRow := unitRow life 76.4 80.8
+  s.check "a change in years is written in years" (lifeRow.changeText == "+4.4 years")
+  s.check "a rate per population is written with its unit"
+    ((unitRow homicide 2.5 0.93).changeText == s!"−1.57 {homicide.unit}") (unitRow homicide 2.5 0.93).changeText
+  s.check "the largest change in the unit is relative to its start"
+    ((largestOf #[lifeRow, unitRow doctors 305 475, unitRow confidence (-16.8) (-2.7)] .unit).map
+      (·.indicator.id) == some "physicians")
+  s.check "titles inside a sentence"
+    (inSentence "Energy price shock" == "energy price shock"
+      && inSentence "COVID-19 pandemic" == "COVID-19 pandemic")
+  match (do return ((← shocksBefore 2024).text, (← fallsBefore 2024).text)).run data with
+  | .ok ((shocks, fell), _) =>
+    s.check "the shocks of the last window come from the catalog"
+      (shocks == "the COVID-19 pandemic of 2020 and the energy price shock of 2022") shocks
+    s.check "the years of the last window in which GDP fell"
+      (fell == "GDP fell in 2020, 2023 and 2024") fell
+  | .error e => s.check "shocks and falls run" false e
+
 def typeScript (s : Suite) : IO Unit := do
   let path : System.FilePath := "frontend/src/api/types.gen.ts"
   let current ← if ← path.pathExists then IO.FS.readFile path else pure ""
@@ -1163,6 +1268,7 @@ def main : IO UInt32 := do
   aiLabour s
   livingStandards s
   health s
+  thenAndNow s
   site s
   figureHelpers s
   typeScript s

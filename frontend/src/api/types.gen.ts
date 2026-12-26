@@ -62,6 +62,12 @@ export interface SourceSpec {
   fromYear: number | null;
   /** Every value is multiplied by this: `1 / 12` turns an annual amount into a monthly one. */
   scale: number;
+  /**
+   * A dataset of the same provider, read with the same filters, whose values are subtracted
+   * period by period: Eurostat's immigration `migr_imm8` less its emigration `migr_emi2` is net
+   * migration. Only periods in both are kept.
+   */
+  minus: string | null;
 }
 
 export interface Indicator {
