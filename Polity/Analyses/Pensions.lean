@@ -191,15 +191,15 @@ def lifeCycleText (l : LifeCycle) : String :=
 /-- The parameters of the working life, in German words. -/
 def lifeCycleTextDe (l : LifeCycle) : String :=
   s!"eine Rente von {fmtDe l.replacement 0} % des letzten Lohns, {l.workingYears} Arbeitsjahre, \
-    {l.retiredYears} Jahre Ruhestand und Löhne, die jährlich um {fmtDe l.wageGrowth} % über der \
-    Inflation steigen"
+    {l.retiredYears} Jahre Ruhestand und ein Lohnwachstum von {fmtDe l.wageGrowth} % im Jahr über \
+    der Inflation, alles angenommen"
 
 /-- Record the use of the model of a working life, with its parameters and formula. -/
 def lifeCycleStep (l : LifeCycle) (what : LText) : Calc Unit := do
   Calc.uses Models.lifeCycle
     (tr s!"Computed the contribution rate that {lifeCycleText l} needs {what.en}."
-      s!"Den Beitragssatz {what.de} berechnet, den {lifeCycleTextDe l} erfordern, alles \
-        angenommen.")
+      s!"Den Beitragssatz {what.de} berechnet, den das Modell erfordert: \
+        {lifeCycleTextDe l}.")
     (formulaIn (← Calc.locale)
       "contribution rate = replacement × P(r) ÷ C(r), with C and P as on the model's page"
       "Beitragssatz = Ersatzquote × P(r) ÷ C(r), mit C und P wie auf der Seite des Modells")
@@ -652,7 +652,7 @@ def contributionCurve : Calc Figure := do
   lifeCycleStep l (tr "at returns from 0% to 6% above inflation"
     "bei Renditen von 0 % bis 6 % über der Inflation")
   lifeCycleStep alt (tr "at the same returns, as an alternative"
-    "bei denselben Renditen, als Alternative")
+    "bei denselben Renditen als Alternative")
   let line (id : String) (name : LText) (l : LifeCycle) : Line :=
     { id, name := name.get lo, points := (curve l).map fun c =>
         { t := c.realReturn, v := c.contributionRate,
@@ -855,7 +855,7 @@ def contributionAt (id : String) (l : LifeCycle := {}) : Calc Quantity := do
   else citeIn r.source
   lifeCycleStep l (tr s!"at the return of {countryName r.country}: {r.scheme}, \
     {formatNumber r.value 2}% a year above inflation"
-    s!"bei der Rendite von {countryNameDe r.country}: {schemeIn .de r.scheme}, {fmtDe r.value 2} % im \
+    s!"bei der Rendite für {countryNameDe r.country}: {schemeIn .de r.scheme}, {fmtDe r.value 2} % im \
     Jahr über der Inflation,")
   return { value := l.contributionRate r.value, decimals := 0, unit := "%" }
 
@@ -889,9 +889,9 @@ def fundedReturns : Calc (Array RealReturn) := do
   let rs := (p.returns.filter (·.entry.financing == .funded)).map (·.entry)
   for r in rs do citeIn r.source
   Calc.step (tr "Took the 20-year average returns above inflation of the private pension providers \
-    of every country of the catalog that the OECD reports." "Die durchschnittlichen Renditen über \
-    der Inflation in 20 Jahren der privaten Vorsorgeträger aller Länder des Katalogs genommen, \
-    die die OECD ausweist.")
+    of every country of the catalog that the OECD reports." "Die durchschnittlichen Renditen der \
+    privaten Vorsorgeträger über der Inflation in 20 Jahren genommen, für jedes Land des \
+    Katalogs, für das die OECD sie ausweist.")
   return rs
 
 def fundedCount : Calc Quantity := do

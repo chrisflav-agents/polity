@@ -837,7 +837,8 @@ def site (s : Suite) : IO Unit := do
     s.check "English files have no marks of untranslated text"
       (english.all fun f => ((f.2.compress.splitOn "\"fallback\"").length == 1))
     for f in ["de/analyses.json", "de/models.json", "de/catalog.json",
-        "de/analyses/pension-calculator.json"] do
+        "de/analyses/pension-calculator.json", "de/analyses/pensions.json",
+        "de/analyses/living-standards.json"] do
       s.check s!"site has {f}" (files.any (·.1.toString == f))
     s.check "German pages only for analyses written in German"
       ((files.filter fun f => f.1.toString.startsWith "de/analyses/").size ==
@@ -2104,6 +2105,18 @@ def prevention (s : Suite) : IO Unit := do
     s.check "prevention and mortality: every country with both" (pts.size == both.size)
   | .error e => s.check "prevention points run" false e
 
+
+/-- The English and the German page of an analysis written in German. -/
+def germanPages (s : Suite) (data : Store) (slug : String) : IO (Option (Doc.Page × Doc.Page)) := do
+  let some entry := Analyses.all.find? (fun e => (e.doc.metadata.getD {}).slug == slug)
+    | s.check s!"{slug} is an analysis" false; return none
+  let some (_, docDe) := entry.translations.find? (·.1 == .de)
+    | s.check s!"{slug} is written in German" false; return none
+  match Doc.exportPage data entry.doc entry.source, Doc.exportPage data docDe entry.source .de with
+  | .ok (en, _), .ok (de, _) => return some (en, de)
+  | .error es, _ | _, .error es =>
+    s.check s!"the pages of {slug} export" false (toString es.toList); return none
+
 /-- The languages: German numbers, texts with and without a translation, the marks of untranslated
 text, the completeness of the translations, and the German pension calculator page, which must
 have the English page's numbers. -/
@@ -2219,36 +2232,55 @@ def i18n (s : Suite) : IO Unit := do
     | some m =>
       s.check s!"German model {id} has every parameter" (t.parameters.size == m.parameters.size)
       s.check s!"German model {id} is not marked" (Models.localize .de m).fallback.isNone
-  for m in #[Models.pensionCalculator, Models.versorgungsanstalt] do
+  for m in #[Models.pensionCalculator, Models.versorgungsanstalt, Models.costPerOldPerson,
+      Models.costFrontier, Models.lifeCycle, Models.wageBillReturn, Models.median, Models.realPrices,
+      Models.indexNumbers] do
     s.check s!"the model {m.id} is translated" (Models.textsDe.any (·.1 == m.id))
-  -- The German pension calculator page: the same figures and numbers as the English one, and
-  -- every word of it translated.
+  -- The German pages: the same figures and numbers as the English ones, and every word of them
+  -- translated.
   let (data, _) ← Store.load "data"
-  let some entry := Analyses.all.find? (fun e => (e.doc.metadata.getD {}).slug == "pension-calculator")
-    | s.check "the pension calculator is an analysis" false
-  let some (_, docDe) := entry.translations.find? (·.1 == .de)
-    | s.check "the pension calculator is written in German" false
-  match Doc.exportPage data entry.doc entry.source, Doc.exportPage data docDe entry.source .de with
-  | .ok (en, _), .ok (de, _) =>
+  for slug in ["pension-calculator", "pensions", "living-standards"] do
+    let some (en, de) ← germanPages s data slug | pure ()
     let differ := Site.numbersDiffer .de en de
-    s.check "the German pension page has the English numbers" differ.isEmpty
+    s.check s!"the German page {slug} has the English numbers" differ.isEmpty
       (toString (differ.toList.take 5))
-    s.check "the German pension page has every value" (de.values.size == en.values.size &&
+    s.check s!"the German page {slug} has every value" (de.values.size == en.values.size &&
       en.values.all fun v => de.values.any fun w => w.name == v.name &&
         w.quantity.value == v.quantity.value && w.quantity.decimals == v.quantity.decimals)
-    s.check "the German pension page has its own words" (de.title != en.title &&
+    s.check s!"the German page {slug} has its own words" (de.title != en.title &&
       de.summary != en.summary && de.slug == en.slug)
     let traces := de.figures.map (·.trace) ++ de.values.map (·.trace)
     let untranslated := traces.flatMap fun t => (t.steps.filter (·.fallback == some true)).map (·.description)
-    s.check "every step of the German pension page is German" untranslated.isEmpty
+    s.check s!"every step of the German page {slug} is German" untranslated.isEmpty
       (toString (untranslated.toList.take 5))
     let marked := (de.figures.filter (·.trace.fallback == some true)).map (·.name) ++
       (de.values.filter (·.trace.fallback == some true)).map (·.name)
-    s.check "every note and reference of the German pension page is German" marked.isEmpty
+    s.check s!"every note and reference of the German page {slug} is German" marked.isEmpty
       (toString (marked.toList.take 5))
-    s.check "every series of the German pension page is named in German"
+    s.check s!"every series of the German page {slug} is named in German"
       (de.series.all (·.fallback.isNone))
-  | .error es, _ | _, .error es => s.check "the pension pages export" false (toString es.toList)
+    s.check s!"the German page {slug} keeps the English anchors"
+      (de.sections.map (·.anchor) == en.sections.map (·.anchor))
+  -- One value of each analysis, as German writes it.
+  let quantity (p : Doc.Page) (name : String) : Option Quantity :=
+    (p.values.find? (·.name == name)).map (·.quantity)
+  if let some (en, de) ← germanPages s data "pensions" then
+    match quantity en "Polity.Analyses.Pensions.fastestTotals",
+        quantity de "Polity.Analyses.Pensions.fastestTotals" with
+    | some e, some g =>
+      s.check "the German fastest growths of total wages are German numbers"
+        (numbersIn .de g.text == numbersIn .en e.text && (g.text.splitOn " %").length == 4 &&
+          (g.text.splitOn " und ").length == 2) s!"{e.text} / {g.text}"
+    | _, _ => s.check "the pension comparison quotes the fastest growths of total wages" false
+  if let some (en, de) ← germanPages s data "living-standards" then
+    match quantity en "Polity.Analyses.LivingStandards.spreadSinceJump",
+        quantity de "Polity.Analyses.LivingStandards.spreadSinceJump" with
+    | some e, some g =>
+      let german := [("narrowed", "verringerte sich"), ("widened", "vergrößerte sich"),
+        ("stayed", "blieb gleich")]
+      s.check "the German spread of incomes moves as the English one"
+        (g.value == e.value && german.lookup e.text == some g.text) s!"{e.text} / {g.text}"
+    | _, _ => s.check "the living standards quote the change of the spread" false
 
 def main : IO UInt32 := do
   let s : Suite := { passed := ← IO.mkRef 0, failed := ← IO.mkRef #[] }

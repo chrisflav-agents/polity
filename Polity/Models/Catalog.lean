@@ -642,23 +642,23 @@ def transformed (country id : String) (chain : String) :
       env := { env with deflator := ← Calc.series? country Catalog.deflatorId }
       Calc.uses realPrices (tr' s!"Converted {ind.name} to the prices of \
         {(base.map toString).getD "the latest year"}."
-        fun n => s!"{n} in die Preise {(base.map (s!"von {·}")).getD "des letzten Jahres"} \
-          umgerechnet.")
+        fun n => s!"In die Preise {(base.map (s!"von {·}")).getD "des letzten Jahres"} \
+          umgerechnet: {n}.")
         (some (if l == .de then "realer Wert(t) = Wert(t) × VPI(Basis) ÷ VPI(t)"
           else "real value(t) = value(t) × CPI(base) ÷ CPI(t)"))
     | .index base =>
       Calc.uses indexNumbers (tr' s!"Rebased {ind.name} to {base} = 100."
-        fun n => s!"{n} auf {base} = 100 umbasiert.")
+        fun n => s!"Auf {base} = 100 umbasiert: {n}.")
         (some (if l == .de then s!"Index(t) = Wert(t) ÷ Mittelwert von {base} × 100"
           else s!"index(t) = value(t) ÷ mean of {base} × 100"))
     | .perCapita =>
       env := { env with population := ← Calc.series? country Catalog.populationId }
       Calc.step (tr' s!"Divided {ind.name} by the population."
-        fun n => s!"{n} durch die Bevölkerung geteilt.")
+        fun n => s!"Durch die Bevölkerung geteilt: {n}.")
     | .pctChange => Calc.step (tr' s!"Took the change of {ind.name} on a year before, in percent."
-        fun n => s!"Die Veränderung von {n} gegenüber dem Vorjahr in Prozent genommen.")
+        fun n => s!"Die Veränderung gegenüber dem Vorjahr in Prozent genommen: {n}.")
     | .change => Calc.step (tr' s!"Took the change of {ind.name} on a year before."
-        fun n => s!"Die Veränderung von {n} gegenüber dem Vorjahr genommen.")
+        fun n => s!"Die Veränderung gegenüber dem Vorjahr genommen: {n}.")
   match applyTransforms env ind s ts with
   | .ok t => return some (s, t)
   | .error e => throw s!"{country} {id}: {e}"
