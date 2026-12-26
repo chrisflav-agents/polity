@@ -832,6 +832,16 @@ def site (s : Suite) : IO Unit := do
     s.check "site lists analyses" (files.any (·.1 == "analyses.json"))
     s.check "site has a page per analysis"
       ((files.filter fun f => f.1.toString.startsWith "analyses/").size == Analyses.all.size)
+    -- English files carry no marks of untranslated text; the German ones have their own lists.
+    let english := files.filter fun f => !f.1.toString.startsWith "de/"
+    s.check "English files have no marks of untranslated text"
+      (english.all fun f => ((f.2.compress.splitOn "\"fallback\"").length == 1))
+    for f in ["de/analyses.json", "de/models.json", "de/catalog.json",
+        "de/analyses/pension-calculator.json"] do
+      s.check s!"site has {f}" (files.any (·.1.toString == f))
+    s.check "German pages only for analyses written in German"
+      ((files.filter fun f => f.1.toString.startsWith "de/analyses/").size ==
+        (Analyses.all.filter (·.translations.any (·.1 == .de))).size)
   for m in Models.all do
     s.check s!"model {m.id} has a summary and code" (!m.summary.isEmpty && !m.source.isEmpty)
   s.check "model ids distinct" ((Models.all.map (·.id)).toList.eraseDups.length == Models.all.size)
@@ -2094,6 +2104,105 @@ def prevention (s : Suite) : IO Unit := do
     s.check "prevention and mortality: every country with both" (pts.size == both.size)
   | .error e => s.check "prevention points run" false e
 
+/-- The languages: German numbers, texts with and without a translation, the marks of untranslated
+text, the completeness of the translations, and the German pension calculator page, which must
+have the English page's numbers. -/
+def i18n (s : Suite) : IO Unit := do
+  -- Numbers as each language writes them; English as the site always has.
+  s.check "German thousands and decimals" (formatNumberIn .de 1234.5 1 == "1.234,5")
+  s.check "German millions" (formatNumberIn .de 12345678.9 2 == "12.345.678,90")
+  s.check "German negative" (formatNumberIn .de (-2.5) 1 == "−2,5")
+  s.check "German without decimals" (formatNumberIn .de 999.6 0 == "1.000")
+  s.check "German no minus for zero" (formatNumberIn .de (-0.04) 1 == "0,0")
+  s.check "English unchanged" (formatNumberIn .en 12345.678 1 == "12 345.7" &&
+    formatNumber 1234.5 1 == formatNumberIn .en 1234.5 1)
+  s.check "German per cent" (unitIn .de "%" == " %" && unitIn .en "%" == "%" &&
+    unitIn .de " €" == " €")
+  s.check "German word list" (wordListIn .de #["a", "b", "c"] == "a, b und c")
+  -- A text falls back to English where it has no German, and says so.
+  let t : LText := tr "pension" "Rente"
+  let e : LText := "pension"
+  s.check "a translated text" (t.get .de == "Rente" && t.get .en == "pension" && t.has .de)
+  s.check "an untranslated text falls back" (e.get .de == "pension" && !e.has .de && e.has .en)
+  let store : Store := {}
+  let words : Calc String := do
+    Calc.step (tr "Added." "Addiert.")
+    Calc.step "Only in English."
+    Calc.note (tr "A note." "Eine Anmerkung.")
+    Calc.text (tr "title" "Titel")
+  match words.run store .de, words.run store with
+  | .ok (title, t), .ok (titleEn, tEn) =>
+    s.check "German words in a German computation" (title == "Titel" &&
+      t.steps[0]!.description == "Addiert." && t.notes == #["Eine Anmerkung."])
+    s.check "an untranslated step is marked" (t.steps[0]!.fallback.isNone &&
+      t.steps[1]!.description == "Only in English." && t.steps[1]!.fallback == some true)
+    s.check "a German trace with everything translated is not marked" t.fallback.isNone
+    s.check "English is never marked" (titleEn == "title" && tEn.fallback.isNone &&
+      tEn.steps.all (·.fallback.isNone))
+    s.check "the mark is absent from English JSON"
+      (((toJson tEn.steps[1]!).getObjVal? "fallback") matches .error _)
+    s.check "the mark is in German JSON"
+      (((toJson t.steps[1]!).getObjVal? "fallback") matches .ok (Json.bool true))
+  | _, _ => s.check "words compute" false
+  match (Calc.text "only English" : Calc String).run store .de with
+  | .ok (_, t) => s.check "an untranslated text marks the trace" (t.fallback == some true)
+  | .error e => s.check "text computes" false e
+  -- The calculator's models have German words for every input, parameter, table and step, and
+  -- none for what they no longer have.
+  for sc in PensionCalc.schemes do
+    let missing := PensionCalc.german.missing sc.inputs sc.module.entries
+    s.check s!"German words of the {sc.id} model" missing.isEmpty (toString (missing.toList.take 8))
+    for (fn, t) in sc.notes ++ sc.comparisonNotes do
+      s.check s!"German note {fn.name} of {sc.id}" (t.has .de)
+    s.check s!"German names of {sc.id}" (sc.name.has .de && sc.shortName.has .de &&
+      sc.startRule.has .de && (sc.comparisonNote.en.isEmpty || sc.comparisonNote.has .de))
+  let allInputs := PensionCalc.schemes.flatMap (·.inputs)
+  let allEntries := PensionCalc.schemes.flatMap (·.module.entries)
+  let stale := PensionCalc.german.stale allInputs allEntries
+  s.check "no stale German words of the models" stale.isEmpty (toString stale.toList)
+  for (id, _) in Catalog.indicatorsDe do
+    s.check s!"German indicator {id} is in the catalog" (Catalog.indicator? id).isSome
+  for (code, _) in Catalog.countriesDe do
+    s.check s!"German country {code} is in the catalog" (Catalog.country? code).isSome
+  s.check "every country has a German name"
+    (Catalog.countries.all fun c => Catalog.countriesDe.any (·.1 == c.code))
+  for (id, t) in Models.textsDe do
+    match Models.all.find? (·.id == id) with
+    | none => s.check s!"German model {id} is a model" false
+    | some m =>
+      s.check s!"German model {id} has every parameter" (t.parameters.size == m.parameters.size)
+      s.check s!"German model {id} is not marked" (Models.localize .de m).fallback.isNone
+  for m in #[Models.pensionCalculator, Models.versorgungsanstalt] do
+    s.check s!"the model {m.id} is translated" (Models.textsDe.any (·.1 == m.id))
+  -- The German pension calculator page: the same figures and numbers as the English one, and
+  -- every word of it translated.
+  let (data, _) ← Store.load "data"
+  let some entry := Analyses.all.find? (fun e => (e.doc.metadata.getD {}).slug == "pension-calculator")
+    | s.check "the pension calculator is an analysis" false
+  let some (_, docDe) := entry.translations.find? (·.1 == .de)
+    | s.check "the pension calculator is written in German" false
+  match Doc.exportPage data entry.doc entry.source, Doc.exportPage data docDe entry.source .de with
+  | .ok (en, _), .ok (de, _) =>
+    let differ := Site.numbersDiffer en de
+    s.check "the German pension page has the English numbers" differ.isEmpty
+      (toString (differ.toList.take 5))
+    s.check "the German pension page has every value" (de.values.size == en.values.size &&
+      en.values.all fun v => de.values.any fun w => w.name == v.name &&
+        w.quantity.value == v.quantity.value && w.quantity.decimals == v.quantity.decimals)
+    s.check "the German pension page has its own words" (de.title != en.title &&
+      de.summary != en.summary && de.slug == en.slug)
+    let traces := de.figures.map (·.trace) ++ de.values.map (·.trace)
+    let untranslated := traces.flatMap fun t => (t.steps.filter (·.fallback == some true)).map (·.description)
+    s.check "every step of the German pension page is German" untranslated.isEmpty
+      (toString (untranslated.toList.take 5))
+    let marked := (de.figures.filter (·.trace.fallback == some true)).map (·.name) ++
+      (de.values.filter (·.trace.fallback == some true)).map (·.name)
+    s.check "every note and reference of the German pension page is German" marked.isEmpty
+      (toString (marked.toList.take 5))
+    s.check "every series of the German pension page is named in German"
+      (de.series.all (·.fallback.isNone))
+  | .error es, _ | _, .error es => s.check "the pension pages export" false (toString es.toList)
+
 def main : IO UInt32 := do
   let s : Suite := { passed := ← IO.mkRef 0, failed := ← IO.mkRef #[] }
   periods s
@@ -2118,6 +2227,7 @@ def main : IO UInt32 := do
   pensionCalc s
   pensionCalcBaev s
   syntheticControl s
+  i18n s
   let failed ← s.failed.get
   for f in failed do IO.eprintln s!"FAIL {f}"
   IO.println s!"{← s.passed.get} passed, {failed.size} failed"
