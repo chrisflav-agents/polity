@@ -120,8 +120,8 @@ def evaluation (r : Reform) (id : String) : Calc Evaluation := do
     for i in seriesIds r id do
       if let some s := store.find? r.country i then
         if lastYear s + 2 < latest then
-          Calc.note s!"The latest observation of {inSentence (nameOf r i)} is from {lastYear s}, \
-            as {s.provenance.provider} publishes it; other series run to {latest}."
+          Calc.note s!"The latest observation of {inSentence (nameOf r i)} is from {lastYear s} \
+            ({s.provenance.provider}); other series run to {latest}."
     -- The breaks the catalog records, where the reading meets them.
     for i in seriesIds r id do
       for b in Catalog.seriesBreaks do
@@ -469,7 +469,8 @@ def frozenFewest : Calc Quantity := do
     | none => b.indicator
   Calc.step "Took the fewest observations a frozen trend is fitted to, and the series fitted to so \
     few."
-  return { value := n.toFloat, decimals := 0, text := s!"{n} ({andList names.toList.eraseDups.toArray})" }
+  return { value := n.toFloat, decimals := 0,
+           text := s!"{n} observations ({andList names.toList.eraseDups.toArray})" }
 
 end Polity.Analyses.Reforms
 
@@ -505,8 +506,8 @@ Every reform with the number of its series that left the range of the trend afte
 
 # What this shows, and what it does not
 
-Of the {value readTotal}[] series of these reforms that can be read against a trend, {value offTotal}[] left its range at least once in the years after; they belong to {value reformsOff}[] of the {value reformsRead}[] reforms with a series read. Had no reform changed anything and the years scattered independently around their trends, about {value expectedOff}[] would have done so by chance. Another {value notComparableTotal}[] are left out because their series break after the years the trend is fitted to.
+Of the {value readTotal}[] series of these reforms that can be read against a trend, {value offTotal}[] left their range at least once in the years after; they belong to {value reformsOff}[] of the {value reformsRead}[] reforms with a series read. Had no reform changed anything and the years scattered independently around their trends, about {value expectedOff}[] would have done so by chance. Another {value notComparableTotal}[] are left out because their series break after the years the trend is fitted to.
 
-Those counts are not a count of effects. A change in how a series is measured looks like one: the poverty rate around Hartz IV in 2005 compares the European Community Household Panel of the years before with EU-SILC after, and the gap between the two surveys would read as a move after the reform. Such readings are now left out, but only where the provider or the catalogue marks the break. Annual data cannot place a reform within its year: a year counts as after a reform once it ends after the reform took effect, so the year of the refugee arrivals of September 2015 counts as after them, though most of it came before. The windows overlap: the financial crisis of 2008 falls in the window of {value crisisWindows}[] of the reforms, and a departure it caused is counted for each of them. The range assumes that the years scatter independently around the trend, but most of these series move in long swings, so that the range is too narrow and departures are found too often. Of the {value frozenCount}[] trends frozen for the reforms to come, {value frozenThin}[] rest on fewer than {value thinLimit}[] observations, the fewest on {value frozenFewest}[], from the Structure of Earnings Survey, held every few years, whose last wave covers all firms and the earlier ones only the larger. And the catalogue is a selection, so that the reforms it holds are those that were discussed, not a sample of all.
+Those counts are not a count of effects. A change in how a series is measured looks like one: the poverty rate around Hartz IV in 2005 compares the European Community Household Panel of the years before with EU-SILC after, and the gap between the two surveys would read as a move after the reform. Such readings are left out here, but only where the provider or the catalogue marks the break. Annual data cannot place a reform within its year: a year counts as after a reform once it ends after the reform took effect, so the year of the refugee arrivals of September 2015 counts as after them, though most of it came before. The windows overlap: the financial crisis of 2008 falls in the window of {value crisisWindows}[] of the reforms, and a departure in those years is counted for each of them. The range assumes that the years scatter independently around the trend, but most of these series move in long swings, so that the range is too narrow and departures are found too often. Of the {value frozenCount}[] trends frozen for the reforms to come, {value frozenThin}[] rest on fewer than {value thinLimit}[] observations, the fewest on {value frozenFewest}[], all from the Structure of Earnings Survey, held every few years, whose last wave covers all firms and the earlier ones only the larger. Those of the minimum wage of 2026 run through its introduction in 2015, and the rise to €12 in October 2022 falls between their last wave and the next, so that the next wave will show both rises at once. And the catalogue is a selection, so that the reforms it holds are those that were discussed, not a sample of all.
 
-No reading on these pages is an estimate of what a reform did. Each says how far a series moved from its own past, and names the catalogued events that moved it too. The step that would come closer to an effect is a comparison with countries the reform did not reach, a difference-in-differences against a control group, once the catalogue holds their reforms and series.
+No reading on these pages is an estimate of what a reform did. Each says how far a series moved from its own past, and names the catalogued reforms and events that may have moved it too. The step that would come closer to an effect is a comparison with countries the reform did not reach, a difference-in-differences against a control group, once the catalogue holds their reforms and series.
