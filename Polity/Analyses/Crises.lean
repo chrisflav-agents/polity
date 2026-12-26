@@ -299,6 +299,8 @@ def busiest : Calc Float := do
   let ds ← counted
   let m ← meanRate
   let some d := (← best (·.total) true "crises")[0]? | throw "no decade"
+  -- The text tests the part decade as the busiest one.
+  if d.decade != (← partDecade).decade then throw "the busiest decade is not the last one"
   Calc.uses Models.crisesAtRandom s!"Took the chance that, at {formatNumber m.value 2} crises a \
     year, the busiest of the {ds.size} decades would bring {d.total} crises in {yearsOf d} years \
     or more a year." (some "P(busiest ≥ r) = 1 − Π_i P(X_i < r × years_i)")
