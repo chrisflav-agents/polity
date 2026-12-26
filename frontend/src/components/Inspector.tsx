@@ -38,8 +38,14 @@ export function Sources({ trace, series }: { trace: Trace; series: SeriesUse[] }
                 <strong>{first.name}</strong> <span class="muted">({first.unit})</span>
                 <br />
                 {first.provenance.provider}, {first.provenance.label || first.provenance.dataset}(
-                <a href={first.provenance.url}>query{uses.length > 1 ? ` for ${first.country}` : ""}</a>), fetched{" "}
-                {formatDate(first.provenance.retrievedAt.slice(0, 10))}.
+                <a href={first.provenance.url}>query{uses.length > 1 ? ` for ${first.country}` : ""}</a>)
+                {first.provenance.less && (
+                  <>
+                    {" "}
+                    less {first.provenance.less.label} (<a href={first.provenance.less.url}>query</a>)
+                  </>
+                )}
+                , fetched {formatDate(first.provenance.retrievedAt.slice(0, 10))}.
                 <br />
                 <span class="muted">{uses.length === 1 ? "Country" : `${uses.length} countries`}:</span>{" "}
                 {uses.map((u, i) => (

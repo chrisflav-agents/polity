@@ -375,12 +375,20 @@ def Row.rankKey (r : Row) : Float :=
     let a := (r.fromValue.map (roundTo · r.indicator.decimals)).getD 0
     if a == 0 || r.indicator.measure == .balance then 0 else r.change.getD 0 / a
 
-/-- The change of a row as written in a sentence: `+18.6% after inflation`, `−4.8 pp`,
-`+4.4 years`. -/
+/-- Whether an indicator is an index of prices, whose change in percent is before inflation. -/
+def priceIndex (i : Indicator) : Bool :=
+  i.measure == .index && (i.category == .prices || i.category == .housing) &&
+    i.id != Catalog.deflatorId
+
+/-- The change of a row as written in a sentence: `+18.6% after inflation`, `+232.2% before
+inflation` for an index of prices, `−4.8 pp`, `+4.4 years`. -/
 def Row.changeText (r : Row) : String :=
   let x := r.change.getD 0
   match r.kind with
-  | .percent => s!"{signed r.rankKey 1}%{if r.real.isSome then " after inflation" else ""}"
+  | .percent =>
+    let what := if r.real.isSome then " after inflation"
+      else if priceIndex r.indicator then " before inflation" else ""
+    s!"{signed r.rankKey 1}%{what}"
   | _ => signed x r.indicator.decimals ++ unitSuffix r.indicator
 
 /-- The row with the largest change of a kind, by `Row.rankKey`. -/
@@ -551,15 +559,38 @@ def Row.better? (r : Row) : Option Bool :=
     | .percent => Society.improved r.indicator.polarity r.rankKey 1
     | _ => Society.improved r.indicator.polarity (r.change.getD 0) r.indicator.decimals
 
-/-- How many changes went the better way and how many the worse, as a sentence. -/
+/-- Groups of indicators that measure nearly the same thing, so that their rows overlap: each still
+counts once in `betterCount`, which names the groups. -/
+def overlapGroups : Array (String × Array String) := #[
+  ("rows of GDP and national income",
+    #["gdp-current", "gdp-per-capita", "gdp-per-capita-ppp", "gni-current"]),
+  ("unemployment rates", #["unemployment-rate", "unemployment-rate-long",
+    "youth-unemployment-rate", "youth-unemployment-long"]),
+  ("indices of democracy", #["electoral-democracy", "liberal-democracy"])]
+
+/-- The groups of `overlapGroups` with at least two of `rows`, as "4 rows of GDP and national
+income". -/
+def overlapsAmong (rows : Array Row) : Array String :=
+  overlapGroups.filterMap fun (label, ids) =>
+    let n := (rows.filter (ids.contains ·.indicator.id)).size
+    if n ≥ 2 then some s!"{n} {label}" else none
+
+/-- How many changes went the better way and how many the worse, as a sentence that names the
+rows measuring nearly the same thing. -/
 def betterCount : Calc Quantity := do
   let rows ← allRows
-  let judged := rows.filterMap (·.better?)
+  let judgedRows := rows.filter (·.better?.isSome)
+  let judged := judgedRows.filterMap (·.better?)
   let better := (judged.filter id).size
   Calc.step "Counted the changes of indicators for which the catalog names a better direction \
-    (higher or lower), by the direction they went: after inflation where there is one."
+    (higher or lower), by the direction they went: after inflation where there is one. Each row \
+    counts once."
+  let overlaps := overlapsAmong judgedRows
+  let caveat := if overlaps.isEmpty then "" else
+    s!". Each row counts once, though some measure nearly the same thing ({andList overlaps}), \
+      so the tally is not a weighting"
   let text := s!"Of the {judged.size} changes in indicators where the catalog calls higher or \
-    lower better, {better} went the better way and {judged.size - better} the worse"
+    lower better, {better} went the better way and {judged.size - better} the worse{caveat}"
   return { value := better.toFloat, decimals := 0, text }
 
 def growthTo : Calc Quantity := do

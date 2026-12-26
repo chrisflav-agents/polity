@@ -238,13 +238,21 @@ def medianTreatable : Calc Quantity := do
   Calc.uses Models.median "Took the median over the countries."
   return { value := ← Calc.need "median" (median? (pts.map (·.outcome))), decimals := 0 }
 
+/-- A distance from the line of treatable mortality with its side: "39 deaths per 100,000 above
+the line". Above means more deaths than the spending predicts. -/
+def lineSide (r : Float) : Quantity :=
+  let side := if r > 0 then "above" else if r < 0 then "below" else "on"
+  { value := r, decimals := 0,
+    text := if formatNumber r.abs 0 == "0" then "on the line"
+      else s!"{formatNumber r.abs 0} deaths per 100,000 {side} the line" }
+
 def focusResidual : Calc Quantity := do
   let pts ← points treatableId
   let f ← Calc.need "a regression line" (fit? pts)
   let p ← Calc.need focus (pts.find? (·.country == focus))
   Calc.uses Models.healthRegression "Took the treatable mortality of Germany less the value of \
     the line at its spending." (some "residual = mortality − (a + b · ln(spending))")
-  return { value := residual f p, decimals := 0 }
+  return lineSide (residual f p)
 
 def slopeDoubling : Calc Quantity := do
   let pts ← points treatableId
@@ -286,22 +294,32 @@ def focusSpendingRank : Calc Quantity := do
   let k ← Calc.need "rank" (rank? (pts.map fun p => (p.country, p.spending)) focus)
   return { value := k.toFloat, text := s!"{ordinal k} of {pts.size}" }
 
-/-- The countries that lie further above the line of treatable mortality than Germany, as a clause:
-"only Latvia and Lithuania lie further above it". -/
+/-- The countries further from the line on one side, as a clause: named if there are up to three,
+otherwise counted. -/
+def furtherText (side : String) (names : Array String) : String :=
+  match names.size with
+  | 0 => s!"of all the countries, none lies further {side} it"
+  | 1 | 2 | 3 => s!"of all the countries, only {andList names} \
+    lie{if names.size == 1 then "s" else ""} further {side} it"
+  | n => s!"{countWord n} countries lie further {side} it"
+
+/-- The countries that lie further from the line of treatable mortality than Germany, on its side,
+as a clause: "of all the countries, only Latvia and Lithuania lie further above it". -/
 def furtherAbove : Calc Quantity := do
   let pts ← points treatableId
   let f ← Calc.need "a regression line" (fit? pts)
   let p ← Calc.need focus (pts.find? (·.country == focus))
   let r := residual f p
-  Calc.uses Models.healthRegression "Took the countries whose treatable mortality lies further \
-    above the line than Germany's." (some "residual > Germany's residual")
-  let above := ((pts.filter (residual f · > r)).qsort (residual f · > residual f ·))
-  let text := match above.size with
-    | 0 => "no country lies further above it"
-    | 1 | 2 | 3 => s!"only {andList (above.map (nameOf ·.country))} lie{if above.size == 1 then "s" else ""} \
-      further above it"
-    | n => s!"{countWord n} countries lie further above it"
-  return { value := above.size.toFloat, text }
+  let below := r < 0
+  let side := if below then "below" else "above"
+  Calc.uses Models.healthRegression s!"Took the countries whose treatable mortality lies further \
+    {side} the line than Germany's."
+    (some (if below then "residual < Germany's residual" else "residual > Germany's residual"))
+  let further (q : Point) := if below then residual f q < r else residual f q > r
+  let above := (pts.filter further).qsort fun a b =>
+    if below then residual f a < residual f b else residual f a > residual f b
+  return { value := above.size.toFloat,
+           text := furtherText side (above.map (nameOf ·.country)) }
 
 def rSquared : Calc Quantity := do
   let pts ← points treatableId
@@ -708,7 +726,7 @@ def focusResidualWages : Calc Quantity := do
   let p ← Calc.need focus (pts.find? (·.country == focus))
   Calc.uses Models.healthRegression "Took the treatable mortality of Germany less the value of \
     the line at its spending in wages." (some "residual = mortality − (a + b · ln(spending))")
-  return { value := residual f p, decimals := 0 }
+  return lineSide (residual f p)
 
 def rSquaredWages : Calc Quantity := do
   let pts ← wagePoints treatableId
@@ -1209,14 +1227,16 @@ def metrics : Array String := #[treatableId, "preventable-mortality", lifeId,
 They overlap, because the overall share contains the other two. -/
 def isAccess (id : String) : Bool := id.startsWith "unmet-medical"
 
-/-- Measures as prose, the measures of access taken together as one result. -/
-def metricsProse (rows : Array MetricRow) : String :=
+/-- Measures as prose, the measures of access taken together as one result and named one by one
+if `listAccess`. Inside parentheses they are not named, so that no parentheses nest. -/
+def metricsProse (rows : Array MetricRow) (listAccess := true) : String :=
   let access := rows.filter (isAccess ·.id)
   let others := (rows.filter (!isAccess ·.id)).map (metricLabel ·.id)
   let accessText := match access.size with
     | 0 => #[]
     | 1 => #[metricLabel access[0]!.id]
-    | n => #[s!"the {countWord n} measures of access, which overlap ({andList (access.map (metricLabel ·.id))})"]
+    | n => #[s!"the {countWord n} measures of access, which overlap" ++
+      if listAccess then s!" ({andList (access.map (metricLabel ·.id))})" else ""]
   andList (others ++ accessText)
 
 /-- The number of separate results among measures: the measures of access count once. -/
@@ -1368,7 +1388,7 @@ def metricsAboveLine (lens : Lens) : Calc Quantity := do
   let n := resultCount above
   return { value := n.toFloat,
            text := s!"{countWord n} of {countWord (resultCount (ds.map (·.1)))} \
-             ({metricsProse above})" }
+             ({metricsProse above (listAccess := false)})" }
 
 /-- Germany's distance from the line of a measure, in its unit, signed so that positive is better. -/
 def lineDistance (id : String) (lens : Lens) (unit := "") : Calc Quantity := do
@@ -1889,7 +1909,7 @@ Treatable mortality counts deaths that timely and effective care could have avoi
 Each dot is a country. The dashed curve is the {model "health-regression"}[least-squares line] of mortality against the logarithm of spending; the dashed straight lines are the medians. The step line joins the countries no other country beats on both spending and mortality.
 :::
 
-Across countries, spending accounts for {value rSquared}[] of the spread in treatable mortality, and doubling it goes with {value slopeDoubling}[] fewer deaths per 100,000. Much of that is wealth: rich countries spend more and their people live healthier lives. Germany lies {value focusResidual}[] deaths per 100,000 above the line: of all the countries, {value furtherAbove}[].
+Across countries, spending accounts for {value rSquared}[] of the spread in treatable mortality, and doubling it goes with {value slopeDoubling}[] fewer deaths per 100,000. Much of that is wealth: rich countries spend more and their people live healthier lives. Germany lies {value focusResidual}[]: {value furtherAbove}[].
 
 :::figure costLife
 The same for life expectancy at birth, which depends on far more than care: on smoking, diet, drink and income.
@@ -1909,7 +1929,7 @@ A second lens therefore counts {model "spending-in-wages"}[spending in wages]: h
 The same as the first figure, with spending counted as a share of the average annual wage per full-time employee.
 :::
 
-Ranked by spending per person from the highest, Germany is {value focusRankPps}[] in purchasing power and {value focusRankWages}[] in wages. Its place hardly changes, and it still lies {value focusResidualWages}[] deaths per 100,000 above the line. Other countries move far. A country moves up where wages are low against its general prices and down where they are high: furthest up move {value moversUp}[], furthest down {value moversDown}[]. {value commuterNote}[]
+Ranked by spending per person from the highest, Germany is {value focusRankPps}[] in purchasing power and {value focusRankWages}[] in wages. Its place hardly changes, and it still lies {value focusResidualWages}[]. Other countries move far. A country moves up where wages are low against its general prices and down where they are high: furthest up move {value moversUp}[], furthest down {value moversDown}[]. {value commuterNote}[]
 
 Spending in wages explains less of the spread in treatable mortality, {value rSquaredWages}[] instead of {value rSquared}[]: much of what spending in PPS has in common with mortality is wealth, and dividing by the wage takes part of the wealth out. By the same rule as before, the high performers in wages are {value performerNamesWages}[]. {value performersChange}[].
 
@@ -2117,7 +2137,7 @@ This is a comparison across countries, each in one year, and it shows what goes 
 
 # What this shows, and what it does not
 
-Germany ranks {value focusSpendingRank}[] in health spending per person, and its people die of treatable causes more often than in {value performerNames}[], which spend {value performerSpendingShare}[] as much. Of the difference in money, the largest parts are long-term care, which is counted unevenly, and care in hospital, where Germany keeps {value hospitalBeyondPerformers}[]. Medicines and administration add a smaller part each. In return Germans wait less and pay less at the point of care. Counted in wages rather than in purchasing power, the picture keeps its shape: Germany ranks {value focusRankWages}[] in spending and still lies {value focusResidualWages}[] deaths per 100,000 above the line. Outside hospital, what Germany spends beyond the median goes above all to {value gapItems}[], not to the care of doctors.
+Germany ranks {value focusSpendingRank}[] in health spending per person, and its people die of treatable causes more often than in {value performerNames}[], which spend {value performerSpendingShare}[] as much. Of the difference in money, the largest parts are long-term care, which is counted unevenly, and care in hospital, where Germany keeps {value hospitalBeyondPerformers}[]. Medicines and administration add a smaller part each. In return Germans wait less and pay less at the point of care. Counted in wages rather than in purchasing power, the picture keeps its shape: Germany ranks {value focusRankWages}[] in spending and still lies {value focusResidualWages}[]. Outside hospital, what Germany spends beyond the median goes above all to {value gapItems}[], not to the care of doctors.
 
 The comparison does not show that cutting hospitals would save lives. Treatable mortality depends on more than care: on how early people seek it, and on the health they bring. Preventable mortality, the deaths that prevention and public health could have avoided, is {value focusPreventable}[] per 100,000 in Germany against {value performerPreventable}[] in the high performers. That gap points to how people live, not only to how they are treated. What the comparison does show is that lower treatable mortality than Germany's is reached elsewhere with {value performerSpendingShare}[] of its spending, spent differently, although across all countries more spending goes with lower mortality.
 

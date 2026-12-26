@@ -1104,7 +1104,27 @@ def health (s : Suite) : IO Unit := do
       (pps.value == (Analyses.Health.resultCount (above false)).toFloat) pps.text
     s.check "line comparison in wages counts access once"
       (wages.value == (Analyses.Health.resultCount (above true)).toFloat) wages.text
+    let nested (t : String) := (t.splitOn "(").length > 2
+    s.check "line comparison has no nested parentheses" (!nested pps.text && !nested wages.text)
+      pps.text
   | _, _, _ => s.check "line comparison runs" false "error"
+  -- The side of the line is computed, and the clause on the countries further out follows it.
+  s.check "a residual above the line says above"
+    ((Analyses.Health.lineSide 28.6).text == "29 deaths per 100,000 above the line")
+  s.check "a residual below the line says below"
+    ((Analyses.Health.lineSide (-3.2)).text == "3 deaths per 100,000 below the line")
+  s.check "four countries further out are counted, not named"
+    (Analyses.Health.furtherText "above" #["A", "B", "C", "D"] == "four countries lie further above it")
+  s.check "three countries further out are named"
+    (Analyses.Health.furtherText "above" #["A", "B", "C"] ==
+      "of all the countries, only A, B and C lie further above it")
+  match Analyses.Health.focusResidual.run data, Analyses.Health.furtherAbove.run data with
+  | .ok (r, _), .ok (f, _) =>
+    let side := if r.value > 0 then "above" else "below"
+    s.check "Germany's side of the line is named" ((r.text.splitOn side).length > 1) r.text
+    s.check "the countries further out are on Germany's side"
+      ((f.text.splitOn s!"further {side} it").length > 1) f.text
+  | _, _ => s.check "distance from the line runs" false "error"
   match Analyses.Health.performerNames.run data, Analyses.Health.performerCount.run data with
   | .ok (n, _), .ok (c, _) =>
     s.check "the high performers are Spain, Italy and Slovenia"
@@ -1229,6 +1249,72 @@ def thenAndNow (s : Suite) : IO Unit := do
     s.check "the years of the last window in which GDP fell"
       (fell == "GDP fell in 2020, 2023 and 2024") fell
   | .error e => s.check "shocks and falls run" false e
+  -- An index of prices is written as before inflation; overlapping rows are named in the tally.
+  let some energy := Catalog.indicator? "energy-prices" | s.check "energy-prices" false
+  let energyRow : Row := { indicator := energy, fromValue := some 47.5, toValue := some 157.8,
+                           change := some 232.2 }
+  s.check "a change of a price index is before inflation"
+    (energyRow.changeText == "+232.2% before inflation") energyRow.changeText
+  s.check "a change after inflation says so"
+    ({ energyRow with real := some 101.0 }.changeText == "+101.0% after inflation")
+  let unemployment := #["unemployment-rate", "unemployment-rate-long", "youth-unemployment-rate",
+    "youth-unemployment-long"].filterMap fun id => (Catalog.indicator? id).map fun i =>
+      ({ indicator := i, change := some 1 } : Row)
+  s.check "overlapping rows are counted by group"
+    (overlapsAmong (unemployment.push lifeRow) == #["4 unemployment rates"])
+  s.check "a single row of a group is no overlap" (overlapsAmong (unemployment.extract 0 1)).isEmpty
+  match betterCount.run data with
+  | .ok (q, _) =>
+    s.check "the tally names the rows that overlap"
+      ((q.text.splitOn "unemployment rates").length > 1 &&
+        (q.text.splitOn "the tally is not a weighting").length > 1) q.text
+  | .error e => s.check "the tally runs" false e
+  match data.find? "DE" "net-migration" with
+  | none => s.check "net migration stored for DE" false
+  | some m =>
+    s.check "net migration links both datasets"
+      ((m.provenance.url.splitOn "migr_imm8").length > 1 &&
+        m.provenance.less.any fun l => (l.url.splitOn "migr_emi2").length > 1)
+      s!"{m.provenance.url} {repr m.provenance.less}"
+
+/-- Reform pages: the chart of a reading cut short at a break, a trend drawn only over the years it
+was fitted to, and the notes. -/
+def reformPages (s : Suite) : IO Unit := do
+  let (data, _) ← Store.load "data"
+  let some minWage := Catalog.reform? "DE" "minimum-wage-2015" | s.check "minimum-wage-2015" false
+  match (Analyses.Reforms.evaluationFigure minWage "poverty-risk-rate").run data with
+  | .ok (f, _) =>
+    let pts (id : String) := ((f.lines.find? (·.id == id)).map (·.points)).getD #[]
+    let unread := pts "unread"
+    let firstUnread := (unread[0]?.map (·.t)).getD 0
+    s.check "observations past the break are drawn apart" (!unread.isEmpty) s!"{f.lines.map (·.id)}"
+    s.check "the observed line ends before the break" ((pts "actual").all (·.t < firstUnread))
+    s.check "the trend ends before the break" ((pts "trend").all (·.t < firstUnread))
+    s.check "the range ends before the break"
+      ((f.band.map (·.points)).getD #[] |>.all (·.t < firstUnread))
+    s.check "the break is marked" (f.markers.any (·.id == "break"))
+  | .error e => s.check "minimum wage chart runs" false e
+  let some basic := Catalog.reform? "DE" "grundsicherungsgeld-2026" |
+    s.check "grundsicherungsgeld-2026" false
+  match (Analyses.Reforms.evaluationFigure basic "employment-rate").run data with
+  | .ok (f, _) =>
+    let trend := ((f.lines.find? (·.id == "trend")).map (·.points)).getD #[]
+    -- Fixed again from the 2021 break, on 2021–25.
+    s.check "a refrozen trend starts at its first fitted year"
+      (trend[0]?.any (·.t == 2021.5)) s!"{trend.map (·.t)}"
+  | .error e => s.check "refrozen chart runs" false e
+  match Analyses.Reforms.unfrozenAfterBreak.run data with
+  | .ok (q, _) =>
+    s.check "two series lack a frozen trend for a break" (q.value == 2) q.text
+  | .error e => s.check "series without a trend run" false e
+  let some refugees := Catalog.reform? "DE" "refugee-arrivals-2015" |
+    s.check "refugee-arrivals-2015" false
+  match (Analyses.Reforms.headline refugees "net-migration").run data with
+  | .ok (_, t) =>
+    s.check "the year of the event counts as after it, and a note says why"
+      (t.notes.any fun n => (n.splitOn "2015 still counts as after it").length > 1)
+      s!"{t.notes}"
+  | .error e => s.check "refugee headline runs" false e
 
 def typeScript (s : Suite) : IO Unit := do
   let path : System.FilePath := "frontend/src/api/types.gen.ts"
@@ -1401,6 +1487,7 @@ def main : IO UInt32 := do
   livingStandards s
   health s
   thenAndNow s
+  reformPages s
   site s
   figureHelpers s
   typeScript s
