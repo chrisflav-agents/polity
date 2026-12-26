@@ -435,12 +435,15 @@ def Series.breaksBetween (s : Series) (start stop : Period) : Array Nat :=
       && !acc.contains o.period.year then acc.push o.period.year
     else acc
 
-/-- Years as words: `2018`, `2018 and 2024`, `2018, 2020 and 2024`. -/
-def yearList (ys : Array Nat) : String :=
-  match ys.toList.map toString |>.reverse with
+/-- Items as words: `a`, `a and b`, `a, b and c`. -/
+def wordList (xs : Array String) : String :=
+  match xs.toList.reverse with
   | [] => ""
-  | [y] => y
+  | [x] => x
   | last :: rest => s!"{", ".intercalate rest.reverse} and {last}"
+
+/-- Years as words: `2018`, `2018 and 2024`, `2018, 2020 and 2024`. -/
+def yearList (ys : Array Nat) : String := wordList (ys.map toString)
 
 /-- A table of indicators of a country: the latest value, the value of the same period ten
 years before, and the change. Indicators that are not stored are left out. Where the provider

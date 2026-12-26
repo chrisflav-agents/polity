@@ -126,13 +126,7 @@ def survivalGap : Calc Quantity := do
   Calc.step "Listed the years without an observation between the first and the latest."
   let runs := missingRuns s
   if runs.isEmpty then throw "no gap in the three-year survival rate"
-  return { value := runs.size.toFloat, text := yearList' (runs.map runText) }
-where
-  yearList' (xs : Array String) : String :=
-    match xs.toList.reverse with
-    | [] => ""
-    | [x] => x
-    | last :: rest => s!"{", ".intercalate rest.reverse} and {last}"
+  return { value := runs.size.toFloat, text := wordList (runs.map runText) }
 
 def survival5Last : Calc Quantity := do
   let s ← Calc.series focus "business-survival-5y"
@@ -222,8 +216,8 @@ def westGermanyYears : Calc Quantity := do
   let s ← Calc.series focus "electoral-democracy"
   let runs := (missingRuns s democracySince).filter (·.2 < unification)
   let some (_, gapEnd) := runs.back? | throw "no gap in the democracy scores before unification"
-  Calc.step "Took the years from the end of the gap after 1944 to unification, which Our World \
-    in Data gives for West Germany (entity OWID_GFR)."
+  Calc.step "Took the years from the end of the last gap before unification to unification, \
+    which Our World in Data gives for West Germany (entity OWID_GFR)."
   Calc.note s!"{gapEnd + 1}–{unification}: West Germany."
   return { value := (gapEnd + 1).toFloat, text := s!"{gapEnd + 1} to {unification}" }
 
@@ -233,7 +227,7 @@ def democracyGap : Calc Quantity := do
   Calc.step "Listed the years without a score between the first and the latest shown."
   let runs := missingRuns s democracySince
   if runs.isEmpty then throw "no gap in the democracy scores"
-  return { value := runs.size.toFloat, text := ", ".intercalate (runs.map runText).toList }
+  return { value := runs.size.toFloat, text := wordList (runs.map runText) }
 
 def democracy : Calc Figure := do
   let f ← chart "Democracy" #[("electoral-democracy", "Electoral democracy"),
