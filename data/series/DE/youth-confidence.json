@@ -1,9 +1,10 @@
 {"provenance":
  {"url": "https://www.wiehl.de/dateien/2012/shell-studie.pdf",
   "updated": null,
-  "retrievedAt": "2026-11-21T22:19:32Z",
+  "retrievedAt": "2026-12-26T00:07:42Z",
   "provider": "Shell Jugendstudie",
-  "label": "Zeitreihenvergleich, 16. Shell Jugendstudie 2010 (TNS Infratest)",
+  "label":
+  "Zeitreihenvergleich zur Einschätzung der gesellschaftlichen Zukunft, 16. Shell Jugendstudie 2010 (TNS Infratest), p. 23 of the LVR reproduction",
   "dataset": "data/sources/{country}/shell-society-15-24-west.csv"},
  "observations":
  [{"value": 42, "period": "1981", "flag": null},

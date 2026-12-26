@@ -35,17 +35,29 @@ def inflationThreshold : Float := 5
 
 def crisisCriteria : Array CrisisCriterion := #[
   { domain := .war, name := "War and military threat",
-    rule := "A war on European soil, that is an armed conflict with at least 1,000 battle deaths \
-      in a year as UCDP/PRIO counts them; a war in which German soldiers fought; a standoff of \
-      the American and Soviet forces on German soil; or a crisis in which the United States \
-      raised the readiness of its forces to DEFCON 3 or higher.",
-    excludes := "Wars outside Europe without German soldiers (Korea, Vietnam, Iraq), and fear \
-      without such an event, such as the nuclear arms race of the early 1980s.",
+    rule := "A war as UCDP/PRIO counts it, an armed conflict with at least 1,000 battle deaths \
+      in a year, that was fought in a country of UCDP's region of Europe (which includes Russia \
+      and the Caucasus), or in which German troops fought; a direct confrontation of the armed \
+      forces of NATO and the Warsaw Pact; or a crisis in which the United States raised the \
+      readiness of its forces to DEFCON 3 or higher. A war counts from the first to the last \
+      year it meets the rule.",
+    excludes := "Wars outside Europe without German troops fighting (Korea, Vietnam, Iraq), and \
+      fear without such an event, such as the nuclear arms race of the early 1980s. Of the \
+      wars UCDP places in Europe or lists with Germany as a party, five are left out: Suez \
+      (1956) and Bizerte (1961), fought in Egypt and Tunisia; France against the OAS (1961–62), \
+      fought mainly in Algeria; the war of the United States against al-Qaida (2001), already \
+      counted as the attacks of 11 September and, where German troops fought, as the war in \
+      Afghanistan; and the war in Mali (2022), where German troops trained the army and served \
+      the UN mission but did not fight. The confrontation of NATO and the Warsaw Pact is met \
+      by one event only, the standoff of American and Soviet tanks at Checkpoint Charlie in \
+      1961: the clause is there for it, because the Berlin crisis brought the armies of both \
+      blocs face to face without a war.",
     sources := #[{ label := "UCDP/PRIO Armed Conflict Dataset 25.1",
                    url := "https://ucdp.uu.se/downloads/" }] },
   { domain := .economy, name := "Economic crisis",
-    rule := "A year in which real GDP fell, or in which consumer prices rose by 5% or more. \
-      Consecutive such years are one crisis. Found in the series, not catalogued.",
+    rule := s!"A year in which real GDP fell, or in which consumer prices rose by \
+      {inflationThreshold.toUInt64}% or more. Consecutive such years are one crisis. Found in \
+      the series, not catalogued.",
     excludes := "Crises that left output and prices in Germany unharmed, such as the euro crisis \
       of 2010–2012; unemployment, which lags behind and stayed high for decades.",
     sources := #[{ label := "World Bank, GDP growth (NY.GDP.MKTP.KD.ZG)",
@@ -76,10 +88,21 @@ def crisisCriteria : Array CrisisCriterion := #[
                    url := "https://www.start.umd.edu/gtd/" }] },
   { domain := .refugees, name := "Refugee movement",
     rule := "At least 300,000 first applications for asylum in a year, or as many people \
-      admitted under temporary protection without applying.",
+      admitted under temporary protection without applying. Before 1995, when the BAMF did not \
+      yet report first applications apart from follow-up ones, all applications.",
     excludes := "Germans from the East: the expellees after the war and the refugees from the \
-      GDR, who did not apply for asylum and are not in its statistics.",
-    sources := #[bamf] }
+      GDR, who did not apply for asylum and are not in its statistics. This also leaves out \
+      1989 and 1990: 343,854 people came from the GDR in 1989 by the West German count, and \
+      238,384 in the first half of 1990 by the East German count (which gives 203,116 for 1989), \
+      and 377,055 and 397,073 ethnic Germans (Aussiedler) from Eastern Europe.",
+    sources := #[bamf,
+      { label := "GHDI, East-West German immigration statistics 1961–1990 (after Judt, DDR-Geschichte \
+          in Dokumenten, pp. 545–46)",
+        url := "https://germanhistorydocs.org/en/two-germanies-1961-1989/\
+          east-west-german-immigration-statistics-1961-1990.pdf" },
+      { label := "Niedersächsisches Innenministerium, Aussiedlerstatistik von 1950 bis 2005",
+        url := "https://www.mi.niedersachsen.de/download/83330/\
+          Aussiedlerstatistik_von_1950_-_2005.pdf" }] }
 ]
 
 def crisisCriterion? (d : CrisisDomain) : Option CrisisCriterion :=

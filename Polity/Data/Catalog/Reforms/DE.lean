@@ -146,7 +146,8 @@ def reforms : Array Reform := #[
       energy and then consumer prices.",
     indicators := #["inflation", "cpi", "hicp", "gdp-growth"],
     crisis := some
-      { domain := .economy, basis := "Names the economic crisis the series show around it." } },
+      { domain := .economy, basis := "Names the economic crisis the series show around it.",
+        linkedTo := some "ukraine-invasion-2022" } },
   { id := "minimum-wage-12-2022", country := "DE", title := "Minimum wage €12",
     nativeTitle := "Mindestlohnerhöhung auf 12 Euro", date := "2022-10-01", kind := .law,
     category := .labour,
