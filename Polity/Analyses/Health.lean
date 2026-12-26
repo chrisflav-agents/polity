@@ -2404,8 +2404,8 @@ def totalSpendingFit : Calc Quantity := do
     ln(health spending) + residual")
   let (_, g) ← preventionFit .pps
   return { value := f.r2, text := s!"{if f.r2 > g.r2 then "more" else "less"} of the spread of \
-    preventable mortality than spending on prevention does ({fitText f}, against R² = \
-    {formatNumber g.r2 2})" }
+    preventable mortality than spending on prevention does: {fitText f}, against R² = \
+    {formatNumber g.r2 2}" }
 
 /-- How closely spending on prevention follows health spending as a whole across countries in
 2019: R² of the logarithms. -/
@@ -2451,6 +2451,28 @@ def prevMortality (what : String) : Calc Quantity := do
 def prevMortalityFocus : Calc Quantity := prevMortality "focus"
 def prevMortalityMedian : Calc Quantity := prevMortality "median"
 def prevMortalityRank : Calc Quantity := prevMortality "rank"
+
+/-- Healthy life years at birth against spending on prevention in 2019: the direction of the line
+and its fit, as a clause. -/
+def prevHlyFit : Calc Quantity := do
+  let pts ← preventionPoints "healthy-life-years" .pps
+  let f ← Calc.need "a regression line" (fit? pts)
+  Calc.uses Models.healthRegression "Fitted healthy life years at birth against the logarithm of \
+    spending on prevention by least squares." (some "years = a + b · ln(prevention) + residual")
+  return { value := f.slope, text := s!"{if f.slope > 0 then "more" else "fewer"} healthy years \
+    ({fitText f})" }
+
+/-- Germany's distance from the line of healthy life years at birth on spending on prevention,
+2019. -/
+def prevHlyResidual : Calc Quantity := do
+  let pts ← preventionPoints "healthy-life-years" .pps
+  let f ← Calc.need "a regression line" (fit? pts)
+  let p ← Calc.need focus (pts.find? (·.country == focus))
+  Calc.uses Models.healthRegression "Took Germany's healthy life years at birth less the value of \
+    the line at its spending on prevention." (some "residual = years − (a + b · ln(prevention))")
+  let r := residual f p
+  return { value := r, text := s!"{formatNumber r.abs 1} years \
+    {if r > 0 then "above" else "below"} the line" }
 
 /-- The countries on the frontier of spending on prevention and preventable mortality, 2019. -/
 def prevFrontier : Calc Quantity := do
@@ -2727,7 +2749,7 @@ The accounts count less prevention than happens, and they do not count it the sa
 
 In {value preventionYearText}[], Germany spent {value prevFocus}[] per person on prevention, against a median of {value prevMedian}[]: {value prevRank}[] from the highest, {value prevAbove}[]. That was {value prevShare}[] of its health spending, against a median of {value prevShareMedian}[] ({value prevShareRank}[]). Since 2020 the figures hold the cost of the pandemic, as testing and vaccination against COVID-19 are counted largely as prevention. Germany's spending on prevention peaked at {value prevPeak}[]. For that year Eurostat's memorandum items count {value covidPart}[]; the items count the cost of the pandemic wherever it is booked, so not all of it is prevention. In Germany the kinds of prevention that grew most to that year were {value partGrowthPeak}[]: Germany appears to book the tests as early detection of disease. {value prevMissing}[].
 
-Before the pandemic, in {value beforePandemicText}[], Germany spent {value prevFocus2019}[] per person on prevention, against a median of {value prevMedian2019}[]: {value prevRank2019}[], {value prevAbove2019}[]. Its share of health spending was {value prevShare2019}[], against {value prevShareMedian2019}[] ({value prevShareRank2019}[]). Germany spends much on prevention per person, as it spends much on health: it ranks {value focusSpendingRank}[] in health spending per person. Counted in national currency and deflated by consumer prices, its spending on prevention per person changed by {value prevRealChange}[] from {value beforePandemicText}[] to {value preventionYearText}[], its health spending as a whole by {value healthRealChange}[].
+Before the pandemic, in {value beforePandemicText}[], Germany spent {value prevFocus2019}[] per person on prevention, against a median of {value prevMedian2019}[]: {value prevRank2019}[] from the highest, {value prevAbove2019}[]. Its share of health spending was {value prevShare2019}[], against {value prevShareMedian2019}[] ({value prevShareRank2019}[]). Germany spends much on prevention per person, as it spends much on health: it ranks {value focusSpendingRank}[] in health spending per person. Counted in national currency and deflated by consumer prices, its spending on prevention per person changed by {value prevRealChange}[] from {value beforePandemicText}[] to {value preventionYearText}[], its health spending as a whole by {value healthRealChange}[].
 
 :::figure preventionTable
 Germany's spending on prevention per person in PPS and as a share of its health spending, the median of the countries that report it for the year, and Germany's rank from the highest. The years from 2020 contain the cost of testing and vaccination against COVID-19.
@@ -2775,11 +2797,13 @@ Across countries, more spending on prevention per person goes with {value prevSl
 The same, with spending on prevention counted as a share of the average annual wage per full-time employee, both in national currency.
 :::
 
-Counted {model "spending-in-wages"}[in wages], the line is {value prevFitWages}[], and Germany lies {value prevFocusResidualWages}[]. The association in PPS is mostly that of wealth. Rich countries spend more on everything in health, prevention included: health spending as a whole explains {value preventionWithTotal}[] of the spread of spending on prevention, and it explains more of the spread of preventable mortality than spending on prevention does ({value totalSpendingFit}[]). Counted as a share of health spending, what a country chooses to give to prevention rather than to other care, more prevention goes with {value prevSlopeShare}[] preventable mortality, but the line {value prevFitShare}[].
+Counted {model "spending-in-wages"}[in wages], the line is {value prevFitWages}[], and Germany lies {value prevFocusResidualWages}[]. Much of the association in PPS is likely that of health spending as a whole, and of the wealth behind it. Countries that spend more on health spend more on prevention too: health spending as a whole explains {value preventionWithTotal}[] of the spread of spending on prevention across countries, and it explains {value totalSpendingFit}[]. Counted as a share of health spending, what a country chooses to give to prevention rather than to other care, more prevention goes with {value prevSlopeShare}[] preventable mortality, but the line {value prevFitShare}[].
 
 :::figure preventionHealthyYears
 Spending on prevention per person and healthy life years at birth, in {value beforePandemicText}[], before Germany's survey moved into the Mikrozensus.
 :::
+
+Healthy life years at birth, which in {value beforePandemicText}[] are not yet touched by the break in Germany's survey, can be compared too: more spending on prevention goes with {value prevHlyFit}[], and Germany lies {value prevHlyResidual}[].
 
 None of this shows what prevention does. A comparison of countries in one year cannot separate the effect of prevention from what else differs between them. Preventable mortality is above all the result of how people live: of smoking, drinking, diet and exercise, of road safety and of work, which taxes on tobacco and alcohol, rules on advertising and smoking, and income and education shape far more than programmes of the health system. Prevention also works with a lag: a screening programme or a campaign against smoking saves lives years or decades later, and the deaths of {value beforePandemicText}[] reflect the habits and the care of the years before. And what one country counts as prevention another counts as curative care, so the spending compared is not quite the same thing. That Germany ranked {value prevRank2019}[] in spending on prevention per person in {value beforePandemicText}[] and {value prevMortalityRank}[] in preventable mortality says as much about what the accounts count, and about how people live in Germany, as about the money.
 
@@ -2793,7 +2817,7 @@ This is a comparison across countries, each in one year, and it shows what goes 
 
 Germany ranks {value focusSpendingRank}[] in health spending per person, and its people die of treatable causes more often than in {value performerNames}[], which spend {value performerSpendingShare}[] as much. Of the difference in money, the largest parts are long-term care, which is counted unevenly, and care in hospital, where Germany keeps {value hospitalBeyondPerformers}[]. Medicines and administration add a smaller part each. In return Germans wait less and pay less at the point of care. Counted in wages rather than in purchasing power, the picture keeps its shape: Germany ranks {value focusRankWages}[] in spending and still lies {value focusResidualWages}[]. Outside hospital, what Germany spends beyond the median goes above all to {value gapItems}[], not to the care of doctors.
 
-Germany also spends much on prevention: before the pandemic it ranked {value prevRank2019}[] in spending on prevention per person, and gave {value prevShare2019}[] of its health spending to it, against a median of {value prevShareMedian2019}[]. Across countries more spending on prevention per person goes with fewer preventable deaths, but mostly because richer countries spend more on all care; counted as a share of health spending, the line {value prevFitShare}[]. A comparison of one year cannot say whether prevention lowers mortality, which it would do with a lag and against the weight of smoking, drinking and diet, nor whether Germany's prevention is too little or spent on the wrong things; and it counts only what the health accounts call prevention, which leaves out the prevention done in ordinary consultations and the public health work beyond care.
+Germany also spends much on prevention: before the pandemic it ranked {value prevRank2019}[] in spending on prevention per person, and gave {value prevShare2019}[] of its health spending to it, against a median of {value prevShareMedian2019}[]. Across countries, more spending on prevention per person goes with {value prevSlopePps}[] when it doubles, but countries that spend more on health spend more on prevention too, and counted as a share of health spending, the line {value prevFitShare}[]. A comparison of one year cannot say whether prevention lowers mortality, which it would do with a lag and against the weight of smoking, drinking and diet, nor whether Germany's prevention is too little or spent on the wrong things; and it counts only what the health accounts call prevention, which leaves out the prevention done in ordinary consultations and the public health work beyond care.
 
 The comparison does not show that cutting hospitals would save lives. Treatable mortality depends on more than care: on how early people seek it, and on the health they bring. Preventable mortality, the deaths that prevention and public health could have avoided, is {value focusPreventable}[] per 100,000 in Germany against {value performerPreventable}[] in the high performers. That gap points to how people live, not only to how they are treated. What the comparison does show is that lower treatable mortality than Germany's is reached elsewhere with {value performerSpendingShare}[] of its spending, spent differently, although across all countries more spending goes with lower mortality.
 
