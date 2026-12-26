@@ -1,0 +1,17 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_sha11_hc?geo=EL&icha11_hc=HCCOV3&unit=PPS_HAB&format=JSON&lang=EN",
+  "updated": "2026-11-04T23:00:00+0100",
+  "retrievedAt": "2026-12-26T10:43:39Z",
+  "provider": "Eurostat",
+  "less": null,
+  "label": "Health care expenditure by function",
+  "dataset": "hlth_sha11_hc"},
+ "observations":
+ [{"value": 26.49, "period": "2021", "flag": null},
+  {"value": 36.33, "period": "2022", "flag": null},
+  {"value": 12.23, "period": "2023", "flag": null},
+  {"value": 6.24, "period": "2024", "flag": null}],
+ "indicator": "health-covid-vaccination-pps",
+ "frequency": "annual",
+ "country": "GR"}

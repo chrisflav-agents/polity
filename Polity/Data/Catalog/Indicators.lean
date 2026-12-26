@@ -584,9 +584,98 @@ def indicators : Array Indicator := #[
     category := .health, unit := "PPS per person", decimals := 0, polarity := .neutral,
     sources := #[sha "hlth_sha11_hc" "icha11_hc" "HC52"] },
   { id := "health-prevention-pps", name := "Prevention",
-    description := "Vaccination, screening, health checks and campaigns.",
+    description := "Preventive care (SHA function HC.6): programmes whose primary purpose is to \
+      avoid disease or to find it early, such as information campaigns, vaccination, screening, \
+      health checks and the surveillance of disease, in purchasing power standards per \
+      inhabitant (current prices). Prevention given in an ordinary consultation, and preventive \
+      medicines, are counted under curative care and medical goods.",
     category := .health, unit := "PPS per person", decimals := 0, polarity := .neutral,
     sources := #[sha "hlth_sha11_hc" "icha11_hc" "HC6"] },
+  { id := "health-prevention-share", name := "Prevention, share of health spending",
+    description := "Preventive care (SHA function HC.6) as a share of current health \
+      expenditure.",
+    category := .health, unit := "% of health spending", decimals := 2, measure := .share,
+    bounded := true, polarity := .neutral,
+    sources := #[es "hlth_sha11_hc" [("icha11_hc", "HC6"), ("unit", "PC_CHE")]] },
+  { id := "health-prevention-nac", name := "Prevention, national currency",
+    description := "Preventive care (SHA function HC.6) per inhabitant, in the national currency \
+      (current prices).",
+    category := .health, unit := "national currency per person", decimals := 0,
+    polarity := .neutral, nominal := true,
+    sources := #[es "hlth_sha11_hc" [("icha11_hc", "HC6"), ("unit", "NAC_HAB")]] },
+  { id := "health-prevention-information-pps", name := "Information, education and counselling",
+    description := "Prevention programmes of information, education and counselling (HC.6.1): \
+      campaigns against smoking, drink and drugs, advice on nutrition and on maternal and child \
+      health; in PPS per inhabitant.",
+    category := .health, unit := "PPS per person", decimals := 0, polarity := .neutral,
+    sources := #[sha "hlth_sha11_hc" "icha11_hc" "HC61"] },
+  { id := "health-prevention-immunisation-pps", name := "Immunisation programmes",
+    description := "Vaccination in organised programmes (HC.6.2), the vaccine and its giving; \
+      vaccinations outside a programme are mostly counted as curative care. In PPS per \
+      inhabitant.",
+    category := .health, unit := "PPS per person", decimals := 0, polarity := .neutral,
+    sources := #[sha "hlth_sha11_hc" "icha11_hc" "HC62"] },
+  { id := "health-prevention-detection-pps", name := "Early disease detection",
+    description := "Programmes of early disease detection (HC.6.3), such as screening for \
+      cancer; in PPS per inhabitant.",
+    category := .health, unit := "PPS per person", decimals := 0, polarity := .neutral,
+    sources := #[sha "hlth_sha11_hc" "icha11_hc" "HC63"] },
+  { id := "health-prevention-monitoring-pps", name := "Healthy condition monitoring",
+    description := "Programmes that monitor the health of people who are well (HC.6.4): \
+      check-ups, antenatal and child check-ups, school health services and occupational health \
+      care; in PPS per inhabitant.",
+    category := .health, unit := "PPS per person", decimals := 0, polarity := .neutral,
+    sources := #[sha "hlth_sha11_hc" "icha11_hc" "HC64"] },
+  { id := "health-prevention-surveillance-pps",
+    name := "Epidemiological surveillance and disease control",
+    description := "Epidemiological surveillance and risk and disease control programmes \
+      (HC.6.5): the monitoring of infectious and other disease, the control of outbreaks and, in \
+      the pandemic, much of the testing and contact tracing; in PPS per inhabitant.",
+    category := .health, unit := "PPS per person", decimals := 0, polarity := .neutral,
+    sources := #[sha "hlth_sha11_hc" "icha11_hc" "HC65"] },
+  { id := "health-prevention-preparedness-pps", name := "Disaster and emergency preparedness",
+    description := "Programmes that prepare for disasters and health emergencies (HC.6.6); in \
+      PPS per inhabitant.",
+    category := .health, unit := "PPS per person", decimals := 0, polarity := .neutral,
+    sources := #[sha "hlth_sha11_hc" "icha11_hc" "HC66"] },
+  { id := "health-prevention-government-pps", name := "Prevention paid by government",
+    description := "Preventive care (HC.6) paid through government schemes (HF.1.1): state, \
+      regional and local authorities, the public health service among them; in PPS per \
+      inhabitant.",
+    category := .health, unit := "PPS per person", decimals := 0, polarity := .neutral,
+    sources := #[es "hlth_sha11_hchf" [("icha11_hc", "HC6"), ("icha11_hf", "HF11"),
+      ("unit", "PPS_HAB")]] },
+  { id := "health-prevention-insurance-pps", name := "Prevention paid by compulsory insurance",
+    description := "Preventive care (HC.6) paid through compulsory health insurance (HF.1.2 and \
+      HF.1.3), in Germany above all the statutory health insurance; in PPS per \
+      inhabitant.",
+    category := .health, unit := "PPS per person", decimals := 0, polarity := .neutral,
+    sources := #[es "hlth_sha11_hchf" [("icha11_hc", "HC6"), ("icha11_hf", "HF12_13"),
+      ("unit", "PPS_HAB")]] },
+  { id := "health-prevention-enterprises-pps", name := "Prevention paid by employers",
+    description := "Preventive care (HC.6) paid by enterprises for their employees (HF.2.3), \
+      mostly occupational health care; in PPS per inhabitant.",
+    category := .health, unit := "PPS per person", decimals := 0, polarity := .neutral,
+    sources := #[es "hlth_sha11_hchf" [("icha11_hc", "HC6"), ("icha11_hf", "HF23"),
+      ("unit", "PPS_HAB")]] },
+  { id := "health-prevention-households-pps", name := "Prevention paid by households",
+    description := "Preventive care (HC.6) paid by households directly (HF.3); in PPS per \
+      inhabitant.",
+    category := .health, unit := "PPS per person", decimals := 0, polarity := .neutral,
+    sources := #[es "hlth_sha11_hchf" [("icha11_hc", "HC6"), ("icha11_hf", "HF3"),
+      ("unit", "PPS_HAB")]] },
+  { id := "health-covid-testing-pps", name := "COVID-19 testing and contact tracing",
+    description := "Eurostat's memorandum item of the health accounts for the cost of testing \
+      and contact tracing for COVID-19 (HCCOV.2), whatever function it is booked under; in PPS \
+      per inhabitant.",
+    category := .health, unit := "PPS per person", decimals := 0, polarity := .neutral,
+    sources := #[sha "hlth_sha11_hc" "icha11_hc" "HCCOV2"] },
+  { id := "health-covid-vaccination-pps", name := "COVID-19 vaccination",
+    description := "Eurostat's memorandum item of the health accounts for the cost of \
+      vaccination against COVID-19 (HCCOV.3), whatever function it is booked under; in PPS per \
+      inhabitant.",
+    category := .health, unit := "PPS per person", decimals := 0, polarity := .neutral,
+    sources := #[sha "hlth_sha11_hc" "icha11_hc" "HCCOV3"] },
   { id := "health-administration-pps", name := "Administration",
     description := "Running the health system and its financing: ministries, health insurers.",
     category := .health, unit := "PPS per person", decimals := 0, polarity := .neutral,
