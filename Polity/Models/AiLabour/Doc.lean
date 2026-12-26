@@ -134,7 +134,7 @@ def aiLabourCalibration : Model where
     ("ICT capital, 2015–2024", "11.5% of GDP (BEA)"),
     ("college premium, 2015–2024", "2.07 (Census)"),
     ("investment, 2015–2024", "21.5% of GDP (BEA)"),
-    ("growth of GDP per person, 2000–2024", "1.34% a year (BEA)"),
+    ("growth of GDP per person, 2000–2024", "1.34% a year in the study's vintage of the BEA data"),
     ("unemployment without and with a degree", "4.2%, 2.25% (BLS)")]
   references := #[
     "Shimer, R. (2012). Reassessing the ins and outs of unemployment. Review of Economic \
