@@ -1,5 +1,6 @@
 import Polity.Figure
 import Polity.Models.Lang.Pretty
+import Polity.Models.Lang.Translation
 
 /-!
 # Functions of the model language as `Calc` computations
@@ -13,14 +14,21 @@ namespace Polity.Lang
 
 open Polity
 
-/-- A step's value as text: four decimals below 10, two from there. -/
-def stepValueText (v : Float) (unit : String) : String :=
+/-- A step's value as text in a language: four decimals below 10, two from there. -/
+def stepValueText (v : Float) (unit : String) (l : Locale := .en) : String :=
   let d := if v.abs < 10 then 4 else 2
-  let u := if unit.isEmpty then "" else if unit == "%" then "%" else s!" {unit}"
-  formatNumber v d ++ u
+  let u := if unit.isEmpty then "" else if unit == "%" then unitIn l "%" else s!" {unit}"
+  formatNumberIn l v d ++ u
 
-/-- Evaluate `f` on the inputs and arguments, recording its steps, parameters and tables. -/
-def Fn.calc (f : Fn) (inputs : Inputs) (args : Array Value := #[]) : Calc Value := do
+/-- Evaluate `f` on the inputs and arguments, recording its steps, parameters and tables, in the
+words of the computation's language from the model's translations. -/
+def Fn.calc (f : Fn) (inputs : Inputs) (args : Array Value := #[]) (tr : Translations := #[]) :
+    Calc Value := do
+  let l ← Calc.locale
+  let t := tr.get? l
+  let words (en : String) (get : Translation → Option String) : LText :=
+    if l == .en then en else { en, de := ((t.bind get).getD "") }
+  let term (w : String) : String := (t.map (·.term w)).getD w
   let (v, r) := f.eval inputs args
   let decls := (closureOf #[f]).flatMap fun g => g.body.steps.map (g.name, ·)
   -- A function called twice records its steps twice: keep the first.
@@ -29,17 +37,24 @@ def Fn.calc (f : Fn) (inputs : Inputs) (args : Array Value := #[]) : Calc Value 
   for s in steps do
     let formula := (decls.find? fun (g, d) => g == s.fn && d.name == s.name).map
       fun (_, d) => s!"{s.name} = {d.expr.formula}"
-    Calc.step s!"{s.description} ({s.fn}): {stepValueText s.value s.unit}" formula
+    let d := words s.description (·.step? s.fn s.name)
+    let value := stepValueText s.value (term s.unit) l
+    Calc.step { en := s!"{d.en} ({s.fn}): {value}",
+                de := if d.de.isEmpty then "" else s!"{d.de} ({s.fn}): {value}" } formula
   for p in r.params do
-    Calc.cite { label := s!"{p.description} ({p.name} = {formatNumber p.value 4}{p.unit}): \
-      {p.source.label}", url := p.source.url }
-  for t in r.tables do
-    Calc.cite { label := s!"{t.description}: {t.source.label}", url := t.source.url }
+    let d ← Calc.text (words p.description (·.param? p.name))
+    let shown := if isYear p.unit p.value then formatYear p.value else formatNumberIn l p.value 4
+    Calc.cite { label := s!"{d} ({p.name} = {shown}{unitIn l (term p.unit)}): \
+      {term p.source.label}", url := p.source.url }
+  for tb in r.tables do
+    let d ← Calc.text (words tb.description (·.table? tb.name))
+    Calc.cite { label := s!"{d}: {term tb.source.label}", url := tb.source.url }
   return v
 
 /-- The number `f` gives on the inputs and arguments, with its trace. -/
-def Fn.calcNum (f : Fn) (inputs : Inputs) (args : Array Value := #[]) : Calc Float :=
-  (·.toFloat) <$> f.calc inputs args
+def Fn.calcNum (f : Fn) (inputs : Inputs) (args : Array Value := #[]) (tr : Translations := #[]) :
+    Calc Float :=
+  (·.toFloat) <$> f.calc inputs args tr
 
 /-- Parse a decimal number as written in a CSV file: `0.0123`, `-4`, `1.5e-05`. -/
 def parseDecimal (s : String) : Option Float := do

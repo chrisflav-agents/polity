@@ -1448,3 +1448,43 @@ table.pensions tr.median td {
   color: var(--muted);
   font-weight: normal;
 }
+
+/* Languages */
+
+.locale-switch {
+  margin-left: auto;
+}
+
+.locale-switch a[aria-current="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+/* A text shown in English in another language's interface, not yet translated. */
+.untranslated {
+  display: inline-block;
+  margin-left: 0.4em;
+  padding: 0 0.35em;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  vertical-align: middle;
+  cursor: help;
+}
+
+.untranslated-banner {
+  max-width: 46rem;
+  margin: 16px 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--rule);
+  background: var(--surface);
+  color: var(--ink-2);
+}
+
+main:focus {
+  outline: none;
+}

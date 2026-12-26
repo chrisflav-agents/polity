@@ -1,6 +1,6 @@
 import type { CrisisDecade, CrisisEpisode, CrisisYear, Figure, Reform } from "../api/client";
-import { crisisDomains } from "../lib/format";
-import { formatNumber } from "../lib/format";
+import { crisisDomains, formatNumber, formatQuantity } from "../lib/format";
+import { messages } from "../i18n";
 import { BarChart, type Bar } from "./BarChart";
 import { CrisisTimeline } from "./CrisisTimeline";
 import { DecadeBars } from "./DecadeBars";
@@ -18,7 +18,7 @@ function FigureLegend({ figure }: { figure: Figure }) {
       : figure.segments.map((s) => ({ name: s.name, color: `var(${s.color})` }));
   if (items.length < 2 && !(figure.kind === "line" && figure.band)) return null;
   return (
-    <ul class="legend" aria-label="Legend">
+    <ul class="legend" aria-label={messages().source.legend}>
       {items.map((i) => (
         <li key={i.name}>
           <i class="swatch swatch-block" style={{ background: i.color }} /> {i.name}
@@ -57,7 +57,7 @@ function bars(figure: Figure): Bar[] {
 /** A chart of its own kind: the component named by the figure, given the figure's payload. */
 function Custom({ figure }: { figure: Figure }) {
   const domainLegend = (
-    <ul class="legend" aria-label="Legend">
+    <ul class="legend" aria-label={messages().source.legend}>
       {crisisDomains.map((d) => (
         <li key={d.domain}>
           <i class="swatch swatch-block" style={{ background: `var(${d.color})` }} /> {d.name}
@@ -93,7 +93,7 @@ function Custom({ figure }: { figure: Figure }) {
     case "reformRail":
       return <ReformRail reforms={figure.payload as Reform[]} from={1950} to={new Date().getFullYear() + 2} />;
     default:
-      return <p class="status status-error">No chart of the kind {figure.component}.</p>;
+      return <p class="status status-error">{messages().charts.noChart(figure.component)}</p>;
   }
 }
 
@@ -105,8 +105,7 @@ export function FigureView({ figure }: { figure: Figure }) {
         <dl class="figures">
           {figure.stats.map((st) => (
             <StatFigure key={st.label} label={st.label}>
-              {formatNumber(st.value, st.decimals)}
-              {st.unit}
+              {formatQuantity(st.value, st.decimals, st.unit)}
             </StatFigure>
           ))}
         </dl>
@@ -132,7 +131,7 @@ function Chart({ figure }: { figure: Figure }) {
             xDomain={figure.xDomain ?? undefined}
             label={figure.title}
           />
-          {figure.xUnit && <p class="source">Horizontal axis: {figure.xUnit}.</p>}
+          {figure.xUnit && <p class="source">{messages().charts.horizontalAxis(figure.xUnit)}</p>}
         </>
       );
     case "bars":
@@ -207,6 +206,7 @@ function Chart({ figure }: { figure: Figure }) {
 
 /** The numbers of a figure as rows of a table: the inspector shows them and offers them as CSV. */
 export function figureData(figure: Figure): { columns: string[]; rows: (string | number | null)[][] } {
+  const t = messages().charts;
   switch (figure.kind) {
     case "line": {
       const periods: { period: string; t: number }[] = [];
@@ -215,11 +215,7 @@ export function figureData(figure: Figure): { columns: string[]; rows: (string |
       periods.sort((a, b) => a.t - b.t);
       const band = figure.band;
       return {
-        columns: [
-          "Period",
-          ...figure.lines.map((l) => l.name),
-          ...(band ? [`${band.name}, low`, `${band.name}, high`] : []),
-        ],
+        columns: [t.period, ...figure.lines.map((l) => l.name), ...(band ? [t.low(band.name), t.high(band.name)] : [])],
         rows: periods.map(({ period, t }) => [
           period,
           ...figure.lines.map((l) => l.points.find((p) => p.period === period)?.v ?? null),
@@ -235,14 +231,14 @@ export function figureData(figure: Figure): { columns: string[]; rows: (string |
     case "bars": {
       const stacked = figure.rows.some((r) => r.values.length > 1);
       return {
-        columns: ["", ...(stacked ? figure.segments.map((s) => s.name) : [figure.xUnit || "Value"])],
+        columns: ["", ...(stacked ? figure.segments.map((s) => s.name) : [figure.xUnit || t.value])],
         rows: figure.rows.map((r) => [r.label, ...r.values]),
       };
     }
     case "scatter":
       return {
-        columns: ["", figure.xUnit, figure.yUnit, "On the frontier"],
-        rows: figure.points.map((p) => [p.name, p.x, p.y, figure.frontier.includes(p.id) ? "yes" : ""]),
+        columns: ["", figure.xUnit, figure.yUnit, t.onFrontier],
+        rows: figure.points.map((p) => [p.name, p.x, p.y, figure.frontier.includes(p.id) ? t.yes : ""]),
       };
     case "custom":
     case "table":

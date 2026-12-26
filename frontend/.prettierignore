@@ -1,1 +1,4 @@
 src/api/types.gen.ts
+src/models/*.gen.ts
+src/models/*.golden.json
+public/site

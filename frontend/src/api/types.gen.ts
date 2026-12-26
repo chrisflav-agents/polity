@@ -103,6 +103,11 @@ export interface Indicator {
   group: string | null;
   /** Sources, tried in order until one has data for the country. */
   sources: Array<SourceSpec>;
+  /**
+   * Set in a language other than English when the name and description are the English ones,
+   * not yet translated (`Polity.Catalog.localize`); absent in English.
+   */
+  fallback: boolean | null;
 }
 
 /**
@@ -767,6 +772,11 @@ export interface Model {
   implementation: string;
   /** The file and line of the implementation (`source%`). */
   source: string;
+  /**
+   * Set in a language other than English when the model's words are the English ones, not yet
+   * translated; absent in English.
+   */
+  fallback: boolean | null;
 }
 
 /** One series a computation read. */
@@ -780,6 +790,11 @@ export interface SeriesUse {
   /** The first and last period of the series as stored. */
   first: string;
   last: string;
+  /**
+   * Set in a language other than English when the indicator's name is the English one, not
+   * yet translated; absent in English.
+   */
+  fallback: boolean | null;
 }
 
 /** A series by country and indicator. */
@@ -796,6 +811,11 @@ export interface Step {
   formula: string | null;
   /** The model the step applies, by id. */
   model: string | null;
+  /**
+   * Set in a language other than English when the description is the English one, not yet
+   * translated; absent in English.
+   */
+  fallback: boolean | null;
 }
 
 /** Everything a computation read and did, in order. */
@@ -811,6 +831,11 @@ export interface Trace {
   references: Array<Link>;
   /** What a reader should know about the result: gaps, breaks, caveats. */
   notes: Array<string>;
+  /**
+   * Set in a language other than English when a note, a reference or a text of the figure is
+   * the English one, not yet translated; absent in English.
+   */
+  fallback: boolean | null;
 }
 
 /** The kinds of figure the website draws. */
@@ -1052,6 +1077,11 @@ export interface Summary {
   buildsOn: Array<string>;
   usedBy: Array<string>;
   figures: number;
+  /**
+   * Set in a language other than English when the analysis is not written in it, so that its
+   * title and summary are the English ones; absent in English.
+   */
+  fallback: boolean | null;
 }
 
 /** A model with the analyses that use it. */

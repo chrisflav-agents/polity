@@ -1,4 +1,5 @@
 import Lean.Data.Json
+import Polity.I18n
 
 /-!
 # Indicators
@@ -163,7 +164,13 @@ structure Indicator where
   group : Option String := none
   /-- Sources, tried in order until one has data for the country. -/
   sources : Array SourceSpec
+  /-- Set in a language other than English when the name and description are the English ones,
+  not yet translated (`Polity.Catalog.localize`); absent in English. -/
+  fallback : Option Bool := none
   deriving Repr, Inhabited, ToJson, FromJson
+
+instance (priority := high) : ToJson Indicator :=
+  ⟨fun i => Json.withoutNulls ["fallback"] (instToJsonIndicator.toJson i)⟩
 
 /-- Indicators that are the same quantity for different parts of the population: the percentiles
 of income, a rate by income quintile. Read together they show a distribution and how it moved. -/

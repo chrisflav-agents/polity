@@ -1,0 +1,270 @@
+/**
+ * The English words of the interface. This catalog defines the shape every other language's
+ * catalog must have (`Messages`): a missing key there is a type error. A value is a string, or a
+ * function for a message with numbers or names in it. `{name}` in a string marks where markup goes
+ * (`rich` in `./rich.tsx`).
+ */
+export const en = {
+  app: {
+    skip: "Skip to content",
+    sections: "Sections",
+    nav: { analyses: "Analyses", data: "Data", models: "Models" },
+    language: "Language",
+    footer:
+      "Data from the World Bank, Eurostat, the OECD, Our World in Data, Reporters Without Borders, DAWUM and the Federal Statistical Office, refreshed with {fetch} and published with {build}.",
+    country: "Country",
+    missing: (path: string, status: number | null) => `No ${path} on the site${status ? ` (${status})` : ""}.`,
+    loading: "Loading…",
+  },
+  fallback: {
+    badge: "EN",
+    badgeTitle: "not yet translated",
+    partly: "partly not yet translated",
+    analysis: "This analysis is not yet translated; it is shown in English.",
+    model: "This model is not yet translated; it is shown in English.",
+  },
+  categories: {
+    economy: "Economy",
+    prices: "Prices",
+    labour: "Work",
+    income: "Income and poverty",
+    socialProtection: "Social protection",
+    publicFinance: "Public finances",
+    demography: "Population",
+    health: "Health",
+    housing: "Housing",
+    environment: "Environment",
+    education: "Education and access",
+    politics: "Democracy and politics",
+    safety: "Crime and safety",
+  },
+  crisisDomains: {
+    war: "War and military threat",
+    economy: "Economic crisis",
+    pandemic: "Pandemic",
+    disaster: "Disaster",
+    terror: "Terrorism",
+    refugees: "Refugee movement",
+  },
+  trends: { linear: "Straight line", exponential: "Steady growth", level: "Flat line" },
+  status: {
+    proposed: "Proposed",
+    inParliament: "In parliament",
+    enacted: "Passed, not yet in effect",
+    inForce: "In force",
+  },
+  units: {
+    /** After a change in percentage points, and in points. */
+    percentagePoints: " pp",
+    points: " pts",
+  },
+  delta: { better: "better", worse: "worse" },
+  analysis: {
+    indexTitle: "Analyses",
+    indexLede:
+      "Questions about the state, the economy and society, answered from public data. Every chart can be taken apart: its numbers, the series they come from and the code that computed them.",
+    figures: (n: number) => `${n} figures`,
+    crumb: "Analyses",
+    valueTitle: "How this number is computed",
+    valuePanel: "How the number is computed",
+    close: "Close",
+    howComputed: "How it is computed",
+    sources: "Sources",
+    buildsOn: "Builds on {list}.",
+    contents: "Contents",
+    about: "About this analysis",
+    aboutText:
+      "Every figure and every number in the text is computed by the Lean code of the analysis from the stored data. Under each figure, {data} gives its exact numbers, {sources} the series it read and {method} each step from the data to the figure. Click a number in the text to see how it was computed. New analyses, and substantial changes to them, are refereed by someone other than the author against {rubric}.",
+    rubric: "a rubric",
+    modelsUsed: "Models used: {list}.",
+    usedBy: "Built on by {list}.",
+    writtenIn: (n: number) => `Written in {file}, from ${n} series.`,
+  },
+  models: {
+    title: "Models",
+    lede: "The methods the analyses use to turn data into figures, each with its formulas, what it assumes and its code.",
+    usedInCount: (n: number) => `Used in ${n} ${n === 1 ? "analysis" : "analyses"}`,
+    none: (id: string) => `There is no model ${id}.`,
+    crumb: "Models",
+    formulas: "Formulas",
+    parameters: "Parameters",
+    assumptions: "Assumptions",
+    references: "References",
+    implemented: "Implemented by {decl} in {file}.",
+    usedIn: "Used in {list}.",
+  },
+  overview: {
+    lede: (series: number, reforms: number) =>
+      `${series} measures of the state, the economy and everyday life, from the World Bank, Eurostat and the OECD, set beside ${reforms} reforms and events. Choose one to see its full history.`,
+    since: (year: number) => `since ${year}`,
+  },
+  explorer: {
+    views: {
+      published: "As published",
+      real: "In today's prices",
+      pct: "Change from the year before, %",
+      index: "Index, 2015 = 100",
+      realIndex: "Index after inflation, 2015 = 100",
+      diff: "Change from the year before, points",
+    },
+    ranges: { all: "All years", since1991: "Since 1991", since2000: "Since 2000", last10: "Last 10 years" },
+    options: "Chart options",
+    indicator: "Indicator",
+    show: "Show",
+    years: "Years",
+    allReforms: "All reforms, not only those aimed at this indicator",
+    loading: "Loading the series…",
+    chartLabel: (name: string, unit: string, from: string, to: string) => `${name}, ${unit}, ${from} to ${to}`,
+    markers: ". Circles above the chart mark reforms; select one to see how the series moved around it.",
+    breaks: (periods: string) =>
+      `The provider marks a break in the series in ${periods}: values on either side were collected or defined differently.`,
+    period: "Period",
+    units: {
+      real: (unit: string, year: string) => `${unit}, prices of ${year}`,
+      pct: "% on previous year",
+      diff: (unit: string) => `${unit} on previous year`,
+      index: (year: string) => `index, ${year} = 100`,
+    },
+    flag: "Flag",
+  },
+  source: {
+    source: "Source:",
+    less: "less",
+    updated: (date: string) => `(updated ${date})`,
+    breaks: (periods: string) =>
+      `The provider marks a break in the series in ${periods}: the survey changed, and levels on either side are not strictly comparable.`,
+    showNumbers: "Show the numbers",
+    hideNumbers: "Hide the numbers",
+    legend: "Legend",
+  },
+  inspector: {
+    tabs: { data: "Data", sources: "Sources", method: "Method" },
+    about: (title: string) => `About the figure ${title}`,
+    download: "Download as CSV",
+    noData: "This figure reads no data: it is computed from the model alone.",
+    query: "query",
+    queryFor: (country: string) => `query for ${country}`,
+    fetched: (date: string) => `, fetched ${date}.`,
+    country: "Country",
+    countries: (n: number) => `${n} countries`,
+    publishedTables: "Published tables",
+    model: "Model:",
+    code: "Code:",
+  },
+  charts: {
+    noDataYears: "No data in these years.",
+    noData: "No data.",
+    noCountry: "No country has both figures.",
+    openReform: "Open the reform",
+    frontier: "frontier",
+    horizontalAxis: (unit: string) => `Horizontal axis: ${unit}.`,
+    noChart: (kind: string) => `No chart of the kind ${kind}.`,
+    period: "Period",
+    value: "Value",
+    low: (band: string) => `${band}, low`,
+    high: (band: string) => `${band}, high`,
+    onFrontier: "On the frontier",
+    yes: "yes",
+  },
+  crises: {
+    decadesLabel: "Crises by the decade they began in, by domain",
+    begun: "crises begun",
+    decade: (decade: number) => `${decade}s`,
+    years: (n: number) => `${n} yrs`,
+    inDecade: (label: string, total: number, years: number) => `${label}: ${total} crises in ${years} years`,
+    rate: (rate: string, distinct: number) => `${rate} a year; ${distinct} counted once per event`,
+    inCrisis: (years: number, of: number, most: number) =>
+      `${years} of ${of} years in crisis, up to ${most} domains at once`,
+    countedFrom: (year: number) => `Counted from ${year}, the first year with data in every domain`,
+    timelineLabel: "Crises by domain and year",
+    atOnce: "Domains at once",
+    notOver: ", not over",
+    domains: (n: number) => `${n} ${n === 1 ? "domain" : "domains"}`,
+  },
+  rail: {
+    label: "Reforms and events by date",
+    toCome: ", to come",
+    policies: "laws and policies",
+    events: "events",
+    upcoming: "to come",
+  },
+  calc: {
+    groups: {
+      you: "You",
+      work: "Working life",
+      children: "Children",
+      spouse: "Spouse",
+      insurance: "Health insurance and tax",
+      assumptions: "Assumptions",
+    },
+    /** An age in months as years and months: `63 years 7 months`. `dative` is for languages that inflect it. */
+    age: (years: number, months: number, _dative: boolean) =>
+      months === 0 ? `${years} years` : `${years} years ${months} month${months === 1 ? "" : "s"}`,
+    none: "none",
+    after101: "after 101",
+    results: {
+      gross: "Gross pension a month",
+      net: "Net, after health insurance and tax",
+      years: "Expected years of pension",
+      lifetime: "Expected pensions, gross",
+      lifetimeNet: "Expected pensions, net",
+      wealth: "Value today, gross",
+    },
+    returns: {
+      employee: "Employee's half, gross",
+      employeeNet: "Employee's half, after tax",
+      full: "Whole contribution, gross",
+      fullNet: "Whole contribution, after tax",
+      breakEvenEmployee: "Pensions reach the employee's half by age",
+      breakEvenFull: "Pensions reach the whole contribution by age",
+    },
+    lines: {
+      employee: "employee's half, gross",
+      employeeNet: "employee's half, after tax",
+      full: "Whole contribution, gross",
+      fullNet: "Whole contribution, after tax",
+      lifetime: "expected pensions, gross",
+      lifetimeNet: "expected pensions, net",
+      wealth: "value today, gross",
+    },
+    how: (what: string) => `How this is computed${what}`,
+    hideHow: (what: string) => `Hide how this is computed${what}`,
+    howIntro:
+      "Each step as the model names it, in the order it is computed for the inputs above. The functions are generated from the Lean model; the formulas are written in its model language.",
+    step: "Step",
+    value: "Value",
+    formula: "Formula",
+    rules: "Rules and tables",
+    byKeys: (keys: string[]) => `by ${keys.join(" and ")}`,
+    both: "Both, side by side",
+    inputs: "Inputs",
+    scheme: "Scheme",
+    reset: "Reset to the defaults",
+    advice:
+      "An illustration with a stylised working life, not advice for a person. A person's pension is set by the scheme from the insurance account: for the statutory pension the Renteninformation or Rentenauskunft of the Deutsche Rentenversicherung, for a professional scheme its yearly statement, is authoritative.",
+    cannotStart: (age: string, rule: string, earliest: string) =>
+      `The pension cannot start at ${age}: ${rule} For these inputs it can start from ${earliest}.`,
+    startingAt: (age: string) => `Starting at ${age}`,
+    pension: "The pension",
+    returnTitle: "Return on the contributions, real, a year",
+    basis:
+      "In euros of 2026, without the legal rounding steps. Expected values for someone of this birth year and sex alive today, from the Destatis cohort life tables: the contributions already paid count as paid, so the return is that of someone who has lived to today, not what a cohort could expect when it started work. The value today is discounted at the real rate set below the assumptions. The break-even ages hold for someone who lives that long, undiscounted.",
+    byStart: "By the age the pension starts",
+    returnUnit: "% a year, real",
+    returnLabel: "Internal rate of return by start age",
+    sumUnit: "thousand € of 2026",
+    sumLabel: "Expected pensions by start age",
+    axis: "Horizontal axis: age the pension starts, in years.",
+    noScheme: (id: string) => `No calculator for the scheme ${id}.`,
+    loading: "Loading the calculator…",
+  },
+};
+
+/** A catalog's shape: the English's keys, with any string or a function of the same parameters. */
+type Shape<T> = T extends (...args: infer A) => string
+  ? (...args: A) => string
+  : T extends string
+    ? string
+    : { readonly [K in keyof T]: Shape<T[K]> };
+
+export type Messages = Shape<typeof en>;

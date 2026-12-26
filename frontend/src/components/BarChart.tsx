@@ -3,6 +3,7 @@ import { formatNumber } from "../lib/format";
 import { linear, niceDomain, niceTicks, tickDecimals } from "../lib/scale";
 import { rem, textWidth, wrapText } from "../lib/text";
 import { useWidth } from "./LineChart";
+import { messages } from "../i18n";
 
 export interface Segment {
   value: number;
@@ -43,7 +44,7 @@ const unitPx = 12;
 export function BarChart({ bars, unit, decimals, max, reference, label }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<Bar | null>(null);
-  if (bars.length === 0) return <p class="empty">No data.</p>;
+  if (bars.length === 0) return <p class="empty">{messages().charts.noData}</p>;
 
   const totals = bars.map((b) => b.segments.reduce((s, x) => s + x.value, 0));
   const notes = bars.map((b, i) => b.note ?? formatNumber(totals[i], decimals));
