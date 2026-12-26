@@ -374,8 +374,9 @@ def childlessSurchargeNew : Param :=
   { name := "childlessSurchargeNew", value := 0.9, unit := "%",
     description := "Surcharge on the care contribution for the childless from 2027 under the \
       Pflegeneuordnungsgesetz, passed by the Bundestag and the Bundesrat, not yet promulgated",
-    source := ⟨"Gesetz zur Neuordnung der Pflegeversicherung, Art. 1 Nr. 47 (§ 55 Abs. 3 SGB XI), \
-      BR-Drs. 727/26 (Beschluss) of 18 December 2026", "https://dserver.bundestag.de/brd/2026/0727-26B.pdf"⟩ }
+    source := ⟨"Gesetz zur Neuordnung der Pflegeversicherung, Art. 1 Nr. 47 Buchst. c (§ 55 Abs. 3 \
+      SGB XI), Gesetzesbeschluss des Bundestages of 11 December 2026, BR-Drs. 727/26, p. 37",
+      "https://dserver.bundestag.de/brd/2026/0727-26.pdf"⟩ }
 
 def averageTopUp : Param :=
   { name := "averageTopUp", value := 2.9, unit := "%",
