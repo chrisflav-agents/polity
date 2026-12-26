@@ -372,16 +372,24 @@ def costLife : Calc Figure :=
 def residuals : Calc Figure := do
   let pts ← points treatableId
   let f ← Calc.need "a regression line" (fit? pts)
-  Calc.uses Models.healthRegression "Took each country's treatable mortality less the value of the \
-    least-squares line at its spending." (some "residual = mortality − (a + b · ln(spending))")
+  let l ← Calc.locale
+  Calc.uses Models.healthRegression (tr "Took each country's treatable mortality less the value of the \
+    least-squares line at its spending."
+    "Für jedes Land die behandelbare Sterblichkeit abzüglich des Werts der Regressionsgeraden bei \
+      seinen Ausgaben genommen.")
+    (some (formulaIn l "residual = mortality − (a + b · ln(spending))"
+      "Residuum = Sterblichkeit − (a + b · ln(Ausgaben))"))
   let perf := (highPerformers pts true).map (·.country)
   let rows := (pts.map fun p => (p, residual f p)).qsort (·.2 < ·.2)
   return {
-    title := "Treatable mortality against what spending predicts", kind := .bars, decimals := 1,
-    xUnit := "deaths per 100,000 more (+) or fewer (−) than the line",
+    title := (tr "Treatable mortality against what spending predicts"
+      "Behandelbare Sterblichkeit gegenüber dem, was die Ausgaben erwarten lassen").get l,
+    kind := .bars, decimals := 1,
+    xUnit := (tr "deaths per 100,000 more (+) or fewer (−) than the line"
+      "Todesfälle je 100.000 mehr (+) oder weniger (−) als die Gerade").get l,
     rows := rows.map fun (p, r) =>
-      { id := p.country, label := nameOf p.country, values := #[r],
-        note := some (formatNumber r 1), emphasis := p.country == focus,
+      { id := p.country, label := nameIn l p.country, values := #[r],
+        note := some (formatNumberIn l r 1), emphasis := p.country == focus,
         color := some (if p.country == focus then "--series"
           else if perf.contains p.country then "--cat-3" else "--marker") } }
 
@@ -1453,7 +1461,7 @@ def gapItems : Calc Quantity := do
     let text := match gaps.toList with
       | [] => "keinen der Posten"
       | [(a, _)] => a
-      | (a, _) :: rest => s!"{a}, dann an {andListIn l (rest.toArray.map (·.1))}"
+      | (a, _) :: rest => s!"{a}, dann für {andListIn l (rest.toArray.map (·.1))}"
     return { value := gaps.size.toFloat, text }
   let text := match gaps.toList with
     | [] => "none of the items"
@@ -3520,7 +3528,7 @@ def prevPartialFit : Calc Quantity := do
       p-Wert 0,05 oder mehr beträgt.") (some "b₂ · ln 2")
   if l == .de then
     let how := if f.pValue2 ≥ 0.05 then "weitgehend" else "nur zum Teil"
-    return { value := f.slope2 * Float.log 2, text := s!"{how} der der gesamten \
+    return { value := f.slope2 * Float.log 2, text := s!"{how} derjenige der gesamten \
       Gesundheitsausgaben: Bei festgehaltenen Gesundheitsausgaben gehen höhere Präventionsausgaben \
       mit {heldFixedText f l}, und beide zusammen erklären R² = {formatNumberIn l f.r2 2} der \
       Streuung der durch Prävention vermeidbaren Sterblichkeit, gegenüber \
@@ -3683,6 +3691,386 @@ def prevCheaperBetter : Calc Quantity := do
 end Polity.Analyses.Health
 
 open Polity Polity.Doc Polity.Analyses.Health
+
+-- The analysis in German: the same values and figures as the English `doc` below, which, written
+-- with `#doc`, has to end the file.
+#docs (Analysis) Polity.Analyses.Health.docDe "Gesundheitssysteme in Europa" :=
+:::::::
+%%%
+slug := "health"
+date := "2026-12-26"
+summary := "Was Europas Gesundheitssysteme kosten, in Kaufkraft und in Löhnen, und was sie erreichen, gemessen an Sterblichkeit, gesunden Lebensjahren, Zugang und Fehlzeiten; wohin das Geld in Deutschland fließt, im Krankenhaus und außerhalb, wie viel davon Psychotherapie ist, was es für Prävention ausgibt, gemessen an den vermeidbaren Todesfällen, und was die Länder anders machen, die mit weniger Geld gut abschneiden."
+tags := #["Gesundheit", "Deutschland", "Europa"]
+%%%
+
+Im Jahr {value focusYear}[], dem letzten Jahr mit beiden Angaben, gab Deutschland je Einwohner {value focusSpending}[] für Gesundheit aus, gerechnet in Kaufkraftstandards (KKS), sodass eine Einheit in jedem Land etwa gleich viel kauft. Der Median der verglichenen europäischen Länder lag bei {value medianSpending}[]; {value higherSpenders}[]. Für dieses Geld starben in Deutschland vor dem Alter von 75 Jahren {value focusTreatable}[] von 100.000 Menschen an behandelbaren Ursachen; der Median lag bei {value medianTreatable}[].
+
+Diese Analyse fragt, was Deutschland im Vergleich mit den anderen europäischen Ländern für seine Gesundheitsausgaben erhält und wohin das Geld fließt. Sie vergleicht {value countryCount}[] Länder: jedes Land des Katalogs, das die Gesundheitsausgabenrechnung von Eurostat erfasst, jeweils im letzten Jahr mit Angaben sowohl zu den Ausgaben als auch zur behandelbaren Sterblichkeit.
+
+Die behandelbare Sterblichkeit zählt Todesfälle, die eine rechtzeitige und wirksame Versorgung hätte vermeiden können: an einer Blinddarmentzündung, an Krebs, der früh genug entdeckt wird, an einem Herzinfarkt, der rechtzeitig behandelt wird. Sie ist das Ergebnis, das dem, was ein Gesundheitssystem tut, am nächsten kommt, und Eurostat zählt sie in jedem Land auf dieselbe Weise.
+
+# Kosten und Ergebnis
+%%%
+anchor := "cost-and-outcome"
+%%%
+
+:::figure costMortality
+Jeder Punkt ist ein Land. Die gestrichelte Kurve ist die {model "health-regression"}[Regressionsgerade] der Sterblichkeit auf den Logarithmus der Ausgaben; die gestrichelten geraden Linien sind die Mediane. Die Stufenlinie verbindet die Länder, die kein anderes Land zugleich bei den Ausgaben und bei der Sterblichkeit übertrifft.
+:::
+
+Über die Länder erklären die Ausgaben {value rSquared}[] der Streuung der behandelbaren Sterblichkeit, und doppelt so hohe Ausgaben gehen mit {value slopeDoubling}[] Todesfällen je 100.000 weniger einher. Vieles davon ist Wohlstand: Reiche Länder geben mehr aus, und ihre Menschen leben gesünder. Deutschland liegt {value focusResidual}[]: {value furtherAbove}[].
+
+:::figure costLife
+Dasselbe für die Lebenserwartung bei Geburt, die von weit mehr abhängt als von der Versorgung: vom Rauchen, von Ernährung, Alkohol und Einkommen.
+:::
+
+:::figure residuals
+Die behandelbare Sterblichkeit abzüglich dessen, was die Gerade für die Ausgaben jedes Landes erwarten lässt. Deutschland ist blau, die leistungsstarken Länder sind grün.
+:::
+
+# In Löhnen gerechnet
+%%%
+anchor := "counted-in-wages"
+%%%
+
+Kaufkraftstandards bereinigen die Ausgaben um das allgemeine Preisniveau: Ein KKS kauft in jedem Land etwa denselben Korb an Waren und Dienstleistungen. Sie beantworten die Frage, wie viel von dem, was die Menschen sonst kaufen könnten, in die Gesundheit fließt, und sie bleiben hier das wichtigste Maß. Versorgung ist aber vor allem die Arbeit von Menschen, und die Löhne unterscheiden sich zwischen den Ländern stärker als die Preise von Waren. Wo die Löhne gemessen an den Preisen niedrig sind, bezahlt ein für Versorgung ausgegebener KKS mehr Stunden von Ärzten und Pflegekräften als dort, wo die Löhne hoch sind. Ökonomen nennen das die Baumolsche Kostenkrankheit: Dienstleistungen, deren Produktivität langsam wächst, kosten dort mehr, wo die Löhne hoch sind.
+
+Eine zweite Sichtweise zählt daher die {model "spending-in-wages"}[Ausgaben in Löhnen]: die Gesundheitsausgaben je Einwohner als Anteil am durchschnittlichen Jahreslohn je Vollzeitbeschäftigten, beide in Landeswährung und im selben Jahr, sodass weder ein Wechselkurs noch eine Kaufkraftparität eingeht. Deutschland gab für die Gesundheit jedes Einwohners {value focusWageShare}[] eines Durchschnittslohns aus; der Median lag bei {value medianWageShare}[].
+
+:::figure costMortalityWages
+Dasselbe wie in der ersten Abbildung, mit den Ausgaben als Anteil am durchschnittlichen Jahreslohn je Vollzeitbeschäftigten.
+:::
+
+Nach den Ausgaben je Einwohner geordnet, von den höchsten an, steht Deutschland in Kaufkraft auf {value focusRankPps}[] und in Löhnen auf {value focusRankWages}[]. Sein Platz ändert sich kaum, und es liegt weiterhin {value focusResidualWages}[]. Andere Länder verschieben sich weit. Ein Land steigt auf, wo die Löhne gemessen an seinen allgemeinen Preisen niedrig sind, und ab, wo sie hoch sind: am weitesten auf steigen {value moversUp}[], am weitesten ab {value moversDown}[]. {value commuterNote}[]
+
+Die Ausgaben in Löhnen erklären weniger von der Streuung der behandelbaren Sterblichkeit, {value rSquaredWages}[] statt {value rSquared}[]: Vieles von dem, was die Ausgaben in KKS mit der Sterblichkeit gemeinsam haben, ist Wohlstand, und die Division durch den Lohn nimmt einen Teil des Wohlstands heraus. Nach derselben Regel wie zuvor sind die leistungsstarken Länder in Löhnen: {value performerNamesWages}[]. {value performersChange}[].
+
+:::figure lensTable
+Die Ausgaben je Einwohner jedes Landes in beiden Sichtweisen, im selben Jahr, und sein Rang in jeder, von den höchsten an. Ein Land steigt auf, wenn sein Geld im Vergleich zu den anderen mehr Arbeit als Waren kauft.
+:::
+
+Welche Sichtweise die richtige ist, hängt von der Frage ab. Wer fragt, wie viel seiner Mittel ein Land für Gesundheit aufgibt, was seine Menschen sonst hätten kaufen können, für den sind die KKS das richtige Maß, oder der Anteil am BIP. Wer fragt, ob ein Land für sein Geld weniger Versorgung erhält als andere, kommt mit der Lohnsicht näher, weil das Geld vor allem Arbeit kauft. Keine erfasst drei Dinge. Arzneimittel und Medizinprodukte werden auf Weltmärkten zu Preisen gekauft, die nicht den heimischen Löhnen folgen; für sie sind KKS oder sogar Wechselkurse der bessere Maßstab. Die Zusammensetzung der Qualifikationen unterscheidet sich: Was ein Arzt im Verhältnis zum Durchschnittslohn verdient, ist von Land zu Land verschieden, und das eine Land überlässt Pflegekräften, was das andere Ärzten überträgt. Und nur ein Teil der Gesundheitsausgaben bezahlt Löhne, ein Teil, der sich zwischen den Ländern unterscheidet, sodass die richtige Bereinigung irgendwo zwischen den beiden Sichtweisen liegt. Kaufkraftparitäten allein für Gesundheit würden die Frage klären, doch für die Versorgung, die Staat und Versicherungen bezahlen, werden sie größtenteils aus der Bezahlung des Personals abgeleitet, und Eurostat veröffentlicht sie nicht für die Gesundheitsausgaben insgesamt. Die Lohnsicht ist der Ersatz, den ein Leser nachprüfen kann.
+
+# Die leistungsstarken Länder
+%%%
+anchor := "the-high-performers"
+%%%
+
+Die {model "high-performers"}[leistungsstarken Länder] sind die Länder, die weniger ausgeben als der Median und eine niedrigere behandelbare Sterblichkeit haben als der Median. Die Regel findet {value performerCount}[]: {value performerNames}[]. Jedes gibt {value performerSpendingShare}[] dessen aus, was Deutschland ausgibt, und verliert weniger Menschen an behandelbare Ursachen.
+
+:::figure sideBySide
+Der letzte Wert jeder Reihe mit seinem Jahr und der Median aller verglichenen Länder. Der ungedeckte Bedarf zählt Menschen, die eine ärztliche Untersuchung gebraucht, aber nicht erhalten haben, weil sie zu teuer war, der Weg zu weit oder die Wartezeit zu lang.
+:::
+
+:::figure mortalityOverTime
+{value mortalityTrend}[]
+:::
+
+:::figure spendingOverTime
+Ausgaben je Einwohner in Kaufkraftstandards, in jeweiligen Preisen: Der Anstieg enthält die Inflation.
+:::
+
+# Wohin das Geld in Deutschland fließt
+%%%
+anchor := "where-germany-s-money-goes"
+%%%
+
+:::figure byFunction
+Ausgaben je Einwohner nach dem, wofür sie ausgegeben werden, im letzten Jahr jedes Landes.
+:::
+
+Im Jahr {value gapYear}[] gab Deutschland je Einwohner {value totalGap}[] mehr aus als der Mittelwert der leistungsstarken Länder. Der größte Teil des Unterschieds, {value longTermGap}[] oder {value longTermShare}[], ist Langzeitpflege: die Pflege alter und chronisch kranker Menschen. Dieser Teil ist mit Vorsicht zu lesen. Eurostat weist darauf hin, dass die Länder ihn unterschiedlich erfassen, und in Spanien und Italien leisten Familien einen großen Teil dieser Pflege, unbezahlt und ungezählt.
+
+Die stationäre Behandlung, die Behandlung von Patienten, die über Nacht im Krankenhaus bleiben, macht {value inpatientGap}[] aus, oder {value inpatientShare}[] des Unterschieds. Arzneimittel, die außerhalb des Krankenhauses gekauft werden, machen {value medicinesGap}[] aus, oder {value medicinesShare}[]. Die Verwaltung kostet Deutschland {value focusAdministration}[] je Einwohner gegenüber {value performerAdministration}[]: Das deutsche Geld fließt über viele gesetzliche Krankenkassen, die um Mitglieder konkurrieren (der [GKV-Spitzenverband führt sie auf](https://www.gkv-spitzenverband.de/service/krankenkassenliste/krankenkassen.jsp)), das von {value performerNames}[] meist über je ein nationales System.
+
+:::figure functionGap
+Die Ausgaben Deutschlands je Einwohner für jede Funktion abzüglich des Mittelwerts der leistungsstarken Länder.
+:::
+
+Nach den Empfängern des Geldes aufgeteilt, sieht der Unterschied anders aus. Deutschlands Krankenhäuser erhalten je Einwohner nur {value hospitalGap}[] mehr als die der leistungsstarken Länder, obwohl Deutschland viel mehr für stationäre Behandlung ausgibt: In Spanien und Italien leisten die Krankenhäuser auch einen großen Teil der ambulanten Versorgung, die in Deutschland niedergelassene Ärzte in eigenen Praxen erbringen. Diese Praxen erhalten zusammen mit den ambulanten Pflegediensten {value ambulatoryGap}[] mehr, die Pflegeheime {value residentialGap}[] mehr.
+
+:::figure byProvider
+Dasselbe Geld, nach seinen Empfängern aufgeteilt.
+:::
+
+:::figure providerGap
+Die Ausgaben Deutschlands je Einwohner bei jeder Art von Leistungserbringer abzüglich des Mittelwerts der leistungsstarken Länder.
+:::
+
+# Krankenhäuser
+%%%
+anchor := "hospitals"
+%%%
+
+Deutschland hat {value focusBeds}[] Krankenhausbetten je 100.000 Einwohner, {value bedsRank}[]; die leistungsstarken Länder haben im Mittel {value performerBeds}[]. Ein Patient bleibt in Deutschland im Durchschnitt {value focusStay}[] im Krankenhaus, gegenüber {value performerStay}[]. Deutschland beschäftigt außerdem {value focusNurses}[] Pflegekräfte je 100.000 Einwohner gegenüber {value performerNurses}[], verteilt aber auf viel mehr Betten und Patienten.
+
+:::figure beds
+Krankenhausbetten je 100.000 Einwohner. Die gestrichelte Linie ist der Median.
+:::
+
+:::figure stay
+Die durchschnittliche Dauer eines Krankenhausaufenthalts zur kurativen Behandlung.
+:::
+
+:::figure bedsOverTime
+Deutschland hat seit 2000 Betten abgebaut, wie die anderen auch, aber es begann auf hohem Niveau und ist dort geblieben.
+:::
+
+# Was die Versorgung außerhalb des Krankenhauses kostet
+%%%
+anchor := "what-care-outside-hospital-costs"
+%%%
+
+Die Versorgung außerhalb des Krankenhauses ist, was Ärzte, Zahnärzte und andere Gesundheitsberufe in ihren Praxen leisten, was Labore und Rettungsdienste leisten, und die Arzneimittel und Hilfsmittel, die in Apotheken und Geschäften gekauft werden. Sie kostete Deutschland {value focusOutsideHospital}[] je Einwohner, {value outsideHospitalShare}[] aller seiner Gesundheitsausgaben, {value rankOutsideHospital}[] von den höchsten an gezählt; der Median der verglichenen Länder lag bei {value medianOutsideHospital}[]. Die größten Posten Deutschlands sind {value largestItems}[].
+
+:::figure ambulatoryByFunction
+Ausgaben je Einwohner für die Versorgung außerhalb des Krankenhauses nach Funktion, im letzten Jahr jedes Landes: ambulante Behandlung, häusliche Behandlung, Nebenleistungen und medizinische Güter. Die häusliche Pflege fehlt: Sie ist Langzeitpflege und oben gezählt. {value unsplitFunctions}[]
+:::
+
+Wo Deutschland mehr ausgibt als der Median, ist es weniger bei den Ärzten als bei dem, was sie umgibt. Verschriebene Arzneimittel kosten {value prescribedFocus}[] je Einwohner gegenüber einem Median von {value prescribedMedian}[], {value prescribedRank}[] von den höchsten an unter den Ländern, die sie melden. Zahnärzte kosten {value dentistsFocus}[] gegenüber {value dentistsMedian}[], {value dentistsRank}[] von den höchsten an. Physiotherapeuten, Psychotherapeuten und andere Gesundheitsberufe mit der ambulanten Rehabilitation kosten {value otherFocus}[] gegenüber {value otherMedian}[]; Hörgeräte, Brillen, Rollstühle und andere Hilfsmittel {value appliancesFocus}[] gegenüber {value appliancesMedian}[]; Rettungswagen und andere Krankentransporte {value transportFocus}[] gegenüber {value transportMedian}[]; Labore und Bildgebung {value labFocus}[] gegenüber {value labMedian}[]. Die ärztliche Versorgung selbst kostet weniger als der Median, soweit die Länder sie gleich einordnen: die Allgemeinmedizin {value gpFocus}[] gegenüber {value gpMedian}[], die Fachärzte {value specialistsFocus}[] gegenüber {value specialistsMedian}[].
+
+:::figure outsideHospitalGap
+Die Ausgaben Deutschlands je Einwohner für jeden Posten abzüglich des Medians der Länder, die ihn melden.
+:::
+
+:::figure ambulatoryTable
+Jeder Posten für Deutschland, sein Median und der Rang Deutschlands unter den Ländern, die ihn melden, und das Land, das am meisten dafür ausgibt.
+:::
+
+Über den größten Posten sagt die Lohnsicht am wenigsten. Arzneimittelpreise folgen nicht den heimischen Löhnen: Sie werden vom Hersteller und in den Verhandlungen jedes Landes festgelegt und unterscheiden sich stark zwischen den Ländern. In Deutschland wird ein neues Arzneimittel in den ersten Monaten zu dem Preis verkauft, den sein Hersteller verlangt, bevor der mit den Krankenkassen verhandelte Preis gilt.
+
+Nach den Empfängern des Geldes aufgeteilt, kehrt sich das Bild der Ärzte um. Deutschlands Arztpraxen erhalten {value practicesFocus}[] je Einwohner gegenüber einem Median von {value practicesMedian}[], weil in Deutschland Fachärzte ambulante Patienten in eigenen Praxen behandeln, während sie in den meisten anderen Ländern in den Ambulanzen der Krankenhäuser oder in ambulanten Zentren arbeiten. Deutschlands ambulante Zentren erhalten {value centresFocus}[] je Einwohner, gegenüber einem Median von {value centresMedian}[]. Die Apotheken erhalten {value pharmaciesFocus}[] gegenüber {value pharmaciesMedian}[]. Die ambulanten Pflegedienste erhalten {value homeServicesFocus}[] gegenüber {value homeServicesMedian}[], vor allem für die Pflege von Menschen, die auf Hilfe angewiesen sind, die die Aufteilung nach Funktionen als Langzeitpflege zählt.
+
+Nach Leistungserbringern gezählt, kostet die Versorgung außerhalb des Krankenhauses Deutschland {value focusProviderTotal}[] je Einwohner gegenüber einem Median von {value medianProviderTotal}[]: {value rankProviderTotal}[] von den höchsten an, gegenüber {value rankOutsideHospital}[] nach Funktionen. Die beiden Summen zählen Verschiedenes. Nach Leistungserbringern enthält das Geld der ambulanten Pflegedienste ihre Pflege von Menschen, die auf Hilfe angewiesen sind, die die Aufteilung nach Funktionen als Langzeitpflege weglässt; und die ambulante Versorgung, die Krankenhäuser leisten, wird bei den Krankenhäusern gezählt, nicht hier. Deutschland pflegt viele Menschen zu Hause und überlässt die ambulante Versorgung eher den Praxen als den Krankenhäusern, sodass beide Unterschiede seinen Platz anheben.
+
+:::figure ambulatoryByProvider
+Dieselbe Versorgung, nach den Empfängern des Geldes aufgeteilt: Praxen, ambulante Zentren, ambulante Pflegedienste, Erbringer von Nebenleistungen und Einzelhandel. Die Ambulanzen der Krankenhäuser werden bei den Krankenhäusern gezählt, oben. {value unsplitProviders}[]
+:::
+
+:::figure ambulatoryProviderTable
+Jeder Leistungserbringer für Deutschland, sein Median und der Rang Deutschlands, und das Land, dessen Leistungserbringer dieser Art am meisten erhalten.
+:::
+
+# Psychotherapie unter den sonstigen Gesundheitsberufen
+%%%
+anchor := "psychotherapy-among-the-other-practitioners"
+%%%
+
+Die Gesundheitsausgabenrechnung zählt die Praxen von Psychotherapeuten, Physiotherapeuten, Hebammen und anderen Gesundheitsberufen, die keine Ärzte sind, als einen Leistungserbringer und die ambulante Versorgung, die sie leisten, als eine Funktion: Die Rechnung keines Landes sagt, wie viel davon Psychotherapie ist. Nationale Quellen füllen einen Teil der Lücke, die deutschen am besten. Die gesetzliche Krankenversicherung bezahlt die Psychotherapie aus einem eigenen Konto, außerhalb der ärztlichen Budgets, und der Betrag stieg in jeweiligen Preisen von {value psyGrowth}[]. Im Jahr {value psyFocusYear}[] machte er {value psyFocusShare}[] von allem aus, was Deutschland in den Praxen sonstiger Gesundheitsberufe ausgab, oder {value psyFocusPps}[] je Einwohner.
+
+Aus dem Konto werden auch Ärzte bezahlt, die Psychotherapie geben, und ihre Praxen werden bei den Ärzten gezählt. Im Jahr 2018 gingen {value nonPhysicianPercent}[] der Honorare an psychologische Psychotherapeuten und an Kinder- und Jugendlichenpsychotherapeuten, sodass die Psychotherapie eher {value psyFocusShareNonPhysician}[] der Ausgaben bei den sonstigen Gesundheitsberufen ausmacht. Physiotherapie, Ergotherapie und Logopädie und die anderen Heilmittel, die Ärzte verordnen und die gesetzliche Krankenversicherung bezahlt, nehmen {value remediesShare}[] ein. Der Rest ist, was die gesetzliche Krankenversicherung Hebammen und den anderen Gesundheitsberufen zahlt, und was private Versicherungen, Patienten und andere Zahler in all diesen Praxen ausgeben. Das Konto zählt nur die Psychotherapie, die außerhalb der ärztlichen Budgets bezahlt wird; was innerhalb von ihnen bezahlt wird, fehlt. Der Anteil ist daher insofern zu hoch, als das Konto Ärzte enthält, deren Praxen nicht zu den sonstigen Gesundheitsberufen gehören, und insofern zu niedrig, als er weglässt, was private Versicherungen und Patienten für Psychotherapie zahlen und was innerhalb der ärztlichen Budgets bezahlt wird. Psychiater sind Ärzte: Ihre Versorgung und die Psychotherapie, die sie geben, werden bei den Arztpraxen gezählt.
+
+:::figure psychotherapySplit
+Die Ausgaben Deutschlands in den Praxen sonstiger Gesundheitsberufe, aus der Gesundheitsausgabenrechnung, und was die gesetzliche Krankenversicherung davon für Psychotherapie (ihr Konto 04003) und für Physiotherapie und andere Heilmittel zahlt, Jahr für Jahr. Destatis, das die deutsche Rechnung erstellt, teilt das Konto 04003 seit der Revision seiner Rechnung mit dem Berichtsjahr 2018 nach den Leistungserbringern auf, und die Abbildung beginnt in diesem Jahr: Die Psychotherapie psychologischer Psychotherapeuten wird bei den sonstigen Gesundheitsberufen gezählt, die von Ärzten bei den Arztpraxen (seine Methodenbeschreibung, 2020).
+:::
+
+:::figure psychotherapyOverTime
+Was die gesetzliche Krankenversicherung in Deutschland für ambulante Psychotherapie und für Heilmittel zahlt, in Millionen Euro in jeweiligen Preisen, aus ihren endgültigen Rechnungsergebnissen (KJ1).
+:::
+
+Andere Länder veröffentlichen weniger, und was sie veröffentlichen, zählt Verschiedenes. In der Schweiz rechnen Psychologinnen und Psychologen seit 2022 auf ärztliche Anordnung selbst mit der obligatorischen Krankenpflegeversicherung ab, nicht mehr als Angestellte eines Arztes; die Umstellung war 2023 abgeschlossen, als die Schweizer Ausgaben bei den sonstigen Gesundheitsberufen sprunghaft stiegen. Die Psychotherapie machte 2024 {value psySwissShare}[] davon aus, {value psySwissPps}[] je Einwohner. Der Betrag ist das, was unter der obligatorischen Versicherung abgerechnet wurde, einschließlich dessen, was die Patienten als Kostenbeteiligung selbst zahlen; der Betrag für 2024 ist geschätzt; und er enthält die Psychotherapie der Spitalambulatorien, die {value swissHospitalPercent}[] davon abrechneten und die die Rechnung bei den Krankenhäusern zählt. Nur das gezählt, was Psychotherapeuten aus eigener Praxis abrechneten, beträgt der Anteil etwa {value psySwissSharePractices}[]. Die österreichischen Sozialversicherungsträger gaben nach einer einzelnen Zahl des Psychotherapeutenverbands, deren Umfang nicht klar ist, 2022 {value psyAustriaShare}[] dessen für Psychotherapie aus, was Österreich bei den sonstigen Gesundheitsberufen ausgab, {value psyAustriaPps}[] je Einwohner; Österreicher bezahlen einen großen Teil ihrer Psychotherapie selbst, mit einem Zuschuss ihrer Versicherung. Für die anderen gibt es keine vergleichbare Reihe. In den Niederlanden wird die psychologische Grundversorgung seit 2022 nicht mehr gesondert gezählt, als sich die Vergütung der Versorgung änderte; das französische Programm erstatteter Sitzungen bei Psychologen meldet seit 2022 nur seine Summen; die englischen Talking Therapies sind Dienste des National Health Service, keine Praxen; und für die nordischen Länder wurden keine solchen Zahlen gefunden. Die Tabelle ist daher ein grober Anhaltspunkt, keine Rangfolge.
+
+:::figure psychotherapyTable
+Die von der öffentlichen Versicherung bezahlte Psychotherapie, als Anteil an den Ausgaben jedes Landes in den Praxen sonstiger Gesundheitsberufe und in KKS je Einwohner, im letzten Jahr mit beiden Angaben. Gezählt wird nur die öffentliche Versicherung, während die Ausgaben bei den sonstigen Gesundheitsberufen alle Zahler umfassen.
+:::
+
+# Wer zahlt, und wer verzichtet
+%%%
+anchor := "who-pays-and-who-goes-without"
+%%%
+
+Was Deutschland für sein Geld erhält, ist ein leichter Zugang. Nur {value focusUnmet}[] der Menschen in Deutschland verzichteten auf eine Untersuchung, die sie brauchten, gegenüber {value performerUnmet}[] in den leistungsstarken Ländern, und die Haushalte zahlen {value focusOutOfPocket}[] der Kosten selbst, gegenüber {value performerOutOfPocket}[]. Einen Teil dessen, was die leistungsstarken Länder sparen, zahlen ihre Patienten am Schalter oder mit Warten.
+
+:::figure outOfPocket
+Der Anteil der Gesundheitsausgaben, den die Haushalte bei der Behandlung selbst zahlen.
+:::
+
+:::figure unmet
+Personen ab 16 Jahren, die eine Untersuchung gebraucht, aber nicht erhalten haben.
+:::
+
+:::figure unmetReasons
+Der Anteil der Menschen, die eine Untersuchung gebraucht, aber nicht erhalten haben, nach dem Hauptgrund, den sie angaben, im letzten Jahr jedes Landes.
+:::
+
+Aus keinem der beiden Gründe verzichten Menschen in Deutschland oft: {value unmetCostFocus}[] wegen der Kosten, gegenüber einem Median von {value unmetCostMedian}[], und {value unmetWaitingFocus}[] wegen der Wartezeit, gegenüber {value unmetWaitingMedian}[] ({value unmetWaitingRank}[] vom besten Wert an). Der dritte Grund, die Entfernung, spielt in Deutschland fast keine Rolle: {value unmetDistanceFocus}[]. Die Anteile sind klein, und ebenso die Stichproben dahinter: Eurostat kennzeichnet die deutschen Werte als wenig verlässlich, {value unreliableYears}[]. Der ungedeckte Bedarf wegen Wartezeiten veränderte sich von {value waitingRecent}[]. Die Erhebung zählt nur den Bedarf, den die Menschen empfanden und der nicht gedeckt wurde; über die Qualität der Versorgung, die sie erhielten, sagt sie nichts.
+
+# Jenseits der behandelbaren Sterblichkeit
+%%%
+anchor := "beyond-treatable-mortality"
+%%%
+
+Die behandelbare Sterblichkeit misst eines von dem, was ein Gesundheitssystem tut. Andere Maße betrachten, wie lange die Menschen in guter Gesundheit leben, wie viele durch ihre Gesundheit eingeschränkt sind und wie viel Arbeit Krankheit kostet. Jedes stammt aus einer eigenen Quelle und hat eigene Schwächen, und keines ist für sich ein Urteil. Zwei Schwächen wiegen für Deutschland am schwersten. Die Erhebung hinter den gesunden Lebensjahren, der Einschränkung, der selbst eingeschätzten Gesundheit und dem ungedeckten Bedarf ging 2020 im Mikrozensus auf, und Eurostat kennzeichnet seither Brüche in den deutschen Reihen. Ein solcher Bruch veraltet nicht; ein Maß mit einem Bruch wird daher nur verglichen, wo der Wert Deutschlands von 2019, vor dem Übergang, auf derselben Seite des Medians liegt wie sein letzter Wert, sodass der Bruch nicht entscheiden kann, ob Deutschland besser oder schlechter abschneidet. Diese Prüfung bestehen: {value metricsBreakKept}[]; nicht bestehen: {value metricsBroken}[]. Und Fehlzeiten sind nicht besser, weil sie niedrig sind.
+
+:::figure scorecard
+Der letzte Wert Deutschlands bei jedem Maß, der Median der verglichenen Länder und sein Rang vom besten Wert an. Die nächsten beiden Spalten geben an, wie weit Deutschland von der Regressionsgeraden des Maßes auf die Ausgaben je Einwohner liegt, in KKS und in Löhnen, mit umgekehrtem Vorzeichen, wo nötig, sodass eine positive Zahl besser ist, als die Ausgaben erwarten lassen. Die letzte Spalte sagt, ob das Maß für Deutschland vergleichbar ist. Wo die deutsche Reihe nach dem Übergang der Erhebung in den Mikrozensus 2020 bricht, ist zur Prüfung der Rang angegeben, den Deutschland mit seinem Wert von 2019, vor dem Übergang, hätte; das Maß wird nur verglichen, wenn dieser Wert auf derselben Seite des Medians liegt wie der letzte. Die Fehlzeiten sind nur zur Einordnung gezeigt.
+:::
+
+Die Lebenserwartung bei Geburt beträgt in Deutschland {value lifeFocus}[], gegenüber einem Median von {value lifeMedian}[] ({value lifeRank}[]). Bei der durch Prävention vermeidbaren Sterblichkeit, den Todesfällen, die öffentliche Gesundheit und Prävention hätten vermeiden können, steht Deutschland auf {value preventableRank}[] vom besten Wert an; bei der behandelbaren Sterblichkeit auf {value treatableRank}[]. Diese drei werden aus den Sterberegistern berechnet, in jedem Land nach denselben Regeln.
+
+Die gesunden Lebensjahre nicht. Sie verbinden die Sterberaten mit den Antworten auf die Frage nach der Einschränkung, unten, und erben deren Schwächen, in Deutschland vor allem den Übergang der Erhebung in den Mikrozensus. Die letzten deutschen Werte sind {value hlyFocus}[] bei Geburt, gegenüber einem Median von {value hlyMedian}[] ({value hlyRank}[]), und {value hly65Focus}[] mit 65, gegenüber {value hly65Median}[] ({value hly65Rank}[]). Doch die eigene Reihe bei Geburt ging von {value hlyBreak}[]; mit 65 von {value hly65Break}[]. Eine Veränderung dieser Größe in einem Jahr, das Eurostat als Bruch kennzeichnet, sagt mehr über die Erhebung als über die Gesundheit. Mit seinen Werten von 2019 stünde Deutschland bei Geburt {value hlyPreBreak}[] und mit 65 {value hly65PreBreak}[]. Weder sein letzter Rang noch der von 2019 lässt sich für bare Münze nehmen, und der Vergleich unten zählt keinen von beiden.
+
+:::figure costHealthyYears
+Die Ausgaben je Einwohner jedes Landes und die Jahre, die eine Person mit 65 noch ohne Einschränkung erwarten kann, mit der Regressionsgeraden, den Medianen und der Grenze. Der Wert Deutschlands ist wegen der Brüche in seiner Reihe nicht mit den anderen vergleichbar.
+:::
+
+:::figure costHealthyYearsWages
+Dasselbe, mit den Ausgaben als Anteil am Durchschnittslohn.
+:::
+
+:::figure healthyYearsRanking
+Gesunde Lebensjahre mit 65, im letzten Jahr jedes Landes. Der Wert Deutschlands ist wegen der Brüche in seiner Reihe nicht mit den anderen vergleichbar.
+:::
+
+:::figure costPreventable
+Ausgaben und durch Prävention vermeidbare Sterblichkeit: Todesfälle, die Prävention und öffentliche Gesundheit hätten vermeiden können.
+:::
+
+# Einschränkung und Gesundheit, wie die Menschen sie sehen
+%%%
+anchor := "limitation-and-health-as-people-see-it"
+%%%
+
+Die EU-SILC fragt alle ab 16 Jahren, ob ein gesundheitliches Problem sie seit mindestens sechs Monaten bei den Tätigkeiten eingeschränkt hat, die Menschen üblicherweise ausüben. {value limitationFocus}[] der Menschen in Deutschland bejahen das, gegenüber einem Median von {value limitationMedian}[] ({value limitationRank}[] vom besten Wert an). Der deutsche Anteil ging von {value limitationBreak}[]; mit seinem Wert von 2019 stünde Deutschland {value limitationPreBreak}[]. {value goodHealthFocus}[] bezeichnen ihre Gesundheit als gut oder sehr gut, gegenüber {value goodHealthMedian}[] ({value goodHealthRank}[]). Beides sind Antworten auf eine Frage, keine Diagnosen. Der Wortlaut der Frage unterscheidet sich zwischen den Sprachen, und ebenso, was die Menschen als Einschränkung zählen: Finnland, Norwegen, die Niederlande und die Schweiz melden viele Einschränkungen, und doch leben Norweger und Schweizer mit am längsten. Auch wie die Erhebung durchgeführt wird, spielt eine Rolle. In Deutschland ist sie seit 2020 Teil des Mikrozensus, meist auf Papier oder online beantwortet, und Eurostat kennzeichnet Brüche in den deutschen Reihen.
+
+:::figure limitationRanking
+Personen ab 16 Jahren, die seit mindestens sechs Monaten durch ein gesundheitliches Problem im Alltag eingeschränkt oder stark eingeschränkt sind. Der Wert Deutschlands ist wegen der Brüche in seiner Reihe nicht mit den anderen vergleichbar.
+:::
+
+:::figure costLimitation
+Ausgaben und Einschränkung im Alltag.
+:::
+
+# Krankheitsbedingte Fehlzeiten
+%%%
+anchor := "sick-leave"
+%%%
+
+Die OECD zählt die Wochen krankheitsbedingter Fehlzeit je Vollzeitbeschäftigten aus den Arbeitskräfteerhebungen: was Beschäftigte über ihre Abwesenheit in der Woche angeben, nach der die Erhebung fragt, ganze und angebrochene Wochen zusammen. Es sind nicht die Aufzeichnungen dessen, was Versicherungen oder Arbeitgeber zahlen. Beschäftigte in Deutschland fehlten {value sickLeaveFocus}[] im Jahr, etwa {value sickLeaveDays}[], gegenüber einem Median von {value sickLeaveMedian}[]: {value sickLeavePlace}[] von den wenigsten an. Die deutsche Reihe hat eine Lücke, wo die Arbeitskräfteerhebung in den Mikrozensus überging: {value sickLeaveGap}[], ein Rückgang, den die Änderung der Erhebung besser erklärt als eine Änderung der Gesundheit. Danach ging sie von {value sickLeave2023}[]. Von 2022 auf 2023 sanken die Fehlzeiten in {value sickLeaveOthers2023}[]. Die deutschen Fehlzeiten haben seither {value sickLeaveLevels}[] erreicht, den letzten Jahren vor der Lücke. Ob die niedrigen Werte von 2021 und 2022 eher zu den ersten Jahren des Mikrozensus als zur Gesundheit gehören, lässt sich der Reihe nicht entnehmen. Die elektronische Arbeitsunfähigkeitsbescheinigung von 2023 erklärt den Anstieg nicht, da eine Antwort in der Erhebung nicht von ihr abhängt.
+
+Fehlzeiten messen die Regeln und Gepflogenheiten des Arbeitsmarkts ebenso wie die Gesundheit. In Deutschland zahlen die Arbeitgeber bei einer Krankheit bis zu sechs Wochen den vollen Lohn, ohne Karenztage, sobald das Arbeitsverhältnis vier Wochen besteht ([§ 3](https://www.gesetze-im-internet.de/entgfg/__3.html) und [§ 4](https://www.gesetze-im-internet.de/entgfg/__4.html) des Entgeltfortzahlungsgesetzes); wo das Krankengeld erst nach Karenztagen einsetzt oder weniger zahlt, gehen mehr Menschen krank zur Arbeit. Das ändert, wie viel Fehlzeit sie nehmen, nicht, wie die Erhebung sie zählt. Ein niedriger Wert ist an sich nicht besser: Wer krank arbeitet, ist dadurch nicht gesünder. Die Fehlzeiten sind daher nur zur Einordnung gezeigt: Sie werden von den wenigsten an eingeordnet, nicht vom besten Wert an, nicht den Ausgaben gegenübergestellt und zählen nicht zu den Maßen, bei denen Deutschland besser oder schlechter abschneidet.
+
+:::figure sickLeaveRanking
+Wochen krankheitsbedingter Fehlzeit je Vollzeitbeschäftigten und Jahr, aus Arbeitskräfteerhebungen.
+:::
+
+:::figure sickLeaveOverTime
+Fehlzeiten in Deutschland und den leistungsstarken Ländern seit 2010. Die deutsche Reihe hat eine Lücke, wo ihre Erhebung in den Mikrozensus überging.
+:::
+
+# Funktionsniveau
+%%%
+anchor := "functioning"
+%%%
+
+Eine Skala des Funktionsniveaus von 1 bis 100, auf der 100 bedeutet, ohne Schwierigkeiten arbeiten und unter anderen leben zu können, gibt es: die Global Assessment of Functioning (GAF), Achse V der vierten Auflage des amerikanischen Handbuchs psychischer Störungen, DSM-IV, die in der deutschen Psychiatrie, Psychosomatik und Rehabilitation noch verwendet wird. Ihr Nachfolger im DSM-5 ist der Fragebogen der WHO zur Behinderung, WHODAS 2.0. Der Barthel-Index reicht von 0 bis 100, misst aber nur die Selbständigkeit im Alltag; der Grad der Behinderung (GdB) des deutschen Rechts reicht von 20 bis 100, in umgekehrter Richtung. Den GAF-Wert schätzt ein Kliniker bei Patienten ein; es gibt daher keine Zahlen für ganze Bevölkerungen und keine, nach denen sich Länder vergleichen ließen; das nächste Maß für Bevölkerungen ist der Anteil der im Alltag Eingeschränkten, oben.
+
+Es gibt Studien an Patienten. Eine deutsche Studie mit dem GAF begleitete Versicherte der Techniker Krankenkasse, einer großen Krankenkasse, von 2005 bis 2009 durch eine ambulante Psychotherapie. Bei den {value gafPatients}[] Patienten, die ihre Therapeuten zu Beginn und am Ende einschätzten, stieg der GAF-Wert von {value gafBefore}[] auf {value gafAfter}[], um {value gafChange}[]. Der Anteil der Arbeitsfähigen, zu beiden Zeitpunkten für {value ablePatients}[] Patienten erfasst, ging von {value ableBefore}[] auf {value ableAfter}[]. Gezählt werden nur Patienten, die zu beiden Zeitpunkten eingeschätzt wurden: Wer die Therapie abbrach oder an ihrem Ende nicht eingeschätzt wurde, fehlt, und da es diesen Patienten wahrscheinlich schlechter erging, ist die Veränderung nach oben verzerrt. Es ist ein Vorher-nachher-Vergleich, kein Vergleich mit unbehandelten Patienten, und die Therapeuten schätzten ihre eigenen Patienten ein. Die Studie war ein Versuch mit Rückmeldung, bei dem die Therapeuten der einen Gruppe Berichte über den Fortschritt ihrer Patienten erhielten; den GAF-Wert hob das nicht: {value gafEndGap}[] (p = {value gafEndP}[] in der Studie). Die Evaluationen der Psychotherapiereform von 2017, vom Innovationsfonds des Gemeinsamen Bundesausschusses finanziert, berichten den GAF-Wert nicht.
+
+:::figure gafTable
+Das Funktionsniveau vor und nach ambulanter Psychotherapie, von den Therapeuten auf der GAF-Skala von 1 bis 100 eingeschätzt, und der Anteil der arbeitsfähigen Patienten, für die zu beiden Zeitpunkten eingeschätzten Patienten; die Studie erfasst beides für unterschiedlich viele Patienten. In einer Gruppe erhielten die Therapeuten während der Studie Rückmeldungen über den Fortschritt ihrer Patienten.
+:::
+
+# Prävention
+%%%
+anchor := "prevention"
+%%%
+
+Die durch Prävention vermeidbare Sterblichkeit, oben, zählt Todesfälle, die Prävention und öffentliche Gesundheit hätten vermeiden können. Was geben die Länder für Prävention aus, und gehen höhere Ausgaben mit weniger solchen Todesfällen einher? Die Gesundheitsausgabenrechnung zählt sie als eine Funktion, die Prävention: Programme, deren Hauptzweck es ist, Menschen vor Krankheit zu bewahren oder eine Krankheit früh zu erkennen. Sie teilt sie in sechs Arten von Programmen auf: Information, Aufklärung und Beratung; Impfungen; Früherkennung von Krankheiten, etwa Krebsfrüherkennung; Überwachung des Gesundheitszustands gesunder Menschen, etwa Gesundheitsuntersuchungen und arbeitsmedizinische Betreuung; epidemiologische Überwachung und Krankheitsbekämpfung; und Vorsorge für Katastrophen und Notlagen.
+
+Die Rechnung zählt weniger Prävention, als stattfindet, und sie zählt sie nicht überall gleich. Eine Umfrage unter den Korrespondenten der OECD ergab ([OECD Health Working Paper 101](https://doi.org/10.1787/f19e803c-en), Kasten 2), dass die Prävention in den meisten Ländern unterschätzt wird: Beratung und Routineuntersuchungen in einer gewöhnlichen Sprechstunde werden meist als kurative Behandlung gezählt, Impfungen außerhalb eines organisierten Programms ebenso, und manche Länder zählen die Laborarbeit der Früherkennung als Nebenleistung. Vorbeugende Arzneimittel, etwa gegen Bluthochdruck, werden als medizinische Güter gezählt, und die Arbeit der öffentlichen Gesundheit jenseits der Versorgung, etwa Lebensmittelsicherheit, Umweltschutz oder die Gesetze gegen das Rauchen, liegt außerhalb der Rechnung oder wird als Verwaltung gezählt. Die arbeitsmedizinische Betreuung wird als Überwachung des Gesundheitszustands gezählt und vor allem von den Arbeitgebern bezahlt, und mehrere Länder melden nichts von dem, was Arbeitgeber für Prävention zahlen, eher mangels Daten als mangels solcher Betreuung (Ziffer 40). Wie groß die Unterschiede der Verbuchung sind, ist nicht bekannt; sie können daher einen Teil des deutschen Vorsprungs unten erklären, namentlich bei der epidemiologischen Überwachung und Krankheitsbekämpfung und bei der Überwachung des Gesundheitszustands, zu der die arbeitsmedizinische Betreuung gehört.
+
+Im Jahr {value preventionYearText}[] gab Deutschland je Einwohner {value prevFocus}[] für Prävention aus, gegenüber einem Median von {value prevMedian}[]: {value prevRank}[] von den höchsten an, {value prevAbove}[]. {value prevBreaks}[]. Das waren {value prevShare}[] seiner Gesundheitsausgaben, gegenüber einem Median von {value prevShareMedian}[] ({value prevShareRank}[]). Seit 2020 enthalten die Zahlen die Kosten der Pandemie, da Tests und Impfungen gegen COVID-19 großenteils als Prävention gezählt werden. Die deutschen Präventionsausgaben erreichten ihren Höchststand mit {value prevPeak}[]. Für dieses Jahr zählen die nachrichtlichen Positionen von Eurostat {value covidPart}[]; die Positionen zählen die Kosten der Pandemie, wo immer sie verbucht sind, nicht alles davon ist also Prävention. In Deutschland wuchsen bis zu diesem Jahr am stärksten {value partGrowthPeak}[]: Deutschland scheint die Tests als Früherkennung von Krankheiten zu verbuchen. {value prevMissing}[].
+
+Vor der Pandemie, im Jahr {value beforePandemicText}[], gab Deutschland je Einwohner {value prevFocus2019}[] für Prävention aus, gegenüber einem Median von {value prevMedian2019}[]: {value prevRank2019}[] von den höchsten an, {value prevAbove2019}[]. Sein Anteil an den Gesundheitsausgaben betrug {value prevShare2019}[], gegenüber {value prevShareMedian2019}[] ({value prevShareRank2019}[]). Deutschland gibt je Einwohner viel für Prävention aus, wie es viel für Gesundheit ausgibt: Bei den Gesundheitsausgaben je Einwohner stand es in diesem Jahr auf {value spendingRank2019}[]. In Landeswährung gerechnet und mit den Verbraucherpreisen deflationiert, veränderten sich seine Präventionsausgaben je Einwohner von {value beforePandemicText}[] bis {value preventionYearText}[] um {value prevRealChange}[], seine Gesundheitsausgaben insgesamt um {value healthRealChange}[].
+
+:::figure preventionTable
+Die Präventionsausgaben Deutschlands je Einwohner in KKS und als Anteil an seinen Gesundheitsausgaben, der Median der Länder, die sie für das Jahr melden, und der Rang Deutschlands von den höchsten an. Die Jahre ab 2020 enthalten die Kosten der Tests und Impfungen gegen COVID-19.
+:::
+
+:::figure preventionOverTime
+Die Präventionsausgaben als Anteil an den Gesundheitsausgaben, für Deutschland, die leistungsstarken Länder und den Median der Länder, die sie für das jeweilige Jahr melden. Der Anstieg von 2020 bis {value prevPeakYear}[] sind vor allem die Kosten der Pandemie.
+:::
+
+## Wofür das Geld ausgegeben wird
+%%%
+anchor := "what-the-money-pays-for"
+%%%
+
+:::figure preventionByPart
+Präventionsausgaben je Einwohner nach Art des Programms, im Jahr {value beforePandemicText}[], vor der Pandemie. Wo ein Land die Arten nicht oder nicht alle meldet, ist der Rest als nicht aufgeteilt gezeigt, ebenso die sechste Art, die Vorsorge für Katastrophen und Notlagen, die Deutschland nicht meldet; die Länder verbuchen zudem dasselbe Programm unter verschiedenen Arten.
+:::
+
+:::figure preventionPartTable
+Die Ausgaben Deutschlands je Einwohner für jede Art der Prävention in KKS, der Median der Länder, die die Art melden, und der Rang Deutschlands von den höchsten an, vor der Pandemie und im letzten Jahr.
+:::
+
+Vor der Pandemie gab Deutschland mehr aus als der Median für {value partsAboveMedian}[]. Von {value beforePandemicText}[] bis {value preventionYearText}[] wuchs in Deutschland am stärksten: {value partGrowth}[].
+
+:::figure preventionByPartLatest
+Dasselbe im letzten Jahr.
+:::
+
+## Wer sie bezahlt
+%%%
+anchor := "who-pays-for-it"
+%%%
+
+Im Jahr {value preventionYearText}[] zahlte die Pflichtversicherung, in Deutschland vor allem die gesetzliche Krankenversicherung, {value insuranceShare}[] der deutschen Präventionsausgaben ({value insuranceShare2019}[] im Jahr {value beforePandemicText}[]) und Bund, Länder und Gemeinden {value governmentShare}[] ({value governmentShare2019}[] im Jahr {value beforePandemicText}[], {value governmentSharePeak}[]). Die Arbeitgeber zahlten {value employerShare}[], vor allem für die arbeitsmedizinische Betreuung. Über die Länder, die ihn melden, betrug der Median des Arbeitgeberanteils {value employerShareMedian}[]. Wo ein Land zählt, was die Arbeitgeber zahlen, und ein anderes nicht, sind die beiden nicht gleich.
+
+:::figure preventionByPayer
+Präventionsausgaben je Einwohner nach Zahler, im Jahr {value preventionYearText}[]: staatliche Systeme, Pflichtkrankenversicherung, Arbeitgeber und die Haushalte direkt; der Rest sind freiwillige Versicherungen, gemeinnützige Organisationen, die übrige Welt (System HF.4, etwa aus dem Ausland bezahlte Versorgung) und unbekannte Zahler.
+:::
+
+## Prävention und vermeidbare Todesfälle
+%%%
+anchor := "prevention-and-preventable-deaths"
+%%%
+
+Der Vergleich mit den Ergebnissen wird im Jahr {value beforePandemicText}[] angestellt, vor der Pandemie, als weder die Präventionsausgaben noch die Sterblichkeit die Kosten und die Todesfälle von COVID-19 enthielten. In diesem Jahr verlor Deutschland vor dem Alter von 75 Jahren {value prevMortalityFocus}[] von 100.000 Menschen an durch Prävention vermeidbare Ursachen, gegenüber einem Median von {value prevMortalityMedian}[]: {value prevMortalityRank}[] vom niedrigsten Wert an.
+
+:::figure preventionMortality
+Jeder Punkt ist ein Land, im Jahr {value beforePandemicText}[]. Die gestrichelte Kurve ist die {model "health-regression"}[Regressionsgerade] der durch Prävention vermeidbaren Sterblichkeit auf den Logarithmus der Präventionsausgaben je Einwohner; die gestrichelten geraden Linien sind die Mediane; die Stufenlinie verbindet die Länder, die kein anderes Land zugleich mit niedrigeren Präventionsausgaben und niedrigerer vermeidbarer Sterblichkeit übertrifft.
+:::
+
+Über die Länder gehen höhere Präventionsausgaben je Einwohner bei einer Verdopplung mit {value prevSlopePps}[] ({value prevFitPps}[]). Deutschland liegt {value prevFocusResidual}[]. Die Länder, die kein anderes zugleich bei beidem übertrifft, sind {value prevFrontier}[]. Weniger als Deutschland für Prävention ausgegeben und weniger Menschen an vermeidbare Ursachen verloren haben: {value prevCheaperBetter}[].
+
+:::figure preventionMortalityWages
+Dasselbe, mit den Präventionsausgaben als Anteil am durchschnittlichen Jahreslohn je Vollzeitbeschäftigten, beide in Landeswährung.
+:::
+
+{model "spending-in-wages"}[In Löhnen] gezählt, ist die Gerade {value prevFitWages}[], und Deutschland liegt {value prevFocusResidualWages}[]. Der Zusammenhang in KKS ist {value prevPartialFit}[]. Länder, die mehr für Gesundheit ausgeben, geben auch mehr für Prävention aus: Die Gesundheitsausgaben insgesamt erklären {value preventionWithTotal}[] der Streuung der Präventionsausgaben über die Länder, und sie erklären {value totalSpendingFit}[]. Als Anteil an den Gesundheitsausgaben gezählt, also das, was ein Land lieber der Prävention als anderer Versorgung gibt, geht mehr Prävention mit {value prevSlopeShare}[] vermeidbarer Sterblichkeit einher, aber die Gerade {value prevFitShare}[].
+
+:::figure preventionHealthyYears
+Präventionsausgaben je Einwohner und gesunde Lebensjahre bei Geburt, im Jahr {value beforePandemicText}[], bevor die deutsche Erhebung in den Mikrozensus überging.
+:::
+
+Die gesunden Lebensjahre bei Geburt, die {value beforePandemicText}[] vom Bruch der deutschen Erhebung noch nicht berührt sind, lassen sich ebenfalls vergleichen: Höhere Präventionsausgaben gehen mit {value prevHlyFit}[], und Deutschland liegt {value prevHlyResidual}[].
+
+Nichts davon zeigt, was Prävention bewirkt. Ein Vergleich von Ländern in einem Jahr kann die Wirkung der Prävention nicht von dem trennen, was sich sonst zwischen ihnen unterscheidet. Die durch Prävention vermeidbare Sterblichkeit ist vor allem eine Folge der Lebensweise: des Rauchens, des Trinkens, der Ernährung und Bewegung, der Verkehrssicherheit und der Arbeit, die Tabak- und Alkoholsteuern, Werbe- und Rauchverbote sowie Einkommen und Bildung weit stärker prägen als die Programme des Gesundheitssystems. Prävention wirkt zudem verzögert: Ein Früherkennungsprogramm oder eine Kampagne gegen das Rauchen rettet Leben Jahre oder Jahrzehnte später, und die Todesfälle von {value beforePandemicText}[] spiegeln die Gewohnheiten und die Versorgung der Jahre davor. Innerhalb der Jahre, die die Rechnung abdeckt, lässt sich die Verzögerung prüfen: {value prevLagFit}[]. Und was ein Land als Prävention zählt, zählt ein anderes als kurative Behandlung, sodass die verglichenen Ausgaben nicht ganz dasselbe sind. Dass Deutschland {value beforePandemicText}[] bei den Präventionsausgaben je Einwohner auf {value prevRank2019}[] und bei der vermeidbaren Sterblichkeit auf {value prevMortalityRank}[] stand, sagt ebenso viel darüber, was die Rechnung zählt und wie die Menschen in Deutschland leben, wie über das Geld.
+
+# Kauft das Geld Ergebnisse?
+%%%
+anchor := "does-the-money-buy-results"
+%%%
+
+Von den verglichenen Maßen sind nur zur Einordnung gezeigt: {value metricsContext}[]; bei diesen liegt der Wert Deutschlands von 2019, bevor seine Erhebung in den Mikrozensus überging, auf der anderen Seite des Medians als sein letzter Wert: {value metricsBroken}[]. Sie bleiben bei der Zählung außen vor. Bei den übrigen schneidet Deutschland besser ab als der Median bei {value metricsBetter}[] und schlechter bei {value metricsWorse}[]. Gemessen an dem, was seine Ausgaben erwarten lassen, schneidet es in KKS bei {value metricsAboveLinePps}[] besser ab und in Löhnen bei {value metricsAboveLineWages}[].
+
+Dies ist ein Vergleich über Länder, jedes in einem Jahr, und er zeigt, was zusammengeht, nicht, was das deutsche Geld bewirkt. Die Sterblichkeit folgt der Lebensweise ebenso wie der Versorgung: Rauchen, Trinken und Ernährung unterscheiden sich zwischen den Ländern, und die durch Prävention vermeidbare Sterblichkeit ist schon ihrer Definition nach vor allem eine Frage der Prävention und der Lebensweise, nicht der Ausgaben für Behandlung. Der Vorteil beim Zugang ist echt, aber klein und weniger sicher, als sein Rang nahelegt. {value unmetCostFocus}[] der Menschen in Deutschland verzichteten aus Kostengründen auf Versorgung, gegenüber einem Median von {value unmetCostMedian}[]: ein Bruchteil eines Prozentpunkts. Gemessen an den Ausgaben in KKS liegt der deutsche ungedeckte Bedarf aus Kostengründen {value unmetCostLinePps}[] von der Geraden entfernt, fast auf ihr, und in Löhnen {value unmetCostLineWages}[]. Die Anteile sind so klein, dass Eurostat einige der deutschen als wenig verlässlich kennzeichnet; der ungedeckte Bedarf wegen Wartezeiten veränderte sich von {value waitingRecent}[], der ungedeckte Bedarf aus irgendeinem Grund von {value unmetRecent}[]. Was der Vergleich stützt, ist enger und beruht auf den Sterberegistern: Deutschland steht bei den Ausgaben je Einwohner auf {value focusSpendingRank}[], die Lebenserwartung beträgt {value lifeFocus}[] gegenüber einem Median von {value lifeMedian}[], und bei der behandelbaren Sterblichkeit steht es auf {value treatableRank}[], bei der durch Prävention vermeidbaren auf {value preventableRank}[].
+
+# Was dies zeigt und was nicht
+%%%
+anchor := "what-this-shows-and-what-it-does-not"
+%%%
+
+Deutschland steht bei den Gesundheitsausgaben je Einwohner auf {value focusSpendingRank}[], und seine Menschen sterben häufiger an behandelbaren Ursachen als in {value performerNames}[], die {value performerSpendingShare}[] davon ausgeben. Vom Unterschied im Geld sind die größten Teile die Langzeitpflege, die uneinheitlich gezählt wird, und die Versorgung im Krankenhaus, wo Deutschland {value hospitalBeyondPerformers}[]. Arzneimittel und Verwaltung tragen je einen kleineren Teil bei. Dafür warten die Menschen in Deutschland weniger und zahlen bei der Behandlung weniger selbst. In Löhnen statt in Kaufkraft gerechnet, behält das Bild seine Gestalt: Deutschland steht bei den Ausgaben auf {value focusRankWages}[] und liegt weiterhin {value focusResidualWages}[]. Außerhalb des Krankenhauses wird, was Deutschland über den Median hinaus ausgibt, vor allem für {value gapItems}[] ausgegeben, nicht für die ärztliche Versorgung.
+
+Deutschland gibt auch viel für Prävention aus: Vor der Pandemie stand es bei den Präventionsausgaben je Einwohner auf {value prevRank2019}[] und gab {value prevShare2019}[] seiner Gesundheitsausgaben dafür aus, gegenüber einem Median von {value prevShareMedian2019}[]. Über die Länder gehen höhere Präventionsausgaben je Einwohner bei einer Verdopplung mit {value prevSlopePps}[], doch Länder, die mehr für Gesundheit ausgeben, geben auch mehr für Prävention aus, und als Anteil an den Gesundheitsausgaben gezählt gilt für die Gerade: Sie {value prevFitShare}[]. Ein Vergleich eines Jahres kann nicht sagen, ob Prävention die Sterblichkeit senkt, was sie verzögert und gegen das Gewicht von Rauchen, Trinken und Ernährung täte, noch ob die deutsche Prävention zu gering oder für das Falsche ausgegeben ist; und er zählt nur, was die Gesundheitsausgabenrechnung Prävention nennt, was die Prävention in gewöhnlichen Sprechstunden und die Arbeit der öffentlichen Gesundheit jenseits der Versorgung weglässt.
+
+Der Vergleich zeigt nicht, dass ein Abbau von Krankenhäusern Leben retten würde. Die behandelbare Sterblichkeit hängt von mehr ab als von der Versorgung: davon, wie früh die Menschen sie suchen, und von der Gesundheit, die sie mitbringen. Die durch Prävention vermeidbare Sterblichkeit, die Todesfälle, die Prävention und öffentliche Gesundheit hätten vermeiden können, beträgt in Deutschland {value focusPreventable}[] je 100.000 gegenüber {value performerPreventable}[] in den leistungsstarken Ländern. Dieser Abstand verweist darauf, wie die Menschen leben, nicht nur darauf, wie sie behandelt werden. Was der Vergleich zeigt, ist, dass eine niedrigere behandelbare Sterblichkeit als die deutsche anderswo mit {value performerSpendingShare}[] seiner Ausgaben erreicht wird, anders ausgegeben, obwohl über alle Länder höhere Ausgaben mit niedrigerer Sterblichkeit einhergehen.
+
+Die weiteren Maße lassen dieses Bild, wie es war. Bei den für Deutschland vergleichbaren schneidet es schlechter ab als der Median bei {value metricsWorse}[]. Ob die Menschen in Deutschland auch mehr Jahre durch ihre Gesundheit eingeschränkt verbringen, lässt sich nicht sagen, solange die deutsche Reihe der Erhebung bricht; und die Fehlzeiten sagen mehr über die Regeln der Entgeltfortzahlung als über die Gesundheit. Besser schneidet Deutschland bei {value metricsBetter}[] ab, mit knappem Vorsprung. Wie viel der Ausgaben außerhalb des Krankenhauses auf Psychotherapie entfällt, sagt die Gesundheitsausgabenrechnung nicht; in Deutschland sind es etwa {value psyFocusShareNonPhysician}[] dessen, was in den Praxen sonstiger Gesundheitsberufe ausgegeben wird. Die eine deutsche Studie zum Funktionsniveau fand die Patienten am Ende der Therapie besser als zu ihrem Beginn, ohne einen Vergleich, der sagen würde, wie viel davon die Therapie bewirkte.
+:::::::
 
 def Polity.Analyses.Health.doc : Verso.Doc.VersoDoc Analysis := #doc (Analysis) "Health systems in Europe" =>
 %%%
