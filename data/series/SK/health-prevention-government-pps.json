@@ -1,0 +1,26 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_sha11_hchf?geo=SK&icha11_hc=HC6&icha11_hf=HF11&unit=PPS_HAB&format=JSON&lang=EN",
+  "updated": "2026-11-04T23:00:00+0100",
+  "retrievedAt": "2026-12-26T10:44:46Z",
+  "provider": "Eurostat",
+  "less": null,
+  "label": "Expenditure for selected health care functions by health care financing schemes",
+  "dataset": "hlth_sha11_hchf"},
+ "observations":
+ [{"value": 17.37, "period": "2012", "flag": null},
+  {"value": 17.56, "period": "2013", "flag": null},
+  {"value": 21.71, "period": "2014", "flag": null},
+  {"value": 27.39, "period": "2015", "flag": "b"},
+  {"value": 8.17, "period": "2016", "flag": null},
+  {"value": 8.31, "period": "2017", "flag": null},
+  {"value": 8.16, "period": "2018", "flag": "b"},
+  {"value": 9.35, "period": "2019", "flag": null},
+  {"value": 13.23, "period": "2020", "flag": null},
+  {"value": 26.47, "period": "2021", "flag": null},
+  {"value": 19.73, "period": "2022", "flag": null},
+  {"value": 18.29, "period": "2023", "flag": null},
+  {"value": 18.54, "period": "2024", "flag": null}],
+ "indicator": "health-prevention-government-pps",
+ "frequency": "annual",
+ "country": "SK"}

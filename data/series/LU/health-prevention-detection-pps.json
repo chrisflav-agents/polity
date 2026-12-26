@@ -1,0 +1,27 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_sha11_hc?geo=LU&icha11_hc=HC63&unit=PPS_HAB&format=JSON&lang=EN",
+  "updated": "2026-11-04T23:00:00+0100",
+  "retrievedAt": "2026-12-26T10:44:05Z",
+  "provider": "Eurostat",
+  "less": null,
+  "label": "Health care expenditure by function",
+  "dataset": "hlth_sha11_hc"},
+ "observations":
+ [{"value": 3.53, "period": "2011", "flag": null},
+  {"value": 12.41, "period": "2012", "flag": "b"},
+  {"value": 12.43, "period": "2013", "flag": null},
+  {"value": 12.36, "period": "2014", "flag": null},
+  {"value": 12.36, "period": "2015", "flag": null},
+  {"value": 11.8, "period": "2016", "flag": null},
+  {"value": 12.42, "period": "2017", "flag": null},
+  {"value": 13.74, "period": "2018", "flag": null},
+  {"value": 17.16, "period": "2019", "flag": null},
+  {"value": 124.49, "period": "2020", "flag": null},
+  {"value": 99.38, "period": "2021", "flag": null},
+  {"value": 52.06, "period": "2022", "flag": null},
+  {"value": 30.83, "period": "2023", "flag": null},
+  {"value": 11.88, "period": "2024", "flag": null}],
+ "indicator": "health-prevention-detection-pps",
+ "frequency": "annual",
+ "country": "LU"}

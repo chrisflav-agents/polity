@@ -1,0 +1,25 @@
+{"provenance":
+ {"url":
+  "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_sha11_hc?geo=LV&icha11_hc=HC6&unit=NAC_HAB&format=JSON&lang=EN",
+  "updated": "2026-11-04T23:00:00+0100",
+  "retrievedAt": "2026-12-26T10:44:09Z",
+  "provider": "Eurostat",
+  "less": null,
+  "label": "Health care expenditure by function",
+  "dataset": "hlth_sha11_hc"},
+ "observations":
+ [{"value": 4.44, "period": "2013", "flag": null},
+  {"value": 12.79, "period": "2014", "flag": null},
+  {"value": 14.23, "period": "2015", "flag": null},
+  {"value": 19.07, "period": "2016", "flag": null},
+  {"value": 19.92, "period": "2017", "flag": null},
+  {"value": 24.14, "period": "2018", "flag": null},
+  {"value": 27.09, "period": "2019", "flag": null},
+  {"value": 35.87, "period": "2020", "flag": null},
+  {"value": 82.73, "period": "2021", "flag": null},
+  {"value": 43.54, "period": "2022", "flag": null},
+  {"value": 38.86, "period": "2023", "flag": null},
+  {"value": 62.23, "period": "2024", "flag": null}],
+ "indicator": "health-prevention-nac",
+ "frequency": "annual",
+ "country": "LV"}
