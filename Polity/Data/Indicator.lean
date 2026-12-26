@@ -128,6 +128,10 @@ structure SourceSpec where
   fromYear : Option Nat := none
   /-- Every value is multiplied by this: `1 / 12` turns an annual amount into a monthly one. -/
   scale : Float := 1
+  /-- A dataset of the same provider, read with the same filters, whose values are subtracted
+  period by period: Eurostat's immigration `migr_imm8` less its emigration `migr_emi2` is net
+  migration. Only periods in both are kept. -/
+  minus : Option String := none
   deriving Repr, Inhabited, ToJson, FromJson
 
 structure Indicator where

@@ -517,13 +517,15 @@ def indicators : Array Indicator := #[
     polarity := .neutral,
     sources := #[wb "SP.POP.DPND.OL"] },
   { id := "net-migration", name := "Net migration",
-    description := "Immigrants minus emigrants in the year, plus statistical adjustment: the \
-      change of the population less births and deaths, as the national statistical offices \
-      count it (Eurostat). For countries Eurostat does not cover, the World Bank's figure, which \
-      for recent years is an estimate of the UN World Population Prospects.",
+    description := "Immigrants minus emigrants in the year, as the national statistical offices \
+      count them (Eurostat: immigration less emigration). For countries Eurostat does not cover, \
+      the World Bank's figure, which for recent years is an estimate of the UN World Population \
+      Prospects.",
     category := .demography, unit := "persons", measure := .balance, decimals := 0,
     polarity := .neutral,
-    sources := #[es "demo_gind" [("indic_de", "CNMIGRAT")], wb "SM.POP.NETM"] },
+    sources := #[{ es "migr_imm8" [("agedef", "COMPLET"), ("age", "TOTAL"), ("sex", "T"),
+        ("unit", "NR")] with minus := some "migr_emi2" },
+      wb "SM.POP.NETM"] },
   -- Health
   { id := "life-expectancy", name := "Life expectancy at birth",
     description := "Years a newborn would live if this year's death rate at each age held \

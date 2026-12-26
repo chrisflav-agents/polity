@@ -1045,6 +1045,58 @@ def thenAndNow (s : Suite) : IO Unit := do
     ((Row.of life (plain "life-expectancy") (cmp 76.44 80.81)).change.any (approx · 4.4 1e-9))
   s.check "no change in percent from a small start"
     ((Row.of median (plain "median-income") (cmp 5 30)).withheld == some .small)
+  -- Net migration is immigration less emigration, period by period.
+  let imm : Array Observation := #[{ period := .annual 2021, value := 10 },
+    { period := .annual 2022, value := 20, flag := some "e" }, { period := .annual 2023, value := 5 }]
+  let emi : Array Observation := #[{ period := .annual 2022, value := 3, flag := some "be" },
+    { period := .annual 2023, value := 1 }]
+  let net := subtractObservations imm emi
+  s.check "a difference keeps the periods of both"
+    (net.map (·.period) == #[.annual 2022, .annual 2023] && net.map (·.value) == #[17, 4])
+  s.check "a difference keeps the flags of either" (net.map (·.flag) == #[some "eb", none])
+  s.check "net migration is Eurostat's immigration less its emigration"
+    ((Catalog.indicator? "net-migration").bind (·.sources[0]?) |>.any fun src =>
+      src.dataset == "migr_imm8" && src.minus == some "migr_emi2")
+  let (data, _) ← Store.load "data"
+  match data.find? "DE" "net-migration" with
+  | none => s.check "net migration stored for DE" false
+  | some m =>
+    -- Eurostat, 2022: immigration 1 977 121, emigration 452 713.
+    s.check "net migration in 2022 is immigration less emigration"
+      ((m.annualValue? 2022).any (approx · 1524408)) s!"{m.annualValue? 2022}"
+    s.check "net migration names both datasets" (m.provenance.dataset == "migr_imm8 − migr_emi2")
+  -- Health spending by provider and the items within a function are left out, in any unit.
+  let healthIds := (indicatorsOf .health).map (·.id)
+  s.check "no provider item in the Health table, in any unit"
+    (!healthIds.contains "health-other-practitioners-nac" && !healthIds.contains "health-hospitals-pps"
+      && !healthIds.contains "psychotherapy-public" && !healthIds.contains "remedies-public")
+  s.check "the total and the main functions stay in the Health table"
+    (healthIds.contains "health-spending-nac" && healthIds.contains "health-inpatient-pps"
+      && healthIds.contains "health-administration-pps")
+  -- The largest change in the unit, relative to where it started.
+  let some doctors := Catalog.indicator? "physicians" | s.check "physicians" false
+  let some homicide := Catalog.indicator? "homicide-rate" | s.check "homicide-rate" false
+  let some confidence := Catalog.indicator? "industry-confidence" |
+    s.check "industry-confidence" false
+  let unitRow (i : Indicator) (a b : Float) : Row :=
+    { indicator := i, fromValue := some a, toValue := some b, change := some (b - a) }
+  let lifeRow := unitRow life 76.4 80.8
+  s.check "a change in years is written in years" (lifeRow.changeText == "+4.4 years")
+  s.check "a rate per population is written with its unit"
+    ((unitRow homicide 2.5 0.93).changeText == s!"−1.57 {homicide.unit}") (unitRow homicide 2.5 0.93).changeText
+  s.check "the largest change in the unit is relative to its start"
+    ((largestOf #[lifeRow, unitRow doctors 305 475, unitRow confidence (-16.8) (-2.7)] .unit).map
+      (·.indicator.id) == some "physicians")
+  s.check "titles inside a sentence"
+    (inSentence "Energy price shock" == "energy price shock"
+      && inSentence "COVID-19 pandemic" == "COVID-19 pandemic")
+  match (do return ((← shocksBefore 2024).text, (← fallsBefore 2024).text)).run data with
+  | .ok ((shocks, fell), _) =>
+    s.check "the shocks of the last window come from the catalog"
+      (shocks == "the COVID-19 pandemic of 2020 and the energy price shock of 2022") shocks
+    s.check "the years of the last window in which GDP fell"
+      (fell == "GDP fell in 2020, 2023 and 2024") fell
+  | .error e => s.check "shocks and falls run" false e
 
 def typeScript (s : Suite) : IO Unit := do
   let path : System.FilePath := "frontend/src/api/types.gen.ts"
