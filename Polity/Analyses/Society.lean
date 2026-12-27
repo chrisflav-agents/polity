@@ -521,14 +521,14 @@ def answerTextDe (better worse neither : Array String) : String :=
   let improved := s!"{wordListIn .de better} {verb better "verbesserte" "verbesserten"} sich"
   let worsened := s!"{wordListIn .de worse} {verb worse "verschlechterte" "verschlechterten"} sich"
   let main := match better.isEmpty, worse.isEmpty with
-    | false, false => s!"Die Trends weisen nicht in dieselbe Richtung: {improved}; dagegen \
-        {verb worse "verschlechterte" "verschlechterten"} sich {wordListIn .de worse}."
-    | false, true => s!"Die Trends weisen in dieselbe Richtung: {improved}."
-    | true, false => s!"Die Trends weisen in dieselbe Richtung: {worsened}."
+    | false, false => s!"Die Trends weisen nicht in dieselbe Richtung: {improved.capitalize}; \
+        dagegen {verb worse "verschlechterte" "verschlechterten"} sich {wordListIn .de worse}."
+    | false, true => s!"Die Trends weisen in dieselbe Richtung: {improved.capitalize}."
+    | true, false => s!"Die Trends weisen in dieselbe Richtung: {worsened.capitalize}."
     | true, true => "Keiner der Trends zählt als Verbesserung oder Verschlechterung."
   if neither.isEmpty then main
   else main ++ s!" Weder als Verbesserung noch als Verschlechterung gezählt: \
-    {wordListIn .de neither}."
+    {(wordListIn .de neither).capitalize}."
 
 /-- The trends the closing weighs, by indicator, with their names in the answer and how each
 moved. The share of new businesses is left out: its change crosses breaks in the series. -/
