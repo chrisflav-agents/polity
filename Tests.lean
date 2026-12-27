@@ -2234,12 +2234,14 @@ def i18n (s : Suite) : IO Unit := do
       s.check s!"German model {id} is not marked" (Models.localize .de m).fallback.isNone
   for m in #[Models.pensionCalculator, Models.versorgungsanstalt, Models.costPerOldPerson,
       Models.costFrontier, Models.lifeCycle, Models.wageBillReturn, Models.median, Models.realPrices,
-      Models.indexNumbers, Models.syntheticControl, Models.healthRegression, Models.highPerformers, Models.spendingInWages] do
+      Models.indexNumbers, Models.syntheticControl, Models.healthRegression, Models.highPerformers, Models.spendingInWages,
+      Models.crisisRules, Models.crisesAtRandom, Models.economicCrisis] do
     s.check s!"the model {m.id} is translated" (Models.textsDe.any (·.1 == m.id))
   -- The German pages: the same figures and numbers as the English ones, and every word of them
   -- translated.
   let (data, _) ← Store.load "data"
-  for slug in ["pension-calculator", "pensions", "living-standards", "agenda-2010", "health"] do
+  for slug in ["pension-calculator", "pensions", "living-standards", "agenda-2010", "health", "crises",
+      "society"] do
     let some (en, de) ← germanPages s data slug | pure ()
     let differ := Site.numbersDiffer .de en de
     s.check s!"the German page {slug} has the English numbers" differ.isEmpty
@@ -2326,6 +2328,46 @@ def i18n (s : Suite) : IO Unit := do
           ((d.splitOn (inYear y.text)).length == 2) s!"{y.text} / {d}"
       | _, _ => s.check "the Agenda 2010 analysis gives the year of the latest low pay" false
 
+/-- The German crisis and society analyses: every crisis and rule has German words, and one value
+of each analysis as German writes it. -/
+def germanCrisesSociety (s : Suite) : IO Unit := do
+  -- Every event that is a crisis, and every rule, has its German words.
+  for r in Catalog.reformsOf "DE" do
+    if r.crisis.isSome then
+      s.check s!"the crisis {r.id} has a German title" (Catalog.DE.crisesDe.any (·.1 == r.id))
+  for (id, _) in Catalog.DE.crisesDe do
+    s.check s!"German crisis {id} is in the catalog" ((Catalog.reformsOf "DE").any (·.id == id))
+  s.check "every rule of a crisis has German words"
+    (Catalog.crisisCriteriaDe.map (·.domain) == Catalog.crisisCriteria.map (·.domain) &&
+      Catalog.crisisCriteriaDe.all fun k => k.sources.size ==
+        ((Catalog.crisisCriterion? k.domain).map (·.sources.size)).getD 0)
+  let (data, _) ← Store.load "data"
+  let quantity (p : Doc.Page) (name : String) : Option Quantity :=
+    (p.values.find? (·.name == name)).map (·.quantity)
+  if let some (en, de) ← germanPages s data "crises" then
+    match quantity en "Polity.Analyses.Crises.shareMostNames",
+        quantity de "Polity.Analyses.Crises.shareMostNames" with
+    | some e, some g =>
+      -- The decades in German, in the plural the text puts them in: "die 2000er Jahre und die
+      -- Jahre 2020–2025" for "the 2000s and 2020–2025".
+      s.check "the German decades with the most years in crisis are the English ones"
+        (g.value == e.value && numbersIn .de g.text == numbersIn .en e.text &&
+          g.text.startsWith "die " && (g.text.splitOn " und ").length == (e.text.splitOn " and ").length)
+        s!"{e.text} / {g.text}"
+    | _, _ => s.check "the crisis analysis names the decades most in crisis" false
+  if let some (en, de) ← germanPages s data "society" then
+    match quantity en "Polity.Analyses.Society.pisaMathsMove",
+        quantity de "Polity.Analyses.Society.pisaMathsMove" with
+    | some e, some g =>
+      -- "fell from 506 points in 2015 to 464 points in 2025": "sank von 506 Punkten im Jahr 2015
+      -- auf 464 Punkte im Jahr 2025", the direction as the English one.
+      let english := if e.text.startsWith "rose" then "stieg von " else "sank von "
+      s.check "the German change of the PISA score in mathematics"
+        (g.value == e.value && numbersIn .de g.text == numbersIn .en e.text &&
+          g.text.startsWith english && (g.text.splitOn " Punkten im Jahr ").length == 2 &&
+          (g.text.splitOn " Punkte im Jahr ").length == 2) s!"{e.text} / {g.text}"
+    | _, _ => s.check "the society analysis quotes the change of the PISA score" false
+
 def main : IO UInt32 := do
   let s : Suite := { passed := ← IO.mkRef 0, failed := ← IO.mkRef #[] }
   periods s
@@ -2351,6 +2393,7 @@ def main : IO UInt32 := do
   pensionCalcBaev s
   syntheticControl s
   i18n s
+  germanCrisesSociety s
   let failed ← s.failed.get
   for f in failed do IO.eprintln s!"FAIL {f}"
   IO.println s!"{← s.passed.get} passed, {failed.size} failed"

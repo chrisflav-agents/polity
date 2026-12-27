@@ -223,8 +223,10 @@ def baselinesToFreeze (store : Store) (country : Country) (reform : Reform) (tod
   return out
 
 /-- The crises of a country from `Catalog.crisisFrom` to `to`, by default to the last year with
-data or a crisis on record. -/
-def crises (store : Store) (country : Country) (to : Option Nat) : CrisisOverview :=
+data or a crisis on record, written in `words` and with the rules `criteria` (English by
+default). -/
+def crises (store : Store) (country : Country) (to : Option Nat)
+    (words : Crises.EpisodeWords := {}) (criteria := Catalog.crisisCriteria) : CrisisOverview :=
   let reforms := Catalog.reformsOf country.code
   let growth := store.find? country.code Catalog.gdpGrowthId
   let inflation := store.find? country.code Catalog.inflationId
@@ -239,8 +241,8 @@ def crises (store : Store) (country : Country) (to : Option Nat) : CrisisOvervie
   let economyFrom := match firstOf growth, firstOf inflation with
     | some a, some b => some (max a b)
     | _, _ => none
-  let episodes := (Crises.catalogued reforms through ++
-      Crises.economic growth inflation Catalog.inflationThreshold reforms)
+  let episodes := (Crises.catalogued reforms through words ++
+      Crises.economic growth inflation Catalog.inflationThreshold reforms words)
     |>.filter (fun e => Catalog.crisisFrom ≤ e.firstYear && e.firstYear ≤ through)
   let episodes := (episodes.toList.mergeSort fun a b => a.firstYear ≤ b.firstYear).toArray
   let episodes := episodes.map fun e => { e with lastYear := min e.lastYear through }
@@ -248,7 +250,7 @@ def crises (store : Store) (country : Country) (to : Option Nat) : CrisisOvervie
   let countedFrom : CrisisDomain → Nat
     | .economy => economyFrom.getD (through + 1)
     | _ => Catalog.crisisFrom
-  { criteria := Catalog.crisisCriteria, episodes, years, economyFrom, throughYear := through,
+  { criteria, episodes, years, economyFrom, throughYear := through,
     decades := Crises.byDecade episodes years Catalog.crisisFrom through countedFrom }
 
 /-- Answer a `GET` for the path segments after `/api/v1`. -/

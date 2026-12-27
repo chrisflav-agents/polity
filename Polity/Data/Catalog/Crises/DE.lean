@@ -215,4 +215,84 @@ def crises : Array Reform := #[
     #["net-migration", "population"] |> withLinks #[bamfInZahlen "2023"]
 ]
 
+private def ucdpDe (years : String) : String :=
+  s!"UCDP/PRIO verzeichnet einen Krieg (mindestens 1.000 Kampftote in einem Jahr) {years}."
+
+/-- The crises in German, by the id of their event: the title, and how the event meets the rule
+of its domain (empty for the economic events, whose crises the series show). The events of the
+general catalog that are crises are here too. -/
+def crisesDe : Array (String × String × String) := #[
+  -- War and military threat
+  ("hungarian-uprising-1956", "Ungarischer Volksaufstand", ucdpDe "in Ungarn 1956"),
+  ("berlin-crisis-1961", "Mauerbau und Berlin-Krise", "Amerikanische und sowjetische Panzer \
+    standen sich am 27. und 28. Oktober 1961 am Checkpoint Charlie gegenüber."),
+  ("cuban-missile-crisis-1962", "Kubakrise", "Die Vereinigten Staaten hoben die Bereitschaft \
+    ihrer Streitkräfte auf DEFCON 2 an."),
+  ("yom-kippur-war-1973", "Jom-Kippur-Krieg", "Die Vereinigten Staaten hoben die Bereitschaft \
+    ihrer Streitkräfte am 24. und 25. Oktober 1973 auf DEFCON 3 an."),
+  ("cyprus-1974", "Türkische Invasion Zyperns", ucdpDe "in Zypern 1974"),
+  ("yugoslav-wars-1991", "Jugoslawienkriege", ucdpDe "in Kroatien 1991, 1992 und 1995 und in \
+    Bosnien und Herzegowina von 1992 bis 1995"),
+  ("karabakh-war-1991", "Erster Bergkarabachkrieg", ucdpDe "in Aserbaidschan von 1992 bis 1994"),
+  ("abkhazia-war-1992", "Abchasienkrieg", ucdpDe "in Georgien 1993"),
+  ("chechen-war-1994", "Erster Tschetschenienkrieg", ucdpDe "in Russland 1995 und 1996"),
+  ("kosovo-war-1999", "Kosovokrieg", ucdpDe "im Kosovo 1998 und 1999, mit deutscher Beteiligung \
+    an den Kämpfen 1999"),
+  ("chechen-war-1999", "Zweiter Tschetschenienkrieg", ucdpDe "in Russland 1999, 2000, 2002 und \
+    2004"),
+  ("september-11-2001", "Terroranschläge vom 11. September", "Die Vereinigten Staaten hoben die \
+    Bereitschaft ihrer Streitkräfte auf DEFCON 3 an."),
+  ("afghanistan-2001", "Krieg in Afghanistan", ucdpDe "in Afghanistan von 2005 bis 2014, mit \
+    Deutschland kämpfend auf der Seite der Regierung"),
+  ("donbas-war-2014", "Annexion der Krim und Krieg im Donbas", ucdpDe "in der Ostukraine 2014 \
+    und 2015"),
+  ("karabakh-war-2020", "Zweiter Bergkarabachkrieg", ucdpDe "in Aserbaidschan 2020"),
+  ("ukraine-invasion-2022", "Russischer Angriffskrieg gegen die Ukraine", ucdpDe "in der Ukraine \
+    2022, 2023 und 2024"),
+  -- Economic events, which name the crises the series show
+  ("oil-crisis-1973", "Erste Ölkrise", ""),
+  ("oil-crisis-1979", "Zweite Ölkrise", ""),
+  ("financial-crisis-2008", "Finanzkrise", ""),
+  ("covid-recession-2020", "COVID-19-Rezession", ""),
+  ("energy-price-shock-2022", "Energiepreiskrise", ""),
+  -- Pandemics
+  ("asian-flu-1957", "Asiatische Grippe", "Die WHO zählt sie zu den Influenzapandemien."),
+  ("hong-kong-flu-1968", "Hongkong-Grippe", "Die WHO zählt sie zu den Influenzapandemien."),
+  ("swine-flu-2009", "Schweinegrippe", "Die WHO erklärte am 11. Juni 2009 eine Pandemie und am \
+    10. August 2010 ihr Ende."),
+  ("covid-19-2020", "COVID-19-Pandemie", "Die WHO erklärte am 11. März 2020 eine Pandemie und \
+    beendete am 5. Mai 2023 die gesundheitliche Notlage."),
+  -- Disasters
+  ("luisenthal-1962", "Grubenunglück von Luisenthal", "299 Bergleute starben."),
+  ("hamburg-flood-1962", "Sturmflut 1962", "315 Menschen starben in Hamburg."),
+  ("chernobyl-1986", "Reaktorkatastrophe von Tschernobyl", "Eingestuft auf Stufe 7 der \
+    Internationalen Bewertungsskala für nukleare Ereignisse."),
+  ("eschede-1998", "ICE-Unglück von Eschede", "101 Menschen starben."),
+  ("fukushima-2011", "Nuklearkatastrophe von Fukushima", "Eingestuft auf Stufe 7 der \
+    Internationalen Bewertungsskala für nukleare Ereignisse."),
+  ("ahr-flood-2021", "Flutkatastrophe an Ahr und Erft", "Mehr als 180 Menschen starben in \
+    Deutschland, 135 im Ahrtal."),
+  -- Terrorism
+  ("munich-massacre-1972", "Olympia-Attentat von München", "Elf israelische Sportler und \
+    Trainer und ein deutscher Polizist starben."),
+  ("german-autumn-1977", "Deutscher Herbst", "Die RAF tötete von 1971 bis 1993 insgesamt 34 Menschen, die \
+    meisten davon 1977."),
+  ("oktoberfest-bombing-1980", "Oktoberfest-Attentat", "13 Menschen starben, der Attentäter \
+    unter ihnen."),
+  ("nsu-2011", "Selbstenttarnung des NSU", "Der Nationalsozialistische Untergrund ermordete von \
+    2000 bis 2007 zehn Menschen."),
+  ("breitscheidplatz-2016", "Anschlag auf dem Breitscheidplatz", "13 Menschen starben, der \
+    letzte von ihnen 2021 an seinen Verletzungen."),
+  ("hanau-2020", "Anschlag in Hanau", "Der Täter erschoss neun Menschen, dann seine Mutter und \
+    sich selbst."),
+  -- Refugee movements
+  ("asylum-1992", "Asylsuchende aus dem Balkan und Osteuropa", "438.191 Asylanträge im Jahr 1992 \
+    und 322.599 im Jahr 1993 (BAMF): alle Anträge, Erst- und Folgeanträge zusammen, die einzige vor 1995 \
+    veröffentlichte Zählung."),
+  ("refugee-arrivals-2015", "Flüchtlingszuwanderung", "441.899 Asylerstanträge im Jahr 2015 \
+    und 722.370 im Jahr 2016 (BAMF)."),
+  ("ukraine-refugees-2022", "Flüchtlinge aus der Ukraine", "Rund eine Million Menschen aus der \
+    Ukraine wurden 2022 mit vorübergehendem Schutz registriert; 2023 folgten 329.120 \
+    Asylerstanträge (BAMF).")]
+
 end Polity.Catalog.DE
