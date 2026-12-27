@@ -118,21 +118,21 @@ def crisisCriteriaDe : Array CrisisCriterion := #[
       Ein Krieg zählt vom ersten bis zum letzten Jahr, das die Regel erfüllt.",
     excludes := "Kriege außerhalb Europas ohne kämpfende deutsche Truppen (Korea, Vietnam, Irak) \
       und Angst ohne ein solches Ereignis, etwa das nukleare Wettrüsten der frühen 1980er Jahre. \
-      Von den Kriegen, die UCDP in Europa verortet oder mit Deutschland als Partei führt, bleiben \
+      Von den Kriegen, die UCDP in Europa verortet oder mit Deutschland als Partei verzeichnet, bleiben \
       fünf außen vor: Suez (1956) und Bizerta (1961), in Ägypten und Tunesien geführt; Frankreich \
       gegen die OAS (1961–62), vor allem in Algerien geführt; der Krieg der Vereinigten Staaten \
       gegen al-Qaida (2001), schon als die Anschläge vom 11. September gezählt und, wo deutsche \
       Truppen kämpften, als der Krieg in Afghanistan; und der Krieg in Mali (2022), wo deutsche \
       Truppen die Armee ausbildeten und in der UN-Mission dienten, aber nicht kämpften. Die \
       Konfrontation von NATO und Warschauer Pakt erfüllt nur ein Ereignis, die Konfrontation \
-      amerikanischer und sowjetischer Panzer am Checkpoint Charlie 1961: Die Klausel steht für \
-      sie da, weil die Berlin-Krise die Armeen beider Blöcke ohne Krieg Auge in Auge brachte.",
+      amerikanischer und sowjetischer Panzer am Checkpoint Charlie 1961: Die Klausel wurde für \
+      sie geschrieben, weil die Berlin-Krise die Armeen beider Blöcke ohne Krieg Auge in Auge brachte.",
     sources := #[{ label := "UCDP/PRIO Armed Conflict Dataset 25.1",
                    url := "https://ucdp.uu.se/downloads/" }] },
   { domain := .economy, name := "Wirtschaftskrise",
     rule := s!"Ein Jahr, in dem das reale BIP sank oder die Verbraucherpreise um \
-      {inflationThreshold.toUInt64} % oder mehr stiegen. Aufeinanderfolgende solche Jahre sind \
-      eine Krise. In den Reihen gefunden, nicht erfasst.",
+      {inflationThreshold.toUInt64} % oder mehr stiegen. Aufeinanderfolgende solche Jahre bilden \
+      eine einzige Krise. In den Reihen gefunden, nicht im Katalog aufgeführt.",
     excludes := "Krisen, die Produktion und Preise in Deutschland unberührt ließen, etwa die \
       Eurokrise von 2010–2012; die Arbeitslosigkeit, die nachläuft und jahrzehntelang hoch blieb.",
     sources := #[{ label := "Weltbank, BIP-Wachstum (NY.GDP.MKTP.KD.ZG)",
@@ -144,7 +144,7 @@ def crisisCriteriaDe : Array CrisisCriterion := #[
       Influenzapandemien von 1957, 1968 und 2009 und COVID-19.",
     excludes := "Epidemien, die auf ein Land oder eine Gruppe beschränkt blieben, etwa die \
       Kinderlähmung 1961 oder HIV/Aids, das eine anhaltende Angst war, aber nie eine Pandemie im \
-      Sinne der WHO, die ein neues Virus verlangt.",
+      Sinne der WHO, also durch ein neues Virus.",
     sources := #[{ who with label := "WHO, Influenzapandemie" }] },
   { domain := .disaster, name := "Katastrophe",
     rule := "Eine Natur- oder technische Katastrophe in Deutschland, die mindestens 100 Menschen \

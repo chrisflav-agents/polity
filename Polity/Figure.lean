@@ -505,6 +505,11 @@ def breakYearsIn (l : Locale) (ys : Array Nat) : String :=
   | .en => yearList ys
   | .de => if ys.size == 1 then s!"im Jahr {ys[0]!}" else s!"in den Jahren {yearListIn .de ys}"
 
+/-- A period in the language: `2015`, and a month as `2017-01` in English and `01/2017` in German. -/
+def periodTextIn (l : Locale) : Period → String
+  | .month y m => if l == Locale.de then s!"{if m < 10 then "0" else ""}{m}/{y}" else toString (Period.month y m)
+  | p => toString p
+
 /-- A table of indicators of a country: the latest value, the value of the same period ten
 years before, and the change. Indicators that are not stored are left out. Where the provider
 marks a break in a series between the two periods, a note says so. The words are those of the
@@ -530,7 +535,7 @@ def Calc.latestTable (title : LText) (country : String) (ids : Array String) : C
     let cell (v : Option Float) : Cell :=
       { text := (v.map (formatNumberIn l · d)).getD "–", value := v }
     return some #[{ text := name }, { text := unit }, cell (some last.value),
-      { text := toString last.period }, cell before,
+      { text := periodTextIn l last.period }, cell before,
       cell (before.map (last.value - ·))]
   if rows.isEmpty then throw s!"no series of {title.en} for {country}"
   Calc.step (tr "Took the latest observation of each series, and the observation of the same period \

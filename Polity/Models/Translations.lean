@@ -324,7 +324,7 @@ def realPricesDe : ModelText where
 
 /-- A reform against the trend before it, in German. -/
 def trendEvaluationDe : ModelText where
-  name := "Reform gegen den Trend davor"
+  name := "Reform im Vergleich zum Trend davor"
   summary := "Ein an die Jahre vor einer Reform angepasster Trend, mit seinem \
     95-%-Prognoseintervall fortgeschrieben: was die Reihe wahrscheinlich getan hätte, wenn sich \
     nichts geändert hätte."
@@ -334,7 +334,7 @@ def trendEvaluationDe : ModelText where
     von da an auf sie einstellen konnte. Er wird über die Jahre danach fortgeschrieben, mit dem \
     95-%-Prognoseintervall der Anpassung: dem Bereich, in den eine neue Beobachtung 95 von \
     100 Malen fiele, wenn der Trend wie zuvor weiterliefe.",
-    "Eine Beobachtung zählt nur dann als vor der Reform, wenn ihr Zeitraum zu Ende ist, als die \
+    "Eine Beobachtung zählt nur dann als vor der Reform, wenn ihr Zeitraum schon abgelaufen war, als die \
     Reform bekannt wurde, und als danach, sobald ihr Zeitraum nach dem Inkrafttreten endet: Das \
     Jahr einer Reform, die im September in Kraft trat, gehört zu den Jahren danach, nicht zum \
     Trend.",
@@ -345,12 +345,12 @@ def trendEvaluationDe : ModelText where
     Jahre davor mit denen danach nicht vergleichbar, und es wird keine Abweichung angegeben. An \
     einem gespeicherten Trend, der über einen Bruch hinweg angepasst wurde, wird nicht gemessen.",
     "Nach der Reform wird jede Beobachtung mit dem Trend verglichen: Die Abweichung ist die \
-    Beobachtung abzüglich des Trends, und eine Beobachtung außerhalb des Intervalls ist allein \
-    unter dem Trend unwahrscheinlich. Dasselbe Modell wird an die Jahre nach der Reform \
+    Beobachtung abzüglich des Trends, und eine Beobachtung außerhalb des Intervalls wäre \
+    unwahrscheinlich, wenn allein der Trend wirkte. Dasselbe Modell wird an die Jahre nach der Reform \
     angepasst, um die Raten zu vergleichen.",
     "Drei Trends sind möglich: eine Gerade, stetiges Wachstum (eine Gerade durch die \
     Logarithmen) und ein konstantes Niveau, der Durchschnitt der Jahre davor. Jede Reihe hat den, \
-    der zu ihr passt; Geldbeträge werden preisbereinigt gelesen.",
+    der zu ihr passt; Geldbeträge werden preisbereinigt betrachtet.",
     "Für eine Reform, die sich in den Daten noch nicht zeigt, wird der Trend angepasst und \
     gespeichert, bevor Daten nach der Reform veröffentlicht sind (`polity freeze`), und nicht \
     neu angepasst, sobald sie vorliegen: Der Maßstab steht vor dem Ergebnis fest. Ein \
@@ -360,7 +360,7 @@ def trendEvaluationDe : ModelText where
     "Die Abweichung zeigt, was geschah, nicht, was es verursachte: Andere Reformen und \
     Ereignisse derselben Jahre bewegen dieselben Reihen. Die im Katalog verzeichneten werden \
     bei jeder Auswertung genannt: die Reformen, von denen erwartet wurde, dass sie dieselbe \
-    Reihe bewegen, und die Rezessionen und die Pandemie, die alle bewegen."]
+    Reihe bewegen, und die Rezessionen und die Pandemie, die alle Reihen bewegen."]
   formulas := #[
     "Trend(t) = a + b·t, nach der Methode der kleinsten Quadrate an die Jahre davor angepasst",
     "95-%-Intervall(t) = Trend(t) ± t₀,₉₇₅(n − 2) · s · √(1 + 1/n + (t − t̄)² / Σ(tᵢ − t̄)²)",
@@ -556,7 +556,7 @@ def aiLabourMarketDe : ModelText where
     Restrepo). Jede Aufgabe wird entweder von Arbeitskräften einer von zwei Gruppen erledigt oder, \
     sobald sie automatisiert ist, von KI-Kapital: Software, Rechenleistung, Robotern. Die Gruppen \
     sind Arbeitskräfte ohne Hochschulabschluss, deren Arbeit stärker aus Routine besteht, und \
-    Arbeitskräfte mit einem. Vier Kräfte verschieben Aufgaben: Was KI kann, wächst entlang einer \
+    solche mit Hochschulabschluss. Vier Kräfte verschieben Aufgaben: Was KI kann, wächst entlang einer \
     logistischen Kurve der Fähigkeiten; Unternehmen automatisieren, was KI kann, in endlichem \
     Tempo und nur dort, wo sie billiger ist als Arbeit; neue Aufgaben, bei denen Arbeit im Vorteil \
     ist, entstehen fortlaufend und verdünnen den automatisierten Anteil; und KI macht \
@@ -658,7 +658,7 @@ def aiLabourCalibrationDe : ModelText where
     Staaten von 2015–2024 gesetzt werden und wie sich das Modell schlägt, wenn es ab 1980 auf die \
     Computerisierung angewandt wird."
   description := #[
-    "Parameter mit einer direkten Entsprechung in den Daten werden aus ihnen gesetzt: Abschreibung \
+    "Parameter mit einer direkten Entsprechung in den Daten werden aus ihnen bestimmt: Abschreibung \
     und Preisrückgang des KI-Kapitals sind die der Informations- und Kommunikationstechnik (IKT) \
     in den Anlagevermögensrechnungen des BEA, die Rate, mit der Arbeitslose eine Stelle finden, \
     stammt aus den Strömen des Current Population Survey, das Einführungstempo aus der \
@@ -726,11 +726,11 @@ def aiValueChainDe : ModelText where
     Löhnen und die Ausgaben für KI-Dienste, alles zu Wettbewerbspreisen. Er wirkt nicht auf die \
     Wirtschaft zurück.",
     "KI-Dienste erreichen die Unternehmen, die sie nutzen, über drei Stufen: Rechenleistung und \
-    Energie, Modellanbieter und Vermittler. Jede schlägt einen Aufschlag auf: die Rechenleistung \
+    Energie, Modellanbieter und Vermittler. Jede Stufe erhebt einen Aufschlag: die Rechenleistung \
     einen, der mit dem Aufbau der Kapazitäten sinkt; Anbieter und Vermittler den des \
     Cournot-Wettbewerbs zwischen einer Zahl von Unternehmen, begrenzt durch die Alternative eines \
     Modells mit offenen Gewichten oder einer Eigenentwicklung des Dienstes. Die Nutzer kaufen \
-    beim höheren Preis weniger, entlang einer Nachfragekurve, deren Überschuss zu Kosten dem \
+    beim höheren Preis weniger, entlang einer Nachfragekurve, deren Überschuss bei Preisen in Höhe der Kosten dem \
     Gewinn der Wirtschaft entspricht, was ihre Elastizität festlegt.",
     "Was nach dem Wohlfahrtsverlust, den Fixkosten der Anbieter, dem Gewinn der Arbeitskräfte und \
     den Renten der drei Stufen bleibt, geht an die Unternehmen, die KI nutzen; einen Teil davon \
@@ -746,7 +746,7 @@ def aiValueChainDe : ModelText where
     "Unternehmen = S − Arbeitskräfte − Rechenleistung − Anbieter − Vermittler,  \
       Verbraucher = ρ · Unternehmen"]
   assumptions := #[
-    "Die Parameter sind vorläufig, aus Belegen zu Margen, Preisen und Marktanteilen gesetzt, nicht \
+    "Die Parameter sind vorläufig, aus Belegen zu Margen, Preisen und Marktanteilen abgeleitet, nicht \
     kalibriert.",
     "Der Gewinn der Arbeitskräfte ist der der Wirtschaft im Wettbewerb, skaliert mit dem \
     Wohlfahrtsverlust: Er reagiert konstruktionsbedingt nicht auf die Kette.",
@@ -758,7 +758,7 @@ def aiValueChainDe : ModelText where
   parameters := #[
     "Kostenanteile: Rechenleistung, Anbieter, Vermittler",
     "Aufschlag der Rechenleistung",
-    "Anbieter an der Spitze",
+    "Anbieter von Spitzenmodellen",
     "Aufschlag gegenüber offenen Modellen und ihr Anteil",
     "Vermittler, Aufschlag einer Eigenentwicklung",
     "Weitergabe an die Preise",
@@ -814,7 +814,7 @@ def crisisRulesDe : ModelText where
 
 /-- The model of crises at random in German. -/
 def crisesAtRandomDe : ModelText where
-  name := "Krisen nach dem Zufall"
+  name := "Zufällig verteilte Krisen"
   summary := "Wie stark die Zahl eines Jahrzehnts schwanken würde, wenn Krisen unabhängig \
     voneinander mit konstanter Rate kämen: die Spanne, in die eine Poisson-verteilte Zahl fällt."
   description := #[

@@ -201,11 +201,14 @@ def evaluation (r : Reform) (id : String) : Calc Evaluation := do
         gapFormula
     | some _, _, _ =>
       Calc.uses Models.trendEvaluation
-        (tr s!"Fitted a {trendName e.model} to the {(e.pre.map (·.n)).getD 0} observations of the \
+        (tr s!"{if e.model == .level then "Took the average" else s!"Fitted a {trendName e.model}"} \
+          {if e.model == .level then "of" else "to"} the {(e.pre.map (·.n)).getD 0} observations of the \
           {window} years before the {noun r} whose period had ended by then, and carried it \
           forward with its 95% prediction interval; {compared}"
-          s!"{t.accIndef.capitalize} an die {(e.pre.map (·.n)).getD 0} Beobachtungen der \
-          {window} Jahre vor {nounDat r} angepasst, deren Zeitraum bis dahin abgelaufen war, und \
+          s!"{if e.model == .level then "Den Durchschnitt der" else s!"{t.accIndef.capitalize} an die"} \
+          {(e.pre.map (·.n)).getD 0} Beobachtungen der \
+          {window} Jahre vor {nounDat r} {if e.model == .level then "gebildet" else "angepasst"}, \
+          deren Zeitraum bis dahin abgelaufen war, und \
           mit seinem 95-%-Prognoseintervall fortgeschrieben; {comparedDe}")
         gapFormula
     | none, _, _ =>
@@ -312,7 +315,7 @@ def headline (r : Reform) (id : String) : Calc Quantity := do
       let lie := if e.outsideBand == 1 then "liegt" else "liegen"
       let this := if e.model == .level then "dieser Durchschnitt" else "dieser Trend"
       let cutDe := if e.readUntil.isSome then s!" {breakText r e .de}" else ""
-      let de := s!"Nach {nounDat r} lag die Reihe „{nameOf rl id .de}“ im Durchschnitt \
+      let de := s!"Nach {nounDat r} lag die Reihe „{nameOf rl id .de}“ im Mittel \
         {formatNumberIn .de gap.abs d}{unitDe'} {if gap > 0 then "über" else "unter"} \
         {(trendDe e.model).dat} der {n} Beobachtungen davor. {e.outsideBand} von {e.postCount} \
         Beobachtungen seither {lie} außerhalb des Bereichs, den {this} erwarten lässt.{cutDe}"
@@ -397,7 +400,7 @@ def evaluationFigure (r : Reform) (id : String) : Calc Figure := do
       (if trend.isEmpty then #[] else
         #[{ id := "trend", kind := .trend, points := trend,
             name := if e.model == .level then w "Average before" "Durchschnitt davor"
-              else w "Trend before the reform" s!"Trend vor {nounDat r}" }]),
+              else w s!"Trend before the {noun r}" s!"Trend vor {nounDat r}" }]),
     band := if band.isEmpty then none else
       some { name := w "95% range" "95-%-Bereich", points := band },
     markers,
@@ -787,8 +790,8 @@ def unfrozenAfterBreak : Calc Quantity := do
       at all: {andList names}."
   let de := if n == 0 then "Keiner Reihe der kommenden Reformen fehlt wegen eines Bruchs ein Trend."
     else s!"{countDe} {if n == 1 then "Reihe" else "Reihen"} der kommenden Reformen \
-      {if n == 1 then "hat" else "haben"} seit einem Bruch zu wenige Beobachtungen, um überhaupt \
-      einen Trend anzupassen: {andList names (l := .de)}."
+      {if n == 1 then "hat" else "haben"} seit einem Bruch zu wenige Beobachtungen, für überhaupt \
+      einen Trend: {andList names (l := .de)}."
   return { value := n.toFloat, decimals := 0, text := (tr en de).get l }
 
 /-- Fewer observations than this make a trend uncertain (`Polity.evaluate` notes it). -/
@@ -818,9 +821,11 @@ def frozenFewest : Calc Quantity := do
     few."
     "Die kleinste Zahl von Beobachtungen ermittelt, an die ein festgeschriebener Trend angepasst \
     ist, und die Reihen, die an so wenige angepasst sind.")
-  let list := andList names.toList.eraseDups.toArray (l := l)
+  let names := names.toList.eraseDups.toArray
+  let list := andList names (l := l)
+  let listDe := andList (names.map fun x => s!"„{x}“") (l := l)
   return { value := n.toFloat, decimals := 0,
-           text := (tr s!"{n} observations ({list})" s!"{n} Beobachtungen ({list})").get l }
+           text := (tr s!"{n} observations ({list})" s!"{n} Beobachtungen ({listDe})").get l }
 
 end Polity.Analyses.Reforms
 
@@ -839,7 +844,7 @@ tags := #["Reformen", "Deutschland"]
 
 Haben die Reihen, die eine Reform bewegen sollte, den Verlauf der Jahre davor verlassen? Der Katalog enthält {value reformCount}[] Reformen und Ereignisse, alle in Deutschland, dem einzigen Land, das er bisher abdeckt. Jede hat eine eigene Seite, auf der jede Reihe, die sie bewegen sollte, am {model "trend-evaluation"}[Trend der Jahre davor] gemessen wird: an einer Linie, die an diese Jahre angepasst und mit dem Bereich fortgeschrieben ist, in den spätere Beobachtungen wahrscheinlich fielen, hätte sich nichts geändert.
 
-Die Reformen sind eine Auswahl, nicht das Ergebnis einer Regel: die Maßnahmen, deren Wirkung auf den Arbeitsmarkt, die Einkommen, die Familien, die öffentlichen Finanzen und die Energie am meisten diskutiert wurde, und die Ereignisse, ohne die sich die Reihen nicht lesen lassen. Maßnahmen, die nicht im Katalog stehen, etwa die Kurzarbeitsregeln der Finanzkrise oder das Gesetz von 2019 zur Qualität der Kindertagesbetreuung, fehlen, weil sie noch niemand erfasst hat, nicht wegen dessen, was ihre Reihen taten.
+Die Reformen sind eine Auswahl, nicht das Ergebnis einer Regel: die Maßnahmen, deren Wirkung auf den Arbeitsmarkt, die Einkommen, die Familien, die öffentlichen Finanzen und die Energie am meisten diskutiert wurde, und die Ereignisse, ohne die sich die Reihen nicht lesen lassen. Maßnahmen, die nicht im Katalog stehen, etwa die Sonderregeln zum Kurzarbeitergeld in der Finanzkrise oder das Gesetz von 2019 zur Qualität der Kindertagesbetreuung, fehlen, weil sie noch niemand erfasst hat, nicht wegen des Verlaufs ihrer Reihen.
 
 Eine Reihe, die diesen Bereich verlässt, hat sich stärker bewegt, als ihre Vergangenheit erwarten lässt, sofern die Jahre unabhängig um den Trend streuen; bei Reihen, die sich in langen Wellen bewegen, ist der Bereich zu eng. Das zeigt, was geschah, nicht, was es verursachte: Andere Reformen und Ereignisse derselben Jahre bewegen dieselben Reihen, und jede Seite nennt die, die im Katalog stehen.
 
@@ -868,11 +873,11 @@ Jede Reform mit der Zahl ihrer Reihen, die nach ihr den Bereich des Trends verli
 anchor := "what-this-shows-and-what-it-does-not"
 %%%
 
-Von den {value readTotal}[] Reihen dieser Reformen, die sich an einem Trend messen lassen, verließen {value offTotal}[] in den Jahren danach mindestens einmal ihren Bereich; sie gehören zu {value reformsOff}[] der {value reformsRead}[] Reformen, von denen eine Reihe ausgewertet wird. Hätte keine Reform etwas verändert und streuten die Jahre unabhängig um ihre Trends, hätten das etwa {value expectedOff}[] durch Zufall getan. Weitere {value notComparableTotal}[] bleiben außen vor, weil ihre Reihen nach den Jahren brechen, an die der Trend angepasst ist, aber vor dem ersten Jahr nach der Reform.
+Von den {value readTotal}[] Reihen dieser Reformen, die sich an einem Trend messen lassen, verließen {value offTotal}[] in den Jahren danach mindestens einmal ihren Bereich; sie gehören zu {value reformsOff}[] der {value reformsRead}[] Reformen, von denen mindestens eine Reihe ausgewertet wird. Hätte keine Reform etwas verändert und streuten die Jahre unabhängig um ihre Trends, hätten das etwa {value expectedOff}[] durch Zufall getan. Weitere {value notComparableTotal}[] bleiben außen vor, weil ihre Reihen nach den Jahren brechen, an die der Trend angepasst ist, aber vor dem ersten Jahr nach der Reform.
 
-Diese Zahlen zählen keine Wirkungen. Eine Änderung in der Messung einer Reihe sieht aus wie eine: Die Armutsgefährdungsquote um Hartz IV im Jahr 2005 vergleicht das Europäische Haushaltspanel der Jahre davor mit EU-SILC danach, und der Abstand zwischen den beiden Erhebungen sähe aus wie eine Bewegung nach der Reform. Solche Auswertungen bleiben hier außen vor, aber nur, wo der Anbieter oder der Katalog den Bruch kennzeichnet. Ein späterer Bruch kostet die Jahre ab ihm: {value shortenedTotal}[] der ausgewerteten Reihen werden nur bis zu einem Bruch nach der Reform ausgewertet, und die {value notComparableTotal}[], die außen vor bleiben, verlieren die ganze Auswertung, da ihr Bruch noch vor dem ersten Jahr nach der Reform liegt. Von den für die kommenden Reformen festgeschriebenen Trends waren {value refrozenCount}[] über einen Bruch hinweg festgelegt worden; sie wurden ab dem Bruch neu festgelegt, bevor Daten nach ihrer Reform veröffentlicht waren, und jede Seite sagt das. {value unfrozenAfterBreak}[] Jahresdaten können eine Reform nicht innerhalb ihres Jahres verorten: Ein Jahr zählt als nach einer Reform, sobald es nach ihrem Inkrafttreten endet, das Jahr der Flüchtlingszuwanderung vom September 2015 also als danach, obwohl der größte Teil davor lag. Die Zeitfenster überlappen sich: Die Finanzkrise von 2008 fällt in das Zeitfenster von {value crisisWindows}[] der Reformen, und eine Abweichung in diesen Jahren wird für jede von ihnen gezählt. Der Bereich setzt voraus, dass die Jahre unabhängig um den Trend streuen, aber die meisten dieser Reihen bewegen sich in langen Wellen, sodass der Bereich zu eng ist und Abweichungen zu oft gefunden werden. Von den {value frozenCount}[] für die kommenden Reformen festgeschriebenen Trends beruhen {value frozenThin}[] auf weniger als {value thinLimit}[] Beobachtungen, die wenigsten auf {value frozenFewest}[], alle aus der Verdienststrukturerhebung, die nur alle paar Jahre stattfindet. Die Trends des Mindestlohns von 2026 reichen über seine Einführung 2015 zurück, und die Erhöhung auf 12 € im Oktober 2022 und die weiteren Erhöhungen 2024 und 2025 fallen zwischen ihre letzte Welle und die nächste, sodass die nächste Welle alle Erhöhungen seit 2022 auf einmal zeigen wird. Und der Katalog ist eine Auswahl: Die Reformen, die er enthält, sind die, über die diskutiert wurde, keine Stichprobe aller.
+Diese Zahlen zählen keine Wirkungen. Eine Änderung in der Messung einer Reihe sieht aus wie eine: Die Armutsgefährdungsquote um Hartz IV im Jahr 2005 vergleicht das Europäische Haushaltspanel der Jahre davor mit EU-SILC danach, und der Abstand zwischen den beiden Erhebungen sähe aus wie eine Bewegung nach der Reform. Solche Auswertungen bleiben hier außen vor, aber nur, wo der Anbieter oder der Katalog den Bruch kennzeichnet. Ein späterer Bruch kostet die Jahre ab dem Bruch: {value shortenedTotal}[] der ausgewerteten Reihen werden nur bis zu einem Bruch nach der Reform ausgewertet, und die {value notComparableTotal}[], die außen vor bleiben, verlieren die ganze Auswertung, da ihr Bruch noch vor dem ersten Jahr nach der Reform liegt. Von den für die kommenden Reformen festgeschriebenen Trends waren {value refrozenCount}[] über einen Bruch hinweg festgelegt worden; sie wurden ab dem Bruch neu festgelegt, bevor Daten nach ihrer Reform veröffentlicht waren, und jede Seite sagt das. {value unfrozenAfterBreak}[] Jahresdaten können eine Reform nicht innerhalb ihres Jahres verorten: Ein Jahr zählt als nach einer Reform, sobald es nach ihrem Inkrafttreten endet, das Jahr der Flüchtlingszuwanderung vom September 2015 also als danach, obwohl der größte Teil davor lag. Die Zeitfenster überlappen sich: Die Finanzkrise von 2008 fällt in das Zeitfenster von {value crisisWindows}[] der Reformen, und eine Abweichung in diesen Jahren wird für jede von ihnen gezählt. Der Bereich setzt voraus, dass die Jahre unabhängig um den Trend streuen, aber die meisten dieser Reihen bewegen sich in langen Wellen, sodass der Bereich zu eng ist und Abweichungen zu oft gefunden werden. Von den {value frozenCount}[] für die kommenden Reformen festgeschriebenen Trends beruhen {value frozenThin}[] auf weniger als {value thinLimit}[] Beobachtungen, die wenigsten auf {value frozenFewest}[], alle aus der Verdienststrukturerhebung, die nur alle paar Jahre stattfindet. Die Trends des Mindestlohns von 2026 reichen über seine Einführung 2015 zurück, und die Erhöhung auf 12 € im Oktober 2022 und die weiteren Erhöhungen 2024 und 2025 fallen zwischen ihre letzte Welle und die nächste, sodass die nächste Welle alle Erhöhungen seit 2022 auf einmal zeigen wird. Und der Katalog ist eine Auswahl: Die Reformen, die er enthält, sind die, über die diskutiert wurde, keine Stichprobe aller.
 
-Keine Auswertung auf diesen Seiten ist eine Schätzung dessen, was eine Reform bewirkte. Jede sagt, wie weit sich eine Reihe von ihrer eigenen Vergangenheit entfernte, und nennt die Reformen und Ereignisse des Katalogs, die sie ebenfalls bewegt haben könnten. Der Schritt, der einer Wirkung näherkäme, ist ein Vergleich mit Ländern, die die Reform nicht erreichte, eine Differenz-von-Differenzen-Schätzung mit einer Kontrollgruppe, sobald der Katalog deren Reformen und Reihen enthält.
+Keine Auswertung auf diesen Seiten ist eine Schätzung dessen, was eine Reform bewirkte. Jede sagt, wie weit sich eine Reihe von ihrer eigenen Vergangenheit entfernte, und nennt die Reformen und Ereignisse des Katalogs, die sie ebenfalls bewegt haben könnten. Näher an eine Wirkung käme ein Vergleich mit Ländern, die die Reform nicht erreichte, ein Differenz-von-Differenzen-Vergleich (Difference-in-Differences) mit einer Kontrollgruppe, sobald der Katalog deren Reformen und Reihen enthält.
 :::::::
 
 def Polity.Analyses.Reforms.doc : Verso.Doc.VersoDoc Analysis := #doc (Analysis) "Reforms and what followed" =>

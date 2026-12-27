@@ -2251,7 +2251,8 @@ def i18n (s : Suite) : IO Unit := do
           t.expectations.size == r.expectations.size &&
           (r.expectations.zip t.expectations).all (fun (x, e) =>
             e.moreSources.size == x.moreSources.size && (x.size.isSome || e.size.isEmpty)) &&
-          (r.crisis.isNone || !t.basis.isEmpty))
+          (!t.title.isEmpty || Catalog.DE.crisesDe.any (·.1 == r.id)) &&
+          (r.crisis.isNone || !t.basis.isEmpty || Catalog.DE.crisesDe.any (·.1 == r.id)))
   for (id, _) in Catalog.reformTexts .de do
     s.check s!"German reform {id} is in the catalog" (Catalog.reforms.any (·.id == id))
   for m in #[Models.pensionCalculator, Models.versorgungsanstalt, Models.costPerOldPerson,
@@ -2338,7 +2339,7 @@ def i18n (s : Suite) : IO Unit := do
     | some e, some g =>
       s.check "the German reading of net migration after the refugee arrivals"
         (g.value == e.value && numbersIn .de g.text == numbersIn .en e.text &&
-          g.text.startsWith "Nach dem Ereignis lag die Reihe „Wanderungssaldo“ im Durchschnitt " &&
+          g.text.startsWith "Nach dem Ereignis lag die Reihe „Wanderungssaldo“ im Mittel " &&
           (g.text.splitOn " über dem Durchschnitt ").length ==
             (e.text.splitOn " above the average ").length)
         s!"{e.text} / {g.text}"
@@ -2411,6 +2412,24 @@ def i18n (s : Suite) : IO Unit := do
         (g.value == e.value && e.unit == " points" && g.unit == " Prozentpunkte")
     | _, _ => s.check "AI and the labour market gives the rise of the peak" false
 
+/-- No indicator has its German text in two tables: the tables are joined by `indicatorTexts`, and
+a copy in a second one could drift from the first. -/
+def germanIndicatorTables (s : Suite) : IO Unit := do
+  let tables := #[("indicatorsDe", Catalog.indicatorsDe),
+    ("overviewIndicatorsDe", Catalog.overviewIndicatorsDe),
+    ("labourIndicatorsDe", Catalog.labourIndicatorsDe),
+    ("healthIndicatorsDe", Catalog.healthIndicatorsDe),
+    ("reformIndicatorsDe", Catalog.reformIndicatorsDe),
+    ("societyIndicatorsDe", Catalog.societyIndicatorsDe)]
+  let mut seen : Array (String × String) := #[]
+  for (table, rows) in tables do
+    for (id, _) in rows do
+      match seen.find? (·.1 == id) with
+      | some (_, other) =>
+        s.check s!"the German text of {id} is in one table only" false s!"{other} and {table}"
+      | none => seen := seen.push (id, table)
+  s.check "the German indicator tables are not empty" (seen.size > 0)
+
 /-- The German crisis and society analyses: every crisis and rule has German words, and one value
 of each analysis as German writes it. -/
 def germanCrisesSociety (s : Suite) : IO Unit := do
@@ -2476,6 +2495,7 @@ def main : IO UInt32 := do
   pensionCalcBaev s
   syntheticControl s
   i18n s
+  germanIndicatorTables s
   germanCrisesSociety s
   let failed ← s.failed.get
   for f in failed do IO.eprintln s!"FAIL {f}"

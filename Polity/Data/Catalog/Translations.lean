@@ -63,10 +63,6 @@ private def oldAgeIncomeDe (id what : String) : String × IndicatorText :=
 Destatis, Eurostat, the OECD and the US statistical agencies name them. -/
 def overviewIndicatorsDe : Array (String × IndicatorText) := #[
   -- Economy
-  ("gdp-per-capita",
-    { name := "BIP je Einwohner",
-      description := "Bruttoinlandsprodukt je Einwohner, in US-Dollar zu Preisen von 2015.",
-      unit := "USD (Preise von 2015)" }),
   ("gdp-per-capita-ppp",
     { name := "BIP je Einwohner, kaufkraftbereinigt",
       description := "Bruttoinlandsprodukt je Einwohner, um die Preisunterschiede bereinigt, \
@@ -75,7 +71,7 @@ def overviewIndicatorsDe : Array (String × IndicatorText) := #[
   ("consumption-per-capita",
     { name := "Konsumausgaben der privaten Haushalte je Einwohner",
       description := "Was die privaten Haushalte und die privaten Organisationen ohne \
-        Erwerbszweck, die ihnen dienen, für Waren und Dienstleistungen ausgeben, je Einwohner, in \
+        Erwerbszweck für Waren und Dienstleistungen ausgeben, je Einwohner, in \
         US-Dollar zu Preisen von 2015: das nächstliegende einzelne Maß des materiellen \
         Lebensstandards.",
       unit := "USD (Preise von 2015)" }),
@@ -85,10 +81,6 @@ def overviewIndicatorsDe : Array (String × IndicatorText) := #[
         Anlagegüter, die länger als ein Jahr genutzt werden, als Anteil am BIP.",
       unit := "% des BIP" }),
   -- Prices and housing
-  ("house-prices",
-    { name := "Häuserpreisindex",
-      description := "Preise aller von privaten Haushalten gekauften Wohnimmobilien, 2015 = 100.",
-      unit := "Index, 2015 = 100" }),
   ("electricity-prices",
     { name := "Strompreise",
       description := "Verbraucherpreise für Strom für die Wohnung.",
@@ -99,36 +91,6 @@ def overviewIndicatorsDe : Array (String × IndicatorText) := #[
         Einkommens nach Steuern und Sozialleistungen für das Wohnen ausgibt.",
       unit := "%" }),
   -- Work
-  ("unemployment-rate",
-    { name := "Erwerbslosenquote",
-      description := "Erwerbslose als Anteil an allen Erwerbspersonen, nach der Definition und \
-        der Schätzung der ILO.",
-      unit := "%" }),
-  ("youth-unemployment-rate",
-    { name := "Jugenderwerbslosenquote",
-      description := "Erwerbslose im Alter von 15–24 Jahren als Anteil an allen Erwerbspersonen \
-        dieses Alters.",
-      unit := "%" }),
-  ("employment-rate",
-    { name := "Erwerbstätigenquote (20–64)",
-      description := "Erwerbstätige im Alter von 20–64 Jahren als Anteil an allen Personen \
-        dieses Alters.",
-      unit := "%" }),
-  ("employment-rate-65-69",
-    { name := "Erwerbstätigenquote (65–69)",
-      description := "Erwerbstätige im Alter von 65–69 Jahren als Anteil an allen Personen \
-        dieses Alters.",
-      unit := "%" }),
-  ("female-labour-participation",
-    { name := "Erwerbsquote der Frauen",
-      description := "Frauen ab 15 Jahren, die erwerbstätig sind oder Arbeit suchen, als Anteil \
-        an allen Frauen dieses Alters.",
-      unit := "%" }),
-  ("minimum-wage",
-    { name := "Mindestlohn",
-      description := "Der gesetzliche Mindestlohn je Monat, in Euro (jeweilige Preise); \
-        zweimal im Jahr veröffentlicht.",
-      unit := "EUR im Monat" }),
   ("temporary-employment",
     { name := "Befristet Beschäftigte",
       description := "Arbeitnehmer mit befristetem Vertrag als Anteil an allen Arbeitnehmern, aus \
@@ -143,87 +105,22 @@ def overviewIndicatorsDe : Array (String × IndicatorText) := #[
         in dem die Erwachsenen sehr wenig arbeiten (wie die EU es für ihr Ziel für 2030 \
         festlegt).",
       unit := "%" }),
-  ("severe-deprivation-rate",
-    { name := "Erhebliche materielle und soziale Entbehrung",
-      description := "Anteil der Menschen, die sich mindestens sieben von dreizehn Dingen nicht \
-        leisten können, die die EU für ein angemessenes Leben als notwendig ansieht.",
-      unit := "%" }),
-  ("gini",
-    { name := "Gini-Index der Einkommen",
-      description := "Ungleichheit der Einkommen (0 = alle haben gleich viel, 100 = einer hat \
-        alles), Schätzung der Weltbank.",
-      unit := "Index" }),
-  ("poverty-rate-families",
-    { name := "Armutsgefährdung in Haushalten mit Kindern",
-      description := "Anteil der Menschen in Haushalten mit abhängigen Kindern, die \
-        armutsgefährdet sind.",
-      unit := "%" }),
-  ("poverty-rate-childless",
-    { name := "Armutsgefährdung in Haushalten ohne Kinder",
-      description := "Anteil der Menschen in Haushalten ohne abhängige Kinder, die \
-        armutsgefährdet sind.",
-      unit := "%" }),
-  ("poverty-rate-65plus",
-    { name := "Armutsgefährdung ab 65",
-      description := "Anteil der Menschen ab 65 Jahren, die armutsgefährdet sind.",
-      unit := "%" }),
   ("labour-share",
     { name := "Lohnquote",
       description := "Der Anteil des BIP, der als Arbeitseinkommen gezahlt wird, einschließlich \
         des Einkommens der Selbständigen, in jeweiligen Preisen (Penn World Table, `labsh`).",
       unit := "% des BIP" }),
   -- Public finances
-  ("government-debt",
-    { name := "Schuldenstand des Staates",
-      description := "Bruttoschulden aller staatlichen Ebenen, ohne die Schulden der Ebenen \
-        untereinander (Maastricht-Abgrenzung), als Anteil am BIP.",
-      unit := "% des BIP" }),
-  ("government-balance",
-    { name := "Finanzierungssaldo des Staates",
-      description := "Überschuss (+) oder Defizit (−) aller staatlichen Ebenen, als Anteil am BIP.",
-      unit := "% des BIP" }),
   ("government-expenditure",
     { name := "Staatsausgaben",
       description := "Gesamte Ausgaben aller staatlichen Ebenen, als Anteil am BIP.",
       unit := "% des BIP" }),
-  ("tax-revenue",
-    { name := "Steuereinnahmen des Zentralstaats",
-      description := "An den Zentralstaat gezahlte Steuern, als Anteil am BIP: ohne die Steuern \
-        der Länder und Gemeinden und ohne Sozialbeiträge, daher weit unter der Steuerquote des \
-        gesamten Staates.",
-      unit := "% des BIP, nur Zentralstaat" }),
-  ("pension-expenditure",
-    { name := "Öffentliche Ausgaben für Altersrenten",
-      description := "Ausgaben aller staatlichen Ebenen für das Alter (COFOG 10.2), als Anteil \
-        am BIP.",
-      unit := "% des BIP" }),
   -- Population
-  ("population",
-    { name := "Bevölkerung",
-      description := "Im Land lebende Menschen, geschätzt zur Jahresmitte. Polity teilt andere \
-        Reihen durch sie, um sie je Einwohner zu zeigen.",
-      unit := "Personen" }),
-  ("fertility-rate",
-    { name := "Zusammengefasste Geburtenziffer",
-      description := "Die Zahl der Kinder, die eine Frau bekäme, wenn in jedem Alter ihrer \
-        fruchtbaren Jahre die Geburtenhäufigkeit dieses Jahres für dieses Alter gälte.",
-      unit := "Geburten je Frau" }),
-  ("net-migration",
-    { name := "Wanderungssaldo",
-      description := "Zuzüge abzüglich Fortzüge im Jahr, wie die nationalen statistischen Ämter \
-        sie zählen (Eurostat: Einwanderung abzüglich Auswanderung). Für Länder, die Eurostat nicht \
-        erfasst, die Zahl der Weltbank, die für die letzten Jahre eine Schätzung der World \
-        Population Prospects der Vereinten Nationen ist.",
-      unit := "Personen" }),
   -- Health
   ("infant-mortality",
     { name := "Säuglingssterblichkeit",
       description := "Gestorbene vor Vollendung des ersten Lebensjahres je 1.000 Lebendgeborene.",
       unit := "je 1.000 Lebendgeborene" }),
-  ("health-expenditure",
-    { name := "Gesundheitsausgaben",
-      description := "Laufende Gesundheitsausgaben, öffentlich und privat, als Anteil am BIP.",
-      unit := "% des BIP" }),
   ("health-compulsory",
     { name := "Getragen von Staat und Pflichtversicherung",
       description := "Der Anteil der Gesundheitsausgaben, den staatliche Systeme und die \
@@ -233,11 +130,6 @@ def overviewIndicatorsDe : Array (String × IndicatorText) := #[
     { name := "Getragen von freiwilliger Versicherung",
       description := "Der Anteil der Gesundheitsausgaben, den freiwillige Krankenversicherungen \
         und andere freiwillige Systeme tragen.",
-      unit := "% der Gesundheitsausgaben" }),
-  ("out-of-pocket-health",
-    { name := "Selbstzahlungen für Gesundheit",
-      description := "Gesundheitsausgaben, die die Haushalte selbst zahlen, als Anteil an den \
-        laufenden Gesundheitsausgaben.",
       unit := "% der Gesundheitsausgaben" }),
   -- Education and access
   ("education-expenditure",
@@ -250,19 +142,6 @@ def overviewIndicatorsDe : Array (String × IndicatorText) := #[
         genutzt hat.",
       unit := "%" }),
   -- Environment
-  ("co2-per-capita",
-    { name := "CO₂-Emissionen je Einwohner",
-      description := "Ausgestoßenes Kohlendioxid je Einwohner, ohne Landnutzung.",
-      unit := "t CO₂ je Einwohner" }),
-  ("renewable-energy-share",
-    { name := "Anteil erneuerbarer Energien",
-      description := "Erneuerbare Energien als Anteil am gesamten Endenergieverbrauch.",
-      unit := "%" }),
-  ("renewable-heating",
-    { name := "Erneuerbare Energien bei Wärme und Kälte",
-      description := "Erneuerbare Energien als Anteil an der Energie, die für Heizung und Kühlung \
-        verbraucht wird.",
-      unit := "%" }),
   -- The United States, for the model of AI and the labour market
   ("college-premium",
     { name := "Lohnprämie für einen Hochschulabschluss",
@@ -319,7 +198,7 @@ def overviewIndicatorsDe : Array (String × IndicatorText) := #[
         Table, `rgdpna / emp`).",
       unit := "USD (Preise von 2021)" }),
   ("labour-share-nonfarm",
-    { name := "Lohnquote, Unternehmen außerhalb der Landwirtschaft",
+    { name := "Lohnquote des nichtlandwirtschaftlichen Unternehmenssektors",
       description := "Der Anteil der Produktion der Unternehmen außerhalb der Landwirtschaft, der \
         als Arbeitseinkommen gezahlt wird, als Index (BLS Productivity and Costs, PRS85006173).",
       unit := "Index, 2017 = 100" }),
@@ -682,22 +561,6 @@ def labourIndicatorsDe : Array (String × IndicatorText) := #[
 
 /-- The indicators the reforms and events are read against, in German. -/
 def reformIndicatorsDe : Array (String × IndicatorText) := #[
-  ("gdp-growth",
-    { name := "BIP-Wachstum",
-      description := "Jährliche Veränderung des Bruttoinlandsprodukts, preisbereinigt. Vor 1961 \
-        aus den langen Reihen von Destatis für Westdeutschland, in Preisen von 1991.",
-      unit := "%" }),
-  ("inflation",
-    { name := "Inflation",
-      description := "Jährliche Veränderung der Verbraucherpreise. Vor 1960 aus den langen Reihen \
-        von Destatis für Westdeutschland: der Preisindex für die Lebenshaltung von \
-        4-Personen-Arbeitnehmerhaushalten, vor 1962 der einzige Index.",
-      unit := "%" }),
-  ("military-expenditure",
-    { name := "Militärausgaben",
-      description := "Militärausgaben als Anteil am BIP (SIPRI): was der Staat für seine \
-        Streitkräfte ausgibt, ein Maß dafür, wie bedroht er sich fühlte.",
-      unit := "% des BIP" }),
   ("gdp-per-capita",
     { name := "BIP je Einwohner",
       description := "Bruttoinlandsprodukt je Einwohner, in US-Dollar zu Preisen von 2015.",
@@ -723,7 +586,7 @@ def reformIndicatorsDe : Array (String × IndicatorText) := #[
         dieses Alters.",
       unit := "%" }),
   ("female-labour-participation",
-    { name := "Erwerbsbeteiligung von Frauen",
+    { name := "Erwerbsquote der Frauen",
       description := "Frauen ab 15 Jahren, die erwerbstätig oder erwerbslos sind, als Anteil an \
         allen Frauen dieses Alters.",
       unit := "%" }),
@@ -768,7 +631,7 @@ def reformIndicatorsDe : Array (String × IndicatorText) := #[
   ("fertility-rate",
     { name := "Geburtenrate",
       description := "Die Zahl der Kinder, die eine Frau bekäme, wenn sie in jedem Alter ihrer \
-        fruchtbaren Jahre Kinder mit der diesjährigen Rate dieses Alters bekäme \
+        fruchtbaren Jahre Kinder nach den altersspezifischen Geburtenziffern des betreffenden Jahres bekäme \
         (zusammengefasste Geburtenziffer).",
       unit := "Kinder je Frau" }),
   ("net-migration",
@@ -783,7 +646,7 @@ def reformIndicatorsDe : Array (String × IndicatorText) := #[
       description := "Laufende Gesundheitsausgaben, öffentliche und private, als Anteil am BIP.",
       unit := "% des BIP" }),
   ("out-of-pocket-health",
-    { name := "Selbst gezahlte Gesundheitsausgaben",
+    { name := "Selbstzahlungen der privaten Haushalte",
       description := "Gesundheitsausgaben, die die Haushalte selbst zahlen, als Anteil an den \
         laufenden Gesundheitsausgaben.",
       unit := "% der Gesundheitsausgaben" }),
@@ -1199,7 +1062,7 @@ def societyIndicatorsDe : Array (String × IndicatorText) := #[
       unit := "% der 12- bis 25-Jährigen" }),
   ("youth-suicide-rate",
     { name := "Suizidrate, 15–24",
-      description := "Suizide von Menschen im Alter von 15–24 Jahren je 100.000 dieses Alters, \
+      description := "Suizide von Menschen im Alter von 15–24 Jahren je 100.000 Menschen dieses Alters, \
         aus der Mortalitätsdatenbank der WHO: bis 1990 Westdeutschland (bis 1961 ohne \
         West-Berlin), ab 1991 Deutschland. Die Klassifikation der Todesursachen änderte sich 1968, \
         1979 und 1998. Die Dateien der WHO enthalten keine Rate nach 2020: Die deutschen \
@@ -1257,12 +1120,12 @@ def societyIndicatorsDe : Array (String × IndicatorText) := #[
   lowAchieversDe "pisa-low-reading" "im Lesen",
   lowAchieversDe "pisa-low-science" "in den Naturwissenschaften",
   ("early-leavers",
-    { name := "Frühe Schul- und Ausbildungsabgänger",
+    { name := "Frühzeitige Schul- und Ausbildungsabgänger",
       description := "Anteil der 18- bis 24-Jährigen, die höchstens einen Abschluss der \
         Sekundarstufe I haben und sich nicht in Bildung oder Ausbildung befinden.",
       unit := "%" }),
   ("neet-rate",
-    { name := "Junge Menschen weder in Arbeit noch in Ausbildung",
+    { name := "Junge Menschen weder in Beschäftigung noch in Bildung oder Ausbildung",
       description := "Anteil der 15- bis 29-Jährigen, die weder erwerbstätig sind noch sich in \
         Bildung oder Ausbildung befinden.",
       unit := "%" }),
@@ -1294,7 +1157,7 @@ def societyIndicatorsDe : Array (String × IndicatorText) := #[
   ("press-freedom",
     { name := "Pressefreiheit",
       description := "Rangliste der Pressefreiheit von Reporter ohne Grenzen, von 0 bis 100 \
-        (höher ist freier), aus fünf Teilwerten: dem politischen, wirtschaftlichen, rechtlichen \
+        (ein höherer Wert bedeutet mehr Freiheit), aus fünf Teilwerten: dem politischen, wirtschaftlichen, rechtlichen \
         und gesellschaftlichen Umfeld und der Sicherheit von Journalisten. Vergleichbar ab 2022, \
         als sich die Methode änderte.",
       unit := "Punkte, 0–100" }),
@@ -1323,7 +1186,7 @@ def societyIndicatorsDe : Array (String × IndicatorText) := #[
     { name := "Tötungsrate",
       description := "Opfer vorsätzlicher Tötungsdelikte je 100.000 Einwohner (UNODC).",
       unit := "je 100.000 Einwohner" }),
-  recordedDe "recorded-assault" "schwere Körperverletzungen" "schwerer Körperverletzung",
+  recordedDe "recorded-assault" "gefährliche und schwere Körperverletzungen" "gefährlicher und schwerer Körperverletzung",
   recordedDe "recorded-sexual-violence" "sexuelle Gewalt" "sexueller Gewalt",
   recordedDe "recorded-robbery" "Raubdelikte" "von Raub",
   recordedDe "recorded-burglary" "Wohnungseinbrüche" "von Wohnungseinbruch",
