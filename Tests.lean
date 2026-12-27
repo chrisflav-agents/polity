@@ -2262,6 +2262,7 @@ def i18n (s : Suite) : IO Unit := do
   -- The German pages: the same figures and numbers as the English ones, and every word of them
   -- translated.
   let (data, _) ← Store.load "data"
+  let reformSlugs := (Catalog.reformsOf Analyses.Reforms.focus).map Analyses.Reforms.slugOf
   for slug in #["pension-calculator", "pensions", "living-standards", "agenda-2010", "health", "reforms", "crises", "society", "then-and-now", "ai-labour"] ++ reformSlugs do
     let some (en, de) ← germanPages s data slug | pure ()
     let differ := Site.numbersDiffer .de en de
