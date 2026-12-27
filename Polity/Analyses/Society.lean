@@ -22,14 +22,25 @@ def democracySince : Nat := 1900
 /-- The year of German unification: until then, V-Dem scores West Germany. -/
 def unification : Nat := 1990
 
-def chart (title : String) (series : Array (String × String)) (decimals : Nat := 1)
+def chart (title : LText) (series : Array (String × LText)) (decimals : Nat := 1)
     (since : Nat := 0) (unit := "") (latest := true) (yUnit : Option String := none)
     (gaps := false) : Calc Figure := do
-  let f ← Calc.seriesFigure title focus series decimals since yUnit gaps
+  let l ← Calc.locale
+  let f ← Calc.seriesFigure (← Calc.text title) focus (series.map fun (id, n) => (id, n.get l))
+    decimals since yUnit gaps
   return if latest then f.withLatest unit else f
 
 /-- A year as a quantity in the text. -/
 def yearQuantity (y : Nat) : Quantity := { value := y.toFloat, text := toString y }
+
+/-- An indicator's name in the language. -/
+def indicatorNameIn (l : Locale) (id : String) : String :=
+  ((Catalog.indicator? id).map fun i => (Catalog.localize l i).1.name).getD id
+
+/-- A period in a German sentence: `2015`, or a month as `01/2017`. -/
+def periodDe : Period → String
+  | .month y m => s!"{if m < 10 then "0" else ""}{m}/{y}"
+  | p => toString p
 
 /-- The runs of missing years between the observations of an annual series, from `since`. -/
 def missingRuns (s : Series) (since : Nat := 0) : Array (Nat × Nat) :=
@@ -53,43 +64,81 @@ def moveText (a b : Observation) (decimals : Nat) (unit : String) : String :=
   else s!"{if b.value > a.value then "rose" else "fell"} from {x} in {a.period} to {y} in \
     {b.period}"
 
+/-- The same in German: `stieg von 17,2 % im Jahr 2015 auf 34,4 % im Jahr 2025`, a month as
+`(10/2016)`: a German month name would drop the number of the month. The points of PISA take the dative after "von" and "bei". -/
+def moveTextDe (a b : Observation) (decimals : Nat) (unit : String) : String :=
+  let num (v : Float) := formatNumberIn .de v decimals
+  let (dative, accusative) := match unit with
+    | " points" => (" Punkten", " Punkte")
+    | u => (unitIn .de u, unitIn .de u)
+  let inPeriod (p : Period) := match p with
+    | .annual y => s!"im Jahr {y}"
+    | p => s!"({periodDe p})"
+  if num a.value == num b.value then
+    s!"lag {inPeriod a.period} wie {inPeriod b.period} bei {num b.value}{dative}"
+  else s!"{if b.value > a.value then "stieg" else "sank"} von {num a.value}{dative} \
+    {inPeriod a.period} auf {num b.value}{accusative} {inPeriod b.period}"
+
+/-- How a series moved, in the language. -/
+def moveTextIn (l : Locale) (a b : Observation) (decimals : Nat) (unit : String) : String :=
+  match l with
+  | .en => moveText a b decimals unit
+  | .de => moveTextDe a b decimals unit
+
+/-- A unit of a number of the text, in the language. -/
+def unitText (l : Locale) (unit : String) : String :=
+  match l, unit with
+  | .de, " points" => " Punkte"
+  | _, u => u
+
 /-- How a series moved over the ten years to its latest observation, from the same period ten
 years before. A break the provider marks in between is noted. -/
 def move (id : String) (unit := "") (decimals : Option Nat := none) : Calc Quantity := do
+  let l ← Calc.locale
   let s ← Calc.series focus id
   let last ← Calc.need s!"observation of {id}" s.observations.back?
   let start := last.period.yearsBefore 10
   let first ← Calc.need s!"observation of {id} in {start}" (s.find? start)
   let ind := Catalog.indicator? id
   let name := (ind.map (·.name)).getD id
+  let nameDe := indicatorNameIn .de id
   let d := decimals.getD ((ind.map (·.decimals)).getD 1)
-  Calc.step s!"Compared the latest value of {name} with the value of the same period ten years \
-    before." (some "change = latest − value ten years before")
+  Calc.step (tr s!"Compared the latest value of {name} with the value of the same period ten years \
+    before." s!"Den letzten Wert der Reihe „{nameDe}“ mit dem Wert desselben Zeitraums zehn \
+    Jahre zuvor verglichen.")
+    (some (if l == Locale.de then "Veränderung = letzter Wert − Wert zehn Jahre zuvor"
+      else "change = latest − value ten years before"))
   let breaks := s.breaksBetween start last.period
   unless breaks.isEmpty do
-    Calc.note s!"{name}: the provider marks a break in the series in {yearList breaks}."
-  return { value := last.value - first.value, decimals := d, unit,
-           text := moveText first last d unit }
+    Calc.note (tr s!"{name}: the provider marks a break in the series in {yearList breaks}."
+      s!"{nameDe}: Der Anbieter kennzeichnet einen Bruch der Reihe {breakYearsIn .de breaks}.")
+  return { value := last.value - first.value, decimals := d, unit := unitText l unit,
+           text := moveTextIn l first last d unit }
 
 /-- How a series moved from its first observation to its latest. -/
 def moveSinceStart (id : String) (unit := "") (decimals : Option Nat := none) :
     Calc Quantity := do
+  let l ← Calc.locale
   let s ← Calc.series focus id
   let first ← Calc.need s!"observation of {id}" s.observations[0]?
   let last ← Calc.need s!"observation of {id}" s.observations.back?
   let ind := Catalog.indicator? id
   let d := decimals.getD ((ind.map (·.decimals)).getD 1)
-  Calc.step s!"Compared the latest value of {(ind.map (·.name)).getD id} with the first."
-    (some "change = latest − first")
-  return { value := last.value - first.value, decimals := d, unit,
-           text := moveText first last d unit }
+  Calc.step (tr s!"Compared the latest value of {(ind.map (·.name)).getD id} with the first."
+      s!"Den letzten Wert der Reihe „{indicatorNameIn .de id}“ mit dem ersten verglichen.")
+    (some (if l == Locale.de then "Veränderung = letzter Wert − erster Wert"
+      else "change = latest − first"))
+  return { value := last.value - first.value, decimals := d, unit := unitText l unit,
+           text := moveTextIn l first last d unit }
 
 /-- The years in which the provider marks a break in any of the series, in the ten years to each
 one's latest observation. -/
 def tenYearBreaks (ids : Array String) : Calc Quantity := do
   let found ← ids.filterMapM (Calc.series? focus)
-  Calc.step "Listed the years flagged as a break in series (flag b) in the ten years to each \
+  Calc.step (tr "Listed the years flagged as a break in series (flag b) in the ten years to each \
     series' latest observation."
+    "Die Jahre aufgelistet, die in den zehn Jahren bis zur letzten Beobachtung jeder Reihe als \
+    Bruch der Reihe gekennzeichnet sind (Kennzeichen b).")
   let years := found.foldl (init := #[]) fun acc s =>
     match s.observations.back? with
     | some o => (s.breaksBetween (o.period.yearsBefore 10) o.period).foldl
@@ -97,15 +146,19 @@ def tenYearBreaks (ids : Array String) : Calc Quantity := do
     | none => acc
   if years.isEmpty then throw s!"no breaks in {ids}"
   let years := years.qsort (· < ·)
-  return { value := years.size.toFloat, text := yearList years }
+  return { value := years.size.toFloat, text := breakYearsIn (← Calc.locale) years }
 
 /-! ## Business -/
 
 def businesses : Calc Figure := do
-  let f ← chart "New businesses and how long they last"
-    #[("business-birth-rate", "New businesses, % of active businesses"),
-      ("business-survival-3y", "Still active after three years, % of those started"),
-      ("business-survival-5y", "Still active after five years, % of those started")]
+  let f ← chart (tr "New businesses and how long they last"
+      "Neugründungen und wie lange sie bestehen")
+    #[("business-birth-rate", tr "New businesses, % of active businesses"
+        "Neugründungen, % der aktiven Unternehmen"),
+      ("business-survival-3y", tr "Still active after three years, % of those started"
+        "Nach drei Jahren noch aktiv, % der Gründungen"),
+      ("business-survival-5y", tr "Still active after five years, % of those started"
+        "Nach fünf Jahren noch aktiv, % der Gründungen")]
     (unit := "%") (yUnit := some "%") (gaps := true)
   return f
 
@@ -113,25 +166,27 @@ def businesses : Calc Figure := do
 def businessBreaks : Calc Quantity := do
   let ids := #["business-birth-rate", "business-survival-3y", "business-births"]
   let found ← ids.filterMapM (Calc.series? focus)
-  Calc.step "Listed the years Eurostat flags as a break in series (flag b)."
+  Calc.step (tr "Listed the years Eurostat flags as a break in series (flag b)."
+    "Die Jahre aufgelistet, die Eurostat als Bruch der Reihe kennzeichnet (Kennzeichen b).")
   let years := (found.flatMap fun s => (s.observations.filter (·.flag.any (·.contains 'b'))).map
     (·.period.year)).foldl (fun acc y => if acc.contains y then acc else acc.push y) #[]
   let years := years.qsort (· < ·)
   if years.isEmpty then throw "no breaks in the series of new businesses"
-  return { value := years.size.toFloat, text := yearList years }
+  return { value := years.size.toFloat, text := breakYearsIn (← Calc.locale) years }
 
 /-- The years missing from the three-year survival rate. -/
 def survivalGap : Calc Quantity := do
   let s ← Calc.series focus "business-survival-3y"
-  Calc.step "Listed the years without an observation between the first and the latest."
+  Calc.step (tr "Listed the years without an observation between the first and the latest."
+    "Die Jahre ohne Beobachtung zwischen der ersten und der letzten aufgelistet.")
   let runs := missingRuns s
   if runs.isEmpty then throw "no gap in the three-year survival rate"
-  return { value := runs.size.toFloat, text := wordList (runs.map runText) }
+  return { value := runs.size.toFloat, text := wordListIn (← Calc.locale) (runs.map runText) }
 
 def survival5Last : Calc Quantity := do
   let s ← Calc.series focus "business-survival-5y"
   let o ← Calc.need "five-year survival rate" s.observations.back?
-  Calc.step "Took the year of the latest observation."
+  Calc.step (tr "Took the year of the latest observation." "Das Jahr der letzten Beobachtung genommen.")
   return yearQuantity o.period.year
 
 def birthMove : Calc Quantity := move "business-birth-rate" "%"
@@ -139,19 +194,27 @@ def birthBreaks : Calc Quantity := tenYearBreaks #["business-birth-rate", "busin
 def survival3Move : Calc Quantity := move "business-survival-3y" "%"
 def sentimentMove : Calc Quantity := move "economic-sentiment"
 
-/-- Whether economic sentiment is above or below its long-run average of 100. -/
+/-- Whether economic sentiment is above or below its long-run average of 100: in German before
+the dative (`unter seinem langjährigen Durchschnitt`). -/
 def sentimentSide : Calc Quantity := do
   let s ← Calc.series focus "economic-sentiment"
   let o ← Calc.need "economic sentiment" s.observations.back?
-  Calc.step "Compared the latest value with 100, the long-run average by construction."
-  return { value := o.value - 100, text := if o.value < 100 then "below" else "above" }
+  Calc.step (tr "Compared the latest value with 100, the long-run average by construction."
+    "Den letzten Wert mit 100 verglichen, dem langjährigen Durchschnitt, wie der Indikator \
+    gebildet ist.")
+  return { value := o.value - 100, text := (if o.value < 100 then tr "below" "unter"
+    else tr "above" "über").get (← Calc.locale) }
 
 def businessTable : Calc Figure :=
-  Calc.latestTable "Business, at a glance" focus #["business-births", "economic-sentiment"]
+  Calc.latestTable (tr "Business, at a glance" "Unternehmen im Überblick") focus
+    #["business-births", "economic-sentiment"]
 
 def confidence : Calc Figure :=
-  chart "How firms and households see the economy" #[("industry-confidence", "Industry"),
-    ("services-confidence", "Services"), ("consumer-confidence", "Consumers")]
+  chart (tr "How firms and households see the economy"
+      "Wie Unternehmen und Haushalte die Wirtschaft sehen")
+    #[("industry-confidence", tr "Industry" "Industrie"),
+      ("services-confidence", tr "Services" "Dienstleistungen"),
+      ("consumer-confidence", tr "Consumers" "Verbraucher")]
     (since := confidenceSince)
 
 def confidenceFrom : Calc Quantity := return yearQuantity confidenceSince
@@ -160,13 +223,16 @@ def democracyFrom : Calc Quantity := return yearQuantity democracySince
 /-! ## Education -/
 
 def pisa : Calc Figure :=
-  chart "What 15-year-olds can do: PISA" #[("pisa-maths", "Mathematics"),
-    ("pisa-reading", "Reading"), ("pisa-science", "Science")] 0
+  chart (tr "What 15-year-olds can do: PISA" "Was 15-Jährige können: PISA")
+    #[("pisa-maths", tr "Mathematics" "Mathematik"), ("pisa-reading", tr "Reading" "Lesen"),
+      ("pisa-science", tr "Science" "Naturwissenschaften")] 0
 
-/-- How often PISA was held, from the rounds in the series of mean scores in mathematics. -/
+/-- How often PISA was held, from the rounds in the series of mean scores in mathematics. The
+German text follows "Die Runden folgen". -/
 def pisaRounds : Calc Quantity := do
   let s ← Calc.series focus "pisa-maths"
-  Calc.step "Took the years between rounds, the most common of them and the longest."
+  Calc.step (tr "Took the years between rounds, the most common of them and the longest."
+    "Die Jahre zwischen den Runden genommen, den häufigsten Abstand und den längsten.")
   let years := s.observations.map (·.period.year)
   let steps := (years.zip (years.extract 1 years.size)).map fun (a, b) => (b - a, a, b)
   let count (k : Nat) := (steps.filter (·.1 == k)).size
@@ -174,9 +240,12 @@ def pisaRounds : Calc Quantity := do
   let usual := steps.foldl (init := first.1) fun m (k, _, _) => if count k > count m then k else m
   let longest := steps.foldl (init := first) fun m x => if x.1 > m.1 then x else m
   let extra := if longest.1 > usual then
-      s!"; {longest.2.2} came {longest.1} years after {longest.2.1}"
-    else ""
-  return { value := usual.toFloat, text := s!"usually every {usual} years{extra}" }
+      (tr s!"; {longest.2.2} came {longest.1} years after {longest.2.1}"
+        s!"; {longest.2.2} kam {longest.1} Jahre nach {longest.2.1}")
+    else tr "" ""
+  return { value := usual.toFloat,
+           text := (tr s!"usually every {usual} years{extra.en}"
+             s!"in der Regel alle {usual} Jahre aufeinander{extra.de}").get (← Calc.locale) }
 
 /-- Whether the mean scores reach the latest round of the shares below the basic level. -/
 def pisaVintage : Calc Quantity := do
@@ -184,17 +253,24 @@ def pisaVintage : Calc Quantity := do
   let low ← Calc.series focus "pisa-low-maths"
   let m ← Calc.need "PISA means" means.observations.back?
   let l ← Calc.need "PISA low achievers" low.observations.back?
-  Calc.step "Compared the latest round of the mean scores with that of the shares below the \
-    basic level."
+  Calc.step (tr "Compared the latest round of the mean scores with that of the shares below the \
+    basic level." "Die letzte Runde der Durchschnittspunktzahlen mit der der Anteile unter dem \
+    Mindestniveau verglichen.")
   let (a, b) := (m.period.year, l.period.year)
   return { value := a.toFloat,
-           text := if a == b then s!"Both the mean scores and the shares below run to {a}."
-             else s!"The mean scores run to {a}: PISA {b} is not yet in their source, while the \
-               shares below the basic level include it." }
+           text := (if a == b then tr s!"Both the mean scores and the shares below run to {a}."
+               s!"Die Durchschnittspunktzahlen und die Anteile unter dem Mindestniveau reichen \
+               beide bis {a}."
+             else tr s!"The mean scores run to {a}: PISA {b} is not yet in their source, while the \
+               shares below the basic level include it."
+               s!"Die Durchschnittspunktzahlen reichen bis {a}: PISA {b} ist in ihrer Quelle noch \
+               nicht enthalten, die Anteile unter dem Mindestniveau enthalten es bereits.").get
+             (← Calc.locale) }
 
 def pisaLow : Calc Figure :=
-  chart "Who falls behind" #[("pisa-low-maths", "Mathematics"), ("pisa-low-reading", "Reading"),
-    ("pisa-low-science", "Science")] (unit := "%")
+  chart (tr "Who falls behind" "Wer zurückbleibt")
+    #[("pisa-low-maths", tr "Mathematics" "Mathematik"), ("pisa-low-reading", tr "Reading" "Lesen"),
+      ("pisa-low-science", tr "Science" "Naturwissenschaften")] (unit := "%")
 
 def lowMathsMove : Calc Quantity := move "pisa-low-maths" "%"
 def pisaLowBreaks : Calc Quantity :=
@@ -207,7 +283,7 @@ def earlyMove : Calc Quantity := move "early-leavers" "%"
 def schoolBreaks : Calc Quantity := tenYearBreaks #["tertiary-attainment", "early-leavers"]
 
 def educationTable : Calc Figure :=
-  Calc.latestTable "Education, at a glance" focus
+  Calc.latestTable (tr "Education, at a glance" "Bildung im Überblick") focus
     #["early-leavers", "neet-rate", "tertiary-attainment"]
 
 /-! ## Democracy -/
@@ -218,22 +294,30 @@ def westGermanyYears : Calc Quantity := do
   let s ← Calc.series focus "electoral-democracy"
   let runs := (missingRuns s democracySince).filter (·.2 < unification)
   let some (_, gapEnd) := runs.back? | throw "no gap in the democracy scores before unification"
-  Calc.step "Took the years from the end of the last gap before unification to unification, \
+  Calc.step (tr "Took the years from the end of the last gap before unification to unification, \
     which Our World in Data gives for West Germany (entity OWID_GFR)."
-  Calc.note s!"{gapEnd + 1}–{unification}: West Germany."
-  return { value := (gapEnd + 1).toFloat, text := s!"{gapEnd + 1} to {unification}" }
+    "Die Jahre vom Ende der letzten Lücke vor der Wiedervereinigung bis zur Wiedervereinigung \
+    genommen, die Our World in Data für Westdeutschland angibt (Einheit OWID_GFR).")
+  Calc.note (tr s!"{gapEnd + 1}–{unification}: West Germany."
+    s!"{gapEnd + 1}–{unification}: Westdeutschland.")
+  return { value := (gapEnd + 1).toFloat,
+           text := (tr s!"{gapEnd + 1} to {unification}" s!"{gapEnd + 1} bis {unification}").get
+             (← Calc.locale) }
 
 /-- The years with no democracy score, from the start of the figure. -/
 def democracyGap : Calc Quantity := do
   let s ← Calc.series focus "electoral-democracy"
-  Calc.step "Listed the years without a score between the first and the latest shown."
+  Calc.step (tr "Listed the years without a score between the first and the latest shown."
+    "Die Jahre ohne Wert zwischen dem ersten und dem letzten gezeigten aufgelistet.")
   let runs := missingRuns s democracySince
   if runs.isEmpty then throw "no gap in the democracy scores"
-  return { value := runs.size.toFloat, text := wordList (runs.map runText) }
+  return { value := runs.size.toFloat, text := wordListIn (← Calc.locale) (runs.map runText) }
 
 def democracy : Calc Figure := do
-  let f ← chart "Democracy" #[("electoral-democracy", "Electoral democracy"),
-    ("liberal-democracy", "Liberal democracy")] 2 democracySince (latest := false) (gaps := true)
+  let f ← chart (tr "Democracy" "Demokratie")
+    #[("electoral-democracy", tr "Electoral democracy" "Elektorale Demokratie"),
+      ("liberal-democracy", tr "Liberal democracy" "Liberale Demokratie")] 2 democracySince
+    (latest := false) (gaps := true)
   let _ ← westGermanyYears
   return f
 
@@ -246,16 +330,20 @@ def pressMove : Calc Quantity := moveSinceStart "press-freedom"
 def pressFrom : Calc Quantity := do
   let s ← Calc.series focus "press-freedom"
   let o ← Calc.need "press freedom" s.observations[0]?
-  Calc.step "Took the year of the first score stored: polity reads RSF's scores from the year \
-    its method changed."
+  Calc.step (tr "Took the year of the first score stored: polity reads RSF's scores from the year \
+    its method changed." "Das Jahr des ersten gespeicherten Werts genommen: polity liest die \
+    Werte von RSF ab dem Jahr, in dem sich die Methode änderte.")
   return yearQuantity o.period.year
 
 def press : Calc Figure :=
-  chart "Press freedom and the safety of journalists" #[("press-freedom", "Press freedom"),
-    ("journalist-safety", "Safety of journalists")]
+  chart (tr "Press freedom and the safety of journalists"
+      "Pressefreiheit und die Sicherheit von Journalisten")
+    #[("press-freedom", tr "Press freedom" "Pressefreiheit"),
+      ("journalist-safety", tr "Safety of journalists" "Sicherheit von Journalisten")]
 
 def democracyTable : Calc Figure :=
-  Calc.latestTable "Democracy, at a glance" focus #["corruption-perceptions", "voter-turnout"]
+  Calc.latestTable (tr "Democracy, at a glance" "Demokratie im Überblick") focus
+    #["corruption-perceptions", "voter-turnout"]
 
 /-! ## Polls -/
 
@@ -286,32 +374,47 @@ def pollMonth (found : Array Series) : Option Period :=
 
 /-- The monthly average of the polls for the Bundestag, by party. -/
 def polls : Calc Figure := do
+  let l ← Calc.locale
   let found ← pollSeries
-  Calc.step "Averaged each party's share over all published polls of a month: each poll counts \
+  Calc.step (tr "Averaged each party's share over all published polls of a month: each poll counts \
     once, so that institutes that publish more polls weigh more."
+    "Den Anteil jeder Partei über alle veröffentlichten Umfragen eines Monats gemittelt: Jede \
+    Umfrage zählt einmal, sodass Institute, die mehr Umfragen veröffentlichen, mehr Gewicht \
+    haben.")
+  let others := (tr "Others" "Sonstige").get l
   let name (id : String) : String :=
     match (Catalog.indicator? id).bind (·.group) with
-    | some "others" | none => "Others"
-    | some g => g
+    | some "others" | none => others
+    | some _ =>
+      ((Catalog.indicator? id).bind fun i => (Catalog.localize l i).1.group).getD others
   let lines := found.map fun s =>
     Line.ofSeries s (name s.indicator) (color := some (partyColor s.indicator))
-  let last := ((pollMonth found).map toString).getD ""
+  let month := pollMonth found
+  let last := (month.map toString).getD ""
   let latest := lines.filterMap fun l =>
     (l.points.find? (·.period == last)).map fun p =>
       ({ label := l.name, value := p.v, decimals := 1, unit := "%" } : Stat)
   let total := latest.foldl (· + ·.value) 0
   if total > 100.05 then
-    Calc.note s!"Some institutes do not list every party separately and count it under Others, \
+    Calc.note (tr s!"Some institutes do not list every party separately and count it under Others, \
       while others list it: each party's average is over the polls that list it, so the shares \
       of {last} add up to {formatNumber total 1}%."
-  return { title := "Polls for the Bundestag", kind := .line, decimals := 1, yUnit := "% of the \
-    vote",
+      s!"Manche Institute führen nicht jede Partei einzeln auf und zählen sie unter Sonstige, \
+      während andere sie aufführen: Der Durchschnitt jeder Partei ist der über die Umfragen, die \
+      sie aufführen, sodass die Anteile des Monats {(month.map periodDe).getD ""} zusammen \
+      {formatNumberIn .de total 1} % ergeben.")
+  return { title := (tr "Polls for the Bundestag" "Umfragen zur Bundestagswahl").get l,
+           kind := .line, decimals := 1,
+           yUnit := (tr "% of the vote" "% der Stimmen").get l,
            lines, stats := latest.qsort (·.value > ·.value) }
 
+/-- The month of the latest average of polls: `2026-10`, in German `10/2026`. -/
 def lastPoll : Calc Quantity := do
   let p ← Calc.need "polls" (pollMonth (← pollSeries))
-  Calc.step "Took the month of the latest average of polls."
-  return { value := p.year.toFloat, text := toString p }
+  Calc.step (tr "Took the month of the latest average of polls."
+    "Den Monat des letzten Durchschnitts der Umfragen genommen.")
+  return { value := p.year.toFloat,
+           text := (tr (toString p) (periodDe p)).get (← Calc.locale) }
 
 def afdMove : Calc Quantity := moveSinceStart "poll-afd" "%"
 def unionMove : Calc Quantity := moveSinceStart "poll-cdu-csu" "%"
@@ -319,7 +422,8 @@ def unionMove : Calc Quantity := moveSinceStart "poll-cdu-csu" "%"
 /-! ## Crime -/
 
 def homicide : Calc Figure := do
-  let f ← chart "Homicide" #[("homicide-rate", "Homicide rate")] 2 (latest := false)
+  let f ← chart (tr "Homicide" "Tötungsdelikte") #[("homicide-rate", tr "Homicide rate" "Tötungsrate")]
+    2 (latest := false)
   let l := f.lines[0]!
   let stat (p : LinePoint) : Stat := { label := p.period, value := p.v, decimals := 2 }
   return { f with stats := (#[l.points[0]?, l.points.back?].filterMap id).map stat }
@@ -337,16 +441,22 @@ def sexualReformLaw : Link :=
       der sexuellen Selbstbestimmung, 4 November 2016, BGBl. I 2016 p. 2460",
     url := "https://www.bgbl.de/xaver/bgbl/start.xav?startbk=Bundesanzeiger_BGBl&jumpTo=bgbl116s2460.pdf" }
 
+/-- The label of the law in German. -/
+def sexualReformLawDe : String :=
+  "Fünfzigstes Gesetz zur Änderung des Strafgesetzbuches – Verbesserung des Schutzes der \
+  sexuellen Selbstbestimmung vom 4. November 2016, BGBl. I 2016 S. 2460"
+
 /-- The year the law on sexual offences was widened. -/
 def sexualReform : Calc Quantity := do
-  Calc.cite sexualReformLaw
-  Calc.step "Took the year of the law from the Federal Law Gazette."
+  Calc.citeText (tr sexualReformLaw.label sexualReformLawDe) sexualReformLaw.url
+  Calc.step (tr "Took the year of the law from the Federal Law Gazette."
+    "Das Jahr des Gesetzes aus dem Bundesgesetzblatt genommen.")
   return yearQuantity 2016
 
 def crimeTable : Calc Figure :=
-  Calc.latestTable "Offences recorded by the police" focus #["recorded-assault",
-    "recorded-sexual-violence", "recorded-robbery", "recorded-burglary", "recorded-theft",
-    "recorded-fraud", "recorded-cybercrime"]
+  Calc.latestTable (tr "Offences recorded by the police" "Von der Polizei erfasste Straftaten") focus
+    #["recorded-assault", "recorded-sexual-violence", "recorded-robbery", "recorded-burglary",
+      "recorded-theft", "recorded-fraud", "recorded-cybercrime"]
 
 /-! ## Limits -/
 
@@ -361,13 +471,16 @@ def eurostatSeries : Array String :=
 /-- How many of the Eurostat series have a break in their last ten years. -/
 def breakCount : Calc Quantity := do
   let found ← eurostatSeries.filterMapM (Calc.series? focus)
-  Calc.step "Counted the series with an observation flagged as a break (b) in the ten years to \
+  Calc.step (tr "Counted the series with an observation flagged as a break (b) in the ten years to \
     their latest observation."
+    "Die Reihen gezählt, die in den zehn Jahren bis zu ihrer letzten Beobachtung eine als Bruch \
+    gekennzeichnete Beobachtung (b) haben.")
   let broken := found.filter fun s => match s.observations.back? with
     | some o => !(s.breaksBetween (o.period.yearsBefore 10) o.period).isEmpty
     | none => false
   return { value := broken.size.toFloat,
-           text := s!"{broken.size} of the {found.size}" }
+           text := (tr s!"{broken.size} of the {found.size}" s!"{broken.size} der {found.size}").get
+             (← Calc.locale) }
 
 /-! ## The answer -/
 
@@ -385,6 +498,11 @@ def polarityText : Polarity → String
   | .lowerIsBetter => "lower is better"
   | .neutral => "neither direction is better"
 
+def polarityTextDe : Polarity → String
+  | .higherIsBetter => "höher ist besser"
+  | .lowerIsBetter => "niedriger ist besser"
+  | .neutral => "keine Richtung ist besser"
+
 /-- The one-sentence answer, from the trends that got better, those that got worse and those
 counted neither way. -/
 def answerText (better worse neither : Array String) : String :=
@@ -397,37 +515,64 @@ def answerText (better worse neither : Array String) : String :=
   if neither.isEmpty then main
   else main ++ s!" Not counted either way: {wordList neither}."
 
+/-- The answer in German, with the verb in the number of its subjects. -/
+def answerTextDe (better worse neither : Array String) : String :=
+  let verb (xs : Array String) (one many : String) := if xs.size == 1 then one else many
+  let improved := s!"{wordListIn .de better} {verb better "verbesserte" "verbesserten"} sich"
+  let worsened := s!"{wordListIn .de worse} {verb worse "verschlechterte" "verschlechterten"} sich"
+  let main := match better.isEmpty, worse.isEmpty with
+    | false, false => s!"Die Trends weisen nicht in dieselbe Richtung: {improved.capitalize}; \
+        dagegen {verb worse "verschlechterte" "verschlechterten"} sich {wordListIn .de worse}."
+    | false, true => s!"Die Trends weisen in dieselbe Richtung: {improved.capitalize}."
+    | true, false => s!"Die Trends weisen in dieselbe Richtung: {worsened.capitalize}."
+    | true, true => "Keiner der Trends zählt als Verbesserung oder Verschlechterung."
+  if neither.isEmpty then main
+  else main ++ s!" Weder als Verbesserung noch als Verschlechterung gezählt: \
+    {(wordListIn .de neither).capitalize}."
+
 /-- The trends the closing weighs, by indicator, with their names in the answer and how each
 moved. The share of new businesses is left out: its change crosses breaks in the series. -/
-def closingTrends : Array (String × String × Calc Quantity) :=
-  #[("pisa-low-maths", "the share of 15-year-olds below the basic level in mathematics",
-      lowMathsMove),
-    ("tertiary-attainment", "the share of young adults with higher education", tertiaryMove),
-    ("electoral-democracy", "V-Dem's electoral democracy index", electoralMove),
-    ("corruption-perceptions", "the index of perceived corruption, where higher means cleaner",
-      cpiMove),
-    ("recorded-burglary", "recorded burglaries", burglaryMove),
-    ("recorded-assault", "recorded serious assaults", assaultMove),
-    ("homicide-rate", "the homicide rate", homicideMove),
-    ("poll-afd", "the AfD's share in the polls", afdMove)]
+def closingTrends : Array (String × LText × Calc Quantity) :=
+  #[("pisa-low-maths", tr "the share of 15-year-olds below the basic level in mathematics"
+        "der Anteil der 15-Jährigen unter dem Mindestniveau in Mathematik", lowMathsMove),
+    ("tertiary-attainment", tr "the share of young adults with higher education"
+        "der Anteil der jungen Erwachsenen mit tertiärem Abschluss", tertiaryMove),
+    ("electoral-democracy", tr "V-Dem's electoral democracy index"
+        "der Index der elektoralen Demokratie von V-Dem", electoralMove),
+    ("corruption-perceptions", tr "the index of perceived corruption, where higher means cleaner"
+        "der Index der wahrgenommenen Korruption, bei dem höher sauberer bedeutet", cpiMove),
+    ("recorded-burglary", tr "recorded burglaries" "die polizeilich erfassten Wohnungseinbrüche",
+      burglaryMove),
+    ("recorded-assault", tr "recorded serious assaults"
+        "die polizeilich erfassten schweren Körperverletzungen", assaultMove),
+    ("homicide-rate", tr "the homicide rate" "die Tötungsrate", homicideMove),
+    ("poll-afd", tr "the AfD's share in the polls" "der Anteil der AfD in den Umfragen", afdMove)]
 
 /-- The answer to the question, computed from how the trends moved and which direction the
 catalog counts as better for each. -/
 def trendAnswer : Calc Quantity := do
+  let l ← Calc.locale
   let mut better := #[]
   let mut worse := #[]
   let mut neither := #[]
   for (id, name, q) in closingTrends do
     let ind ← Calc.need s!"indicator {id}" (Catalog.indicator? id)
-    let named := s!"{name} ({polarityText ind.polarity})"
+    let named := match l with
+      | .en => s!"{name.en} ({polarityText ind.polarity})"
+      | .de => s!"{name.de} ({polarityTextDe ind.polarity})"
     let r ← q
     match improved ind.polarity r.value r.decimals with
     | some true => better := better.push named
     | some false => worse := worse.push named
     | none => neither := neither.push named
-  Calc.step "Counted each change as better or worse by the direction the catalog gives the \
+  Calc.step (tr "Counted each change as better or worse by the direction the catalog gives the \
     indicator, and set aside those without a better direction."
-  return { value := better.size.toFloat, text := answerText better worse neither }
+    "Jede Veränderung nach der Richtung, die der Katalog dem Indikator gibt, als Verbesserung \
+    oder Verschlechterung gezählt und die ohne bessere Richtung beiseitegelassen.")
+  return { value := better.size.toFloat,
+           text := match l with
+             | .en => answerText better worse neither
+             | .de => answerTextDe better worse neither }
 
 /-- The years in which Eurostat marks a break in the share of new businesses, in the ten years to
 its latest observation. -/
@@ -436,6 +581,118 @@ def birthRateBreaks : Calc Quantity := tenYearBreaks #["business-birth-rate"]
 end Polity.Analyses.Society
 
 open Polity Polity.Doc Polity.Analyses.Society
+
+-- The analysis in German: the same values and figures as the English `doc` below, which, written
+-- with `#doc`, has to end the file.
+#docs (Analysis) Polity.Analyses.Society.docDe "Staat und Gesellschaft" :=
+:::::::
+%%%
+slug := "society"
+date := "2026-12-18"
+summary := "Wie sich Deutschland in zehn Jahren bei Unternehmensgründungen, Schulbildung, demokratischen Institutionen und polizeilich erfasster Kriminalität verändert hat, wo die Wähler heute stehen und ob die Trends in dieselbe Richtung weisen."
+tags := #["Gesellschaft", "Unternehmen", "Bildung", "Demokratie", "Umfragen", "Kriminalität", "Deutschland"]
+%%%
+
+Wie hat sich Deutschland in den letzten zehn Jahren verändert: wie viele Unternehmen gegründet werden, was seine Schüler können, wie frei seine Wahlen und seine Presse sind und welche Straftaten die Polizei erfasst? Und weisen diese Trends in dieselbe Richtung? Daneben zeigen die Umfragen, wo die Wähler heute stehen.
+
+Nur Deutschland, ohne Vergleich mit anderen Ländern. Jede Abbildung beginnt mit dem ersten Jahr ihrer Reihe, die Unternehmens- und Verbraucherumfragen mit {value confidenceFrom}[] und die Demokratiewerte mit {value democracyFrom}[]. Jeder Vergleich über zehn Jahre bezieht sich auf dasselbe Jahr oder denselben Monat zehn Jahre vor der letzten Beobachtung.
+
+# Werden so viele Unternehmen gegründet wie vor zehn Jahren?
+%%%
+anchor := "do-as-many-businesses-start-as-ten-years-ago"
+%%%
+
+Der Anteil neuer Unternehmen an allen aktiven {value birthMove}[], und der Anteil der Unternehmen, die drei Jahre nach ihrer Gründung noch aktiv sind, {value survival3Move}[]. Eurostat kennzeichnet in diesen beiden Reihen Brüche {value birthBreaks}[], sodass keine der beiden Veränderungen für bare Münze genommen werden kann. Der Indikator der wirtschaftlichen Einschätzung der Europäischen Kommission {value sentimentMove}[] und liegt damit {value sentimentSide}[] seinem langjährigen Durchschnitt von 100.
+
+:::figure businesses
+Im Jahr gegründete Unternehmen als Anteil an allen aktiven und der Anteil der drei und der fünf Jahre zuvor gegründeten, die noch aktiv sind. Eurostat kennzeichnet Brüche {value businessBreaks}[]. Die Dreijahres-Überlebensrate fehlt für {value survivalGap}[], und ihr Wert nach der Lücke ist mit früheren Jahren nicht vergleichbar; die Fünfjahresrate stammt aus der älteren Tabelle der Unternehmensdemografie von Eurostat und endet {value survival5Last}[].
+:::
+
+:::figure businessTable
+Die Zahl der Unternehmensgründungen und der Indikator der wirtschaftlichen Einschätzung der Europäischen Kommission, verglichen mit demselben Jahr oder, beim Monatsindikator, demselben Monat zehn Jahre zuvor. Eurostat kennzeichnet in der Zahl der Gründungen Brüche zwischen den beiden verglichenen Jahren: siehe die Anmerkungen.
+:::
+
+:::figure confidence
+Positive minus negative Antworten in den monatlichen Umfragen der Europäischen Kommission, saisonbereinigt: Über null sind mehr Antworten positiv als negativ. Jeder Saldo hat seinen eigenen langjährigen Durchschnitt, der nicht null sein muss; der Indikator der wirtschaftlichen Einschätzung in der Tabelle ist so skaliert, dass 100 dieser Durchschnitt ist. In Deutschland führt das ifo Institut die Unternehmensumfragen durch.
+:::
+
+# Lernen die Schüler weniger?
+%%%
+anchor := "do-pupils-learn-less"
+%%%
+
+Der Anteil der 15-Jährigen unter dem Mindestniveau bei PISA {value lowMathsMove}[] in Mathematik, {value lowReadingMove}[] im Lesen und {value lowScienceMove}[] in den Naturwissenschaften. Die Durchschnittspunktzahl in Mathematik {value pisaMathsMove}[]. Der Anteil der jungen Erwachsenen mit tertiärem Abschluss {value tertiaryMove}[], und der Anteil der frühen Schul- und Ausbildungsabgänger {value earlyMove}[]. Beide stammen aus der Arbeitskräfteerhebung, in der Eurostat Brüche kennzeichnet, {value schoolBreaks}[].
+
+:::figure pisa
+Durchschnittliche Punktzahlen der 15-Jährigen in den PISA-Tests der OECD (Programme for International Student Assessment). Die Runden folgen {value pisaRounds}[]. {value pisaVintage}[]
+:::
+
+:::figure pisaLow
+Anteil der 15-Jährigen unter dem Mindestniveau bei PISA: Sie können das Gelernte in einfachen Alltagsaufgaben nicht anwenden. In den zehn Jahren bis zur letzten Runde kennzeichnet Eurostat in mindestens einem Fach einen Bruch {value pisaLowBreaks}[].
+:::
+
+:::figure educationTable
+Junge Menschen, die die Schule früh verlassen haben, junge Menschen weder in Arbeit noch in Bildung oder Ausbildung, und der Anteil der 25- bis 34-Jährigen mit tertiärem Abschluss, einschließlich Meister- und Technikerabschlüssen. Eurostat kennzeichnet in diesen Reihen Brüche zwischen den beiden verglichenen Jahren, wie die Anmerkungen aufführen.
+:::
+
+# Sind Wahlen und Presse so frei wie zuvor?
+%%%
+anchor := "are-elections-and-the-press-as-free-as-before"
+%%%
+
+V-Dem (Varieties of Democracy, ein Projekt der Universität Göteborg) lässt jedes Land von Fachleuten bewerten. Sein Index der elektoralen Demokratie {value electoralMove}[], und sein Index der liberalen Demokratie {value liberalMove}[]. Der Korruptionswahrnehmungsindex von Transparency International, bei dem höher sauberer bedeutet, {value cpiMove}[]. Der Wert der Pressefreiheit von Reporter ohne Grenzen, vergleichbar erst seit der Änderung der Methode {value pressFrom}[], {value pressMove}[].
+
+:::figure democracy
+Die Werte von V-Dem von 0 bis 1, aus den Urteilen von Fachleuten für jedes Land. Elektorale Demokratie heißt freie und faire Wahlen, mit der Freiheit, sich zu organisieren und sich zu äußern; die liberale Demokratie fügt bürgerliche Freiheiten, Rechtsstaatlichkeit und Grenzen der Regierungsmacht hinzu. Von {value westGermanyYears}[] sind die Werte die Westdeutschlands, das V-Dem getrennt von Deutschland als Ganzem bewertet. Für {value democracyGap}[] gibt es keine Werte, und die Linien sind dort unterbrochen.
+:::
+
+:::figure press
+Der Wert von Reporter ohne Grenzen von 0 bis 100, höher ist freier, und sein Wert für die Sicherheit von Journalisten: Angriffe, Drohungen, Festnahmen und wie gut der Staat sie schützt. Vergleichbar ab {value pressFrom}[], als sich die Methode änderte.
+:::
+
+:::figure democracyTable
+Der Korruptionswahrnehmungsindex von Transparency International und die Beteiligung an Wahlen zum nationalen Parlament.
+:::
+
+# Wie wollen die Menschen wählen?
+%%%
+anchor := "how-do-people-mean-to-vote"
+%%%
+
+Umfragen zeigen, wie die Menschen zum jeweiligen Zeitpunkt wählen wollen, nicht, wie sie wählen werden. Die Umfrageinstitute unterscheiden sich in ihrer Methode. Die Abbildung zeigt den Monatsdurchschnitt aller veröffentlichten Umfragen, in dem Institute, die mehr Umfragen veröffentlichen, mehr Gewicht haben. Die Werte unter dem Titel sind der Durchschnitt der Umfragen des Monats {value lastPoll}[]. Der Anteil der AfD {value afdMove}[] und der der CDU/CSU {value unionMove}[], jeweils vom ersten gezeigten Monat an.
+
+:::figure polls
+Der Anteil jeder Partei in veröffentlichten Umfragen zur nächsten Bundestagswahl, gemittelt über alle Umfragen eines Monats. Manche Institute zählen eine Partei unter Sonstige, die andere Institute aufführen, sodass die Anteile eines Monats nicht 100 % ergeben müssen: siehe die Anmerkungen.
+:::
+
+# Gibt es mehr Kriminalität?
+%%%
+anchor := "is-there-more-crime"
+%%%
+
+Die Tötungsrate je 100.000 Einwohner {value homicideMove}[]. Unter den Straftaten, die die Polizei erfasst: Die Zahl der Wohnungseinbrüche je 100.000 Einwohner {value burglaryMove}[], die der Diebstähle {value theftMove}[]. Die Zahl der schweren Körperverletzungen {value assaultMove}[] und die der Fälle sexueller Gewalt {value sexualMove}[]; das Sexualstrafrecht wurde {value sexualReform}[] erweitert, sodass mehr Handlungen zählen.
+
+:::figure homicide
+Opfer vorsätzlicher Tötungsdelikte je 100.000 Einwohner, vom Büro der Vereinten Nationen für Drogen- und Verbrechensbekämpfung: das am besten vergleichbare Maß der Gewaltkriminalität, weil eine Tötung selten unerfasst bleibt.
+:::
+
+Die erfasste Kriminalität hängt davon ab, was die Menschen anzeigen und wie die Polizei zählt, nicht nur davon, was geschieht: Eine Kampagne oder ein neues Gesetz kann sie erhöhen, ohne dass es mehr Straftaten gibt.
+
+:::figure crimeTable
+Von der Polizei erfasste Straftaten je 100.000 Einwohner.
+:::
+
+# Was das zeigt und was nicht
+%%%
+anchor := "what-this-shows-and-what-it-does-not"
+%%%
+
+{value trendAnswer}[]
+
+In der Schulbildung: Der Anteil der 15-Jährigen unter dem Mindestniveau in Mathematik {value lowMathsMove}[], der Anteil der jungen Erwachsenen mit tertiärem Abschluss dagegen {value tertiaryMove}[]. Der Index der elektoralen Demokratie von V-Dem {value electoralMove}[], und der Index der wahrgenommenen Korruption {value cpiMove}[]. Bei der erfassten Kriminalität: Die Zahl der Wohnungseinbrüche {value burglaryMove}[], die der schweren Körperverletzungen dagegen {value assaultMove}[]; die Tötungsrate {value homicideMove}[]. In den Umfragen: Der Anteil der AfD {value afdMove}[]. Der Anteil neuer Unternehmen {value birthMove}[], doch Eurostat kennzeichnet in dieser Reihe Brüche {value birthRateBreaks}[], weshalb die Veränderung bei den Trends nicht mitzählt.
+
+Die Abbildungen zeigen, was sich verändert hat, nicht warum, und für sie gelten diese Grenzen. Brüche: Eurostat kennzeichnet in {value breakCount}[] hier verwendeten Eurostat-Reihen einen Bruch in den letzten zehn Jahren, durch neue Erhebungen und neue Quellen, sodass eine Veränderung über sie hinweg das Geschehen mit der Art der Zählung vermischt. Die erfasste Kriminalität folgt dem Gesetz und der Bereitschaft, Anzeige zu erstatten: Die Zahl der erfassten Fälle sexueller Gewalt {value sexualMove}[], und das Gesetz wurde {value sexualReform}[] erweitert, sodass mehr Handlungen zählen als zuvor. Umfragen sind Momentaufnahmen von Absichten, gemittelt über Institute, die kleine Parteien unterschiedlich zählen. Und Deutschland wird allein gezeigt: Ob eine Veränderung deutsch ist oder von den Nachbarn geteilt wird, lässt sich diesen Zahlen nicht entnehmen.
+:::::::
 
 def Polity.Analyses.Society.doc : Verso.Doc.VersoDoc Analysis := #doc (Analysis) "State and society" =>
 %%%

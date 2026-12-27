@@ -826,10 +826,222 @@ def healthIndicatorsDe : Array (String × IndicatorText) := #[
       description := "Pflegekräfte, die Patienten versorgen, je 100.000 Einwohner.",
       unit := "je 100.000" })]
 
+/-- A mean score of PISA in German: the subject, and the subject after "in" (`im Lesen`). -/
+private def pisaDe (id subject inSubject : String) : String × IndicatorText :=
+  (id, { name := s!"PISA {subject}",
+         description := s!"Durchschnittliche Punktzahl der 15-Jährigen {inSubject} in den \
+           PISA-Tests der OECD, die alle drei Jahre stattfinden (2022 ein Jahr später). Die OECD \
+           hat die Skala so festgelegt, dass ihre Mitglieder im Durchschnitt 500 Punkte erreichten.",
+         unit := "PISA-Punkte" })
+
+/-- The share of low achievers in a subject of PISA in German, the subject after "in". -/
+private def lowAchieversDe (id inSubject : String) : String × IndicatorText :=
+  (id, { name := s!"Leistungsschwache Schüler {inSubject}",
+         description := s!"Anteil der 15-Jährigen unter Kompetenzstufe 2 {inSubject} bei PISA: \
+           Sie können das Gelernte in einfachen Alltagssituationen nicht anwenden.",
+         unit := "%" })
+
+/-- A party's share in the polls in German: its name, its name in the genitive, and its group. -/
+private def pollDe (id party genitive group : String) : String × IndicatorText :=
+  (id, { name := s!"Umfragen: {party}",
+         description := s!"Anteil {genitive} in veröffentlichten Umfragen zur nächsten \
+           Bundestagswahl, gemittelt über die Umfragen jedes Monats (DAWUM).",
+         unit := "% der Wahlabsichten", group })
+
+/-- Offences of a category recorded by the police in German. -/
+private def recordedDe (id name genitive : String) : String × IndicatorText :=
+  (id, { name := s!"Polizeilich erfasste {name}",
+         description := s!"Von der Polizei erfasste Fälle {genitive}, je 100.000 Einwohner. Die \
+           Zahl hängt davon ab, was angezeigt und wie es von der Polizei erfasst wird, nicht nur \
+           davon, was geschieht.",
+         unit := "je 100.000 Einwohner" })
+
+/-- The indicators of the analyses of crises and of state and society in German, as Destatis,
+Eurostat, the OECD and the providers name them. -/
+def societyIndicatorsDe : Array (String × IndicatorText) := #[
+  -- Crises
+  ("gdp-growth",
+    { name := "BIP-Wachstum",
+      description := "Jährliche Veränderung des Bruttoinlandsprodukts, preisbereinigt. Vor 1961 \
+        aus den langen Reihen von Destatis für Westdeutschland, in Preisen von 1991.",
+      unit := "%" }),
+  ("inflation",
+    { name := "Inflation",
+      description := "Jährliche Veränderung der Verbraucherpreise. Vor 1960 aus den langen Reihen \
+        von Destatis für Westdeutschland: der Preisindex für die Lebenshaltung von \
+        4-Personen-Arbeitnehmerhaushalten, vor 1962 der einzige Index.",
+      unit := "%" }),
+  ("youth-unemployment-long",
+    { name := "Jugenderwerbslosenquote (OECD)",
+      description := "Erwerbslose im Alter von 15–24 Jahren als Anteil an den Erwerbspersonen \
+        dieses Alters, aus der Arbeitskräfteerhebung (OECD), ab 1970: vor 1991 Westdeutschland.",
+      unit := "%" }),
+  ("military-expenditure",
+    { name := "Militärausgaben",
+      description := "Militärausgaben als Anteil am BIP (SIPRI): was der Staat für seine \
+        Streitkräfte ausgibt, ein Maß dafür, wie bedroht er sich fühlte.",
+      unit := "% des BIP" }),
+  ("youth-confidence",
+    { name := "Junge Menschen, die zuversichtlich in die Zukunft der Gesellschaft blicken \
+        (15–24, West)",
+      description := "Anteil der 15- bis 24-Jährigen in Westdeutschland, die die Zukunft der \
+        Gesellschaft eher zuversichtlich als düster sehen, in den Shell Jugendstudien 1981–2010 \
+        (ohne Unentschiedene). Aus dem „Zeitreihenvergleich zur Einschätzung der \
+        gesellschaftlichen Zukunft“ der 16. Studie (2010, TNS Infratest), wiedergegeben vom \
+        LVR-Landesjugendamt Rheinland (Seite 23): Ein Exemplar beim Herausgeber war online nicht \
+        zu finden. Die Werte 1981–2006 stehen auch in der Studie von 2006 (Jugend 2006, S. 101). \
+        Die Wellen sind nach dem Jahr der Studie datiert; die von 1992, 1997 und 2000 wurden im \
+        Jahr davor erhoben.",
+      unit := "% der 15- bis 24-Jährigen" }),
+  ("youth-confidence-12-25",
+    { name := "Junge Menschen, die zuversichtlich in die Zukunft der Gesellschaft blicken (12–25)",
+      description := "Anteil der 12- bis 25-Jährigen in Deutschland, die die Zukunft der \
+        Gesellschaft zuversichtlich sehen, aus den Zusammenfassungen der Shell Jugendstudien 2006 \
+        (S. 2, die auch den Wert von 2002 nennt), 2015 (S. 3), 2019 (S. 20) und 2024 (S. 26). \
+        Nicht vergleichbar mit der Reihe der 15- bis 24-Jährigen im Westen.",
+      unit := "% der 12- bis 25-Jährigen" }),
+  ("youth-suicide-rate",
+    { name := "Suizidrate, 15–24",
+      description := "Suizide von Menschen im Alter von 15–24 Jahren je 100.000 dieses Alters, \
+        aus der Mortalitätsdatenbank der WHO: bis 1990 Westdeutschland (bis 1961 ohne \
+        West-Berlin), ab 1991 Deutschland. Die Klassifikation der Todesursachen änderte sich 1968, \
+        1979 und 1998. Die Dateien der WHO enthalten keine Rate nach 2020: Die deutschen \
+        Sterbefälle von 2021 und 2022 sind mit unterdrückten kleinen Fallzahlen und ohne \
+        Bevölkerung veröffentlicht.",
+      unit := "je 100.000 im Alter von 15–24" }),
+  -- Business
+  ("business-births",
+    { name := "Unternehmensgründungen",
+      description := "Im Jahr gegründete Unternehmen in Industrie, Baugewerbe und \
+        marktbestimmten Dienstleistungen, ohne Entstehung durch Fusion oder Wechsel der \
+        Rechtsform.",
+      unit := "Unternehmen" }),
+  ("business-birth-rate",
+    { name := "Gründungsrate",
+      description := "Neu gegründete Unternehmen als Anteil an allen im Jahr aktiven Unternehmen.",
+      unit := "% der aktiven Unternehmen" }),
+  ("business-survival-3y",
+    { name := "Neugründungen, die nach drei Jahren noch aktiv sind",
+      description := "Anteil der drei Jahre zuvor gegründeten Unternehmen, die noch aktiv sind.",
+      unit := "% der drei Jahre zuvor gegründeten Unternehmen" }),
+  ("business-survival-5y",
+    { name := "Neugründungen, die nach fünf Jahren noch aktiv sind",
+      description := "Anteil der fünf Jahre zuvor gegründeten Unternehmen, die noch aktiv sind. \
+        Für Deutschland seit dem Wechsel der Quelle 2021 noch nicht veröffentlicht.",
+      unit := "% der fünf Jahre zuvor gegründeten Unternehmen" }),
+  ("economic-sentiment",
+    { name := "Indikator der wirtschaftlichen Einschätzung",
+      description := "Monatlicher Index der Europäischen Kommission, der das Vertrauen von \
+        Industrie, Dienstleistern, Einzelhandel, Baugewerbe und Verbrauchern zusammenfasst; 100 \
+        ist der langjährige Durchschnitt. In Deutschland führt das ifo Institut die \
+        Unternehmensumfragen durch.",
+      unit := "Index, langjähriger Durchschnitt = 100" }),
+  ("industry-confidence",
+    { name := "Vertrauensindikator für die Industrie",
+      description := "Monatlicher Saldo der Antworten der Hersteller zu Auftragsbestand, \
+        Lagerbeständen und erwarteter Produktion: positive minus negative Antworten.",
+      unit := "Saldo der Antworten, Punkte" }),
+  ("services-confidence",
+    { name := "Vertrauensindikator für Dienstleistungen",
+      description := "Monatlicher Saldo der Antworten von Dienstleistungsunternehmen zur \
+        Geschäftslage und zur vergangenen und erwarteten Nachfrage.",
+      unit := "Saldo der Antworten, Punkte" }),
+  ("consumer-confidence",
+    { name := "Verbrauchervertrauen",
+      description := "Monatlicher Saldo der Antworten der Haushalte zu ihrer finanziellen Lage, \
+        zur allgemeinen Wirtschaftslage und zu größeren Anschaffungen, rückblickend und \
+        erwartet.",
+      unit := "Saldo der Antworten, Punkte" }),
+  -- Education
+  pisaDe "pisa-maths" "Mathematik" "in Mathematik",
+  pisaDe "pisa-reading" "Lesen" "im Lesen",
+  pisaDe "pisa-science" "Naturwissenschaften" "in den Naturwissenschaften",
+  lowAchieversDe "pisa-low-maths" "in Mathematik",
+  lowAchieversDe "pisa-low-reading" "im Lesen",
+  lowAchieversDe "pisa-low-science" "in den Naturwissenschaften",
+  ("early-leavers",
+    { name := "Frühe Schul- und Ausbildungsabgänger",
+      description := "Anteil der 18- bis 24-Jährigen, die höchstens einen Abschluss der \
+        Sekundarstufe I haben und sich nicht in Bildung oder Ausbildung befinden.",
+      unit := "%" }),
+  ("neet-rate",
+    { name := "Junge Menschen weder in Arbeit noch in Ausbildung",
+      description := "Anteil der 15- bis 29-Jährigen, die weder erwerbstätig sind noch sich in \
+        Bildung oder Ausbildung befinden.",
+      unit := "%" }),
+  ("tertiary-attainment",
+    { name := "Tertiärer Bildungsabschluss, 25- bis 34-Jährige",
+      description := "Anteil der 25- bis 34-Jährigen mit tertiärem Abschluss: ein \
+        Hochschulabschluss, ein Meister- oder Technikerabschluss oder gleichwertig (ISCED 5–8).",
+      unit := "%" }),
+  -- Democracy
+  ("electoral-democracy",
+    { name := "Index der elektoralen Demokratie",
+      description := "Index von V-Dem dafür, wie weit die Bürger ihre Regierenden in freien und \
+        fairen Wahlen bestimmen, in denen alle Erwachsenen wählen dürfen, mit Vereinigungs- und \
+        Meinungsfreiheit, von 0 bis 1. Für Deutschland sind die Jahre 1949–1990 die Werte \
+        Westdeutschlands.",
+      unit := "Index, 0–1" }),
+  ("liberal-democracy",
+    { name := "Index der liberalen Demokratie",
+      description := "Index von V-Dem für freie und faire Wahlen, Vereinigungs- und \
+        Meinungsfreiheit, bürgerliche Freiheiten, Rechtsstaatlichkeit und die Kontrolle der \
+        Exekutive, von 0 bis 1, nach dem Urteil von Fachleuten für jedes Land. Für Deutschland \
+        sind die Jahre 1949–1990 die Werte Westdeutschlands.",
+      unit := "Index, 0–1" }),
+  ("corruption-perceptions",
+    { name := "Korruptionswahrnehmungsindex",
+      description := "Bewertung von Transparency International, wie korrupt der öffentliche \
+        Sektor erscheint, von 0 (sehr korrupt) bis 100 (sehr sauber); vergleichbar ab 2012.",
+      unit := "Punkte, 0–100" }),
+  ("press-freedom",
+    { name := "Pressefreiheit",
+      description := "Rangliste der Pressefreiheit von Reporter ohne Grenzen, von 0 bis 100 \
+        (höher ist freier), aus fünf Teilwerten: dem politischen, wirtschaftlichen, rechtlichen \
+        und gesellschaftlichen Umfeld und der Sicherheit von Journalisten. Vergleichbar ab 2022, \
+        als sich die Methode änderte.",
+      unit := "Punkte, 0–100" }),
+  ("journalist-safety",
+    { name := "Sicherheit von Journalisten",
+      description := "Der Teilwert Sicherheit der Rangliste der Pressefreiheit von RSF, von 0 bis \
+        100: körperliche Angriffe, Festnahmen, Drohungen und Schikanen gegen Journalisten und der \
+        Schutz, den der Staat ihnen gewährt.",
+      unit := "Punkte, 0–100" }),
+  ("voter-turnout",
+    { name := "Wahlbeteiligung bei nationalen Wahlen",
+      description := "Abgegebene Stimmen als Anteil der Wahlberechtigten bei Wahlen zum \
+        nationalen Parlament (V-Dem).",
+      unit := "% der Wahlberechtigten" }),
+  -- Polls
+  pollDe "poll-cdu-csu" "CDU/CSU" "der CDU/CSU" "CDU/CSU",
+  pollDe "poll-afd" "AfD" "der AfD" "AfD",
+  pollDe "poll-spd" "SPD" "der SPD" "SPD",
+  pollDe "poll-greens" "Grüne" "der Grünen" "Grüne",
+  pollDe "poll-left" "Linke" "der Linken" "Linke",
+  pollDe "poll-bsw" "BSW" "des BSW" "BSW",
+  pollDe "poll-fdp" "FDP" "der FDP" "FDP",
+  pollDe "poll-others" "Sonstige" "der sonstigen Parteien" "Sonstige",
+  -- Crime
+  ("homicide-rate",
+    { name := "Tötungsrate",
+      description := "Opfer vorsätzlicher Tötungsdelikte je 100.000 Einwohner (UNODC).",
+      unit := "je 100.000 Einwohner" }),
+  recordedDe "recorded-assault" "schwere Körperverletzungen" "schwerer Körperverletzung",
+  recordedDe "recorded-sexual-violence" "sexuelle Gewalt" "sexueller Gewalt",
+  recordedDe "recorded-robbery" "Raubdelikte" "von Raub",
+  recordedDe "recorded-burglary" "Wohnungseinbrüche" "von Wohnungseinbruch",
+  recordedDe "recorded-theft" "Diebstähle" "von Diebstahl",
+  recordedDe "recorded-fraud" "Betrugsdelikte" "von Betrug",
+  recordedDe "recorded-cybercrime" "Angriffe auf Computersysteme" "von Angriffen auf Computersysteme"]
+
 /-- The table of indicator texts of a language. -/
 def indicatorTexts : Locale → Array (String × IndicatorText)
   | .en => #[]
-  | .de => indicatorsDe ++ labourIndicatorsDe ++ healthIndicatorsDe ++ reformIndicatorsDe
+  | .de => indicatorsDe ++
+      labourIndicatorsDe ++
+      healthIndicatorsDe ++
+      reformIndicatorsDe ++
+      societyIndicatorsDe
 
 /-- The table of country names of a language. -/
 def countryNames : Locale → Array (String × String)
