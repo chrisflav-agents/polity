@@ -2257,21 +2257,12 @@ def i18n (s : Suite) : IO Unit := do
   for m in #[Models.pensionCalculator, Models.versorgungsanstalt, Models.costPerOldPerson,
       Models.costFrontier, Models.lifeCycle, Models.wageBillReturn, Models.median, Models.realPrices,
       Models.indexNumbers, Models.syntheticControl, Models.healthRegression, Models.highPerformers, Models.spendingInWages,
-<<<<<<< HEAD
-      Models.trendEvaluation, Models.crisisRules, Models.crisesAtRandom, Models.economicCrisis] do
-=======
-      Models.aiLabourMarket, Models.aiLabourCalibration, Models.aiValueChain, Models.crisisRules, Models.crisesAtRandom, Models.economicCrisis] do
->>>>>>> 712c9a3929a5a8e4835462142b65b11f68f00b63
+      Models.trendEvaluation, Models.crisisRules, Models.crisesAtRandom, Models.economicCrisis, Models.aiLabourMarket, Models.aiLabourCalibration, Models.aiValueChain] do
     s.check s!"the model {m.id} is translated" (Models.textsDe.any (·.1 == m.id))
   -- The German pages: the same figures and numbers as the English ones, and every word of them
   -- translated.
   let (data, _) ← Store.load "data"
-<<<<<<< HEAD
-  let reformSlugs := (Catalog.reformsOf Analyses.Reforms.focus).map Analyses.Reforms.slugOf
-  for slug in #["pension-calculator", "pensions", "living-standards", "agenda-2010", "health", "reforms", "crises", "society"] ++ reformSlugs do
-=======
-  for slug in ["pension-calculator", "pensions", "living-standards", "agenda-2010", "health", "then-and-now", "ai-labour", "crises", "society"] do
->>>>>>> 712c9a3929a5a8e4835462142b65b11f68f00b63
+  for slug in #["pension-calculator", "pensions", "living-standards", "agenda-2010", "health", "reforms", "crises", "society", "then-and-now", "ai-labour"] ++ reformSlugs do
     let some (en, de) ← germanPages s data slug | pure ()
     let differ := Site.numbersDiffer .de en de
     s.check s!"the German page {slug} has the English numbers" differ.isEmpty

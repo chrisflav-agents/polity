@@ -29,15 +29,10 @@ def all : Array Site.Entry := #[
     translations := #[(.de, Society.docDe.toPart)] },
   { doc := LivingStandards.doc.toPart, source := source% LivingStandards.doc,
     translations := #[(.de, LivingStandards.docDe.toPart)] },
-<<<<<<< HEAD
-  { doc := ThenAndNow.doc.toPart, source := source% ThenAndNow.doc },
-  { doc := Reforms.doc.toPart, source := source% Reforms.doc,
-    translations := #[(.de, Reforms.docDe.toPart)] },
-=======
   { doc := ThenAndNow.doc.toPart, source := source% ThenAndNow.doc,
     translations := #[(.de, ThenAndNow.docDe.toPart)] },
-  { doc := Reforms.doc.toPart, source := source% Reforms.doc },
->>>>>>> 712c9a3929a5a8e4835462142b65b11f68f00b63
+  { doc := Reforms.doc.toPart, source := source% Reforms.doc,
+    translations := #[(.de, Reforms.docDe.toPart)] },
   { doc := Health.doc.toPart, source := source% Health.doc,
     translations := #[(.de, Health.docDe.toPart)] },
   { doc := AiLabour.doc.toPart, source := source% AiLabour.doc,

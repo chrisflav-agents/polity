@@ -1337,13 +1337,9 @@ def indicatorTexts : Locale → Array (String × IndicatorText)
   | .de => indicatorsDe ++
       labourIndicatorsDe ++
       healthIndicatorsDe ++
-<<<<<<< HEAD
       reformIndicatorsDe ++
-      societyIndicatorsDe
-=======
       societyIndicatorsDe ++
       overviewIndicatorsDe
->>>>>>> 712c9a3929a5a8e4835462142b65b11f68f00b63
 
 /-- The table of country names of a language. -/
 def countryNames : Locale → Array (String × String)
