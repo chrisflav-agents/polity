@@ -23,7 +23,8 @@ namespace Polity.Analyses
 def all : Array Site.Entry := #[
   { doc := Pensions.doc.toPart, source := source% Pensions.doc,
     translations := #[(.de, Pensions.docDe.toPart)] },
-  { doc := Crises.doc.toPart, source := source% Crises.doc },
+  { doc := Crises.doc.toPart, source := source% Crises.doc,
+    translations := #[(.de, Crises.docDe.toPart)] },
   { doc := Society.doc.toPart, source := source% Society.doc },
   { doc := LivingStandards.doc.toPart, source := source% LivingStandards.doc,
     translations := #[(.de, LivingStandards.docDe.toPart)] },

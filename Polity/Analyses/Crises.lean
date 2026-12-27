@@ -682,6 +682,117 @@ end Polity.Analyses.Crises
 
 open Polity Polity.Doc Polity.Analyses.Crises
 
+-- The analysis in German: the same values and figures as the English `doc` below, which, written
+-- with `#doc`, has to end the file.
+#docs (Analysis) Polity.Analyses.Crises.docDe "Krisen seit 1950" :=
+:::::::
+%%%
+slug := "crises"
+date := "2026-12-22"
+summary := "Haben die Deutschen in manchen Jahrzehnten mehr Krisen erlebt als in anderen, und gibt es heute mehr? Jede Krise hier erfüllt eine schriftlich festgelegte Regel, Wirtschaftskrisen werden in den Daten gefunden, und die Zahlen werden daran geprüft, wie sie ausfallen, wenn jedes Ereignis nur einmal zählt, und was der Zufall allein brächte."
+tags := #["Krisen", "Geschichte", "Deutschland"]
+%%%
+
+Haben die Deutschen in manchen Jahrzehnten mehr Krisen erlebt als in anderen, und gibt es heute mehr? Die Antwort hängt davon ab, was als Krise zählt. Hier hat jeder Bereich eine {model "crisis-rules"}[Regel mit einer Schwelle und einer Quelle], und ein Ereignis zählt nur, wenn es seine Regel erfüllt. Wirtschaftskrisen werden gar nicht ausgewählt, sondern {model "economic-crisis"}[in den Reihen von Produktion und Preisen gefunden]. Die Einheit ist das Kalenderjahrzehnt, nicht die Generation: Wer zu Beginn eines Jahrzehnts geboren wurde, hat dessen Zeile und die folgenden erlebt, und die Krisen einer Generation sind die der Jahrzehnte, in denen sie lebte.
+
+Die Analyse betrachtet ein Land, Deutschland (bis {value westUntil}[] Westdeutschland), und zählt Krisen von {value span}[]. Jede Krise wird in dem Jahrzehnt gezählt, in dem sie begann.
+
+# Was als Krise zählt
+%%%
+anchor := "what-counts-as-a-crisis"
+%%%
+
+Die Regeln zählen Ereignisse, nicht, wie bedrohlich sie sich anfühlten oder wie präsent sie in den Nachrichten waren; ihre Schwellen stehen in der Tabelle. Ein Krieg wird nach seinen Kampftoten gezählt, wie das Uppsala Conflict Data Program (UCDP/PRIO) sie erfasst: Tote der Kämpfe, Soldaten wie Zivilisten, die zwischen die Fronten geraten, nicht die Toten durch Hunger oder Krankheit, die folgen. Eine militärische Bedrohung wird nach DEFCON gezählt, der Bereitschaftsstufe der amerikanischen Streitkräfte, auf einer Skala, die vom Frieden bis zum Krieg reicht. Ein Atomunfall wird nach der internationalen Skala der IAEA gezählt, eine Katastrophe in Deutschland nach ihren Toten. Menschen mit vorübergehendem Schutz sind diejenigen, die die EU ohne Asylverfahren aufnimmt, wie sie es für die Flüchtlinge aus der Ukraine tat.
+
+:::figure criteria
+Die Regel jedes Bereichs, was sie ausschließt, und die Krisen, die sie zählt. Die Regeln wurden in Kenntnis der Ereignisse geschrieben: Wo eine Klausel für ein einzelnes Ereignis geschrieben wurde, sagen es die Ausschlüsse der Regel.
+:::
+
+# Wie oft Krisen kamen
+%%%
+anchor := "how-often-crises-came"
+%%%
+
+Von {value span}[] erlebte Deutschland {value meanRate}[] Krisen im Jahr. Die meisten fielen in {value mostDecade}[], mit {value mostRate}[] im Jahr, die wenigsten in {value fewestDecade}[], mit {value fewestRate}[]. Noch nicht vorüber ist das letzte Jahrzehnt, {value partName}[], mit {value partYears}[] Jahren, und das erste Jahrzehnt wird ab {value firstCounted}[] gezählt, dem ersten Jahr mit beiden Wirtschaftsreihen, damit alle Bereiche in denselben Jahren gezählt werden; es hatte {value firstRate}[] Krisen im Jahr.
+
+:::figure decades
+Krisen nach dem Jahrzehnt ihres Beginns, gestapelt nach Bereich. Ein Jahrzehnt, das über weniger als zehn Jahre gezählt wird, ist mit seinen Jahren gekennzeichnet: Vergleichbar sind die Krisen im Jahr.
+:::
+
+# Wann sie kamen und wie sie sich überlagerten
+%%%
+anchor := "when-they-came-and-how-they-overlapped"
+%%%
+
+In einem Jahr waren höchstens {value overlapMost}[] Bereiche zugleich in der Krise, {value overlapYears}[].
+
+:::figure timeline
+Jede Krise über die Jahre, die sie dauerte, und darunter, wie viele Bereiche in jedem Jahr in der Krise waren. Eine Krise dauert vom ersten bis zum letzten Jahr, das ihre Regel erfüllt, die Jahre dazwischen eingeschlossen.
+:::
+
+# Wie belastbar die Rangfolge ist
+%%%
+anchor := "how-much-the-ranking-holds"
+%%%
+
+Die Zahlen gewichten jede Krise gleich, und sie zählen ein Ereignis in mehreren Bereichen: Ein Krieg, der Menschen in die Flucht treibt, ist ein Krieg und eine Fluchtbewegung. Insgesamt folgen {value linkedCount}[] Krisen aus einer anderen gezählten Krise in einem anderen Bereich. Einmal je Ereignis gezählt, erlebte Deutschland {value distinctMeanRate}[] Krisen im Jahr; die meisten fielen in {value distinctMost}[], mit {value distinctMostRate}[] im Jahr, die zweitmeisten in {value distinctNextName}[], mit {value distinctNextRate}[]. Gemessen am Anteil der Jahre, in denen irgendeine Krise andauerte, lagen {value shareMostNames}[] vorn, mit {value shareMostValue}[] ihrer Jahre.
+
+Jahrzehnte unterscheiden sich auch durch Zufall. Kämen Krisen unabhängig voneinander mit der durchschnittlichen Rate, brächte ein volles Jahrzehnt mit einer Wahrscheinlichkeit von {value coverageQ}[] zwischen {value chanceTen}[] davon ({model "crises-at-random"}[Krisen nach dem Zufall]), und {value partName}[] brächten mit ihren {value partYears}[] Jahren zwischen {value chancePart}[]. Von den vollen Jahrzehnten {value fullAgainstChance}[] außerhalb dieser Spanne. Mit {value partTotal}[] Krisen liegen {value partName}[] {value partAgainstChance}[] dieser Spanne. Einmal je Ereignis gezählt, liegen ihre {value partDistinct}[] Krisen {value partDistinctAgainstChance}[] der Spanne für diese Zählung, zwischen {value chancePartDistinct}[]. Doch {value partName}[] werden betrachtet, weil sie das krisenreichste von {value decadeCount}[] Jahrzehnten sind, und von so vielen fällt wahrscheinlich eines aus seiner Spanne: Die fairere Prüfung ist, wie oft das krisenreichste von {value decadeCount}[] Jahrzehnten allein durch Zufall {value mostRate}[] Krisen im Jahr erreichen würde. Das geschähe in {value busiestChanceQ}[] der Fälle; das ist {value busiestVerdict}[].
+
+Die Regel für Wirtschaftskrisen setzt eine Schwelle von {value threshold}[] Inflation. Sie findet {value economicCount}[] Wirtschaftskrisen; eine Schwelle von {value thresholdLowQ}[] oder {value thresholdHighQ}[] fände {value economicLow}[] und {value economicHigh}[], eine von {value thresholdHigherQ}[] fände {value economicHigher}[].
+
+# Rund um die Krisen
+%%%
+anchor := "around-the-crises"
+%%%
+
+Die Wirtschaftskrisen sind in jedem Diagramm schattiert. Die Reihen zählen keine Krisen; sie zeigen, wie die Jahre um sie herum verliefen.
+
+:::figure outputPrices
+Die beiden Reihen, in denen Wirtschaftskrisen gefunden werden, bis {value westUntil}[] für Westdeutschland. Die frühen Jahre, bevor die Reihen der Weltbank beginnen, stammen aus den langen Reihen von Destatis.
+:::
+
+Die Inflation war {value inflationPeakYear}[] am höchsten, mit {value inflationPeak}[].
+
+:::figure unemployment
+Die registrierte Arbeitslosigkeit (Bundesagentur für Arbeit) und die Erwerbslosigkeit der 15- bis 24-Jährigen in der Arbeitskräfteerhebung (OECD), beide bis {value westUntil}[] für Westdeutschland.
+:::
+
+Die registrierte Arbeitslosigkeit war {value unemploymentPeakYear}[] am höchsten, mit {value unemploymentPeak}[], und lag {value unemploymentLastYear}[] bei {value unemploymentLast}[]. {value unemploymentPeakBreak}[]
+
+:::figure military
+Was der Staat für seine Streitkräfte ausgab, als Anteil am BIP, bis {value westUntil}[] für Westdeutschland: hoch im Kalten Krieg, niedrig danach und seit {value militaryRise}[] wieder steigend. Ein Teil des Rückgangs nach {value westUntil}[] ist das größere BIP des wiedervereinigten Deutschlands.
+:::
+
+Die Militärausgaben lagen {value militaryFirstYear}[] bei {value militaryFirst}[] des BIP, auf ihrem Tiefststand {value militaryLowYear}[] bei {value militaryLow}[] und im letzten Jahr bei {value militaryLast}[].
+
+:::figure youthConfidence
+Der Anteil junger Menschen, die die Zukunft der Gesellschaft zuversichtlich sehen, in den Wellen der Shell Jugendstudie: 15- bis 24-Jährige in Westdeutschland von {value westFirstYear}[] bis {value westLastYear}[] und 12- bis 25-Jährige in ganz Deutschland ab {value confidenceFirstYear}[]. Die beiden Reihen befragen verschiedene Gruppen und sind keine durchgehende Linie.
+:::
+
+:::figure youthSuicide
+Suizide von Menschen im Alter von 15 bis 24 Jahren je 100.000 dieses Alters (WHO), bis {value westUntil}[] Westdeutschland, bis {value suicideLastYear}[]. Ein Maß, das nicht davon abhängt, wie oft Menschen Hilfe suchen, das sich aber damit ändert, wie Todesursachen kodiert werden und wie leicht die Mittel zugänglich sind.
+:::
+
+Zwei der Reihen betreffen die seelische Not junger Menschen. Suizide junger Menschen waren {value suicidePeakYear}[] am häufigsten, mit {value suicidePeak}[] je 100.000, und lagen {value suicideLastYear}[] bei {value suicideLast}[]. Unter den 12- bis 25-Jährigen lag der Anteil derer, die zuversichtlich in die Zukunft der Gesellschaft blicken, {value confidenceFirstYear}[] bei {value confidenceFirst}[] und {value confidenceLastYear}[] bei {value confidenceLast}[]; unter den jungen Menschen im Westen lag er zwischen {value westLow}[] und {value westHigh}[]. Keine der beiden Reihen zeigt, wie die Krisen empfunden wurden, und keine wird von ihnen allein verursacht.
+
+# Was das zeigt und was nicht
+%%%
+anchor := "what-this-shows-and-what-it-does-not"
+%%%
+
+Haben die Deutschen in manchen Jahrzehnten mehr Krisen erlebt als in anderen, und gibt es heute mehr? Nach der Zahl der Krisen im Jahr hatten {value mostDecade}[] die meisten und {value fewestDecade}[] die wenigsten, und mit {value partTotal}[] Krisen liegen {value partName}[] {value partAgainstChance}[] der Spanne, die der Zufall allein bei der durchschnittlichen Rate brächte. Für das krisenreichste von {value decadeCount}[] Jahrzehnten käme eine so hohe Rate wie die ihre in {value busiestChanceQ}[] der Fälle durch Zufall zustande. Diese Zahl beruht zudem auf {value partYears}[] Jahren, und ein Teil davon ist ein Ereignis, das in mehreren Bereichen gezählt wird. Einmal je Ereignis gezählt, liegen ihre {value partDistinct}[] Krisen {value partDistinctAgainstChance}[] der Spanne, und {value distinctMost}[] übertreffen {value distinctNextName}[] mit {value distinctMostRate}[] zu {value distinctNextRate}[] Krisen im Jahr. Nach dem Anteil der Jahre, in denen irgendeine Krise andauerte, liegen {value shareMostNames}[] vorn. Die letzten Jahre waren also voller Krisen, und nach der vollen Zählung sind sie {value busiestVerdict}[]; einmal je Ereignis gezählt oder nach den Jahren in der Krise ist ihr Vorsprung der eben genannte, und allein durch Zufall brächte ein volles Jahrzehnt irgendwo zwischen {value chanceTen}[] Krisen.
+
+Was die Zahlen nicht zeigen:
+
+* Wie groß eine Krise war. Ein einzelner Anschlag zählt so viel wie ein jahrelanger Krieg oder eine lange Inflation; Krisen nach Toten, Jahren oder Kosten zu gewichten, ergäbe eine andere Rangfolge der Jahrzehnte.
+* Krisen, die auseinander hervorgehen. Ein Krieg, die Flüchtlinge, die er vertreibt, und der Preisschock, den er auslöst, sind in der vollen Zählung drei Krisen; die Zählung je Ereignis ist eine Prüfung, nicht die Antwort, und ihre Verknüpfungen sind ein Urteil, das bei jeder Krise festgehalten ist.
+* Wie die Regeln gewählt wurden. Sie wurden in Kenntnis der Ereignisse geschrieben, und eine Klausel kann für ein einzelnes Ereignis geschrieben sein, wie die zu NATO und Warschauer Pakt für die Berlin-Krise. Andere vertretbare Regeln würden einzelne Krisen verschieben: Zählte man die Übersiedlung aus der DDR und die Zuwanderung der Aussiedler beim Fall der Mauer als Fluchtbewegung, kämen {value gdrDecade}[] auf {value withGdr}[] Krisen im Jahr.
+* Die Schwelle für die Inflation. Bei Schwellen von {value thresholdLowQ}[] bis {value thresholdHighQ}[] {value economicSame}[] ({value economicLow}[], {value economicCount}[] und {value economicHigh}[] Krisen), aber eine Schwelle ist eine Wahl.
+* Das Land. Bis {value westUntil}[] sind die Reihen und die Zahlen die Westdeutschlands, danach die eines größeren Landes. Nichts hier vergleicht Deutschland mit anderen Ländern.
+* Wie die Krisen empfunden wurden. Die Reihen rund um die Krisen zeigen die Arbeitslosigkeit, die Ausgaben für Verteidigung, die Zuversicht und die Suizide junger Menschen; keine von ihnen misst, wie die Krisen selbst empfunden wurden.
+:::::::
+
 def Polity.Analyses.Crises.doc : Verso.Doc.VersoDoc Analysis := #doc (Analysis) "Crises since 1950" =>
 %%%
 slug := "crises"
