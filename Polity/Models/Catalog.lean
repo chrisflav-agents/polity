@@ -630,30 +630,35 @@ def transformed (country id : String) (chain : String) :
   let ts ← match Transform.parseChain? chain with
     | .ok ts => pure ts
     | .error e => throw e
-  let de := (Catalog.localize .de ind).1.name
-  let l ← Calc.locale
   let mut env : Transform.Env := {}
+  let l ← Calc.locale
+  -- The indicator's name in German, if it has one: the German steps write the English otherwise.
+  let de := (Catalog.indicatorTexts .de).find? (·.1 == id) |>.map (·.2.name)
+  let tr' (en : String) (deText : String → String) : LText :=
+    { en, de := (de.map deText).getD "" }
   for t in ts do
     match t with
     | .real base =>
       env := { env with deflator := ← Calc.series? country Catalog.deflatorId }
-      Calc.uses realPrices (tr s!"Converted {ind.name} to the prices of \
+      Calc.uses realPrices (tr' s!"Converted {ind.name} to the prices of \
         {(base.map toString).getD "the latest year"}."
-        s!"„{de}“ in die Preise {(base.map (s!"von {·}")).getD "des letzten Jahres"} umgerechnet.")
-        (some ((tr "real value(t) = value(t) × CPI(base) ÷ CPI(t)"
-          "realer Wert(t) = Wert(t) × VPI(Basis) ÷ VPI(t)").get l))
+        fun n => s!"In die Preise {(base.map (s!"von {·}")).getD "des letzten Jahres"} \
+          umgerechnet: {n}.")
+        (some (if l == .de then "realer Wert(t) = Wert(t) × VPI(Basis) ÷ VPI(t)"
+          else "real value(t) = value(t) × CPI(base) ÷ CPI(t)"))
     | .index base =>
-      Calc.uses indexNumbers (tr s!"Rebased {ind.name} to {base} = 100."
-        s!"„{de}“ auf {base} = 100 umbasiert.")
-        (some ((tr s!"index(t) = value(t) ÷ mean of {base} × 100"
-          s!"Index(t) = Wert(t) ÷ Mittelwert von {base} × 100").get l))
+      Calc.uses indexNumbers (tr' s!"Rebased {ind.name} to {base} = 100."
+        fun n => s!"Auf {base} = 100 umbasiert: {n}.")
+        (some (if l == .de then s!"Index(t) = Wert(t) ÷ Mittelwert von {base} × 100"
+          else s!"index(t) = value(t) ÷ mean of {base} × 100"))
     | .perCapita =>
       env := { env with population := ← Calc.series? country Catalog.populationId }
-      Calc.step (tr s!"Divided {ind.name} by the population." s!"„{de}“ durch die Bevölkerung geteilt.")
-    | .pctChange => Calc.step (tr s!"Took the change of {ind.name} on a year before, in percent."
-      s!"Die Veränderung von „{de}“ gegenüber dem Vorjahr in Prozent genommen.")
-    | .change => Calc.step (tr s!"Took the change of {ind.name} on a year before."
-      s!"Die Veränderung von „{de}“ gegenüber dem Vorjahr genommen.")
+      Calc.step (tr' s!"Divided {ind.name} by the population."
+        fun n => s!"Durch die Bevölkerung geteilt: {n}.")
+    | .pctChange => Calc.step (tr' s!"Took the change of {ind.name} on a year before, in percent."
+        fun n => s!"Die Veränderung gegenüber dem Vorjahr in Prozent berechnet: {n}.")
+    | .change => Calc.step (tr' s!"Took the change of {ind.name} on a year before."
+        fun n => s!"Die Veränderung gegenüber dem Vorjahr berechnet: {n}.")
   match applyTransforms env ind s ts with
   | .ok t => return some (s, t)
   | .error e => throw s!"{country} {id}: {e}"
