@@ -322,6 +322,100 @@ def realPricesDe : ModelText where
   formulas := #["realer Wert(t) = Wert(t) × VPI(Basis) ÷ VPI(t)"]
   assumptions := #["Unterjährige Reihen werden mit dem Jahresindex ihres Jahres bereinigt."]
 
+/-- The outcome for the money in German. -/
+def healthRegressionDe : ModelText where
+  name := "Ergebnis für das Geld"
+  summary := "Eine Regressionsgerade eines Gesundheitsergebnisses auf den Logarithmus der \
+    Ausgaben je Einwohner, über die Länder: wie viel besser oder schlechter jedes Land \
+    abschneidet, als seine Ausgaben erwarten lassen."
+  description := #[
+    "Jedes Land ist ein Punkt: seine Ausgaben je Einwohner im letzten Jahr mit beiden Angaben \
+    und sein Ergebnis in diesem Jahr. Die Gerade wird nach der Methode der kleinsten Quadrate an \
+    das Ergebnis über dem natürlichen Logarithmus der Ausgaben angepasst, weil jeder zusätzliche \
+    Euro weniger Gesundheit kauft als der vorige: Über die Länder flacht das Ergebnis mit \
+    steigenden Ausgaben ab.",
+    "Die Steigung gibt an, wie sich das Ergebnis ändert, wenn sich die Ausgaben verdoppeln \
+    (Steigung × ln 2). Das Residuum eines Landes, sein Ergebnis abzüglich des Werts der Geraden \
+    bei seinen Ausgaben, gibt an, wie viel besser oder schlechter es abschneidet als Länder mit \
+    denselben Ausgaben. R² gibt an, welchen Teil der Streuung der Ergebnisse die Ausgaben \
+    erklären; der p-Wert, wie wahrscheinlich eine so steile Steigung wäre, wenn die Ausgaben \
+    keinen Unterschied machten.",
+    "Die Ausgaben werden in Kaufkraftstandards (KKS) gemessen: Euro, bereinigt um das \
+    Preisniveau jedes Landes, sodass ein KKS überall etwa gleich viel kauft."]
+  formulas := #[
+    "Ergebnis = a + b · ln(Ausgaben je Einwohner) + Residuum, nach kleinsten Quadraten angepasst",
+    "Änderung je Verdopplung der Ausgaben = b · ln 2",
+    "t = b ÷ se(b), mit n − 2 Freiheitsgraden"]
+  assumptions := #[
+    "Die Ausgaben sind nicht die einzige Ursache des Ergebnisses: Einkommen, Rauchen, Ernährung, \
+    Alkohol, Ungleichheit und Alter unterscheiden sich zwischen den Ländern, und die Gerade \
+    lässt sie im Residuum.",
+    "Die Länder werden in ihrem letzten Jahr mit beiden Angaben verglichen, das um ein oder zwei \
+    Jahre abweichen kann.",
+    "Die behandelbare Sterblichkeit misst Todesfälle, die eine Behandlung hätte verhindern \
+    können; über die Lebensqualität, die das System bringt, oder über Wartezeiten und Zugang \
+    sagt sie nichts."]
+  references := #[
+    "OECD/Eurostat (2022), Avoidable mortality: OECD/Eurostat lists of preventable and \
+    treatable causes of death.",
+    "Preston, S. H. (1975), The changing relation between mortality and level of economic \
+    development, Population Studies 29(2)."]
+
+/-- The high performers in German. -/
+def highPerformersDe : ModelText where
+  name := "Leistungsstarke Länder"
+  summary := "Die Länder, die je Einwohner weniger ausgeben als der Median und ein besseres \
+    Ergebnis haben als der Median."
+  description := #[
+    "Welche Länder als erfolgreich bei geringem Aufwand gelten, wird nicht von Hand gewählt, \
+    sondern folgt aus einer Regel: Ausgaben unter dem Median der verglichenen Länder und ein \
+    Ergebnis besser als deren Median. Die Regel ist absichtlich grob: Ein Leser kann sie an den \
+    beiden Zahlen jedes Landes nachprüfen."]
+  formulas := #["leistungsstark ⇔ Ausgaben < Median(Ausgaben) ∧ Ergebnis besser als \
+    Median(Ergebnis)"]
+
+/-- Health spending in wages in German. -/
+def spendingInWagesDe : ModelText where
+  name := "Gesundheitsausgaben in Löhnen"
+  summary := "Die Gesundheitsausgaben je Einwohner als Anteil am durchschnittlichen \
+    Jahreslohn: wie viel Versorgung, die vor allem aus der Arbeit von Menschen besteht, das Geld \
+    eines Landes kauft."
+  description := #[
+    "Kaufkraftstandards bereinigen die Ausgaben um das allgemeine Preisniveau: Ein KKS kauft in \
+    jedem Land etwa denselben Korb von Waren und Dienstleistungen. Versorgung ist aber vor allem \
+    Arbeit, und die Löhne unterscheiden sich zwischen den Ländern viel stärker als die Preise \
+    international gehandelter Waren. In einem Land, in dem die Löhne gemessen an den Preisen \
+    niedrig sind, bezahlt ein für Gesundheit ausgegebener KKS mehr Stunden von Ärzten und \
+    Pflegekräften als in einem Land mit hohen Löhnen. Ökonomen nennen die Ursache die \
+    Baumolsche Kostenkrankheit: Dienstleistungen, deren Produktivität langsam wächst, werden \
+    dort teurer, wo die Löhne hoch sind.",
+    "Teilt man die Gesundheitsausgaben je Einwohner durch den durchschnittlichen Jahreslohn je \
+    Vollzeitbeschäftigten, beide in Landeswährung desselben Jahres, zählt man die Ausgaben in \
+    Einheiten heimischer Arbeit. Das Verhältnis braucht weder einen Wechselkurs noch eine \
+    Kaufkraftparität.",
+    "Die beiden Sichtweisen beantworten verschiedene Fragen. In KKS sind die Ausgaben das, worauf \
+    die Menschen an anderen Käufen verzichten; in Löhnen ungefähr, wie viel Arbeit sie kaufen. \
+    Keine misst die Menge der Versorgung, wofür gesundheitsspezifische Kaufkraftparitäten nötig \
+    wären."]
+  formulas := #["Ausgaben in Löhnen = Gesundheitsausgaben je Einwohner ÷ durchschnittlicher \
+    Jahreslohn × 100"]
+  assumptions := #[
+    "Der Durchschnittslohn der gesamten Wirtschaft steht für die Bezahlung der Beschäftigten im \
+    Gesundheitswesen. Wo Ärzte oder Pflegekräfte im Vergleich zu anderen Ländern viel mehr oder \
+    viel weniger als der Durchschnitt verdienen, schätzt das Verhältnis falsch ein, wie viel \
+    Arbeit das Geld kauft.",
+    "Nur ein Teil der Gesundheitsausgaben bezahlt Löhne. Arzneimittel und Medizinprodukte werden \
+    auf Weltmärkten zu Preisen gekauft, die nicht den heimischen Löhnen folgen; für diesen Teil \
+    sind KKS oder Wechselkurse der bessere Maßstab.",
+    "Als Lohn zählen die Bruttolöhne und -gehälter je Vollzeitäquivalent, ohne die \
+    Sozialbeiträge der Arbeitgeber, die in manchen Ländern mehr zu den Arbeitskosten beitragen \
+    als in anderen."]
+  references := #[
+    "Baumol, W. J. (1967), Macroeconomics of unbalanced growth: the anatomy of urban crisis, \
+    American Economic Review 57(3).",
+    "OECD (2023), Average annual wages (indicator), definitions and sources.",
+    "Eurostat/OECD (2012), Eurostat-OECD Methodological Manual on Purchasing Power Parities."]
+
 /-- Index numbers in German. -/
 def indexNumbersDe : ModelText where
   name := "Index, Basisjahr = 100"
@@ -405,6 +499,9 @@ def textsDe : Array (String × ModelText) := #[
   ("pension-calculator-baev", versorgungsanstaltDe),
   ("cost-per-old-person", costPerOldPersonDe),
   ("cost-frontier", costFrontierDe),
+  ("health-regression", healthRegressionDe),
+  ("high-performers", highPerformersDe),
+  ("spending-in-wages", spendingInWagesDe),
   ("life-cycle", lifeCycleDe),
   ("wage-bill-return", wageBillReturnDe),
   ("median", medianDe),
