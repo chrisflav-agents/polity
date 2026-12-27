@@ -313,6 +313,34 @@ def overviewIndicatorsDe : Array (String × IndicatorText) := #[
         umgerechnet (Census CPS Table A-3). Die Verdienste schließen Unterschiede bei den \
         gearbeiteten Stunden und Wochen ein.",
       unit := "USD (Preise von 2017)" }),
+  ("output-per-worker",
+    { name := "Produktion je Erwerbstätigen",
+      description := "Reales BIP je Erwerbstätigen, zu konstanten nationalen Preisen (Penn World \
+        Table, `rgdpna / emp`).",
+      unit := "USD (Preise von 2021)" }),
+  ("labour-share-nonfarm",
+    { name := "Lohnquote, Unternehmen außerhalb der Landwirtschaft",
+      description := "Der Anteil der Produktion der Unternehmen außerhalb der Landwirtschaft, der \
+        als Arbeitseinkommen gezahlt wird, als Index (BLS Productivity and Costs, PRS85006173).",
+      unit := "Index, 2017 = 100" }),
+  ("ict-price",
+    { name := "Relativer Preis des IKT-Kapitals",
+      description := "Der Preis einer Einheit an Ausrüstungen der Informationsverarbeitung und \
+        Software im Verhältnis zum BIP-Deflator (BEA Fixed Assets, Wiederbeschaffungswert durch \
+        realen Bestand).",
+      unit := "Index, 2017 = 100" }),
+  ("degree-share-labour-force",
+    { name := "Erwerbspersonen mit Hochschulabschluss",
+      description := "Der Anteil der Erwerbspersonen ab 25 Jahren mit Bachelor oder höherem \
+        Abschluss (BLS Current Population Survey).",
+      unit := "%" }),
+  ("separation-rate",
+    { name := "Zugangsrate aus Beschäftigung in Arbeitslosigkeit",
+      description := "Die Rate, mit der Beschäftigte ihre Stelle verlieren oder aufgeben und \
+        arbeitslos werden, je Jahr, nach der Methode von Shimer (2012). Die Jahresrate ist das \
+        Mittel der zwölf Monatsraten; 2020 fehlt: Beim Sprung der Arbeitslosigkeit in jenem \
+        Frühjahr ergibt die Methode für mindestens einen Monat keine Rate.",
+      unit := "je Jahr" }),
   ("unemployment-rate-cps",
     { name := "Arbeitslosenquote (Haushaltsbefragung)",
       description := "Die zivile Arbeitslosenquote ab 16 Jahren aus dem Current Population \
