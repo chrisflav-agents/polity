@@ -162,6 +162,28 @@ def wordListIn (l : Locale) (xs : Array String) : String :=
   | [x] => x
   | last :: rest => s!"{", ".intercalate rest.reverse} {and} {last}"
 
+/-- A date of the form `2015-09-04` as the language writes it in a table or a note: as it is in
+English, `04.09.2015` in German. A text of another form is returned as it is. -/
+def dateIn (l : Locale) (iso : String) : String :=
+  match l, iso.splitOn "-" with
+  | .de, [y, m, d] => if y.length == 4 && m.length == 2 && d.length == 2 then s!"{d}.{m}.{y}"
+    else iso
+  | _, _ => iso
+
+/-- The German names of the months. -/
+def monthsDe : Array String := #["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
+  "August", "September", "Oktober", "November", "Dezember"]
+
+/-- A date of the form `2015-09-04` in German words: `4. September 2015`. -/
+def longDateDe (iso : String) : String :=
+  match iso.splitOn "-" with
+  | [y, m, d] => match m.toNat?, d.toNat? with
+    | some m, some d => match monthsDe[m - 1]? with
+      | some month => if m ≥ 1 then s!"{d}. {month} {y}" else iso
+      | none => iso
+    | _, _ => iso
+  | _ => iso
+
 /-- The JSON of a value without the given keys where they are `null`: the marks of untranslated
 text (`fallback`) are left out where they are not set, so that the English files are as they were
 before the site had languages. -/

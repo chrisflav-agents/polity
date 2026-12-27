@@ -162,7 +162,7 @@ def comparisonSeries (store : Store) (country : Country) (c : Comparison) :
 /-- Evaluate `reform` against one indicator or one of its comparisons, with the trend model
 `model` or the suggested one, and against the frozen trend if there is one. -/
 def evaluation (store : Store) (country : Country) (reform : Reform) (id : String)
-    (window : Nat) (transforms : String) (model : Option TrendModel) :
+    (window : Nat) (transforms : String) (model : Option TrendModel) (locale : Locale := .en) :
     Except Reply Evaluation := do
   let comparison := reform.comparisons.find? (·.id == id)
   let (series, suggested, transforms) ← match comparison with
@@ -174,6 +174,7 @@ def evaluation (store : Store) (country : Country) (reform : Reform) (id : Strin
   let related := (comparison.map fun c => #[c.treated, c.control]).getD #[]
   liftErr 400 <| evaluate reform id transforms window series suggested model
     (Catalog.reformsOf country.code) (frozen store country reform id transforms model) related
+    locale
 
 def reformDetail (store : Store) (country : Country) (reform : Reform) (window : Nat)
     (model : Option TrendModel) : ReformDetail := Id.run do

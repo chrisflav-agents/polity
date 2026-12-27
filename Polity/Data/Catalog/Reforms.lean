@@ -1,5 +1,6 @@
 import Polity.Data.Catalog.Crises.DE
 import Polity.Data.Catalog.Reforms.DE
+import Polity.Data.Catalog.Reforms.German
 
 /-!
 # Reforms of all countries
