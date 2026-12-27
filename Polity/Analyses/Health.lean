@@ -37,6 +37,184 @@ def ordinal (n : Nat) : String :=
     else match n % 10 with | 1 => "st" | 2 => "nd" | 3 => "rd" | _ => "th"
   s!"{n}{suffix}"
 
+/-- A country's name in the language. -/
+def nameIn (l : Locale) (c : String) : String :=
+  ((Catalog.country? c).map fun k => (Catalog.localizeCountry l k).name).getD c
+
+/-- A country's name as it stands in a sentence in the language: in German with its article where it
+takes one, in the dative if `dat`. -/
+def proseName (l : Locale) (c : String) (dat := false) : String :=
+  if l == .en then nameOf c else
+  match c with
+  | "CH" => if dat then "der Schweiz" else "die Schweiz"
+  | "SK" => if dat then "der Slowakei" else "die Slowakei"
+  | "NL" => if dat then "den Niederlanden" else "die Niederlande"
+  | "GB" => if dat then "dem Vereinigten Königreich" else "das Vereinigte Königreich"
+  | "US" => if dat then "den Vereinigten Staaten" else "die Vereinigten Staaten"
+  | _ => nameIn l c
+
+/-- Names joined as prose in the language: as `andList` in English, "A, B und C" in German. -/
+def andListIn (l : Locale) (names : Array String) (empty : LText := tr "none" "keines") : String :=
+  match l with
+  | .en => andList names empty.en
+  | .de => if names.isEmpty then empty.get .de else wordListIn .de names
+
+/-- A small count in words in the language. German declines "one": `one` is the form the sentence
+needs ("ein", "eines", "einem"). -/
+def countWordIn (l : Locale) (n : Nat) (one : String := "ein") : String :=
+  match l with
+  | .en => countWord n
+  | .de => if n == 1 then one else
+    (#["kein", "", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn",
+      "elf", "zwölf"][n]?).getD (toString n)
+
+/-- A rank among a number of countries: "2nd of 25", "Platz 2 von 25". -/
+def rankText (l : Locale) (k n : Nat) : String :=
+  match l with
+  | .en => s!"{ordinal k} of {n}"
+  | .de => s!"Platz {k} von {n}"
+
+/-- A unit after a number in the language, from its English form: " PPS", " years", "%". -/
+def unitWord (l : Locale) (unit : String) : String :=
+  match l with
+  | .en => unit
+  | .de => match unit with
+    | " PPS" => " KKS"
+    | " years" => " Jahre"
+    | " days" => " Tage"
+    | " weeks" => " Wochen"
+    | " working days" => " Arbeitstage"
+    | " points" => " Prozentpunkte"
+    | u => unitIn .de u
+
+/-- A measure as German prose needs it: with its article in each case, and whether it is plural. -/
+structure DeName where
+  nom : String
+  acc : String
+  dat : String
+  gen : String
+  plural : Bool := false
+
+/-- The measures of the analysis in German prose. -/
+def deNames : Array (String × DeName) := #[
+  ("treatable-mortality",
+    { nom := "die behandelbare Sterblichkeit", acc := "die behandelbare Sterblichkeit",
+      dat := "der behandelbaren Sterblichkeit", gen := "der behandelbaren Sterblichkeit" }),
+  ("preventable-mortality",
+    { nom := "die durch Prävention vermeidbare Sterblichkeit",
+      acc := "die durch Prävention vermeidbare Sterblichkeit",
+      dat := "der durch Prävention vermeidbaren Sterblichkeit",
+      gen := "der durch Prävention vermeidbaren Sterblichkeit" }),
+  ("life-expectancy",
+    { nom := "die Lebenserwartung bei Geburt", acc := "die Lebenserwartung bei Geburt",
+      dat := "der Lebenserwartung bei Geburt", gen := "der Lebenserwartung bei Geburt" }),
+  ("healthy-life-years",
+    { nom := "die gesunden Lebensjahre bei Geburt",
+      acc := "die gesunden Lebensjahre bei Geburt", dat := "den gesunden Lebensjahren bei Geburt",
+      gen := "der gesunden Lebensjahre bei Geburt", plural := true }),
+  ("healthy-life-years-65",
+    { nom := "die gesunden Lebensjahre mit 65",
+      acc := "die gesunden Lebensjahre mit 65", dat := "den gesunden Lebensjahren mit 65",
+      gen := "der gesunden Lebensjahre mit 65", plural := true }),
+  ("activity-limitation",
+    { nom := "die Einschränkung im Alltag", acc := "die Einschränkung im Alltag",
+      dat := "der Einschränkung im Alltag", gen := "der Einschränkung im Alltag" }),
+  ("good-health",
+    { nom := "die selbst eingeschätzte Gesundheit",
+      acc := "die selbst eingeschätzte Gesundheit", dat := "der selbst eingeschätzten Gesundheit",
+      gen := "der selbst eingeschätzten Gesundheit" }),
+  ("unmet-medical-needs",
+    { nom := "der ungedeckte Bedarf an ärztlicher Versorgung",
+      acc := "den ungedeckten Bedarf an ärztlicher Versorgung",
+      dat := "dem ungedeckten Bedarf an ärztlicher Versorgung",
+      gen := "des ungedeckten Bedarfs an ärztlicher Versorgung" }),
+  ("unmet-medical-cost",
+    { nom := "der ungedeckte Bedarf aus Kostengründen",
+      acc := "den ungedeckten Bedarf aus Kostengründen", dat := "dem ungedeckten Bedarf aus Kostengründen",
+      gen := "des ungedeckten Bedarfs aus Kostengründen" }),
+  ("unmet-medical-waiting",
+    { nom := "der ungedeckte Bedarf wegen Wartezeiten",
+      acc := "den ungedeckten Bedarf wegen Wartezeiten", dat := "dem ungedeckten Bedarf wegen Wartezeiten",
+      gen := "des ungedeckten Bedarfs wegen Wartezeiten" }),
+  ("sick-leave",
+    { nom := "die krankheitsbedingten Fehlzeiten", acc := "die krankheitsbedingten Fehlzeiten",
+      dat := "den krankheitsbedingten Fehlzeiten", gen := "der krankheitsbedingten Fehlzeiten",
+      plural := true }),
+  ("hospital-beds",
+    { nom := "die Krankenhausbetten", acc := "die Krankenhausbetten",
+      dat := "den Krankenhausbetten", gen := "der Krankenhausbetten", plural := true }),
+  ("health-spending-pps",
+    { nom := "die Gesundheitsausgaben je Einwohner",
+      acc := "die Gesundheitsausgaben je Einwohner", dat := "den Gesundheitsausgaben je Einwohner",
+      gen := "der Gesundheitsausgaben je Einwohner", plural := true }),
+  ("health-prevention-pps",
+    { nom := "die Präventionsausgaben je Einwohner",
+      acc := "die Präventionsausgaben je Einwohner", dat := "den Präventionsausgaben je Einwohner",
+      gen := "der Präventionsausgaben je Einwohner", plural := true }),
+  ("health-prevention-share",
+    { nom := "der Anteil der Prävention an den Gesundheitsausgaben",
+      acc := "den Anteil der Prävention an den Gesundheitsausgaben",
+      dat := "dem Anteil der Prävention an den Gesundheitsausgaben",
+      gen := "des Anteils der Prävention an den Gesundheitsausgaben" }),
+  ("health-prevention-nac",
+    { nom := "die Präventionsausgaben in Landeswährung",
+      acc := "die Präventionsausgaben in Landeswährung", dat := "den Präventionsausgaben in Landeswährung",
+      gen := "der Präventionsausgaben in Landeswährung", plural := true }),
+  ("health-outpatient-pps",
+    { nom := "die ambulante Behandlung", acc := "die ambulante Behandlung",
+      dat := "der ambulanten Behandlung", gen := "der ambulanten Behandlung" }),
+  ("health-home-care-pps",
+    { nom := "die häusliche Behandlung", acc := "die häusliche Behandlung",
+      dat := "der häuslichen Behandlung", gen := "der häuslichen Behandlung" }),
+  ("health-ancillary-pps",
+    { nom := "die Nebenleistungen", acc := "die Nebenleistungen",
+      dat := "den Nebenleistungen", gen := "der Nebenleistungen", plural := true }),
+  ("health-pharmaceuticals-pps",
+    { nom := "die Arzneimittel", acc := "die Arzneimittel",
+      dat := "den Arzneimitteln", gen := "der Arzneimittel", plural := true }),
+  ("health-appliances-pps",
+    { nom := "die therapeutischen Hilfsmittel",
+      acc := "die therapeutischen Hilfsmittel", dat := "den therapeutischen Hilfsmitteln",
+      gen := "der therapeutischen Hilfsmittel", plural := true }),
+  ("health-ambulatory-pps",
+    { nom := "die Arztpraxen und ambulanten Einrichtungen",
+      acc := "die Arztpraxen und ambulanten Einrichtungen",
+      dat := "den Arztpraxen und ambulanten Einrichtungen",
+      gen := "der Arztpraxen und ambulanten Einrichtungen", plural := true }),
+  ("health-ancillary-providers-pps",
+    { nom := "die Erbringer von Nebenleistungen",
+      acc := "die Erbringer von Nebenleistungen", dat := "den Erbringern von Nebenleistungen",
+      gen := "der Erbringer von Nebenleistungen", plural := true }),
+  ("health-retail-pps",
+    { nom := "die Apotheken und der sonstige Einzelhandel",
+      acc := "die Apotheken und den sonstigen Einzelhandel",
+      dat := "den Apotheken und dem sonstigen Einzelhandel",
+      gen := "der Apotheken und des sonstigen Einzelhandels", plural := true })]
+
+/-- A measure in German prose: from `deNames`, or the series by its German name. -/
+def deName (id : String) : DeName :=
+  match deNames.find? (·.1 == id) with
+  | some (_, n) => n
+  | none =>
+    let name := ((Catalog.indicator? id).map fun i => (Catalog.localize .de i).1.name).getD id
+    { nom := s!"die Reihe „{name}“", acc := s!"die Reihe „{name}“", dat := s!"der Reihe „{name}“",
+      gen := s!"der Reihe „{name}“" }
+
+/-- A preposition and a German phrase after it, with the article contracted where German
+contracts it: "bei" and "dem ungedeckten Bedarf" give "beim ungedeckten Bedarf". -/
+def withPrep (p n : String) : String :=
+  let contracted := [("bei dem", "beim"), ("zu dem", "zum"), ("zu der", "zur"), ("von dem", "vom"),
+    ("in dem", "im"), ("an dem", "am")]
+  match n.splitOn " " with
+  | a :: rest =>
+    match contracted.lookup s!"{p.toLower} {a}" with
+    | some c => " ".intercalate ((if p.toLower == p then c else c.capitalize) :: rest)
+    | none => s!"{p} {n}"
+  | [] => p
+
+/-- A formula in the language. -/
+def formulaIn (l : Locale) (en de : String) : String := (tr en de).get l
+
 def spendingId : String := "health-spending-pps"
 def treatableId : String := "treatable-mortality"
 def lifeId : String := "life-expectancy"
@@ -50,20 +228,27 @@ def points (outcomeId : String) : Calc (Array Point) := do
     if let (some s, some o) := (s, o) then
       if let some (year, spending, outcome) := latestCommon s o then
         pts := pts.push { country := c, year, spending, outcome }
+  let l ← Calc.locale
   let outcome := ((Catalog.indicator? outcomeId).map (·.name)).getD outcomeId
-  Calc.step s!"Took each country's health spending per person, in purchasing power standards, \
+  Calc.step (tr s!"Took each country's health spending per person, in purchasing power standards, \
     and its {outcome.toLower}, in the latest year with both."
+    s!"Für jedes Land die Gesundheitsausgaben je Einwohner in Kaufkraftstandards und \
+      {(deName outcomeId).acc} herangezogen, im letzten Jahr mit beiden Angaben.")
   let newest := pts.foldl (fun a p => max a p.year) 0
   let stale := pts.filter (·.year + 3 < newest)
   unless stale.isEmpty do
-    Calc.note s!"Left out of the comparison with spending, as more than three years older than \
+    Calc.note (tr s!"Left out of the comparison with spending, as more than three years older than \
       the newest figure: {andList (stale.map fun p => s!"{nameOf p.country} ({p.year})")}."
+      s!"Nicht mit den Ausgaben verglichen, weil mehr als drei Jahre älter als die neueste Angabe: \
+        {andListIn l (stale.map fun p => s!"{proseName l p.country} ({p.year})")}.")
   pts := pts.filter (·.year + 3 ≥ newest)
   let years := pts.map (·.year)
   let lo := years.foldl min (years[0]?.getD 0)
   let hi := years.foldl max 0
-  if lo != hi then Calc.note s!"The years differ between countries, from {lo} to {hi}: each \
+  if lo != hi then Calc.note (tr s!"The years differ between countries, from {lo} to {hi}: each \
     country is shown in its latest year."
+    s!"Die Jahre unterscheiden sich zwischen den Ländern, von {lo} bis {hi}: Jedes Land wird in \
+      seinem letzten Jahr gezeigt.")
   return pts
 
 def nacId : String := "health-spending-nac"
@@ -85,12 +270,18 @@ def toWages (pts : Array Point) : Calc (Array Point) := do
     match nac, wage with
     | some s, some w => out := out.push { p with spending := wageShare s w }
     | _, _ => missing := missing.push p.country
-  Calc.uses Models.spendingInWages "Divided each country's health spending per person by its \
+  let l ← Calc.locale
+  Calc.uses Models.spendingInWages (tr "Divided each country's health spending per person by its \
     average annual wage per full-time employee, both in national currency, in the same year."
-    (some "spending in wages = health spending per person ÷ average annual wage × 100")
+    "Die Gesundheitsausgaben je Einwohner jedes Landes durch seinen durchschnittlichen Jahreslohn \
+      je Vollzeitbeschäftigten geteilt, beide in Landeswährung und im selben Jahr.")
+    (some (formulaIn l "spending in wages = health spending per person ÷ average annual wage × 100"
+      "Ausgaben in Löhnen = Gesundheitsausgaben je Einwohner ÷ durchschnittlicher Jahreslohn × 100"))
   unless missing.isEmpty do
-    Calc.note s!"Left out for want of a wage or of spending in national currency in that year: \
+    Calc.note (tr s!"Left out for want of a wage or of spending in national currency in that year: \
       {", ".intercalate (missing.map nameOf).toList}."
+      s!"Weggelassen, weil für dieses Jahr ein Lohn oder Ausgaben in Landeswährung fehlen: \
+        {", ".intercalate (missing.map (proseName l)).toList}.")
   return out
 
 /-- The points of `points`, with spending counted as a share of the average wage. -/
@@ -105,6 +296,11 @@ def Lens.unit : Lens → String
   | .pps => "health spending per person, PPS"
   | .wages => "health spending per person, % of the average annual wage"
 
+def Lens.unitIn (lens : Lens) (l : Locale) : String := match l, lens with
+  | .en, _ => lens.unit
+  | .de, .pps => "Gesundheitsausgaben je Einwohner, KKS"
+  | .de, .wages => "Gesundheitsausgaben je Einwohner, % des durchschnittlichen Jahreslohns"
+
 def Lens.decimals : Lens → Nat
   | .pps => 0
   | .wages => 1
@@ -113,96 +309,133 @@ def Lens.describe (lens : Lens) (v : Float) : String := match lens with
   | .pps => s!"{formatNumber v 0} PPS per person"
   | .wages => s!"{formatNumber v 1}% of the average wage per person"
 
+def Lens.describeIn (lens : Lens) (l : Locale) (v : Float) : String := match l, lens with
+  | .en, _ => lens.describe v
+  | .de, .pps => s!"{formatNumberIn .de v 0} KKS je Einwohner"
+  | .de, .wages => s!"{formatNumberIn .de v 1} % des Durchschnittslohns je Einwohner"
+
 /-- The regression line of the outcome on the logarithm of spending, as points to draw. -/
-def fitLine (f : Stats.LinearFit) (pts : Array Point) (decimals : Nat := 0) : Line :=
+def fitLine (f : Stats.LinearFit) (pts : Array Point) (decimals : Nat := 0) (l : Locale := .en) :
+    Line :=
   let xs := pts.map (·.spending)
   let lo := xs.foldl min (xs[0]?.getD 1)
   let hi := xs.foldl max 0
-  { id := "fit", name := "Least-squares line", kind := .trend,
+  { id := "fit", name := (tr "Least-squares line" "Regressionsgerade").get l, kind := .trend,
     points := (List.range 21).toArray.map fun i =>
       let x := lo + (hi - lo) * i.toFloat / 20
-      { t := x, v := f.predict (Float.log x), period := formatNumber x decimals } }
+      { t := x, v := f.predict (Float.log x), period := formatNumberIn l x decimals } }
 
 /-- The statistics of a fit, to print with its figure. -/
-def fitStats (f : Stats.LinearFit) (unit : String) : Array Stat :=
-  #[{ label := "Change when spending doubles", value := f.slope * Float.log 2, decimals := 1,
-      unit := s!" {unit}" },
-    { label := "R², share of the spread explained", value := f.r2, decimals := 2 },
-    { label := "p-value of the slope", value := f.slopePValue, decimals := 3 },
-    { label := "Countries", value := f.n.toFloat, decimals := 0 }]
+def fitStats (f : Stats.LinearFit) (unit : String) (l : Locale := .en) : Array Stat :=
+  #[{ label := (tr "Change when spending doubles" "Änderung bei doppelten Ausgaben").get l,
+      value := f.slope * Float.log 2, decimals := 1, unit := s!" {unit}" },
+    { label := (tr "R², share of the spread explained" "R², erklärter Anteil der Streuung").get l,
+      value := f.r2, decimals := 2 },
+    { label := (tr "p-value of the slope" "p-Wert der Steigung").get l, value := f.slopePValue,
+      decimals := 3 },
+    { label := (tr "Countries" "Länder").get l, value := f.n.toFloat, decimals := 0 }]
 
 /-- Points of some spending against an outcome as a scatter, with the frontier, the medians and
 the regression line: `what` names the spending in the trace, `describe` writes a point's spending. -/
 def outcomeScatter (title : String) (pts : Array Point) (outcomeId : String) (lowerIsBetter : Bool)
-    (xUnit : String) (xDecimals : Nat) (describe : Float → String) (what := "spending") :
+    (xUnit : String) (xDecimals : Nat) (describe : Float → String) (what : LText := "spending") :
     Calc Figure := do
+  let l ← Calc.locale
   let f ← Calc.need "a regression line" (fit? pts)
   let ind ← Calc.need outcomeId (Catalog.indicator? outcomeId)
+  let indL := (Catalog.localize l ind).1
+  -- the spending as it stands in German: "Ausgaben", "Präventionsausgaben"
+  let whatDe := what.get .de
   Calc.uses Models.healthRegression
-    s!"Fitted {ind.name.toLower} against the logarithm of {what} by least squares."
-    (some s!"outcome = a + b · ln({what}) + residual")
+    (tr s!"Fitted {ind.name.toLower} against the logarithm of {what.en} by least squares."
+      s!"Eine Regressionsgerade {(deName outcomeId).gen} auf den Logarithmus der {whatDe} nach \
+        der Methode der kleinsten Quadrate angepasst.")
+    (some (formulaIn l s!"outcome = a + b · ln({what.en}) + residual"
+      s!"Ergebnis = a + b · ln({whatDe}) + Residuum"))
   Calc.uses Models.costFrontier
-    s!"Marked the countries no other country beats on both lower {what} and \
+    (tr s!"Marked the countries no other country beats on both lower {what.en} and \
       {if lowerIsBetter then "lower" else "higher"} {ind.name.toLower}."
-  Calc.uses Models.median "Drew the medians of both measures as dashed lines."
+      s!"Die Länder markiert, die kein anderes Land zugleich mit niedrigeren {whatDe} und einem \
+        {if lowerIsBetter then "niedrigeren" else "höheren"} Wert {withPrep "bei" (deName outcomeId).dat} \
+        übertrifft.")
+  Calc.uses Models.median (tr "Drew the medians of both measures as dashed lines."
+    "Die Mediane beider Maße als gestrichelte Linien eingezeichnet.")
   let sign := if lowerIsBetter then -1.0 else 1.0
   let frontier := Pensions.frontier (pts.map fun p => (p.country, p.spending, sign * p.outcome))
-  let unit := ind.unit
+  let unit := indL.unit
   return {
     title, kind := .scatter, decimals := ind.decimals,
-    xUnit, yUnit := s!"{ind.name.toLower}, {unit}",
+    xUnit, yUnit := if l == .en then s!"{ind.name.toLower}, {unit}" else s!"{indL.name}, {unit}",
     points := pts.map fun p =>
-      { id := p.country, label := p.country, name := nameOf p.country, x := p.spending,
+      { id := p.country, label := p.country, name := nameIn l p.country, x := p.spending,
         y := p.outcome, emphasis := p.country == focus,
-        detail := #[s!"{what.capitalize} {describe p.spending} ({p.year})",
-          s!"{ind.name}: {formatNumber p.outcome ind.decimals} {unit}",
-          s!"Against the line: {formatNumber (residual f p) 1}"] },
-    frontier, lines := #[fitLine f pts xDecimals],
+        detail := #[if l == .en then s!"{what.en.capitalize} {describe p.spending} ({p.year})"
+            else s!"{whatDe}: {describe p.spending} ({p.year})",
+          s!"{indL.name}: {formatNumberIn l p.outcome ind.decimals} {unit}",
+          s!"{(tr "Against the line" "Abstand zur Geraden").get l}: \
+            {formatNumberIn l (residual f p) 1}"] },
+    frontier, lines := #[fitLine f pts xDecimals l],
     xReference := median? (pts.map (·.spending)), yReference := median? (pts.map (·.outcome)),
-    stats := fitStats f unit }
+    stats := fitStats f unit l }
 
 /-- Spending against an outcome, with the frontier, the medians and the regression line. -/
-def costOutcome (title outcomeId : String) (lowerIsBetter : Bool) (lens : Lens := .pps) :
+def costOutcome (title : LText) (outcomeId : String) (lowerIsBetter : Bool) (lens : Lens := .pps) :
     Calc Figure := do
+  let l ← Calc.locale
   let pts ← lensPoints lens outcomeId
-  outcomeScatter title pts outcomeId lowerIsBetter lens.unit lens.decimals lens.describe
+  outcomeScatter (← Calc.text title) pts outcomeId lowerIsBetter (lens.unitIn l) lens.decimals
+    (lens.describeIn l) (tr "spending" "Ausgaben")
 
 def costMortality : Calc Figure :=
-  costOutcome "Spending and treatable mortality" treatableId true
+  costOutcome (tr "Spending and treatable mortality" "Ausgaben und behandelbare Sterblichkeit")
+    treatableId true
 
 def costLife : Calc Figure :=
-  costOutcome "Spending and life expectancy" lifeId false
+  costOutcome (tr "Spending and life expectancy" "Ausgaben und Lebenserwartung") lifeId false
 
 /-- How far each country's treatable mortality lies from what its spending predicts. -/
 def residuals : Calc Figure := do
   let pts ← points treatableId
   let f ← Calc.need "a regression line" (fit? pts)
-  Calc.uses Models.healthRegression "Took each country's treatable mortality less the value of the \
-    least-squares line at its spending." (some "residual = mortality − (a + b · ln(spending))")
+  let l ← Calc.locale
+  Calc.uses Models.healthRegression (tr "Took each country's treatable mortality less the value of the \
+    least-squares line at its spending."
+    "Für jedes Land die behandelbare Sterblichkeit abzüglich des Werts der Regressionsgeraden bei \
+      seinen Ausgaben berechnet.")
+    (some (formulaIn l "residual = mortality − (a + b · ln(spending))"
+      "Residuum = Sterblichkeit − (a + b · ln(Ausgaben))"))
   let perf := (highPerformers pts true).map (·.country)
   let rows := (pts.map fun p => (p, residual f p)).qsort (·.2 < ·.2)
   return {
-    title := "Treatable mortality against what spending predicts", kind := .bars, decimals := 1,
-    xUnit := "deaths per 100,000 more (+) or fewer (−) than the line",
+    title := (tr "Treatable mortality against what spending predicts"
+      "Behandelbare Sterblichkeit gegenüber dem, was die Ausgaben erwarten lassen").get l,
+    kind := .bars, decimals := 1,
+    xUnit := (tr "deaths per 100,000 more (+) or fewer (−) than the line"
+      "Todesfälle je 100.000 mehr (+) oder weniger (−) als die Gerade").get l,
     rows := rows.map fun (p, r) =>
-      { id := p.country, label := nameOf p.country, values := #[r],
-        note := some (formatNumber r 1), emphasis := p.country == focus,
+      { id := p.country, label := nameIn l p.country, values := #[r],
+        note := some (formatNumberIn l r 1), emphasis := p.country == focus,
         color := some (if p.country == focus then "--series"
           else if perf.contains p.country then "--cat-3" else "--marker") } }
 
 /-- The high performers on treatable mortality. -/
 def performers : Calc (Array Point) := do
   let pts ← points treatableId
-  Calc.uses Models.highPerformers "Kept the countries that spend less than the median and have \
+  let l ← Calc.locale
+  Calc.uses Models.highPerformers (tr "Kept the countries that spend less than the median and have \
     lower treatable mortality than the median."
-    (some "spending < median ∧ mortality < median")
+    "Die Länder behalten, die weniger ausgeben als der Median und eine niedrigere behandelbare \
+      Sterblichkeit haben als der Median.")
+    (some (formulaIn l "spending < median ∧ mortality < median"
+      "Ausgaben < Median ∧ Sterblichkeit < Median"))
   let perf := highPerformers pts true
   if perf.isEmpty then throw "no high performers"
   return perf.qsort (·.outcome < ·.outcome)
 
 def performerNames : Calc Quantity := do
+  let l ← Calc.locale
   let ps ← performers
-  return { value := ps.size.toFloat, text := andList (ps.map (nameOf ·.country)) "" }
+  return { value := ps.size.toFloat, text := andListIn l (ps.map (nameIn l ·.country)) "" }
 
 def performerCount : Calc Quantity := do
   let ps ← performers
@@ -213,28 +446,37 @@ highest: "57–59%". -/
 def performerSpendingShare : Calc Quantity := do
   let ps ← performers
   let de ← Calc.need focus ((← points treatableId).find? (·.country == focus))
-  Calc.step "Divided each high performer's spending per person by Germany's, each in its year of \
-    the comparison." (some "share = spending ÷ Germany's spending × 100")
+  let l ← Calc.locale
+  Calc.step (tr "Divided each high performer's spending per person by Germany's, each in its year of \
+    the comparison."
+    "Die Ausgaben je Einwohner jedes leistungsstarken Landes durch die Deutschlands geteilt, jeweils \
+      im Jahr des Vergleichs.")
+    (some (formulaIn l "share = spending ÷ Germany's spending × 100"
+      "Anteil = Ausgaben ÷ Ausgaben Deutschlands × 100"))
   let shares := ps.map (·.spending / de.spending * 100)
   let lo := shares.foldl min (shares[0]?.getD 0)
   let hi := shares.foldl max 0
-  let text := if formatNumber lo 0 == formatNumber hi 0 then s!"{formatNumber lo 0}%"
-    else s!"{formatNumber lo 0}–{formatNumber hi 0}%"
+  let pc := unitIn l "%"
+  let text := if formatNumber lo 0 == formatNumber hi 0 then s!"{formatNumberIn l lo 0}{pc}"
+    else s!"{formatNumberIn l lo 0}–{formatNumberIn l hi 0}{pc}"
   return { value := hi, decimals := 0, unit := "%", text }
 
 def focusPoint (outcomeId : String) : Calc Point := do
   let pts ← points outcomeId
   Calc.need s!"figures for {focus}" (pts.find? (·.country == focus))
 
+/-- The step of a median over the countries. -/
+def medianStep : LText := tr "Took the median over the countries." "Den Median über die Länder gebildet."
+
 def focusSpending : Calc Quantity := do
   let p ← focusPoint treatableId
-  return { value := p.spending, decimals := 0, unit := " PPS" }
+  return { value := p.spending, decimals := 0, unit := unitWord (← Calc.locale) " PPS" }
 
 def medianSpending : Calc Quantity := do
   let pts ← points treatableId
-  Calc.uses Models.median "Took the median over the countries."
+  Calc.uses Models.median medianStep
   let m ← Calc.need "median" (median? (pts.map (·.spending)))
-  return { value := m, decimals := 0, unit := " PPS" }
+  return { value := m, decimals := 0, unit := unitWord (← Calc.locale) " PPS" }
 
 def focusTreatable : Calc Quantity := do
   let p ← focusPoint treatableId
@@ -242,30 +484,44 @@ def focusTreatable : Calc Quantity := do
 
 def medianTreatable : Calc Quantity := do
   let pts ← points treatableId
-  Calc.uses Models.median "Took the median over the countries."
+  Calc.uses Models.median medianStep
   return { value := ← Calc.need "median" (median? (pts.map (·.outcome))), decimals := 0 }
 
 /-- A distance from the line of treatable mortality with its side: "39 deaths per 100,000 above
 the line". Above means more deaths than the spending predicts. -/
-def lineSide (r : Float) : Quantity :=
-  let side := if r > 0 then "above" else if r < 0 then "below" else "on"
-  { value := r, decimals := 0,
-    text := if formatNumber r.abs 0 == "0" then "on the line"
-      else s!"{formatNumber r.abs 0} deaths per 100,000 {side} the line" }
+def lineSide (r : Float) (l : Locale := .en) : Quantity :=
+  match l with
+  | .en =>
+    let side := if r > 0 then "above" else if r < 0 then "below" else "on"
+    { value := r, decimals := 0,
+      text := if formatNumber r.abs 0 == "0" then "on the line"
+        else s!"{formatNumber r.abs 0} deaths per 100,000 {side} the line" }
+  | .de =>
+    let side := if r > 0 then "über" else "unter"
+    { value := r, decimals := 0,
+      text := if formatNumber r.abs 0 == "0" then "auf der Geraden"
+        else s!"{formatNumberIn .de r.abs 0} Todesfälle je 100.000 {side} der Geraden" }
 
 def focusResidual : Calc Quantity := do
   let pts ← points treatableId
   let f ← Calc.need "a regression line" (fit? pts)
   let p ← Calc.need focus (pts.find? (·.country == focus))
-  Calc.uses Models.healthRegression "Took the treatable mortality of Germany less the value of \
-    the line at its spending." (some "residual = mortality − (a + b · ln(spending))")
-  return lineSide (residual f p)
+  let l ← Calc.locale
+  Calc.uses Models.healthRegression (tr "Took the treatable mortality of Germany less the value of \
+    the line at its spending."
+    "Die behandelbare Sterblichkeit Deutschlands abzüglich des Werts der Geraden bei seinen \
+      Ausgaben berechnet.")
+    (some (formulaIn l "residual = mortality − (a + b · ln(spending))"
+      "Residuum = Sterblichkeit − (a + b · ln(Ausgaben))"))
+  return lineSide (residual f p) l
 
 def slopeDoubling : Calc Quantity := do
   let pts ← points treatableId
   let f ← Calc.need "a regression line" (fit? pts)
-  Calc.uses Models.healthRegression "Took the slope of the line times ln 2: the change in \
-    treatable mortality when spending doubles." (some "b · ln 2")
+  Calc.uses Models.healthRegression (tr "Took the slope of the line times ln 2: the change in \
+    treatable mortality when spending doubles."
+    "Die Steigung der Geraden mal ln 2 berechnet: die Änderung der behandelbaren Sterblichkeit, \
+      wenn sich die Ausgaben verdoppeln.") (some "b · ln 2")
   return { value := (f.slope * Float.log 2).abs, decimals := 0 }
 
 /-- The countries compared: those with spending and treatable mortality in a recent year, out of the
@@ -273,10 +529,14 @@ countries of the catalog that Eurostat covers. Countries left out are named in a
 def countryCount : Calc Quantity := do
   let pts ← points treatableId
   let missing := countries.filter fun c => !pts.any (·.country == c)
+  let l ← Calc.locale
   unless missing.isEmpty do
-    Calc.note s!"Without health spending and treatable mortality in a recent year: \
+    Calc.note (tr s!"Without health spending and treatable mortality in a recent year: \
       {andList (missing.map nameOf)}."
-  Calc.step "Counted the countries compared." (some "count of countries with both figures")
+      s!"Ohne Gesundheitsausgaben und behandelbare Sterblichkeit in einem der letzten Jahre: \
+        {andListIn l (missing.map (proseName l))}.")
+  Calc.step (tr "Counted the countries compared." "Die verglichenen Länder gezählt.")
+    (some (formulaIn l "count of countries with both figures" "Zahl der Länder mit beiden Angaben"))
   return { value := pts.size.toFloat, decimals := 0 }
 
 /-- The countries that spent more per person than Germany, in the year of the comparison, as a
@@ -285,21 +545,29 @@ def higherSpenders : Calc Quantity := do
   let pts ← points treatableId
   let p ← Calc.need focus (pts.find? (·.country == focus))
   let above := (pts.filter (·.spending > p.spending)).qsort (·.spending > ·.spending)
-  Calc.step "Took the countries that spent more per person than Germany."
-    (some "spending > Germany's spending")
-  let text := match above.size with
-    | 0 => "no country compared spent more"
-    | 1 | 2 | 3 => s!"only {andList (above.map (nameOf ·.country))} spent more"
-    | n => s!"{countWord n} countries spent more"
+  let l ← Calc.locale
+  Calc.step (tr "Took the countries that spent more per person than Germany."
+    "Die Länder ausgewählt, die je Einwohner mehr ausgaben als Deutschland.")
+    (some (formulaIn l "spending > Germany's spending" "Ausgaben > Ausgaben Deutschlands"))
+  let text := match l, above.size with
+    | .en, 0 => "no country compared spent more"
+    | .en, 1 | .en, 2 | .en, 3 => s!"only {andList (above.map (nameOf ·.country))} spent more"
+    | .en, n => s!"{countWord n} countries spent more"
+    | .de, 0 => "kein verglichenes Land gab mehr aus"
+    | .de, 1 | .de, 2 | .de, 3 => s!"nur {andListIn l (above.map (proseName l ·.country))} \
+      {if above.size == 1 then "gab" else "gaben"} mehr aus"
+    | .de, n => s!"{countWordIn l n} Länder gaben mehr aus"
   return { value := above.size.toFloat, text }
 
 /-- Germany's rank in spending per person among the countries compared, as "2nd of 25". -/
 def focusSpendingRank : Calc Quantity := do
   let pts ← points treatableId
-  Calc.step "Ranked the countries by spending per person, from the highest."
-    (some "rank = 1 + countries that spent more")
+  let l ← Calc.locale
+  Calc.step (tr "Ranked the countries by spending per person, from the highest."
+    "Die Länder nach den Ausgaben je Einwohner geordnet, von den höchsten an.")
+    (some (formulaIn l "rank = 1 + countries that spent more" "Rang = 1 + Länder mit höheren Ausgaben"))
   let k ← Calc.need "rank" (rank? (pts.map fun p => (p.country, p.spending)) focus)
-  return { value := k.toFloat, text := s!"{ordinal k} of {pts.size}" }
+  return { value := k.toFloat, text := rankText l k pts.size }
 
 /-- The countries further from the line on one side, as a clause: named if there are up to three,
 otherwise counted. -/
@@ -310,6 +578,15 @@ def furtherText (side : String) (names : Array String) : String :=
     lie{if names.size == 1 then "s" else ""} further {side} it"
   | n => s!"{countWord n} countries lie further {side} it"
 
+/-- `furtherText` in German: `below` says on which side. -/
+def furtherTextDe (below : Bool) (names : Array String) : String :=
+  let side := if below then "darunter" else "darüber"
+  match names.size with
+  | 0 => s!"Von allen Ländern liegt keines weiter {side}"
+  | 1 => s!"Von allen Ländern liegt nur {wordListIn .de names} weiter {side}"
+  | 2 | 3 => s!"Von allen Ländern liegen nur {wordListIn .de names} weiter {side}"
+  | n => s!"{(countWordIn .de n).capitalize} Länder liegen weiter {side}"
+
 /-- The countries that lie further from the line of treatable mortality than Germany, on its side,
 as a clause: "of all the countries, only Latvia and Lithuania lie further above it". -/
 def furtherAbove : Calc Quantity := do
@@ -319,20 +596,92 @@ def furtherAbove : Calc Quantity := do
   let r := residual f p
   let below := r < 0
   let side := if below then "below" else "above"
-  Calc.uses Models.healthRegression s!"Took the countries whose treatable mortality lies further \
+  let l ← Calc.locale
+  Calc.uses Models.healthRegression (tr s!"Took the countries whose treatable mortality lies further \
     {side} the line than Germany's."
-    (some (if below then "residual < Germany's residual" else "residual > Germany's residual"))
+    s!"Die Länder ausgewählt, deren behandelbare Sterblichkeit weiter \
+      {if below then "unter" else "über"} der Geraden liegt als die Deutschlands.")
+    (some (if below then formulaIn l "residual < Germany's residual" "Residuum < Residuum Deutschlands"
+      else formulaIn l "residual > Germany's residual" "Residuum > Residuum Deutschlands"))
   let further (q : Point) := if below then residual f q < r else residual f q > r
   let above := (pts.filter further).qsort fun a b =>
     if below then residual f a < residual f b else residual f a > residual f b
   return { value := above.size.toFloat,
-           text := furtherText side (above.map (nameOf ·.country)) }
+           text := if l == .en then furtherText side (above.map (nameOf ·.country))
+             else furtherTextDe below (above.map (proseName l ·.country)) }
 
 def rSquared : Calc Quantity := do
   let pts ← points treatableId
   let f ← Calc.need "a regression line" (fit? pts)
-  Calc.uses Models.healthRegression "Took R² of the line."
+  Calc.uses Models.healthRegression (tr "Took R² of the line." "R² der Geraden berechnet.")
   return { value := f.r2 * 100, decimals := 0, unit := "%" }
+
+/-- The German names of the parts and items of spending, by their English names, which the
+computations use as keys: the name as a label, and as it stands in a sentence. -/
+def partNamesDe : Array (String × String × String) := #[
+  ("Inpatient care", "Stationäre Behandlung", "stationäre Behandlung"),
+  ("Day care", "Tagesbehandlung", "Tagesbehandlung"),
+  ("Outpatient care", "Ambulante Behandlung", "ambulante Behandlung"),
+  ("Home care", "Häusliche Behandlung", "häusliche Behandlung"),
+  ("Long-term care", "Langzeitpflege", "Langzeitpflege"),
+  ("Ancillary services", "Nebenleistungen", "Nebenleistungen"),
+  ("Medicines", "Arzneimittel", "Arzneimittel"),
+  ("Appliances", "Hilfsmittel", "Hilfsmittel"),
+  ("Prevention", "Prävention", "Prävention"),
+  ("Administration", "Verwaltung", "Verwaltung"),
+  ("Other", "Sonstiges", "Sonstiges"),
+  ("All", "Insgesamt", "insgesamt"),
+  ("Hospitals", "Krankenhäuser", "Krankenhäuser"),
+  ("Nursing homes", "Pflegeheime", "Pflegeheime"),
+  ("Practices and ambulatory care", "Praxen und ambulante Dienste", "Praxen und ambulante Dienste"),
+  ("Pharmacies and retailers", "Apotheken und Einzelhandel", "Apotheken und Einzelhandel"),
+  ("Insurers and administration", "Versicherungen und Verwaltung", "Versicherungen und Verwaltung"),
+  ("General practice", "Allgemeinmedizin", "Allgemeinmedizin"),
+  ("Specialists", "Fachärzte", "Fachärzte"),
+  ("Dentists", "Zahnärzte", "Zahnärzte"),
+  ("Other practitioners and rehabilitation", "Sonstige Gesundheitsberufe und Rehabilitation",
+    "sonstige Gesundheitsberufe und Rehabilitation"),
+  ("Care at home", "Behandlung zu Hause", "Behandlung zu Hause"),
+  ("Laboratory and imaging", "Labor und Bildgebung", "Labor und Bildgebung"),
+  ("Patient transport", "Krankentransport", "Krankentransport"),
+  ("Prescribed medicines", "Verschriebene Arzneimittel", "verschriebene Arzneimittel"),
+  ("Other medicines and consumables", "Sonstige Arzneimittel und Verbrauchsgüter",
+    "sonstige Arzneimittel und Verbrauchsgüter"),
+  ("All care outside hospital", "Versorgung außerhalb des Krankenhauses insgesamt",
+    "Versorgung außerhalb des Krankenhauses insgesamt"),
+  ("Medical practices", "Arztpraxen", "Arztpraxen"),
+  ("Dental practices", "Zahnarztpraxen", "Zahnarztpraxen"),
+  ("Other practitioners", "Sonstige Gesundheitsberufe", "sonstige Gesundheitsberufe"),
+  ("Ambulatory centres", "Ambulante Zentren", "ambulante Zentren"),
+  ("Home care services", "Ambulante Pflegedienste", "ambulante Pflegedienste"),
+  ("Laboratories, imaging and transport", "Labore, Bildgebung und Transport",
+    "Labore, Bildgebung und Transport"),
+  ("Pharmacies", "Apotheken", "Apotheken"),
+  ("Other retailers of medical goods", "Sonstiger Handel mit medizinischen Gütern",
+    "sonstiger Handel mit medizinischen Gütern"),
+  ("Not split", "Nicht aufgeteilt", "nicht aufgeteilt"),
+  ("Information and education", "Information und Aufklärung", "Information und Aufklärung"),
+  ("Immunisation", "Impfungen", "Impfungen"),
+  ("Early disease detection", "Früherkennung von Krankheiten", "Früherkennung von Krankheiten"),
+  ("Healthy condition monitoring", "Überwachung des Gesundheitszustands",
+    "Überwachung des Gesundheitszustands"),
+  ("Surveillance and disease control", "Epidemiologische Überwachung und Krankheitsbekämpfung",
+    "epidemiologische Überwachung und Krankheitsbekämpfung"),
+  ("Government", "Staat", "Staat"),
+  ("Compulsory insurance", "Pflichtversicherung", "Pflichtversicherung"),
+  ("Employers", "Arbeitgeber", "Arbeitgeber"),
+  ("Households", "Haushalte", "Haushalte"),
+  ("Voluntary insurance, charities and other",
+    "Freiwillige Versicherung, gemeinnützige Organisationen und Sonstige",
+    "freiwillige Versicherung, gemeinnützige Organisationen und Sonstige")]
+
+/-- A part's name as a label in the language. -/
+def partLabel (l : Locale) (n : String) : String :=
+  if l == .en then n else ((partNamesDe.find? (·.1 == n)).map (·.2.1)).getD n
+
+/-- A part's name as it stands in a sentence in the language: in lower case in English. -/
+def partProse (l : Locale) (n : String) : String :=
+  if l == .en then n.toLower else ((partNamesDe.find? (·.1 == n)).map (·.2.2)).getD n
 
 /-- The functions of health spending, with the series of each. -/
 def functions : Array (String × String × String) := #[
@@ -354,6 +703,9 @@ def providers : Array (String × String × String) := #[
   ("health-retail-pps", "Pharmacies and retailers", "--cat-4"),
   ("health-insurers-pps", "Insurers and administration", "--cat-6")]
 
+/-- "PPS per person" in the language. -/
+def ppsUnit (l : Locale) : String := (tr "PPS per person" "KKS je Einwohner").get l
+
 /-- A country's spending split by the parts given, in the latest year of its total, with the
 rest as "other": `none` if the total is missing. -/
 def split (c : String) (parts : Array (String × String × String)) :
@@ -367,30 +719,39 @@ def split (c : String) (parts : Array (String × String × String)) :
   return some (y, last.value, vals.push (max rest 0))
 
 /-- Spending per person by the parts given, stacked, for every country. -/
-def stacked (title : String) (parts : Array (String × String × String)) (what : String) :
+def stacked (title : LText) (parts : Array (String × String × String)) (what : LText) :
     Calc Figure := do
+  let l ← Calc.locale
   let rows ← countries.filterMapM fun c => do
     return (← split c parts).map fun s => (c, s)
-  Calc.step s!"Split each country's health spending per person by {what}, in the latest year of \
+  Calc.step (tr s!"Split each country's health spending per person by {what.en}, in the latest year of \
     its total; what the parts leave is shown as other."
-    (some "other = total − Σ parts")
-  Calc.note "Countries draw the lines between the parts differently: where a part is zero, its \
+    s!"Die Gesundheitsausgaben je Einwohner jedes Landes nach {what.get .de} aufgeteilt, im letzten \
+      Jahr ihrer Summe; was die Teile übrig lassen, ist als Sonstiges gezeigt.")
+    (some (formulaIn l "other = total − Σ parts" "Sonstiges = Summe − Σ Teile"))
+  Calc.note (tr "Countries draw the lines between the parts differently: where a part is zero, its \
     spending is counted in another."
+    "Die Länder grenzen die Teile verschieden ab: Wo ein Teil null ist, sind seine Ausgaben in \
+      einem anderen gezählt.")
   let rows := rows.qsort (·.2.2.1 > ·.2.2.1)
   let hasOther := rows.any fun (_, (_, _, vals)) => (vals.back?.getD 0) ≥ 1
   let rows := if hasOther then rows else rows.map fun (c, (y, t, vals)) => (c, (y, t, vals.pop))
-  let segments := parts.map fun (_, n, col) => ({ name := n, color := col } : Segment)
+  let segments := parts.map fun (_, n, col) => ({ name := partLabel l n, color := col } : Segment)
   return {
-    title, kind := .bars, decimals := 0, xUnit := "PPS per person",
-    segments := if hasOther then segments.push { name := "Other", color := "--marker" }
+    title := title.get l, kind := .bars, decimals := 0, xUnit := ppsUnit l,
+    segments := if hasOther then segments.push { name := partLabel l "Other", color := "--marker" }
       else segments,
     rows := rows.map fun (c, (y, total, vals)) =>
-      { id := c, label := nameOf c, values := vals, emphasis := c == focus,
-        note := some s!"{formatNumber total 0} ({y})" } }
+      { id := c, label := nameIn l c, values := vals, emphasis := c == focus,
+        note := some s!"{formatNumberIn l total 0} ({y})" } }
 
-def byFunction : Calc Figure := stacked "What the money pays for" functions "function"
+def byFunction : Calc Figure :=
+  stacked (tr "What the money pays for" "Wofür das Geld ausgegeben wird") functions
+    (tr "function" "Funktionen")
 
-def byProvider : Calc Figure := stacked "Who receives the money" providers "provider"
+def byProvider : Calc Figure :=
+  stacked (tr "Who receives the money" "Wer das Geld erhält") providers
+    (tr "provider" "Leistungserbringern")
 
 /-- The mean of the high performers' values of each part, and Germany's. -/
 def comparison (parts : Array (String × String × String)) :
@@ -401,35 +762,47 @@ def comparison (parts : Array (String × String × String)) :
   if others.isEmpty then throw "no spending of the high performers"
   let mean (i : Nat) := others.foldl (· + ·.2.2[i]!) 0 / others.size.toFloat
   let meanTotal := others.foldl (· + ·.2.1) 0 / others.size.toFloat
-  Calc.step "Took the mean spending per person of the high performers on each part, and \
-    Germany's less that mean." (some "gap = Germany − mean of the high performers")
+  Calc.step (tr "Took the mean spending per person of the high performers on each part, and \
+    Germany's less that mean."
+    "Die mittleren Ausgaben je Einwohner der leistungsstarken Länder für jeden Teil berechnet und \
+      die Ausgaben Deutschlands abzüglich dieses Mittelwerts.")
+    (some (formulaIn (← Calc.locale) "gap = Germany − mean of the high performers"
+      "Abstand = Deutschland − Mittelwert der leistungsstarken Länder"))
   let names := (parts.map (·.2.1)).push "Other"
   return (names.zipIdx.map fun (n, i) => (n, de[i]!, mean i, de[i]! - mean i)).push
     ("All", deTotal, meanTotal, deTotal - meanTotal)
 
+/-- "against" between two amounts in the language. -/
+def against (l : Locale) : String := (tr "against" "gegenüber").get l
+
 /-- Where Germany spends more than the high performers, part by part. -/
-def gapChart (title : String) (parts : Array (String × String × String)) : Calc Figure := do
+def gapChart (title : LText) (parts : Array (String × String × String)) : Calc Figure := do
+  let l ← Calc.locale
   let rows ← comparison parts
   let parts' := rows.filter fun (n, de, m, _) => n != "All" && (n != "Other" || de + m ≥ 1)
   return {
-    title, kind := .bars, decimals := 0,
-    xUnit := "PPS per person, Germany less the mean of the high performers",
+    title := title.get l, kind := .bars, decimals := 0,
+    xUnit := (tr "PPS per person, Germany less the mean of the high performers"
+      "KKS je Einwohner, Deutschland abzüglich des Mittelwerts der leistungsstarken Länder").get l,
     rows := (parts'.qsort (·.2.2.2 > ·.2.2.2)).map fun (n, de, m, gap) =>
-      { id := n, label := n, values := #[gap],
-        note := some s!"{formatNumber gap 0} ({formatNumber de 0} against {formatNumber m 0})",
+      { id := n, label := partLabel l n, values := #[gap],
+        note := some s!"{formatNumberIn l gap 0} ({formatNumberIn l de 0} {against l} \
+          {formatNumberIn l m 0})",
         color := some (if gap > 0 then "--bad" else "--good") } }
 
 def functionGap : Calc Figure :=
-  gapChart "Where Germany spends more than the high performers" functions
+  gapChart (tr "Where Germany spends more than the high performers"
+    "Wo Deutschland mehr ausgibt als die leistungsstarken Länder") functions
 
 def providerGap : Calc Figure :=
-  gapChart "Which providers receive more in Germany" providers
+  gapChart (tr "Which providers receive more in Germany"
+    "Welche Leistungserbringer in Deutschland mehr erhalten") providers
 
 /-- Germany's gap on one part, in PPS per person. -/
 def gapOf (name : String) : Calc Quantity := do
   let rows ← comparison functions
   let (_, _, _, gap) ← Calc.need name (rows.find? (·.1 == name))
-  return { value := gap, decimals := 0, unit := " PPS" }
+  return { value := gap, decimals := 0, unit := unitWord (← Calc.locale) " PPS" }
 
 def totalGap : Calc Quantity := gapOf "All"
 
@@ -439,8 +812,10 @@ def gapYear : Calc Quantity := do
   let (y, _, _) ← Calc.need s!"spending of {focus}" (← split focus functions)
   let ys ← (← performers).filterMapM fun p => do return (← split p.country functions).map (·.1)
   unless ys.all (· == y) do
-    Calc.note s!"The high performers are compared in their own latest years: \
+    Calc.note (tr s!"The high performers are compared in their own latest years: \
       {andList (ys.map toString)}."
+      s!"Die leistungsstarken Länder werden in ihrem jeweils letzten Jahr verglichen: \
+        {andListIn .de (ys.map toString)}.")
   return { value := y.toFloat, text := toString y }
 def inpatientGap : Calc Quantity := gapOf "Inpatient care"
 def medicinesGap : Calc Quantity := gapOf "Medicines"
@@ -453,8 +828,10 @@ def gapShare (name : String) : Calc Quantity := do
   let rows ← comparison functions
   let (_, _, _, gap) ← Calc.need name (rows.find? (·.1 == name))
   let (_, _, _, total) ← Calc.need "All" (rows.find? (·.1 == "All"))
-  Calc.step s!"Divided the gap on {name.toLower} by the whole gap." (some "share = gap ÷ total gap \
-    × 100")
+  Calc.step (tr s!"Divided the gap on {name.toLower} by the whole gap."
+    s!"Den Abstand bei {partProse .de name} durch den gesamten Abstand geteilt.")
+    (some (formulaIn (← Calc.locale) "share = gap ÷ total gap × 100"
+      "Anteil = Abstand ÷ gesamter Abstand × 100"))
   return { value := gap / total * 100, decimals := 0, unit := "%" }
 
 def inpatientShare : Calc Quantity := gapShare "Inpatient care"
@@ -473,36 +850,45 @@ def sideBySide : Calc Figure := do
     "hospital-stay", treatableId, "preventable-mortality", lifeId, "life-expectancy-65",
     "healthy-life-years-65", "unmet-medical-needs", "unmet-medical-needs-poorest"]
   let cols := #[focus] ++ perf.map (·.country)
-  Calc.step "Took the latest value of each series for Germany and each high performer, and the \
+  let l ← Calc.locale
+  Calc.step (tr "Took the latest value of each series for Germany and each high performer, and the \
     median over all countries compared."
-  Calc.uses Models.median "Took the median over all countries compared."
+    "Den letzten Wert jeder Reihe für Deutschland und jedes leistungsstarke Land herangezogen und den \
+      Median über alle verglichenen Länder.")
+  Calc.uses Models.median (tr "Took the median over all countries compared."
+    "Den Median über alle verglichenen Länder gebildet.")
   let rows ← ids.filterMapM fun id => do
     let some ind := Catalog.indicator? id | return none
+    let ind := (Catalog.localize l ind).1
     let vals ← cols.mapM fun c => latest c id
     let all ← countries.filterMapM fun c => do return (← latest c id).map (·.2)
     let cell : Option (Nat × Float) → Cell
-      | some (y, v) => { text := s!"{formatNumber v ind.decimals} ({y})", value := some v }
+      | some (y, v) => { text := s!"{formatNumberIn l v ind.decimals} ({y})", value := some v }
       | none => { text := "–" }
     return some (#[{ text := s!"{ind.name} ({ind.unit})" }] ++ vals.map cell ++
-      #[{ text := formatOpt (median? all) ind.decimals, value := median? all }])
-  return { title := "Germany and the high performers", kind := .table,
-           columns := #[""] ++ cols.map nameOf ++ #["Median"], cells := rows }
+      #[{ text := ((median? all).map (formatNumberIn l · ind.decimals)).getD "–",
+          value := median? all }])
+  return { title := (tr "Germany and the high performers"
+             "Deutschland und die leistungsstarken Länder").get l, kind := .table,
+           columns := #[""] ++ cols.map (nameIn l) ++ #["Median"], cells := rows }
 
 /-- One series over time for Germany and the high performers. -/
-def overTime (title id : String) (since : Nat := 2000) : Calc Figure := do
+def overTime (title : LText) (id : String) (since : Nat := 2000) : Calc Figure := do
+  let l ← Calc.locale
   let perf ← performers
   let cs := #[focus] ++ perf.map (·.country)
   let lines ← cs.zipIdx.filterMapM fun (c, i) => do
     return (← Calc.series? c id).map fun s =>
-      Line.ofSeries s (nameOf c) (id := c) (since := since)
+      Line.ofSeries s (nameIn l c) (id := c) (since := since)
         (color := some (if c == focus then "--series" else s!"--cat-{i + 1}"))
-  Calc.step "Drew the series as published for Germany and the high performers."
-  let ind := Catalog.indicator? id
-  return { title, kind := .line, decimals := (ind.map (·.decimals)).getD 1,
+  Calc.step (tr "Drew the series as published for Germany and the high performers."
+    "Die Reihen wie veröffentlicht für Deutschland und die leistungsstarken Länder gezeichnet.")
+  let ind := (Catalog.indicator? id).map (Catalog.localize l · |>.1)
+  return { title := title.get l, kind := .line, decimals := (ind.map (·.decimals)).getD 1,
            yUnit := (ind.map (·.unit)).getD "", lines }
 
 def mortalityOverTime : Calc Figure :=
-  overTime "Treatable mortality since 2011" treatableId
+  overTime (tr "Treatable mortality since 2011" "Behandelbare Sterblichkeit seit 2011") treatableId
 
 /-- How treatable mortality moved since 2011 in Germany and the high performers, as a sentence for
 the caption: in how many it fell, where least, and Germany's lowest year. -/
@@ -514,8 +900,12 @@ def mortalityTrend : Calc Quantity := do
     let some a := s.annualValue? 2011 | return none
     let some b := s.observations.back? | return none
     return some (c, b.value - a)
-  Calc.step "Took the change of treatable mortality from 2011 to the latest year in Germany and \
-    each high performer." (some "change = latest − 2011")
+  let l ← Calc.locale
+  Calc.step (tr "Took the change of treatable mortality from 2011 to the latest year in Germany and \
+    each high performer."
+    "Die Veränderung der behandelbaren Sterblichkeit von 2011 bis zum letzten Jahr in Deutschland \
+      und jedem leistungsstarken Land berechnet.")
+    (some (formulaIn l "change = latest − 2011" "Veränderung = letzter Wert − 2011"))
   let fell := changes.filter (·.2 < 0)
   let least ← Calc.need "a change" (changes.foldl (init := none) fun a x =>
     match a with | some y => if x.2 > y.2 then some x else a | none => some x)
@@ -531,44 +921,73 @@ def mortalityTrend : Calc Quantity := do
   let lowText := if least.1 == focus && low.period.year < lastYear then
       s!", where it has not fallen since {low.period.year}"
     else ""
+  if l == .de then
+    let n := changes.size
+    let fellText := if fell.size == n then
+        s!"Die behandelbare Sterblichkeit ist seit 2011 in allen {countWordIn l n} Ländern gesunken"
+      else s!"Die behandelbare Sterblichkeit ist seit 2011 in {countWordIn l fell.size "einem"} der \
+        {countWordIn l n} Länder gesunken"
+    let leastText := if least.2 < 0 then s!"am wenigsten in {proseName l least.1 true}"
+      else s!"in {proseName l least.1 true} gar nicht"
+    let lowText := if least.1 == focus && low.period.year < lastYear then
+        s!", wo sie seit {low.period.year} nicht mehr gesunken ist"
+      else ""
+    return { value := fell.size.toFloat, text := s!"{fellText}, {leastText}{lowText}." }
   return { value := fell.size.toFloat, text := s!"{fellText}, {leastText}{lowText}." }
 
 def spendingOverTime : Calc Figure :=
-  overTime "Health spending per person" spendingId
+  overTime (tr "Health spending per person" "Gesundheitsausgaben je Einwohner") spendingId
 
 def bedsOverTime : Calc Figure :=
-  overTime "Hospital beds" "hospital-beds"
+  overTime (tr "Hospital beds" "Krankenhausbetten") "hospital-beds"
 
 /-- One series for every country, as bars. -/
-def ranking (title id : String) : Calc Figure := do
+def ranking (title : LText) (id : String) : Calc Figure := do
+  let l ← Calc.locale
   let perf := (← performers).map (·.country)
   let vals ← countries.filterMapM fun c => do
     return (← latest c id).map (c, ·)
   let ind ← Calc.need id (Catalog.indicator? id)
-  Calc.step "Took the latest value of each country."
-  Calc.uses Models.median "Drew the median as a dashed line."
+  let ind := (Catalog.localize l ind).1
+  Calc.step (tr "Took the latest value of each country." "Den letzten Wert jedes Landes herangezogen.")
+  Calc.uses Models.median (tr "Drew the median as a dashed line."
+    "Den Median als gestrichelte Linie eingezeichnet.")
   let newest := vals.foldl (fun a (_, (y, _)) => max a y) 0
   let stale := vals.filter (·.2.1 + 3 < newest)
   unless stale.isEmpty do
-    Calc.note s!"Left out, as more than three years older than the newest figure: \
+    Calc.note (tr s!"Left out, as more than three years older than the newest figure: \
       {", ".intercalate (stale.map fun (c, (y, _)) => s!"{nameOf c} ({y})").toList}."
+      s!"Weggelassen, weil mehr als drei Jahre älter als die neueste Angabe: \
+        {", ".intercalate (stale.map fun (c, (y, _)) => s!"{proseName l c} ({y})").toList}.")
   let vals := (vals.filter (·.2.1 + 3 ≥ newest)).qsort (·.2.2 > ·.2.2)
   return {
-    title, kind := .bars, decimals := ind.decimals, xUnit := ind.unit,
+    title := title.get l, kind := .bars, decimals := ind.decimals, xUnit := ind.unit,
     xReference := median? (vals.map (·.2.2)),
     rows := vals.map fun (c, (y, v)) =>
-      { id := c, label := nameOf c, values := #[v], emphasis := c == focus,
-        note := some s!"{formatNumber v ind.decimals} ({y})",
+      { id := c, label := nameIn l c, values := #[v], emphasis := c == focus,
+        note := some s!"{formatNumberIn l v ind.decimals} ({y})",
         color := some (if c == focus then "--series" else if perf.contains c then "--cat-3"
           else "--marker") } }
 
-def beds : Calc Figure := ranking "Hospital beds per 100,000 people" "hospital-beds"
+def beds : Calc Figure :=
+  ranking (tr "Hospital beds per 100,000 people" "Krankenhausbetten je 100.000 Einwohner")
+    "hospital-beds"
 
-def stay : Calc Figure := ranking "Average stay in hospital" "hospital-stay"
+def stay : Calc Figure :=
+  ranking (tr "Average stay in hospital" "Durchschnittliche Verweildauer im Krankenhaus")
+    "hospital-stay"
 
-def outOfPocket : Calc Figure := ranking "Paid by households directly" "health-out-of-pocket"
+def outOfPocket : Calc Figure :=
+  ranking (tr "Paid by households directly" "Direkt von den Haushalten gezahlt")
+    "health-out-of-pocket"
 
-def unmet : Calc Figure := ranking "Unmet need for medical care" "unmet-medical-needs"
+def unmet : Calc Figure :=
+  ranking (tr "Unmet need for medical care" "Ungedeckter Bedarf an ärztlicher Untersuchung")
+    "unmet-medical-needs"
+
+/-- The step of a mean over the high performers. -/
+def meanStep : LText :=
+  tr "Took the mean of the high performers." "Den Mittelwert der leistungsstarken Länder gebildet."
 
 def focusBeds : Calc Quantity := do
   let (_, v) ← Calc.need "hospital beds" (← latest focus "hospital-beds")
@@ -577,7 +996,7 @@ def focusBeds : Calc Quantity := do
 def performerBeds : Calc Quantity := do
   let perf ← performers
   let vs ← perf.filterMapM fun p => do return (← latest p.country "hospital-beds").map (·.2)
-  Calc.step "Took the mean of the high performers." (some "Σ beds ÷ countries")
+  Calc.step meanStep (some (formulaIn (← Calc.locale) "Σ beds ÷ countries" "Σ Betten ÷ Länder"))
   if vs.isEmpty then throw "no beds of the high performers"
   return { value := vs.foldl (· + ·) 0 / vs.size.toFloat, decimals := 0 }
 
@@ -590,7 +1009,7 @@ def focusYear : Calc Quantity := do
 def providerGapOf (name : String) : Calc Quantity := do
   let rows ← comparison providers
   let (_, _, _, gap) ← Calc.need name (rows.find? (·.1 == name))
-  return { value := gap, decimals := 0, unit := " PPS" }
+  return { value := gap, decimals := 0, unit := unitWord (← Calc.locale) " PPS" }
 
 def hospitalGap : Calc Quantity := providerGapOf "Hospitals"
 def ambulatoryGap : Calc Quantity := providerGapOf "Practices and ambulatory care"
@@ -602,7 +1021,7 @@ def longTermShare : Calc Quantity := gapShare "Long-term care"
 def partOf (name : String) (germany : Bool) : Calc Quantity := do
   let rows ← comparison functions
   let (_, de, m, _) ← Calc.need name (rows.find? (·.1 == name))
-  return { value := if germany then de else m, decimals := 0, unit := " PPS" }
+  return { value := if germany then de else m, decimals := 0, unit := unitWord (← Calc.locale) " PPS" }
 
 def focusAdministration : Calc Quantity := partOf "Administration" true
 def performerAdministration : Calc Quantity := partOf "Administration" false
@@ -610,15 +1029,16 @@ def performerAdministration : Calc Quantity := partOf "Administration" false
 /-- The latest value of a series for Germany. -/
 def focusLatest (id : String) (decimals : Nat := 1) (unit := "") : Calc Quantity := do
   let (_, v) ← Calc.need id (← latest focus id)
-  return { value := v, decimals, unit }
+  return { value := v, decimals, unit := unitWord (← Calc.locale) unit }
 
 /-- The mean over the high performers of the latest value of a series. -/
 def performerMean (id : String) (decimals : Nat := 1) (unit := "") : Calc Quantity := do
   let perf ← performers
   let vs ← perf.filterMapM fun p => do return (← latest p.country id).map (·.2)
-  Calc.step "Took the mean of the high performers." (some "Σ values ÷ countries")
+  let l ← Calc.locale
+  Calc.step meanStep (some (formulaIn l "Σ values ÷ countries" "Σ Werte ÷ Länder"))
   if vs.isEmpty then throw s!"no {id} of the high performers"
-  return { value := vs.foldl (· + ·) 0 / vs.size.toFloat, decimals, unit }
+  return { value := vs.foldl (· + ·) 0 / vs.size.toFloat, decimals, unit := unitWord l unit }
 
 def focusOutOfPocket : Calc Quantity := focusLatest "health-out-of-pocket" 0 "%"
 def performerOutOfPocket : Calc Quantity := performerMean "health-out-of-pocket" 0 "%"
@@ -634,7 +1054,8 @@ def performerStay : Calc Quantity := performerMean "hospital-stay" 1 " days"
 /-! ## Two lenses: purchasing power and wages -/
 
 def costMortalityWages : Calc Figure :=
-  costOutcome "Spending in wages and treatable mortality" treatableId true .wages
+  costOutcome (tr "Spending in wages and treatable mortality"
+    "Ausgaben in Löhnen und behandelbare Sterblichkeit") treatableId true .wages
 
 /-- Each country's spending in both lenses, with its rank in each (1 spends most), for the
 countries both cover. -/
@@ -644,9 +1065,12 @@ def lensRanks : Calc (Array (String × Float × Nat × Float × Nat)) := do
   let pps := pps.filter fun p => wages.any (·.country == p.country)
   let a := pps.map fun p => (p.country, p.spending)
   let b := wages.map fun p => (p.country, p.spending)
-  Calc.step "Ranked the countries by spending in each lens, from the highest; a country moves \
+  Calc.step (tr "Ranked the countries by spending in each lens, from the highest; a country moves \
     up when it spends more in wages than in purchasing power, against the others."
-    (some "move = rank in PPS − rank in wages")
+    "Die Länder in jeder Sichtweise nach den Ausgaben geordnet, von den höchsten an; ein Land \
+      steigt auf, wenn es im Vergleich zu den anderen in Löhnen mehr ausgibt als in Kaufkraft.")
+    (some (formulaIn (← Calc.locale) "move = rank in PPS − rank in wages"
+      "Bewegung = Rang in KKS − Rang in Löhnen"))
   return wages.filterMap fun p => do
     let (_, x) ← a.find? (·.1 == p.country)
     return (p.country, x, ← rank? a p.country, p.spending, ← rank? b p.country)
@@ -655,15 +1079,19 @@ def lensRanks : Calc (Array (String × Float × Nat × Float × Nat)) := do
 def lensTable : Calc Figure := do
   let rows ← lensRanks
   let rows := rows.qsort (·.2.2.2.1 > ·.2.2.2.1)
+  let l ← Calc.locale
   let move (r₁ r₂ : Nat) : String :=
-    if r₁ == r₂ then "–" else if r₁ > r₂ then s!"up {r₁ - r₂}" else s!"down {r₂ - r₁}"
+    if r₁ == r₂ then "–" else if r₁ > r₂ then (tr s!"up {r₁ - r₂}" s!"{r₁ - r₂} nach oben").get l
+    else (tr s!"down {r₂ - r₁}" s!"{r₂ - r₁} nach unten").get l
   return {
-    title := "Two ways of counting spending", kind := .table,
-    columns := #["", "PPS per person", "Rank", "% of the average wage", "Rank", "Moves"],
+    title := (tr "Two ways of counting spending" "Zwei Arten, die Ausgaben zu zählen").get l,
+    kind := .table,
+    columns := if l == .en then #["", "PPS per person", "Rank", "% of the average wage", "Rank", "Moves"]
+      else #["", "KKS je Einwohner", "Rang", "% des Durchschnittslohns", "Rang", "Bewegung"],
     cells := rows.map fun (c, x, r₁, w, r₂) =>
-      #[{ text := nameOf c }, { text := formatNumber x 0, value := some x },
+      #[{ text := nameIn l c }, { text := formatNumberIn l x 0, value := some x },
         { text := toString r₁, value := some r₁.toFloat },
-        { text := formatNumber w 1, value := some w },
+        { text := formatNumberIn l w 1, value := some w },
         { text := toString r₂, value := some r₂.toFloat },
         { text := move r₁ r₂, value := some (r₁.toFloat - r₂.toFloat) }] }
 
@@ -672,7 +1100,7 @@ def focusRank (wages : Bool) : Calc Quantity := do
   let rows ← lensRanks
   let (_, _, r₁, _, r₂) ← Calc.need focus (rows.find? (·.1 == focus))
   let r := if wages then r₂ else r₁
-  return { value := r.toFloat, text := s!"{ordinal r} of {rows.size}" }
+  return { value := r.toFloat, text := rankText (← Calc.locale) r rows.size }
 
 def focusRankPps : Calc Quantity := focusRank false
 def focusRankWages : Calc Quantity := focusRank true
@@ -687,14 +1115,19 @@ def moversOf (up : Bool) (n : Nat := 3) : Calc (Array (String × Nat)) := do
     else if r₂ > r₁ then some (c, r₂ - r₁) else none
   let sorted := moves.qsort fun a b => a.2 > b.2 || (a.2 == b.2 && nameOf a.1 < nameOf b.1)
   let some (_, last) := sorted[n - 1]? <|> sorted.back? | return #[]
-  Calc.step s!"Took the {n} countries that move furthest {if up then "up" else "down"}, and \
+  Calc.step (tr s!"Took the {n} countries that move furthest {if up then "up" else "down"}, and \
     every country tied with the last of them."
+    s!"Die {n} Länder ausgewählt, die am weitesten {if up then "aufsteigen" else "absteigen"}, und \
+      jedes Land, das gleichauf mit dem letzten von ihnen liegt.")
   return sorted.filter (·.2 ≥ last)
 
 def movers (up : Bool) (n : Nat := 3) : Calc Quantity := do
+  let l ← Calc.locale
   let top ← moversOf up n
-  let names := top.map fun (c, m) => s!"{nameOf c} ({m} places)"
-  return { value := top.size.toFloat, text := andList names }
+  let names := top.map fun (c, m) =>
+    if l == .en then s!"{nameOf c} ({m} places)"
+    else s!"{proseName l c} ({m} {if m == 1 then "Platz" else "Plätze"})"
+  return { value := top.size.toFloat, text := andListIn l names }
 
 def moversUp : Calc Quantity := movers true
 def moversDown : Calc Quantity := movers false
@@ -706,6 +1139,18 @@ def commuterNote : Calc Quantity := do
   let rows ← lensRanks
   let some (_, _, r₁, _, r₂) := rows.find? (·.1 == "LU")
     | return { value := 0, text := "" }
+  if (← Calc.locale) == .de then
+    let text := if down.any (·.1 == "LU") then
+        "Luxemburgs Durchschnittslohn wird auch an die vielen gezahlt, die über die Grenze \
+        einpendeln, und die Gesundheitsausgaben seiner Einwohner werden an ihm gemessen."
+      else
+        let move := if r₁ == r₂ then "behält seinen Platz" else if r₁ > r₂ then
+          s!"steigt um {r₁ - r₂} {if r₁ - r₂ == 1 then "Platz" else "Plätze"} auf"
+          else s!"steigt um {r₂ - r₁} {if r₂ - r₁ == 1 then "Platz" else "Plätze"} ab"
+        s!"Luxemburg {move}, obwohl sein Durchschnittslohn auch an die vielen gezahlt wird, die \
+          über die Grenze einpendeln, und die Gesundheitsausgaben seiner Einwohner an ihm \
+          gemessen werden."
+    return { value := if r₂ > r₁ then (r₂ - r₁).toFloat else 0, text }
   let text := if down.any (·.1 == "LU") then
       "Luxembourg's average wage is also paid to the many who commute from across the border, \
       and its residents' health spending is set against it."
@@ -723,7 +1168,7 @@ def focusWageShare : Calc Quantity := do
 
 def medianWageShare : Calc Quantity := do
   let pts ← wagePoints treatableId
-  Calc.uses Models.median "Took the median over the countries."
+  Calc.uses Models.median medianStep
   return { value := ← Calc.need "median" (median? (pts.map (·.spending))), decimals := 1,
            unit := "%" }
 
@@ -732,34 +1177,57 @@ def focusResidualWages : Calc Quantity := do
   let pts ← wagePoints treatableId
   let f ← Calc.need "a regression line" (fit? pts)
   let p ← Calc.need focus (pts.find? (·.country == focus))
-  Calc.uses Models.healthRegression "Took the treatable mortality of Germany less the value of \
-    the line at its spending in wages." (some "residual = mortality − (a + b · ln(spending))")
-  return lineSide (residual f p)
+  let l ← Calc.locale
+  Calc.uses Models.healthRegression (tr "Took the treatable mortality of Germany less the value of \
+    the line at its spending in wages."
+    "Die behandelbare Sterblichkeit Deutschlands abzüglich des Werts der Geraden bei seinen \
+      Ausgaben in Löhnen berechnet.")
+    (some (formulaIn l "residual = mortality − (a + b · ln(spending))"
+      "Residuum = Sterblichkeit − (a + b · ln(Ausgaben))"))
+  return lineSide (residual f p) l
 
 def rSquaredWages : Calc Quantity := do
   let pts ← wagePoints treatableId
   let f ← Calc.need "a regression line" (fit? pts)
-  Calc.uses Models.healthRegression "Took R² of the line, with spending counted in wages."
+  Calc.uses Models.healthRegression (tr "Took R² of the line, with spending counted in wages."
+    "R² der Geraden berechnet, mit den Ausgaben in Löhnen gezählt.")
   return { value := f.r2 * 100, decimals := 0, unit := "%" }
 
 /-- The high performers with spending counted in wages. -/
 def performerNamesWages : Calc Quantity := do
+  let l ← Calc.locale
   let pts ← wagePoints treatableId
-  Calc.uses Models.highPerformers "Kept the countries that spend less of the average wage than \
+  Calc.uses Models.highPerformers (tr "Kept the countries that spend less of the average wage than \
     the median and have lower treatable mortality than the median."
-    (some "spending < median ∧ mortality < median")
+    "Die Länder behalten, die einen kleineren Teil des Durchschnittslohns ausgeben als der Median \
+      und eine niedrigere behandelbare Sterblichkeit haben als der Median.")
+    (some (formulaIn l "spending < median ∧ mortality < median"
+      "Ausgaben < Median ∧ Sterblichkeit < Median"))
   let ps := (highPerformers pts true).qsort (·.outcome < ·.outcome)
-  return { value := ps.size.toFloat, text := andList (ps.map (nameOf ·.country)) }
+  return { value := ps.size.toFloat, text := andListIn l (ps.map (proseName l ·.country)) }
 
 /-- How the high performers change between the lenses: who stays, who joins and who drops out. -/
 def performersChange : Calc Quantity := do
   let pps := (← performers).map (·.country)
   let wages := ((highPerformers (← wagePoints treatableId) true).qsort
     (·.outcome < ·.outcome)).map (·.country)
-  Calc.step "Compared the high performers in purchasing power with those in wages."
+  Calc.step (tr "Compared the high performers in purchasing power with those in wages."
+    "Die leistungsstarken Länder nach Kaufkraft mit denen nach Löhnen verglichen.")
   let stay := pps.filter wages.contains
   let join := wages.filter (!pps.contains ·)
   let leave := pps.filter (!wages.contains ·)
+  if (← Calc.locale) == .de then
+    let names (cs : Array String) := andListIn .de (cs.map (proseName .de))
+    let verb (cs : Array String) (one many : String) := if cs.size == 1 then one else many
+    let parts := #[if stay.isEmpty then none
+        else some s!"{names stay} {verb stay "bleibt" "bleiben"}",
+      if join.isEmpty then none
+        else some s!"{names join} {verb join "kommt" "kommen"} hinzu, weil {verb join "seine" "ihre"} \
+          hohen Löhne {verb join "seine" "ihre"} Ausgaben klein erscheinen lassen",
+      if leave.isEmpty then none else some s!"{names leave} {verb leave "fällt" "fallen"} heraus"]
+    let text := "; ".intercalate (parts.filterMap id).toList
+    let text := if text.isEmpty then "Keines bleibt" else text
+    return { value := join.size.toFloat, text }
   let names (cs : Array String) := andList (cs.map nameOf)
   let parts := #[if stay.isEmpty then none else some s!"{names stay} stay",
     if join.isEmpty then none else some s!"{names join} join them, because their high wages make their spending look small",
@@ -832,21 +1300,35 @@ def ambulatorySplit (c : String) (items : Array (String × Array String × Strin
 def indicatorName (id : String) : String :=
   ((Catalog.indicator? id).map (·.name.toLower)).getD id
 
+/-- "function" or "provider" in German, as the computations name the two splits. -/
+def splitDe (what : String) : String :=
+  if what == "function" then "Funktionen" else "Leistungserbringern"
+
 /-- Every country's split. -/
 def ambulatorySplits (items : Array (String × Array String × String)) (totalIds : Array String)
     (what : String) : Calc (Array (String × Nat × Float × Array (Option Float) × Float)) := do
+  let l ← Calc.locale
   let rows ← countries.filterMapM fun c => do
     return (← ambulatorySplit c items totalIds).map fun s => (c, s)
-  Calc.step s!"Added up each country's spending per person on care outside hospital by {what}, \
+  Calc.step (tr s!"Added up each country's spending per person on care outside hospital by {what}, \
     in the latest year, and split it into the items; what the items leave is spending the \
-    country does not split this way." (some "not split = total − Σ items")
-  Calc.note "Countries do not all split their spending as finely: an item a country does not \
+    country does not split this way."
+    s!"Die Ausgaben je Einwohner jedes Landes für die Versorgung außerhalb des Krankenhauses nach \
+      {splitDe what} addiert, im letzten Jahr, und auf die Posten aufgeteilt; was die Posten übrig \
+      lassen, sind Ausgaben, die das Land nicht so aufteilt.")
+    (some (formulaIn l "not split = total − Σ items" "nicht aufgeteilt = Summe − Σ Posten"))
+  Calc.note (tr "Countries do not all split their spending as finely: an item a country does not \
     report, or reports only in part, is counted in what is not split, and left out of the median \
     of that item."
+    "Nicht alle Länder teilen ihre Ausgaben so fein auf: Ein Posten, den ein Land nicht oder nur \
+      teilweise meldet, wird im nicht aufgeteilten Rest gezählt und beim Median dieses Postens \
+      weggelassen.")
   for (c, y, _, _, _, missing) in rows do
     unless missing.isEmpty do
-      Calc.note s!"{nameOf c} reports no {andList (missing.map indicatorName)} for {y}: its \
+      Calc.note (tr s!"{nameOf c} reports no {andList (missing.map indicatorName)} for {y}: its \
         total leaves {if missing.size == 1 then "it" else "them"} out."
+        s!"{(proseName l c).capitalize} meldet für {y} keine Angaben {withPrep "zu" (andListIn .de (missing.map (deName · |>.dat)))}: \
+          {if missing.size == 1 then "Dieser Teil fehlt" else "Diese Teile fehlen"} in der Summe des Landes.")
   return rows.map fun (c, y, total, vals, rest, _) => (c, y, total, vals, rest)
 
 /-- The countries with a share not split, each with the items it does not report in full and its
@@ -859,7 +1341,18 @@ def unsplitNote (items : Array (String × Array String × String)) (totalIds : A
       if v.isNone then some n.toLower else none
     if gaps.isEmpty then none else some (c, y, gaps)
   let rows := rows.qsort fun a b => nameOf a.1 < nameOf b.1
-  Calc.step "Listed the countries that do not report every item in full."
+  let l ← Calc.locale
+  Calc.step (tr "Listed the countries that do not report every item in full."
+    "Die Länder aufgeführt, die nicht jeden Posten vollständig melden.")
+  if l == .de then
+    let parts := (rows.map fun (c, y, gaps) =>
+      let gapsDe := gaps.map fun g => ((items.find? (·.1.toLower == g)).map (partProse .de ·.1)).getD g
+      if gaps.size == items.size then s!"{proseName l c} meldet keinen der Posten ({y})"
+      else s!"{proseName l c} ({y}): {andListIn l gapsDe}")
+    let text := if parts.isEmpty then "Jedes Land meldet jeden Posten."
+      else s!"Nicht vollständig gemeldet und daher als nicht aufgeteilt gezeigt: \
+        {"; ".intercalate parts.toList}."
+    return { value := rows.size.toFloat, text }
   let parts := rows.map fun (c, y, gaps) =>
     if gaps.size == items.size then s!"{nameOf c} reports none of the items ({y})"
     else s!"{nameOf c} ({y}): {andList gaps}"
@@ -874,24 +1367,27 @@ def unsplitProviders : Calc Quantity :=
   unsplitNote ambulatoryProviders ambulatoryProviderTotal "provider"
 
 /-- Spending outside hospital by item, stacked, for every country. -/
-def ambulatoryStacked (title : String) (items : Array (String × Array String × String))
+def ambulatoryStacked (title : LText) (items : Array (String × Array String × String))
     (totalIds : Array String) (what : String) : Calc Figure := do
+  let l ← Calc.locale
   let rows ← ambulatorySplits items totalIds what
   let rows := rows.qsort (·.2.2.1 > ·.2.2.1)
   return {
-    title, kind := .bars, decimals := 0, xUnit := "PPS per person",
-    segments := (items.map fun (n, _, col) => ({ name := n, color := col } : Segment)).push
-      { name := "Not split", color := "--marker" },
+    title := title.get l, kind := .bars, decimals := 0, xUnit := ppsUnit l,
+    segments := (items.map fun (n, _, col) => ({ name := partLabel l n, color := col } : Segment)).push
+      { name := partLabel l "Not split", color := "--marker" },
     rows := rows.map fun (c, y, total, vals, rest) =>
-      { id := c, label := nameOf c, values := (vals.map (·.getD 0)).push rest,
-        emphasis := c == focus, note := some s!"{formatNumber total 0} ({y})" } }
+      { id := c, label := nameIn l c, values := (vals.map (·.getD 0)).push rest,
+        emphasis := c == focus, note := some s!"{formatNumberIn l total 0} ({y})" } }
 
 def ambulatoryByFunction : Calc Figure :=
-  ambulatoryStacked "What care outside hospital pays for" ambulatoryFunctions
+  ambulatoryStacked (tr "What care outside hospital pays for"
+    "Wofür außerhalb des Krankenhauses ausgegeben wird") ambulatoryFunctions
     ambulatoryFunctionTotal "function"
 
 def ambulatoryByProvider : Calc Figure :=
-  ambulatoryStacked "Who outside hospital receives the money" ambulatoryProviders
+  ambulatoryStacked (tr "Who outside hospital receives the money"
+    "Wer außerhalb des Krankenhauses das Geld erhält") ambulatoryProviders
     ambulatoryProviderTotal "provider"
 
 /-- One item compared across the countries that report it. -/
@@ -910,7 +1406,8 @@ structure ItemRow where
 def itemRows (items : Array (String × Array String × String)) (totalIds : Array String)
     (what : String) : Calc (Array ItemRow) := do
   let rows ← ambulatorySplits items totalIds what
-  Calc.uses Models.median "Took the median of each item over the countries that report it."
+  Calc.uses Models.median (tr "Took the median of each item over the countries that report it."
+    "Den Median jedes Postens über die Länder gebildet, die ihn melden.")
   let row (name : String) (vals : Array (String × Float)) : Option ItemRow := do
     let m ← median? (vals.map (·.2))
     let top ← vals.foldl (fun (a : Option (String × Float)) v =>
@@ -922,52 +1419,75 @@ def itemRows (items : Array (String × Array String × String)) (totalIds : Arra
   let all := row "All care outside hospital" (rows.map fun (c, _, t, _, _) => (c, t))
   return perItem ++ all.toArray
 
+/-- "k of n" in a table cell in the language, "–" for a missing rank. -/
+def ofText (l : Locale) (k : String) (n : Nat) : String :=
+  (tr s!"{k} of {n}" s!"{k} von {n}").get l
+
+/-- The columns of Germany against the median and its rank, in the language. -/
+def rankColumn (l : Locale) : String := (tr "Germany's rank" "Rang Deutschlands").get l
+
 /-- Germany, the median and the highest on each item. -/
-def itemTable (title : String) (items : Array (String × Array String × String))
+def itemTable (title : LText) (items : Array (String × Array String × String))
     (totalIds : Array String) (what : String) : Calc Figure := do
+  let l ← Calc.locale
   let rows ← itemRows items totalIds what
-  let num (v : Float) : Cell := { text := formatNumber v 0, value := some v }
+  let num (v : Float) : Cell := { text := formatNumberIn l v 0, value := some v }
   return {
-    title, kind := .table,
-    columns := #["", "Germany", "Median", "Germany's rank", "Highest"],
+    title := title.get l, kind := .table,
+    columns := #["", nameIn l focus, "Median", rankColumn l, (tr "Highest" "Höchster Wert").get l],
     cells := rows.map fun r =>
-      #[{ text := r.name }, (r.focus.map num).getD { text := "–" }, num r.median,
-        { text := (r.rank.map fun k => s!"{k} of {r.count}").getD s!"– of {r.count}",
+      #[{ text := partLabel l r.name }, (r.focus.map num).getD { text := "–" }, num r.median,
+        { text := (r.rank.map fun k => ofText l (toString k) r.count).getD (ofText l "–" r.count),
           value := r.rank.map (·.toFloat) },
-        { text := s!"{nameOf r.top}, {formatNumber r.topValue 0}", value := some r.topValue }] }
+        { text := s!"{nameIn l r.top}, {formatNumberIn l r.topValue 0}", value := some r.topValue }] }
 
 def ambulatoryTable : Calc Figure :=
-  itemTable "Care outside hospital, item by item" ambulatoryFunctions ambulatoryFunctionTotal
-    "function"
+  itemTable (tr "Care outside hospital, item by item"
+    "Versorgung außerhalb des Krankenhauses, Posten für Posten") ambulatoryFunctions
+    ambulatoryFunctionTotal "function"
 
 def ambulatoryProviderTable : Calc Figure :=
-  itemTable "Providers outside hospital, one by one" ambulatoryProviders ambulatoryProviderTotal
-    "provider"
+  itemTable (tr "Providers outside hospital, one by one"
+    "Leistungserbringer außerhalb des Krankenhauses, einer nach dem anderen") ambulatoryProviders
+    ambulatoryProviderTotal "provider"
 
 /-- Where Germany spends more than the median, item by item. -/
 def outsideHospitalGap : Calc Figure := do
   let rows ← itemRows ambulatoryFunctions ambulatoryFunctionTotal "function"
   let rows := rows.filterMap fun r => r.focus.map fun v => (r, v - r.median)
   let rows := (rows.filter (·.1.name != "All care outside hospital")).qsort (·.2 > ·.2)
-  Calc.step "Took Germany's spending on each item less the median." (some "gap = Germany − median")
+  let l ← Calc.locale
+  Calc.step (tr "Took Germany's spending on each item less the median."
+    "Die Ausgaben Deutschlands für jeden Posten abzüglich des Medians berechnet.")
+    (some (formulaIn l "gap = Germany − median" "Abstand = Deutschland − Median"))
   return {
-    title := "Where Germany spends more than the median outside hospital", kind := .bars,
-    decimals := 0, xUnit := "PPS per person, Germany less the median",
+    title := (tr "Where Germany spends more than the median outside hospital"
+      "Wo Deutschland außerhalb des Krankenhauses mehr ausgibt als der Median").get l, kind := .bars,
+    decimals := 0, xUnit := (tr "PPS per person, Germany less the median"
+      "KKS je Einwohner, Deutschland abzüglich des Medians").get l,
     rows := rows.map fun (r, gap) =>
-      { id := r.name, label := r.name, values := #[gap],
-        note := some s!"{formatNumber gap 0} ({formatNumber (r.focus.getD 0) 0} against \
-          {formatNumber r.median 0})",
+      { id := r.name, label := partLabel l r.name, values := #[gap],
+        note := some s!"{formatNumberIn l gap 0} ({formatNumberIn l (r.focus.getD 0) 0} {against l} \
+          {formatNumberIn l r.median 0})",
         color := some (if gap > 0 then "--bad" else "--good") } }
 
 /-- The items on which Germany spends more than the median, the largest gap first, as prose:
 "prescribed medicines, then appliances, dentists and transport". -/
 def gapItems : Calc Quantity := do
   let rows ← itemRows ambulatoryFunctions ambulatoryFunctionTotal "function"
+  let l ← Calc.locale
   let gaps := (rows.filter (·.name != "All care outside hospital")).filterMap fun r =>
-    r.focus.bind fun v => if v > r.median then some (r.name.toLower, v - r.median) else none
+    r.focus.bind fun v => if v > r.median then some (partProse l r.name, v - r.median) else none
   let gaps := gaps.qsort (·.2 > ·.2)
-  Calc.step "Took the items on which Germany spends more than the median, the largest first."
-    (some "gap = Germany − median > 0")
+  Calc.step (tr "Took the items on which Germany spends more than the median, the largest first."
+    "Die Posten ausgewählt, für die Deutschland mehr ausgibt als der Median, den größten zuerst.")
+    (some (formulaIn l "gap = Germany − median > 0" "Abstand = Deutschland − Median > 0"))
+  if l == .de then
+    let text := match gaps.toList with
+      | [] => "keinen der Posten"
+      | [(a, _)] => a
+      | (a, _) :: rest => s!"{a}, dann für {andListIn l (rest.toArray.map (·.1))}"
+    return { value := gaps.size.toFloat, text }
   let text := match gaps.toList with
     | [] => "none of the items"
     | [(a, _)] => a
@@ -984,13 +1504,13 @@ def itemRow (name : String) (provider : Bool := false) : Calc ItemRow := do
 def itemValue (name : String) (germany : Bool) (provider : Bool := false) : Calc Quantity := do
   let r ← itemRow name provider
   let v ← if germany then Calc.need s!"{name} in {focus}" r.focus else pure r.median
-  return { value := v, decimals := 0, unit := " PPS" }
+  return { value := v, decimals := 0, unit := unitWord (← Calc.locale) " PPS" }
 
 /-- Germany's rank on an item, as "2nd of 22". -/
 def itemRank (name : String) (provider : Bool := false) : Calc Quantity := do
   let r ← itemRow name provider
   let k ← Calc.need s!"{name} in {focus}" r.rank
-  return { value := k.toFloat, text := s!"{ordinal k} of {r.count}" }
+  return { value := k.toFloat, text := rankText (← Calc.locale) k r.count }
 
 def focusOutsideHospital : Calc Quantity := itemValue "All care outside hospital" true
 def focusProviderTotal : Calc Quantity :=
@@ -1006,8 +1526,11 @@ def outsideHospitalShare : Calc Quantity := do
   let r ← itemRow "All care outside hospital"
   let v ← Calc.need focus r.focus
   let (_, total) ← Calc.need "health spending" (← latest focus spendingId)
-  Calc.step "Divided Germany's spending on care outside hospital by its health spending."
-    (some "share = outside hospital ÷ all health spending × 100")
+  Calc.step (tr "Divided Germany's spending on care outside hospital by its health spending."
+    "Die Ausgaben Deutschlands für die Versorgung außerhalb des Krankenhauses durch seine \
+      Gesundheitsausgaben geteilt.")
+    (some (formulaIn (← Calc.locale) "share = outside hospital ÷ all health spending × 100"
+      "Anteil = außerhalb des Krankenhauses ÷ alle Gesundheitsausgaben × 100"))
   return { value := v / total * 100, decimals := 0, unit := "%" }
 
 /-- Germany's largest items, as names with their amounts. -/
@@ -1016,9 +1539,12 @@ def largestItems (n : Nat := 3) : Calc Quantity := do
   let rows := (rows.filter (·.name != "All care outside hospital")).filterMap fun r =>
     r.focus.map (r.name, ·)
   let top := (rows.qsort (·.2 > ·.2)).extract 0 n
-  Calc.step s!"Took Germany's {n} largest items."
-  let names := top.map fun (name, v) => s!"{name.toLower} ({formatNumber v 0} PPS)"
-  return { value := top.size.toFloat, text := andList names }
+  let l ← Calc.locale
+  Calc.step (tr s!"Took Germany's {n} largest items." s!"Die {n} größten Posten Deutschlands ausgewählt.")
+  let names := top.map fun (name, v) =>
+    if l == .en then s!"{name.toLower} ({formatNumber v 0} PPS)"
+    else s!"{partProse l name} ({formatNumberIn l v 0} KKS)"
+  return { value := top.size.toFloat, text := andListIn l names }
 
 def gpFocus : Calc Quantity := itemValue "General practice" true
 def gpMedian : Calc Quantity := itemValue "General practice" false
@@ -1063,25 +1589,34 @@ def directed (id : String) : Bool :=
 /-- Each country's latest value of a series, leaving out, with a note, values more than three
 years older than the newest. -/
 def latestAll (id : String) : Calc (Array (String × Nat × Float)) := do
+  let l ← Calc.locale
   let vals ← countries.filterMapM fun c => do
     return (← latest c id).map fun (y, v) => (c, y, v)
-  Calc.step s!"Took each country's latest {indicatorName id}."
+  Calc.step (tr s!"Took each country's latest {indicatorName id}."
+    s!"Für jedes Land den letzten Wert {(deName id).gen} herangezogen.")
   let newest := vals.foldl (fun a (_, y, _) => max a y) 0
   let stale := vals.filter (·.2.1 + 3 < newest)
   unless stale.isEmpty do
-    Calc.note s!"Left out of the {indicatorName id}, as more than three years older than the \
+    Calc.note (tr s!"Left out of the {indicatorName id}, as more than three years older than the \
       newest figure: {andList (stale.map fun (c, y, _) => s!"{nameOf c} ({y})")}."
+      s!"{withPrep "Bei" (deName id).dat} weggelassen, weil mehr als drei Jahre älter als die neueste Angabe: \
+        {andListIn l (stale.map fun (c, y, _) => s!"{proseName l c} ({y})")}.")
   return vals.filter (·.2.1 + 3 ≥ newest)
 
 /-- Germany's place in hospital beds per 100,000 people, from the most, as a clause. -/
 def bedsRank : Calc Quantity := do
   let vals ← latestAll "hospital-beds"
-  Calc.step "Ranked the countries by hospital beds per 100,000 people, from the most."
-    (some "rank = 1 + countries with more beds")
+  let l ← Calc.locale
+  Calc.step (tr "Ranked the countries by hospital beds per 100,000 people, from the most."
+    "Die Länder nach Krankenhausbetten je 100.000 Einwohner geordnet, von den meisten an.")
+    (some (formulaIn l "rank = 1 + countries with more beds" "Rang = 1 + Länder mit mehr Betten"))
   let k ← Calc.need "rank" (rank? (vals.map fun (c, _, v) => (c, v)) focus)
   return { value := k.toFloat,
-           text := if k == 1 then s!"more than any other of the {vals.size} countries compared"
-             else s!"{ordinal k} of {vals.size} from the most" }
+           text := match l with
+             | .en => if k == 1 then s!"more than any other of the {vals.size} countries compared"
+               else s!"{ordinal k} of {vals.size} from the most"
+             | .de => if k == 1 then s!"mehr als jedes andere der {vals.size} verglichenen Länder"
+               else s!"Platz {k} von {vals.size}, von den meisten an gezählt" }
 
 /-- Whether Germany has more beds and longer stays than each high performer, as a clause. -/
 def hospitalBeyondPerformers : Calc Quantity := do
@@ -1094,9 +1629,17 @@ def hospitalBeyondPerformers : Calc Quantity := do
     return (vs.filter (· < v)).size
   let b ← more "hospital-beds" beds
   let st ← more "hospital-stay" stay
-  Calc.step "Counted the high performers with fewer beds per 100,000 people, and with shorter \
+  Calc.step (tr "Counted the high performers with fewer beds per 100,000 people, and with shorter \
     stays, than Germany, each in its latest year."
+    "Die leistungsstarken Länder gezählt, die weniger Betten je 100.000 Einwohner und kürzere \
+      Verweildauern haben als Deutschland, jeweils im letzten Jahr.")
   let n := perf.size
+  if (← Calc.locale) == .de then
+    let text := if b == n && st == n then
+        "mehr Betten vorhält als jedes von ihnen und die Patienten länger behält"
+      else s!"mehr Betten vorhält als {countWordIn .de b "eines"} der {countWordIn .de n} und die \
+        Patienten länger behält als {countWordIn .de st "eines"} von ihnen"
+    return { value := (min b st).toFloat, text }
   let text := if b == n && st == n then "more beds and keeps patients longer than any of them"
     else s!"more beds than {countWord b} of the {countWord n} and keeps patients longer than \
       {countWord st} of them"
@@ -1150,10 +1693,14 @@ def betterThanLine (id : String) (lens : Lens) : Calc (Option Float) := do
   let some f := fit? pts | return none
   let some p := pts.find? (·.country == focus) | return none
   let sign := if lowerIsBetter id then -1.0 else 1.0
-  Calc.uses Models.healthRegression s!"Took Germany's {indicatorName id} less the value of the \
+  Calc.uses Models.healthRegression (tr s!"Took Germany's {indicatorName id} less the value of the \
     line at its spending, {if lens == .pps then "in PPS" else "in wages"}, with the sign turned so \
     that a positive distance is better than spending predicts."
-    (some "distance = ± (outcome − (a + b · ln(spending)))")
+    s!"Den Wert Deutschlands {withPrep "bei" (deName id).dat} abzüglich des Werts der Geraden bei seinen \
+      Ausgaben {if lens == .pps then "in KKS" else "in Löhnen"} berechnet, mit umgekehrtem \
+      Vorzeichen, wo nötig, sodass ein positiver Abstand besser ist, als die Ausgaben erwarten lassen.")
+    (some (formulaIn (← Calc.locale) "distance = ± (outcome − (a + b · ln(spending)))"
+      "Abstand = ± (Ergebnis − (a + b · ln(Ausgaben)))"))
   return some (sign * residual f p)
 
 /-- The rank of Germany when the values are sorted from the best: 1 is the best. -/
@@ -1174,42 +1721,65 @@ def preBreak (id : String) : Calc (Option (Float × Nat × Nat × Bool)) := do
   let vals := vals.map fun (c, y, x) => if c == focus then (c, beforeMikrozensus, v) else (c, y, x)
   let some m := median? (vals.map (·.2.2)) | return none
   let some rank := rankFromBest id vals | return none
-  Calc.step s!"Put Germany's {indicatorName id} of {beforeMikrozensus}, before the survey moved \
+  Calc.step (tr s!"Put Germany's {indicatorName id} of {beforeMikrozensus}, before the survey moved \
     into the Mikrozensus, in place of its latest value, kept the other countries' latest values, \
-    and ranked again from the best." (some "rank = 1 + countries better than Germany's value of 2019")
+    and ranked again from the best."
+    s!"Den Wert Deutschlands {withPrep "bei" (deName id).dat} von {beforeMikrozensus}, vor dem Übergang der \
+      Erhebung in den Mikrozensus, an die Stelle seines letzten Werts gesetzt, die letzten Werte \
+      der anderen Länder behalten und erneut vom besten an geordnet.")
+    (some (formulaIn (← Calc.locale) "rank = 1 + countries better than Germany's value of 2019"
+      "Rang = 1 + Länder, die besser sind als der Wert Deutschlands von 2019"))
   let better := if lowerIsBetter id then v < m else v > m
   return some (v, rank, vals.size, better)
 
 def metricRow (id : String) : Calc MetricRow := do
   let vals ← latestAll id
   let (_, year, value) ← Calc.need s!"{id} for {focus}" (vals.find? (·.1 == focus))
-  Calc.uses Models.median s!"Took the median of the {indicatorName id} over the countries."
+  let l ← Calc.locale
+  let dn := deName id
+  Calc.uses Models.median (tr s!"Took the median of the {indicatorName id} over the countries."
+    s!"Den Median {dn.gen} über die Länder gebildet.")
   let median ← Calc.need "median" (median? (vals.map (·.2.2)))
   let breaks ← recentBreaks id
   if !directed id then
-    Calc.note s!"{(metricLabel id).capitalize} is shown for context: a lower or a higher value is \
+    Calc.note (tr s!"{(metricLabel id).capitalize} is shown for context: a lower or a higher value is \
       not better in itself, so it is not ranked from the best and not set against the line."
+      s!"{dn.nom.capitalize} {if dn.plural then "werden" else "wird"} nur zur Einordnung gezeigt: \
+        Ein niedrigerer oder höherer Wert ist an sich nicht besser, daher {if dn.plural then "werden sie" else "wird das Maß"} \
+        weder vom besten an geordnet noch der Geraden gegenübergestellt.")
     return { id, value, year, median, rank := none, count := vals.size, residualPps := none,
              residualWages := none, breaks }
-  Calc.step s!"Ranked the countries from the best {indicatorName id}."
-    (some "rank = 1 + countries better than Germany")
+  Calc.step (tr s!"Ranked the countries from the best {indicatorName id}."
+    s!"Die Länder nach {dn.dat} geordnet, vom besten Wert an.")
+    (some (formulaIn l "rank = 1 + countries better than Germany" "Rang = 1 + Länder, die besser sind als Deutschland"))
   let rank ← Calc.need "rank" (rankFromBest id vals)
   let pre ← if breaks.isEmpty then pure none else preBreak id
   unless breaks.isEmpty do
     let better := if lowerIsBetter id then value < median else value > median
     let agrees := pre.any (·.2.2.2 == better)
-    Calc.step s!"Germany's series of {metricLabel id} breaks in {andList (breaks.map toString)}, \
+    let ys := andListIn l (breaks.map toString)
+    Calc.step (tr s!"Germany's series of {metricLabel id} breaks in {andList (breaks.map toString)}, \
       after the move into the Mikrozensus: the measure counts only if Germany's value of \
       {beforeMikrozensus} lies on the same side of the median as its latest value."
-      (some "comparable = (latest better than the median) = (value of 2019 better than the median)")
-    Calc.note (if agrees then s!"Germany's series of {metricLabel id} has a break in \
+      s!"Die deutsche Reihe {dn.gen} bricht {ys}, nach dem Übergang in den Mikrozensus: Das Maß \
+        zählt nur, wenn der Wert Deutschlands von {beforeMikrozensus} auf derselben Seite des \
+        Medians liegt wie sein letzter Wert.")
+      (some (formulaIn l "comparable = (latest better than the median) = (value of 2019 better than the median)"
+        "vergleichbar = (letzter Wert besser als der Median) = (Wert von 2019 besser als der Median)"))
+    Calc.note (if agrees then tr s!"Germany's series of {metricLabel id} has a break in \
         {andList (breaks.map toString)}; its value of {beforeMikrozensus}, before the move into the \
         Mikrozensus, lies on the same side of the median as its latest value, so the measure is \
         compared."
-      else s!"Germany's series of {metricLabel id} has a break in \
+        s!"Die deutsche Reihe {dn.gen} hat einen Bruch {ys}; ihr Wert von {beforeMikrozensus}, vor \
+          dem Übergang in den Mikrozensus, liegt auf derselben Seite des Medians wie ihr letzter \
+          Wert, daher wird das Maß verglichen."
+      else tr s!"Germany's series of {metricLabel id} has a break in \
         {andList (breaks.map toString)}, and its value of {beforeMikrozensus}, before the move into \
         the Mikrozensus, lies on the other side of the median from its latest value: the measure is \
-        not compared for Germany.")
+        not compared for Germany."
+        s!"Die deutsche Reihe {dn.gen} hat einen Bruch {ys}, und ihr Wert von {beforeMikrozensus}, \
+          vor dem Übergang in den Mikrozensus, liegt nicht auf derselben Seite des Medians wie ihr \
+          letzter Wert: Das Maß wird für Deutschland nicht verglichen.")
   return { id, value, year, median, rank := some rank, count := vals.size,
            residualPps := ← betterThanLine id .pps, residualWages := ← betterThanLine id .wages,
            breaks, preBreak := pre }
@@ -1247,6 +1817,19 @@ def metricsProse (rows : Array MetricRow) (listAccess := true) : String :=
       if listAccess then s!" ({andList (access.map (metricLabel ·.id))})" else ""]
   andList (others ++ accessText)
 
+/-- `metricsProse` in German, the measures in the dative (`dat`, after "bei") or the nominative. -/
+def metricsProseDe (rows : Array MetricRow) (dat : Bool) (listAccess := true) : String :=
+  let form (id : String) := if dat then (deName id).dat else (deName id).nom
+  let access := rows.filter (isAccess ·.id)
+  let others := (rows.filter (!isAccess ·.id)).map (form ·.id)
+  let accessText := match access.size with
+    | 0 => #[]
+    | 1 => #[form access[0]!.id]
+    | n => #[s!"{if dat then "den" else "die"} {countWordIn .de n} \
+      {if dat then "Maßen" else "Maße"} des Zugangs, die sich überschneiden" ++
+      if listAccess then s!" ({andListIn .de (access.map (form ·.id))})" else ""]
+  andListIn .de (others ++ accessText) ""
+
 /-- The number of separate results among measures: the measures of access count once. -/
 def resultCount (rows : Array MetricRow) : Nat :=
   (rows.filter (!isAccess ·.id)).size + (if rows.any (isAccess ·.id) then 1 else 0)
@@ -1261,18 +1844,34 @@ def metricRows : Calc (Array MetricRow) :=
 what its spending predicts, and whether it can be compared. -/
 def scorecard : Calc Figure := do
   let rows ← metricRows
+  let l ← Calc.locale
   let line (v : Option Float) (d : Nat) : Cell := match v with
     | some v =>
-      let t := formatNumber v d
-      { text := if v > 0 && t.any (· ∉ ['0', '.']) then s!"+{t}" else t, value := some v }
+      let t := formatNumberIn l v d
+      { text := if v > 0 && t.any (· ∉ ['0', '.', ',']) then s!"+{t}" else t, value := some v }
     | none => { text := "–" }
   return {
-    title := "Germany on each measure", kind := .table,
-    columns := #["", "Germany", "Median", "Germany's rank from the best",
-      "Against spending in PPS", "Against spending in wages", "Comparable for Germany"],
+    title := (tr "Germany on each measure" "Deutschland bei jedem Maß").get l, kind := .table,
+    columns := if l == .en then #["", "Germany", "Median", "Germany's rank from the best",
+        "Against spending in PPS", "Against spending in wages", "Comparable for Germany"]
+      else #["", "Deutschland", "Median", "Rang Deutschlands vom besten an",
+        "Gegenüber den Ausgaben in KKS", "Gegenüber den Ausgaben in Löhnen",
+        "Für Deutschland vergleichbar"],
     cells := rows.map fun r =>
-      let ind := (Catalog.indicator? r.id).get!
-      let remark := if !directed r.id then "Context only: a low figure is not better in itself"
+      let ind := (Catalog.localize l (Catalog.indicator? r.id).get!).1
+      let remark := if l == .de then
+          if !directed r.id then "Nur zur Einordnung: Ein niedriger Wert ist an sich nicht besser"
+          else if r.breaks.isEmpty then "Ja"
+          else
+            let preText := match r.preBreak with
+              | some (v, rank, n, better) =>
+                s!"mit seinem Wert von {beforeMikrozensus}, {formatNumberIn l v ind.decimals}, \
+                  stünde es auf Platz {rank} von {n}, {if better then "besser" else "schlechter"} \
+                  als der Median"
+              | none => s!"kein Wert von {beforeMikrozensus}"
+            s!"{if r.comparable then "Ja" else "Nein"}: Bruch {andListIn l (r.breaks.map toString)}; \
+              {preText}"
+        else if !directed r.id then "Context only: a low figure is not better in itself"
         else if r.breaks.isEmpty then "Yes"
         else
           let preText := match r.preBreak with
@@ -1283,10 +1882,10 @@ def scorecard : Calc Figure := do
           s!"{if r.comparable then "Yes" else "No"}: break in {andList (r.breaks.map toString)}; \
             {preText}"
       #[{ text := s!"{ind.name} ({ind.unit})" },
-        { text := s!"{formatNumber r.value ind.decimals} ({r.year})", value := some r.value },
-        { text := formatNumber r.median ind.decimals, value := some r.median },
+        { text := s!"{formatNumberIn l r.value ind.decimals} ({r.year})", value := some r.value },
+        { text := formatNumberIn l r.median ind.decimals, value := some r.median },
         match r.rank with
-          | some k => { text := s!"{k} of {r.count}", value := some k.toFloat }
+          | some k => { text := ofText l (toString k) r.count, value := some k.toFloat }
           | none => { text := "–" },
         line r.residualPps ind.decimals, line r.residualWages ind.decimals,
         { text := remark }] }
@@ -1294,29 +1893,36 @@ def scorecard : Calc Figure := do
 /-- Germany's value on a measure. -/
 def metricValue (id : String) (unit := "") : Calc Quantity := do
   let r ← metricRow id
+  let l ← Calc.locale
   let d := ((Catalog.indicator? id).map (·.decimals)).getD 1
-  return { value := r.value, decimals := d, unit, text := formatNumber r.value d ++ unit }
+  let unit := unitWord l unit
+  return { value := r.value, decimals := d, unit, text := formatNumberIn l r.value d ++ unit }
 
 /-- The median of a measure. -/
 def metricMedian (id : String) (unit := "") : Calc Quantity := do
   let r ← metricRow id
+  let l ← Calc.locale
   let d := ((Catalog.indicator? id).map (·.decimals)).getD 1
-  return { value := r.median, decimals := d, unit, text := formatNumber r.median d ++ unit }
+  let unit := unitWord l unit
+  return { value := r.median, decimals := d, unit, text := formatNumberIn l r.median d ++ unit }
 
 /-- Germany's rank on a measure from the best, as "17th of 25". -/
 def metricRank (id : String) : Calc Quantity := do
   let r ← metricRow id
   let k ← Calc.need s!"a rank of {id}" r.rank
-  return { value := k.toFloat, text := s!"{ordinal k} of {r.count}" }
+  return { value := k.toFloat, text := rankText (← Calc.locale) k r.count }
 
 /-- Germany's rank on a measure from the lowest value, as "17th of 25", for a neutral measure:
 where it stands, not how well it does. -/
 def metricRankFromLowest (id : String) : Calc Quantity := do
   let vals ← latestAll id
-  Calc.step s!"Ranked the countries from the lowest {indicatorName id}."
-    (some "rank = 1 + countries with a lower value than Germany")
+  let l ← Calc.locale
+  Calc.step (tr s!"Ranked the countries from the lowest {indicatorName id}."
+    s!"Die Länder nach {(deName id).dat} geordnet, vom niedrigsten Wert an.")
+    (some (formulaIn l "rank = 1 + countries with a lower value than Germany"
+      "Rang = 1 + Länder mit einem niedrigeren Wert als Deutschland"))
   let k ← Calc.need "rank" (rank? (vals.map fun (c, _, v) => (c, -v)) focus)
-  return { value := k.toFloat, text := s!"{ordinal k} of {vals.size}" }
+  return { value := k.toFloat, text := rankText l k vals.size }
 
 /-- How Germany's own series of a measure moved over the move of the survey into the Mikrozensus:
 from 2019 to its latest value, and at its largest break, the year of it and the jump from the
@@ -1336,11 +1942,26 @@ def breakText (id : String) : Calc Quantity := do
     match best with
     | some (_, a, b) => if (j.2.2 - j.2.1).abs > (b - a).abs then some j else best
     | none => some j)
-  Calc.step s!"Took Germany's {indicatorName id} in {beforeMikrozensus}, before the survey moved \
+  let l ← Calc.locale
+  Calc.step (tr s!"Took Germany's {indicatorName id} in {beforeMikrozensus}, before the survey moved \
     into the Mikrozensus, and its latest value; and of the years since that Eurostat marks as \
-    breaks, the one with the largest change from the year before." (some "jump = value in the year of the break − \
-      value the year before")
+    breaks, the one with the largest change from the year before."
+    s!"Den Wert Deutschlands {withPrep "bei" (deName id).dat} im Jahr {beforeMikrozensus}, vor dem Übergang \
+      der Erhebung in den Mikrozensus, und seinen letzten Wert herangezogen; und von den Jahren seither, \
+      die Eurostat als Brüche kennzeichnet, das mit der größten Veränderung gegenüber dem Vorjahr.")
+    (some (formulaIn l "jump = value in the year of the break − value the year before"
+      "Sprung = Wert im Jahr des Bruchs − Wert des Vorjahrs"))
   let jumpUnit := if unit == "%" then " points" else unit
+  if l == .de then
+    let u := if unit == "%" then " %" else unitWord .de unit
+    let ju := if unit == "%" then " Prozentpunkte" else u
+    -- After "von" the unit is in the dative: "von 66,3 Jahren".
+    let u₀ := match u with | " Jahre" => " Jahren" | " Tage" => " Tagen" | u => u
+    let f (v : Float) := formatNumberIn .de v d
+    return { value := b - a,
+             text := s!"{f v0}{u₀} im Jahr {beforeMikrozensus} auf {f last.value}{u} im Jahr \
+               {last.period.year}, und {if b > a then "stieg" else "fiel"} allein beim Bruch von \
+               {y} um {f (b - a).abs}{ju}, von {f a} auf {f b}" }
   return { value := b - a,
            text := s!"{formatNumber v0 d}{unit} in {beforeMikrozensus} to \
              {formatNumber last.value d}{unit} in {last.period.year}, and \
@@ -1351,37 +1972,53 @@ def breakText (id : String) : Calc Quantity := do
 def preBreakText (id : String) : Calc Quantity := do
   let (_, rank, n, better) ← Calc.need s!"a value of {id} for 2019" (← preBreak id)
   return { value := rank.toFloat,
-           text := s!"{ordinal rank} of {n}, {if better then "better" else "worse"} than the median" }
+           text := if (← Calc.locale) == .de then
+               s!"auf Platz {rank} von {n}, {if better then "besser" else "schlechter"} als der Median"
+             else s!"{ordinal rank} of {n}, {if better then "better" else "worse"} than the median" }
 
 /-- The measures on which Germany does better, or worse, than the median, among those that can be
 compared for it, as prose; the value counts the measures of access once. -/
 def metricsWhere (better : Bool) : Calc Quantity := do
   let rows ← metricRows
-  Calc.step s!"Took the measures that can be compared for Germany on which it does \
+  let l ← Calc.locale
+  Calc.step (tr s!"Took the measures that can be compared for Germany on which it does \
     {if better then "better" else "worse"} than the median, counting the measures of access, which \
     overlap, as one."
+    s!"Die für Deutschland vergleichbaren Maße ausgewählt, bei denen es \
+      {if better then "besser" else "schlechter"} abschneidet als der Median, die sich \
+      überschneidenden Maße des Zugangs als eines gezählt.")
   let sel := rows.filter fun r => r.comparable && r.better == some better
-  return { value := (resultCount sel).toFloat, text := metricsProse sel }
+  return { value := (resultCount sel).toFloat,
+           text := if l == .en then metricsProse sel else metricsProseDe sel true }
 
 /-- The measures left out of the tallies: neutral ones, or those Germany's series breaks on. -/
 def metricsSetAside (neutral : Bool) : Calc Quantity := do
   let rows ← metricRows
-  Calc.step (if neutral then "Took the measures shown for context, on which neither more nor less \
-    is better." else "Took the measures on which Germany's own series breaks after the move into \
+  Calc.step (if neutral then tr "Took the measures shown for context, on which neither more nor less \
+    is better." "Die nur zur Einordnung gezeigten Maße ausgewählt, bei denen weder mehr noch weniger \
+      besser ist." else tr "Took the measures on which Germany's own series breaks after the move into \
     the Mikrozensus and its value of 2019 lies on the other side of the median from its latest \
-    value.")
+    value." "Die Maße ausgewählt, bei denen die deutsche Reihe nach dem Übergang in den Mikrozensus \
+      bricht und ihr Wert von 2019 nicht auf derselben Seite des Medians liegt wie ihr letzter Wert.")
   let sel := rows.filter fun r => if neutral then !directed r.id else directed r.id && !r.comparable
-  return { value := sel.size.toFloat, text := andList (sel.map (metricLabel ·.id)) }
+  let l ← Calc.locale
+  return { value := sel.size.toFloat,
+           text := if l == .en then andList (sel.map (metricLabel ·.id))
+             else andListIn l (sel.map (deName ·.id |>.nom)) "" }
 
 /-- The measures whose series breaks after the move into the Mikrozensus but which are compared,
 because Germany's value of 2019 lies on the same side of the median as its latest value. -/
 def metricsBreakKept : Calc Quantity := do
   let rows ← metricRows
-  Calc.step "Took the measures on which Germany's own series breaks after the move into the \
+  Calc.step (tr "Took the measures on which Germany's own series breaks after the move into the \
     Mikrozensus and its value of 2019 lies on the same side of the median as its latest value, \
     counting the measures of access, which overlap, as one."
+    "Die Maße ausgewählt, bei denen die deutsche Reihe nach dem Übergang in den Mikrozensus bricht \
+      und ihr Wert von 2019 auf derselben Seite des Medians liegt wie ihr letzter Wert, die sich \
+      überschneidenden Maße des Zugangs als eines gezählt.")
   let sel := rows.filter fun r => r.comparable && !r.breaks.isEmpty
-  return { value := (resultCount sel).toFloat, text := metricsProse sel }
+  return { value := (resultCount sel).toFloat,
+           text := if (← Calc.locale) == .en then metricsProse sel else metricsProseDe sel false }
 
 /-- On which of the comparable measures Germany beats the line of a lens, and on how many it can
 be placed. -/
@@ -1389,11 +2026,20 @@ def metricsAboveLine (lens : Lens) : Calc Quantity := do
   let rows ← metricRows
   let ds := (rows.filter (·.comparable)).filterMap fun r =>
     (if lens == Lens.pps then r.residualPps else r.residualWages).map (r, ·)
-  Calc.step "Counted the comparable measures on which Germany does better than its spending \
-    predicts." (some "count of distance > 0")
-  Calc.step "Counted the measures of access, which overlap, as one result."
+  let l ← Calc.locale
+  Calc.step (tr "Counted the comparable measures on which Germany does better than its spending \
+    predicts." "Die vergleichbaren Maße gezählt, bei denen Deutschland besser abschneidet, als seine \
+      Ausgaben erwarten lassen.")
+    (some (formulaIn l "count of distance > 0" "Zahl der Abstände > 0"))
+  Calc.step (tr "Counted the measures of access, which overlap, as one result."
+    "Die sich überschneidenden Maße des Zugangs als ein Ergebnis gezählt.")
   let above := (ds.filter (·.2 > 0)).map (·.1)
   let n := resultCount above
+  if l == .de then
+    let m := resultCount (ds.map (·.1))
+    return { value := n.toFloat,
+             text := s!"{if n == 0 then "keinem" else countWordIn .de n "einem"} von \
+               {countWordIn .de m "einem"} ({metricsProseDe above false (listAccess := false)})" }
   return { value := n.toFloat,
            text := s!"{countWord n} of {countWord (resultCount (ds.map (·.1)))} \
              ({metricsProse above (listAccess := false)})" }
@@ -1402,52 +2048,67 @@ def metricsAboveLine (lens : Lens) : Calc Quantity := do
 def lineDistance (id : String) (lens : Lens) (unit := "") : Calc Quantity := do
   let r ← metricRow id
   let v ← Calc.need s!"a line for {id}" (if lens == .pps then r.residualPps else r.residualWages)
+  let l ← Calc.locale
   return { value := v, decimals := 2,
-           text := s!"{if v > 0 then "+" else ""}{formatNumber v 2}{unit}" }
+           text := s!"{if v > 0 then "+" else ""}{formatNumberIn l v 2}{unitWord l unit}" }
 
 def costHealthyYears : Calc Figure :=
-  costOutcome "Spending and healthy life years at 65" "healthy-life-years-65" false
+  costOutcome (tr "Spending and healthy life years at 65" "Ausgaben und gesunde Lebensjahre mit 65")
+    "healthy-life-years-65" false
 
 def costHealthyYearsWages : Calc Figure :=
-  costOutcome "Spending in wages and healthy life years at 65" "healthy-life-years-65" false .wages
+  costOutcome (tr "Spending in wages and healthy life years at 65"
+    "Ausgaben in Löhnen und gesunde Lebensjahre mit 65") "healthy-life-years-65" false .wages
 
 def costLimitation : Calc Figure :=
-  costOutcome "Spending and limitation in everyday activities" "activity-limitation" true
+  costOutcome (tr "Spending and limitation in everyday activities"
+    "Ausgaben und Einschränkung im Alltag") "activity-limitation" true
 
 def costPreventable : Calc Figure :=
-  costOutcome "Spending and preventable mortality" "preventable-mortality" true
+  costOutcome (tr "Spending and preventable mortality"
+    "Ausgaben und durch Prävention vermeidbare Sterblichkeit") "preventable-mortality" true
 
 def healthyYearsRanking : Calc Figure :=
-  ranking "Healthy life years at 65" "healthy-life-years-65"
+  ranking (tr "Healthy life years at 65" "Gesunde Lebensjahre mit 65") "healthy-life-years-65"
 
 def limitationRanking : Calc Figure :=
-  ranking "Limited in everyday activities by health" "activity-limitation"
+  ranking (tr "Limited in everyday activities by health"
+    "Gesundheitlich im Alltag eingeschränkt") "activity-limitation"
 
-def sickLeaveRanking : Calc Figure := ranking "Sick leave per full-time employee" "sick-leave"
+def sickLeaveRanking : Calc Figure :=
+  ranking (tr "Sick leave per full-time employee"
+    "Krankheitsbedingte Fehlzeiten je Vollzeitbeschäftigten") "sick-leave"
 
-def sickLeaveOverTime : Calc Figure := overTime "Sick leave since 2010" "sick-leave" 2010
+def sickLeaveOverTime : Calc Figure :=
+  overTime (tr "Sick leave since 2010" "Krankheitsbedingte Fehlzeiten seit 2010") "sick-leave" 2010
 
 /-- The reasons people go without an examination, stacked, for every country. -/
 def unmetReasons : Calc Figure := do
-  let parts := #[("unmet-medical-cost", "Too expensive", "--cat-4"),
-    ("unmet-medical-waiting", "Waiting list", "--cat-2"),
-    ("unmet-medical-distance", "Too far", "--cat-5")]
+  let l ← Calc.locale
+  let parts := #[("unmet-medical-cost", (tr "Too expensive" "Zu teuer").get l, "--cat-4"),
+    ("unmet-medical-waiting", (tr "Waiting list" "Wartezeit").get l, "--cat-2"),
+    ("unmet-medical-distance", (tr "Too far" "Zu weit").get l, "--cat-5")]
   let rows ← countries.filterMapM fun c => do
     let vals ← parts.mapM fun (id, _, _) => latest c id
     if vals.any Option.isNone then return none
     return some (c, vals.map fun v => (v.map (·.2)).getD 0, (vals[0]!.map (·.1)).getD 0)
-  Calc.step "Took each country's latest share of people who went without an examination they \
+  Calc.step (tr "Took each country's latest share of people who went without an examination they \
     needed, by the reason they gave."
-  Calc.note "The survey asks for the main reason only, so the three shares add up to the share \
+    "Für jedes Land den letzten Anteil der Menschen herangezogen, die eine benötigte Untersuchung nicht \
+      erhielten, nach dem angegebenen Grund.")
+  Calc.note (tr "The survey asks for the main reason only, so the three shares add up to the share \
     with unmet need for any of them."
+    "Die Erhebung fragt nur nach dem Hauptgrund, daher ergeben die drei Anteile zusammen den Anteil \
+      mit ungedecktem Bedarf aus einem dieser Gründe.")
   let rows := rows.qsort fun a b => a.2.1.foldl (· + ·) 0 > b.2.1.foldl (· + ·) 0
   return {
-    title := "Why people go without an examination", kind := .bars, decimals := 1,
-    xUnit := "% of people of 16 and over",
+    title := (tr "Why people go without an examination"
+      "Warum Menschen auf eine Untersuchung verzichten").get l, kind := .bars, decimals := 1,
+    xUnit := (tr "% of people of 16 and over" "% der Personen ab 16 Jahren").get l,
     segments := parts.map fun (_, n, col) => ({ name := n, color := col } : Segment),
     rows := rows.map fun (c, vals, y) =>
-      { id := c, label := nameOf c, values := vals, emphasis := c == focus,
-        note := some s!"{formatNumber (vals.foldl (· + ·) 0) 1} ({y})" } }
+      { id := c, label := nameIn l c, values := vals, emphasis := c == focus,
+        note := some s!"{formatNumberIn l (vals.foldl (· + ·) 0) 1} ({y})" } }
 
 /-- Years as prose, runs of consecutive years joined: "2017 to 2024", "2021". -/
 def yearRuns (years : Array Nat) : String := Id.run do
@@ -1458,19 +2119,35 @@ def yearRuns (years : Array Nat) : String := Id.run do
     | none => runs := runs.push (y, y)
   return andList (runs.map fun (a, b) => if a == b then toString a else s!"{a} to {b}")
 
+/-- `yearRuns` in the language: "2017 bis 2024" in German. -/
+def yearRunsIn (l : Locale) (years : Array Nat) : String := Id.run do
+  if l == .en then return yearRuns years
+  let mut runs : Array (Nat × Nat) := #[]
+  for y in years do
+    match runs.back? with
+    | some (a, b) => if y == b + 1 then runs := runs.pop.push (a, y) else runs := runs.push (y, y)
+    | none => runs := runs.push (y, y)
+  return andListIn l (runs.map fun (a, b) => if a == b then toString a else s!"{a} bis {b}") ""
+
 /-- The years in which Eurostat marks Germany's figures for a reason of unmet need as unreliable
 (flag `n`), reason by reason, as prose. -/
 def unreliableYears : Calc Quantity := do
-  let parts := #[("unmet-medical-needs", "for any reason"), ("unmet-medical-cost", "for cost"),
-    ("unmet-medical-waiting", "for the wait"), ("unmet-medical-distance", "for distance")]
-  let found : Array (String × Array Nat) ← parts.filterMapM fun (id, what) => do
+  let l ← Calc.locale
+  let parts := #[("unmet-medical-needs", tr "for any reason" "beim Verzicht aus irgendeinem Grund"),
+    ("unmet-medical-cost", tr "for cost" "beim Verzicht aus Kostengründen"),
+    ("unmet-medical-waiting", tr "for the wait" "beim Verzicht wegen der Wartezeit"),
+    ("unmet-medical-distance", tr "for distance" "beim Verzicht wegen der Entfernung")]
+  let found : Array (LText × Array Nat) ← parts.filterMapM fun (id, what) => do
     let some s ← Calc.series? focus id | return none
     let ys := (s.observations.filter (·.flag == some "n")).map (·.period.year)
     return if ys.isEmpty then none else some (what, ys)
-  Calc.step "Took the years in which Eurostat marks Germany's shares of unmet need as of low \
+  Calc.step (tr "Took the years in which Eurostat marks Germany's shares of unmet need as of low \
     reliability (flag n)."
-  return { value := (found.foldl (fun a (x : String × Array Nat) => a + x.2.size) 0).toFloat,
-           text := andList (found.map fun (w, ys) => s!"{w} in {yearRuns ys}") }
+    "Die Jahre ausgewählt, in denen Eurostat die deutschen Anteile des ungedeckten Bedarfs als wenig \
+      verlässlich kennzeichnet (Kennzeichen n).")
+  return { value := (found.foldl (fun a (x : LText × Array Nat) => a + x.2.size) 0).toFloat,
+           text := if l == .en then andList (found.map fun (w, ys) => s!"{w.en} in {yearRuns ys}")
+             else andListIn l (found.map fun (w, ys) => s!"{w.get l} {yearRunsIn l ys}") "" }
 
 /-- How Germany's share of unmet need moved in the last two years of its series. -/
 def recentOf (id : String) : Calc Quantity := do
@@ -1478,11 +2155,16 @@ def recentOf (id : String) : Calc Quantity := do
   let last ← Calc.need "latest value" s.observations.back?
   let y := last.period.year - 2
   let a ← Calc.need "value two years before" (s.annualValue? y)
-  Calc.step s!"Took Germany's {metricLabel id} two years before its latest value, and the latest \
+  let l ← Calc.locale
+  Calc.step (tr s!"Took Germany's {metricLabel id} two years before its latest value, and the latest \
     value."
+    s!"Den Wert Deutschlands {withPrep "bei" (deName id).dat} zwei Jahre vor seinem letzten Wert herangezogen, und \
+      den letzten Wert.")
   return { value := last.value - a,
-           text := s!"{formatNumber a 1}% in {y} to {formatNumber last.value 1}% in \
-             {last.period.year}" }
+           text := if l == .en then s!"{formatNumber a 1}% in {y} to {formatNumber last.value 1}% in \
+             {last.period.year}"
+             else s!"{formatNumberIn l a 1} % im Jahr {y} auf {formatNumberIn l last.value 1} % im \
+               Jahr {last.period.year}" }
 
 def waitingRecent : Calc Quantity := recentOf "unmet-medical-waiting"
 def unmetRecent : Calc Quantity := recentOf "unmet-medical-needs"
@@ -1519,7 +2201,10 @@ def unmetWaitingMedian : Calc Quantity := metricMedian "unmet-medical-waiting" "
 def unmetWaitingRank : Calc Quantity := metricRank "unmet-medical-waiting"
 def unmetDistanceFocus : Calc Quantity := do
   let (y, v) ← Calc.need "unmet need for distance" (← latest focus "unmet-medical-distance")
-  return { value := v, decimals := 1, unit := "%", text := s!"{formatNumber v 1}% in {y}" }
+  let l ← Calc.locale
+  return { value := v, decimals := 1, unit := "%",
+           text := if l == .en then s!"{formatNumber v 1}% in {y}"
+             else s!"{formatNumberIn l v 1} % im Jahr {y}" }
 def unmetCostLinePps : Calc Quantity := lineDistance "unmet-medical-cost" .pps " points"
 def unmetCostLineWages : Calc Quantity := lineDistance "unmet-medical-cost" .wages " points"
 def sickLeaveFocus : Calc Quantity := metricValue "sick-leave" " weeks"
@@ -1529,8 +2214,11 @@ def sickLeavePlace : Calc Quantity := metricRankFromLowest "sick-leave"
 /-- Germany's sick leave in working days: five a week. -/
 def sickLeaveDays : Calc Quantity := do
   let r ← metricRow "sick-leave"
-  Calc.step "Counted a week of sick leave as five working days." (some "days = weeks × 5")
-  return { value := r.value * 5, decimals := 0, unit := " working days" }
+  let l ← Calc.locale
+  Calc.step (tr "Counted a week of sick leave as five working days."
+    "Eine Woche Fehlzeit als fünf Arbeitstage gezählt.")
+    (some (formulaIn l "days = weeks × 5" "Tage = Wochen × 5"))
+  return { value := r.value * 5, decimals := 0, unit := unitWord l " working days" }
 
 /-- Germany's sick leave around the gap in its series: the last year before it, the first after,
 and the years missing between. -/
@@ -1539,8 +2227,14 @@ def sickLeaveGap : Calc Quantity := do
   let obs := s.observations
   let gaps := (obs.zip (obs.extract 1 obs.size)).filter fun (a, b) => b.period.year > a.period.year + 1
   let (a, b) ← Calc.need "a gap in the series" gaps.back?
-  Calc.step "Took the years around the latest gap in Germany's series of sick leave."
+  Calc.step (tr "Took the years around the latest gap in Germany's series of sick leave."
+    "Die Jahre um die letzte Lücke in der deutschen Reihe der Fehlzeiten ausgewählt.")
   let missing := (List.range (b.period.year - a.period.year - 1)).toArray.map (a.period.year + 1 + ·)
+  if (← Calc.locale) == .de then
+    return { value := b.value - a.value,
+             text := s!"für {yearRunsIn .de missing} gibt es keinen Wert, und die Reihe geht von \
+               {formatNumberIn .de a.value 1} Wochen im Jahr {a.period.year} auf \
+               {formatNumberIn .de b.value 1} im Jahr {b.period.year}" }
   return { value := b.value - a.value,
            text := s!"no figure for {yearRuns missing}, and the series goes from \
              {formatNumber a.value 1} weeks in {a.period.year} to {formatNumber b.value 1} in \
@@ -1550,9 +2244,12 @@ def sickLeaveGap : Calc Quantity := do
 def sickLeaveStep (year : Nat) : Calc Quantity := do
   let a ← Calc.need "the year before" (← valueIn focus "sick-leave" (year - 1))
   let b ← Calc.need "the year" (← valueIn focus "sick-leave" year)
-  Calc.step s!"Took Germany's sick leave in {year - 1} and {year}."
-  return { value := b - a, text := s!"{formatNumber a 1} weeks in {year - 1} to \
-    {formatNumber b 1} in {year}" }
+  let l ← Calc.locale
+  Calc.step (tr s!"Took Germany's sick leave in {year - 1} and {year}."
+    s!"Die Fehlzeiten Deutschlands in den Jahren {year - 1} und {year} herangezogen.")
+  return { value := b - a, text := if l == .en then s!"{formatNumber a 1} weeks in {year - 1} to \
+    {formatNumber b 1} in {year}"
+    else s!"{formatNumberIn l a 1} Wochen im Jahr {year - 1} auf {formatNumberIn l b 1} im Jahr {year}" }
 
 def sickLeave2023 : Calc Quantity := sickLeaveStep 2023
 
@@ -1563,11 +2260,20 @@ def sickLeaveOthers2023 : Calc Quantity := do
     let some a ← valueIn c "sick-leave" 2022 | return none
     let some b ← valueIn c "sick-leave" 2023 | return none
     return some (b - a)
-  Calc.step "Took the change of sick leave from 2022 to 2023 in every other country with figures \
-    for both years, and counted those in which it fell." (some "change = 2023 − 2022")
-  Calc.uses Models.median "Took the median of the changes."
+  let l ← Calc.locale
+  Calc.step (tr "Took the change of sick leave from 2022 to 2023 in every other country with figures \
+    for both years, and counted those in which it fell."
+    "Die Veränderung der Fehlzeiten von 2022 bis 2023 in jedem anderen Land mit Werten für beide \
+      Jahre berechnet und die Länder gezählt, in denen sie sanken.")
+    (some (formulaIn l "change = 2023 − 2022" "Veränderung = 2023 − 2022"))
+  Calc.uses Models.median (tr "Took the median of the changes." "Den Median der Veränderungen gebildet.")
   let fell := (changes.filter (· < 0)).size
   let m ← Calc.need "median" (median? changes)
+  if l == .de then
+    return { value := fell.toFloat,
+             text := s!"{fell} der {changes.size} anderen Länder mit Werten für beide Jahre; die \
+               mittlere Veränderung betrug {if m < 0 then "−" else if m > 0 then "+" else ""}\
+               {formatNumberIn l m.abs 2} Wochen" }
   return { value := fell.toFloat,
            text := s!"{fell} of the {changes.size} other countries with figures for both years; \
              the median change was {if m < 0 then "−" else if m > 0 then "+" else ""}\
@@ -1585,10 +2291,18 @@ def sickLeaveLevels : Calc Quantity := do
   let (y₁, y₂, lo₁, hi₁) ← Calc.need "values of 2015 to 2019"
     (range fun y => 2015 ≤ y && y ≤ beforeMikrozensus)
   let (y₃, y₄, lo₂, hi₂) ← Calc.need "values since 2023" (range (· ≥ 2023))
-  Calc.step "Took the lowest and the highest of Germany's sick leave in 2015 to 2019, before the \
+  Calc.step (tr "Took the lowest and the highest of Germany's sick leave in 2015 to 2019, before the \
     gap in its series, and since 2023."
+    "Den niedrigsten und den höchsten Wert der deutschen Fehlzeiten in den Jahren 2015 bis 2019, \
+      vor der Lücke in der Reihe, und seit 2023 herangezogen.")
   let r (lo hi : Float) := if formatNumber lo 1 == formatNumber hi 1 then formatNumber lo 1
     else s!"{formatNumber lo 1} to {formatNumber hi 1}"
+  if (← Calc.locale) == .de then
+    let f (v : Float) := formatNumberIn .de v 1
+    let r (lo hi : Float) := if f lo == f hi then f lo else s!"{f lo} bis {f hi}"
+    return { value := hi₂ - hi₁,
+             text := s!"{r lo₂ hi₂} Wochen in den Jahren {y₃} bis {y₄}, gegenüber {r lo₁ hi₁} in den \
+               Jahren {y₁} bis {y₂}" }
   return { value := hi₂ - hi₁,
            text := s!"{r lo₂ hi₂} weeks in {y₃} to {y₄}, against {r lo₁ hi₁} in {y₁} to {y₂}" }
 
@@ -1606,6 +2320,9 @@ def otherPpsId : String := "health-other-practitioners-pps"
 def psychotherapyId : String := "psychotherapy-public"
 def remediesId : String := "remedies-public"
 
+/-- Record a published source with its label in German. -/
+def citeIn (link : Link) (de : String) : Calc Unit := Calc.citeText (tr link.label de) link.url
+
 /-- The share of the fees for psychotherapy that Germany's statutory insurance pays to
 psychological and child psychotherapists, rather than to doctors, in 2018. -/
 def nonPhysicianShare : Float := 2.08 / (2.08 + 0.45)
@@ -1615,6 +2332,8 @@ def nonPhysicianSource : Link :=
       KBV's fee report: 2.08 billion euros to psychological and child psychotherapists, 0.45 \
       billion to doctors, 2018",
     url := "https://www.dptv.de/fileadmin/Redaktion/Bilder_und_Dokumente/Wissensdatenbank_oeffentlich/Report_Psychotherapie/DPtV_Report_Psychotherapie_2021.pdf" }
+
+def nonPhysicianSourceDe : String := "Deutsche PsychotherapeutenVereinigung, Report Psychotherapie 2021, S. 48, nach dem Honorarbericht der KBV: 2,08 Mrd. Euro an psychologische Psychotherapeuten und Kinder- und Jugendlichenpsychotherapeuten, 0,45 Mrd. an Ärzte, 2018"
 
 /-- Destatis's description of its health accounts, edition 2020: since the revision with the
 reporting year 2018 it splits the account 04003 by who gave the care (p. 11 and p. 39). -/
@@ -1631,6 +2350,8 @@ def obsanBillers : Link :=
       psychotherapists in their own practice, 17% by hospitals, 5% by others",
     url := "https://www.obsan.admin.ch/sites/default/files/2025-08/obsan_07_2025_bericht.pdf" }
 
+def obsanBillersDe : String := "Obsan, Monitoring zur Neuregelung der psychologischen Psychotherapie, 2. Bericht (Obsan Bericht 07/2025), Tabelle T 7.4 (S. 27): 2024 77 % des von Psychotherapeuten in eigener Praxis abgerechneten Betrags, 17 % von Spitälern, 5 % von anderen"
+
 /-- The share of Switzerland's psychological psychotherapy billed by psychotherapists in their own
 practice, 2024 (Obsan T 7.4). -/
 def swissPracticeShare : Float := 0.77
@@ -1643,11 +2364,18 @@ def psychotherapyShare (c : String) : Calc (Option (Nat × Float × Float)) := d
   let some other ← Calc.series? c otherNacId | return none
   let some (y, p, o) := latestCommon psy other | return none
   let some pps := (← Calc.series? c otherPpsId).bind (·.annualValue? y) | return none
-  Calc.step "Divided what public insurance pays for psychotherapy by all spending on the \
+  Calc.step (tr "Divided what public insurance pays for psychotherapy by all spending on the \
     practices of other health practitioners, both in millions of the national currency, in the \
     latest year with both; and multiplied the share by the spending on other practitioners per \
-    person in PPS." (some "share = psychotherapy ÷ other practitioners × 100; \
-      PPS per person = share ÷ 100 × other practitioners per person in PPS")
+    person in PPS."
+    "Was die öffentliche Versicherung für Psychotherapie zahlt, durch alle Ausgaben für die Praxen \
+      sonstiger Gesundheitsberufe geteilt, beide in Millionen der Landeswährung, im letzten Jahr \
+      mit beiden Angaben; und den Anteil mit den Ausgaben für sonstige Gesundheitsberufe je \
+      Einwohner in KKS multipliziert.")
+    (some (formulaIn (← Calc.locale) "share = psychotherapy ÷ other practitioners × 100; \
+      PPS per person = share ÷ 100 × other practitioners per person in PPS"
+      "Anteil = Psychotherapie ÷ sonstige Gesundheitsberufe × 100; KKS je Einwohner = Anteil ÷ 100 × \
+      sonstige Gesundheitsberufe je Einwohner in KKS"))
   return some (y, p / o * 100, p / o * pps)
 
 /-- The countries with figures for psychotherapy. -/
@@ -1660,27 +2388,47 @@ def psychotherapyScope (c : String) : String := match c with
   | "AT" => "Social insurance; in kind and subsidies, scope unclear (*)"
   | _ => ""
 
+def psychotherapyScopeDe (c : String) : String := match c with
+  | "DE" => "Gesetzliche Krankenversicherung, außerhalb der ärztlichen Budgets; psychologische \
+      Psychotherapeuten, Kinder- und Jugendlichenpsychotherapeuten und Ärzte"
+  | "CH" => "Obligatorische Krankenpflegeversicherung, abgerechneter Betrag mit der \
+      Kostenbeteiligung der Patienten; Psychologen auf ärztliche Anordnung, in Praxen und Spitälern"
+  | "AT" => "Sozialversicherung; Sachleistungen und Zuschüsse, Umfang unklar (*)"
+  | _ => ""
+
 /-- Psychotherapy against other practitioners, country by country. -/
 def psychotherapyTable : Calc Figure := do
   let rows ← psychotherapyCountries.filterMapM fun c => do
     return (← psychotherapyShare c).map (c, ·)
-  Calc.note "The figures count different things: who is paid (psychologists, doctors or both), \
+  let l ← Calc.locale
+  Calc.note (tr "The figures count different things: who is paid (psychologists, doctors or both), \
     where (practices or also hospitals), and by whom (only public insurance; what private \
     insurers pay is left out, and so is what patients pay, but for their cost-sharing in \
     Switzerland). Other practitioners include all payers."
+    "Die Zahlen zählen Verschiedenes: wer bezahlt wird (Psychologen, Ärzte oder beide), wo (in \
+      Praxen oder auch in Krankenhäusern) und von wem (nur von der öffentlichen Versicherung; was \
+      private Versicherungen zahlen, fehlt, ebenso was Patienten zahlen, außer ihrer \
+      Kostenbeteiligung in der Schweiz). Bei den sonstigen Gesundheitsberufen zählen alle Zahler.")
   if rows.any (·.1 == "AT") then
-    Calc.note "(*) Austria: a single figure, of what the social insurers 'provided' for \
+    Calc.note (tr "(*) Austria: a single figure, of what the social insurers 'provided' for \
       psychotherapy in 2022, from the psychotherapists' association, not from the insurers' \
       accounts; whether it includes the psychotherapy of hospitals and of doctors is not said."
+      "(*) Österreich: eine einzelne Zahl dessen, was die Sozialversicherungsträger 2022 für \
+        Psychotherapie „aufgewendet“ haben, vom Berufsverband der Psychotherapeuten, nicht aus den \
+        Rechnungsabschlüssen der Versicherungsträger; ob sie die Psychotherapie in Krankenhäusern \
+        und durch Ärzte einschließt, ist nicht angegeben.")
   return {
-    title := "Psychotherapy and other practitioners", kind := .table,
-    columns := #["", "Year", "Psychotherapy, PPS per person", "Share of other practitioners",
-      "What is counted"],
+    title := (tr "Psychotherapy and other practitioners"
+      "Psychotherapie und sonstige Gesundheitsberufe").get l, kind := .table,
+    columns := if l == .en then #["", "Year", "Psychotherapy, PPS per person",
+        "Share of other practitioners", "What is counted"]
+      else #["", "Jahr", "Psychotherapie, KKS je Einwohner", "Anteil an sonstigen Gesundheitsberufen",
+        "Was gezählt wird"],
     cells := rows.map fun (c, y, share, pps) =>
-      #[{ text := nameOf c }, { text := toString y, value := some y.toFloat },
-        { text := formatNumber pps 0, value := some pps },
-        { text := s!"{formatNumber share 0}%", value := some share },
-        { text := psychotherapyScope c }] }
+      #[{ text := nameIn l c }, { text := toString y, value := some y.toFloat },
+        { text := formatNumberIn l pps 0, value := some pps },
+        { text := s!"{formatNumberIn l share 0}{unitIn l "%"}", value := some share },
+        { text := if l == .en then psychotherapyScope c else psychotherapyScopeDe c }] }
 
 /-- The first reporting year of Destatis's revised accounts, which split the account 04003 by who
 gave the care. -/
@@ -1689,7 +2437,9 @@ def splitRevisionYear : Nat := 2018
 /-- Germany's spending on other practitioners split, year by year, into psychotherapy and remedies
 paid by statutory insurance and the rest, as shares. -/
 def psychotherapySplit : Calc Figure := do
-  Calc.cite destatisMethods
+  let l ← Calc.locale
+  citeIn destatisMethods "Statistisches Bundesamt, Gesundheitsausgabenrechnung: Methoden und \
+    Grundlagen, Ausgabe 2020, Abschnitt 2.2 (S. 11) und das Konto KV04003 (S. 39)"
   let some other ← Calc.series? focus otherNacId | throw "no spending on other practitioners"
   let psy ← Calc.series focus psychotherapyId
   let rem ← Calc.series focus remediesId
@@ -1700,33 +2450,56 @@ def psychotherapySplit : Calc Figure := do
     let r ← rem.annualValue? y
     return (y, o.value, p / o.value * 100, r / o.value * 100)
   if other.observations.any (·.period.year < splitRevisionYear) then
-    Calc.note s!"Shown from {splitRevisionYear}, the first year Destatis splits the account 04003 \
+    Calc.note (tr s!"Shown from {splitRevisionYear}, the first year Destatis splits the account 04003 \
       by who gave the care: whether the years before were revised back is not said, so in them \
       psychotherapy might be set against spending at other practitioners that did not contain it."
-  Calc.step "Divided what statutory insurance pays for psychotherapy and for remedies by Germany's \
+      s!"Gezeigt ab {splitRevisionYear}, dem ersten Jahr, in dem Destatis das Konto 04003 nach den \
+        Leistungserbringern aufteilt: Ob die Jahre davor zurückgerechnet wurden, ist nicht \
+        angegeben, sodass die Psychotherapie in ihnen Ausgaben für sonstige Gesundheitsberufe \
+        gegenübergestellt sein könnte, die sie nicht enthielten.")
+  Calc.step (tr "Divided what statutory insurance pays for psychotherapy and for remedies by Germany's \
     spending on the practices of other health practitioners, year by year; the rest is what \
     other payers spend there and what statutory insurance pays midwives and other practitioners."
-    (some "rest = 100 − psychotherapy − remedies")
+    "Was die gesetzliche Krankenversicherung für Psychotherapie und für Heilmittel zahlt, durch \
+      die Ausgaben Deutschlands für die Praxen sonstiger Gesundheitsberufe geteilt, Jahr für Jahr; \
+      der Rest ist, was andere Zahler dort ausgeben und was die gesetzliche Krankenversicherung \
+      Hebammen und anderen Gesundheitsberufen zahlt.")
+    (some (formulaIn l "rest = 100 − psychotherapy − remedies"
+      "Rest = 100 − Psychotherapie − Heilmittel"))
   return {
-    title := "What Germany's other practitioners are paid for", kind := .bars, decimals := 0,
-    xUnit := "% of spending on other health practitioners",
-    segments := #[{ name := "Psychotherapy, statutory insurance", color := "--cat-5" },
-      { name := "Physiotherapy and other remedies, statutory insurance", color := "--cat-2" },
-      { name := "Other practitioners paid by statutory insurance, and other payers",
+    title := (tr "What Germany's other practitioners are paid for"
+      "Wofür die sonstigen Gesundheitsberufe in Deutschland bezahlt werden").get l, kind := .bars,
+    decimals := 0,
+    xUnit := (tr "% of spending on other health practitioners"
+      "% der Ausgaben für sonstige Gesundheitsberufe").get l,
+    segments := #[{ name := (tr "Psychotherapy, statutory insurance"
+        "Psychotherapie, gesetzliche Krankenversicherung").get l, color := "--cat-5" },
+      { name := (tr "Physiotherapy and other remedies, statutory insurance"
+          "Physiotherapie und andere Heilmittel, gesetzliche Krankenversicherung").get l,
+        color := "--cat-2" },
+      { name := (tr "Other practitioners paid by statutory insurance, and other payers"
+          "Sonstige Gesundheitsberufe, von der gesetzlichen Krankenversicherung bezahlt, und andere \
+          Zahler").get l,
         color := "--marker" }],
     rows := rows.reverse.map fun (y, total, p, r) =>
       { id := toString y, label := toString y, values := #[p, r, max 0 (100 - p - r)],
         emphasis := y == (rows.back?.map (·.1)).getD 0,
-        note := some s!"{formatNumber total 0} million euros" } }
+        note := some s!"{formatNumberIn l total 0} {(tr "million euros" "Mio. Euro").get l}" } }
 
 def psychotherapyOverTime : Calc Figure := do
+  let l ← Calc.locale
   let some s ← Calc.series? focus psychotherapyId | throw "no psychotherapy"
   let some r ← Calc.series? focus remediesId | throw "no remedies"
-  Calc.step "Drew what Germany's statutory insurance pays for psychotherapy and for remedies."
-  let lines := #[Line.ofSeries s "Psychotherapy" (id := "psychotherapy") (color := some "--cat-5"),
-    Line.ofSeries r "Physiotherapy and other remedies" (id := "remedies") (color := some "--cat-2")]
-  return { title := "What statutory insurance pays for psychotherapy and remedies", kind := .line,
-           decimals := 0, yUnit := "million euros", lines }
+  Calc.step (tr "Drew what Germany's statutory insurance pays for psychotherapy and for remedies."
+    "Gezeichnet, was die gesetzliche Krankenversicherung in Deutschland für Psychotherapie und für \
+      Heilmittel zahlt.")
+  let lines := #[Line.ofSeries s ((tr "Psychotherapy" "Psychotherapie").get l) (id := "psychotherapy")
+      (color := some "--cat-5"),
+    Line.ofSeries r ((tr "Physiotherapy and other remedies" "Physiotherapie und andere Heilmittel").get l)
+      (id := "remedies") (color := some "--cat-2")]
+  return { title := (tr "What statutory insurance pays for psychotherapy and remedies"
+             "Was die gesetzliche Krankenversicherung für Psychotherapie und Heilmittel zahlt").get l,
+           kind := .line, decimals := 0, yUnit := (tr "million euros" "Mio. Euro").get l, lines }
 
 def psyShareOf (c : String) : Calc (Nat × Float × Float) := do
   Calc.need s!"psychotherapy in {c}" (← psychotherapyShare c)
@@ -1737,7 +2510,7 @@ def psyFocusShare : Calc Quantity := do
 
 def psyFocusPps : Calc Quantity := do
   let (_, _, pps) ← psyShareOf focus
-  return { value := pps, decimals := 0, unit := " PPS" }
+  return { value := pps, decimals := 0, unit := unitWord (← Calc.locale) " PPS" }
 
 def psyFocusYear : Calc Quantity := do
   let (y, _, _) ← psyShareOf focus
@@ -1746,16 +2519,24 @@ def psyFocusYear : Calc Quantity := do
 /-- Germany's share, counting only what psychological and child psychotherapists are paid. -/
 def psyFocusShareNonPhysician : Calc Quantity := do
   let (_, share, _) ← psyShareOf focus
-  Calc.cite nonPhysicianSource
-  Calc.step "Kept the part of the fees for psychotherapy that goes to psychological and child \
+  let l ← Calc.locale
+  citeIn nonPhysicianSource nonPhysicianSourceDe
+  Calc.step (tr "Kept the part of the fees for psychotherapy that goes to psychological and child \
     psychotherapists, as in 2018: the doctors' practices are counted with the doctors."
-    (some "share × 2.08 ÷ (2.08 + 0.45)")
+    "Den Teil der Honorare für Psychotherapie behalten, der an psychologische Psychotherapeuten und \
+      Kinder- und Jugendlichenpsychotherapeuten geht, wie 2018: Die Praxen der Ärzte zählen bei \
+      den Ärzten.")
+    (some (formulaIn l "share × 2.08 ÷ (2.08 + 0.45)" "Anteil × 2,08 ÷ (2,08 + 0,45)"))
   return { value := share * nonPhysicianShare, decimals := 0, unit := "%" }
 
 def nonPhysicianPercent : Calc Quantity := do
-  Calc.cite nonPhysicianSource
-  Calc.step "Divided the fees of psychological and child psychotherapists by all fees for \
-    psychotherapy, 2018." (some "2.08 ÷ (2.08 + 0.45) × 100")
+  let l ← Calc.locale
+  citeIn nonPhysicianSource nonPhysicianSourceDe
+  Calc.step (tr "Divided the fees of psychological and child psychotherapists by all fees for \
+    psychotherapy, 2018."
+    "Die Honorare der psychologischen Psychotherapeuten und Kinder- und \
+      Jugendlichenpsychotherapeuten durch alle Honorare für Psychotherapie geteilt, 2018.")
+    (some (formulaIn l "2.08 ÷ (2.08 + 0.45) × 100" "2,08 ÷ (2,08 + 0,45) × 100"))
   return { value := nonPhysicianShare * 100, decimals := 0, unit := "%" }
 
 def psyShareIn (c : String) : Calc Quantity := do
@@ -1764,22 +2545,27 @@ def psyShareIn (c : String) : Calc Quantity := do
 
 def psyPpsIn (c : String) : Calc Quantity := do
   let (_, _, pps) ← psyShareOf c
-  return { value := pps, decimals := 0, unit := " PPS" }
+  return { value := pps, decimals := 0, unit := unitWord (← Calc.locale) " PPS" }
 
 def psySwissShare : Calc Quantity := psyShareIn "CH"
 def psySwissPps : Calc Quantity := psyPpsIn "CH"
 /-- Switzerland's share counting only what psychotherapists bill from their own practices. -/
 def psySwissSharePractices : Calc Quantity := do
   let (_, share, _) ← psyShareOf "CH"
-  Calc.cite obsanBillers
-  Calc.step "Kept the part of the amount that psychotherapists bill from their own practices, as \
+  citeIn obsanBillers obsanBillersDe
+  Calc.step (tr "Kept the part of the amount that psychotherapists bill from their own practices, as \
     in 2024 for the tariff of psychological psychotherapy, taking the amounts billed under other \
-    tariffs to be split alike." (some "share × 0.77")
+    tariffs to be split alike."
+    "Den Teil des Betrags behalten, den Psychotherapeuten aus eigener Praxis abrechnen, wie 2024 \
+      beim Tarif der psychologischen Psychotherapie, und angenommen, dass die unter anderen \
+      Tarifen abgerechneten Beträge sich ebenso aufteilen.")
+    (some (formulaIn (← Calc.locale) "share × 0.77" "Anteil × 0,77"))
   return { value := share * swissPracticeShare, decimals := 0, unit := "%" }
 
 def swissHospitalPercent : Calc Quantity := do
-  Calc.cite obsanBillers
-  Calc.step "Took the share of the amount billed by hospitals, 2024, from table T 7.4."
+  citeIn obsanBillers obsanBillersDe
+  Calc.step (tr "Took the share of the amount billed by hospitals, 2024, from table T 7.4."
+    "Den Anteil des von Spitälern abgerechneten Betrags herangezogen, 2024, aus Tabelle T 7.4.")
   return { value := 17, decimals := 0, unit := "%" }
 
 def psyAustriaShare : Calc Quantity := psyShareIn "AT"
@@ -1790,8 +2576,12 @@ def remediesShare : Calc Quantity := do
   let (y, _, _) ← psyShareOf focus
   let r ← Calc.need "remedies" ((← Calc.series focus remediesId).annualValue? y)
   let o ← Calc.need "other practitioners" ((← Calc.series focus otherNacId).annualValue? y)
-  Calc.step "Divided what statutory insurance pays for remedies by the spending on other \
-    practitioners." (some "remedies ÷ other practitioners × 100")
+  Calc.step (tr "Divided what statutory insurance pays for remedies by the spending on other \
+    practitioners."
+    "Was die gesetzliche Krankenversicherung für Heilmittel zahlt, durch die Ausgaben für sonstige \
+      Gesundheitsberufe geteilt.")
+    (some (formulaIn (← Calc.locale) "remedies ÷ other practitioners × 100"
+      "Heilmittel ÷ sonstige Gesundheitsberufe × 100"))
   return { value := r / o * 100, decimals := 0, unit := "%" }
 
 /-- How many times what Germany's statutory insurance pays for psychotherapy grew from the first
@@ -1800,11 +2590,15 @@ def psyGrowth : Calc Quantity := do
   let s ← Calc.series focus psychotherapyId
   let a ← Calc.need "first year" s.observations[0]?
   let b ← Calc.need "last year" s.observations.back?
-  Calc.step s!"Divided the amount of {b.period.year} by that of {a.period.year}."
-    (some "growth = last ÷ first")
+  let l ← Calc.locale
+  Calc.step (tr s!"Divided the amount of {b.period.year} by that of {a.period.year}."
+    s!"Den Betrag von {b.period.year} durch den von {a.period.year} geteilt.")
+    (some (formulaIn l "growth = last ÷ first" "Wachstum = letzter ÷ erster Wert"))
   return { value := b.value / a.value, decimals := 1,
-           text := s!"{formatNumber a.value 0} million euros in {a.period.year} to \
-             {formatNumber b.value 0} million in {b.period.year}" }
+           text := if l == .en then s!"{formatNumber a.value 0} million euros in {a.period.year} to \
+             {formatNumber b.value 0} million in {b.period.year}"
+             else s!"{formatNumberIn l a.value 0} Mio. Euro im Jahr {a.period.year} auf \
+               {formatNumberIn l b.value 0} Mio. Euro im Jahr {b.period.year}" }
 
 /-! ## Functioning: the GAF -/
 
@@ -1829,6 +2623,14 @@ def gafSource : Link :=
       Abschlussbericht 2011, tables 87 and 88 (p. 95)",
     url := "https://api.bptk.de/uploads/TK_Abschlussbericht_Qualitaetsmonitoring_in_der_ambulanten_Psychotherapie_474b2bbc7e.pdf" }
 
+/-- `gafSource` with its label in German. -/
+def citeGaf : Calc Unit := citeIn gafSource "Techniker Krankenkasse, Qualitätsmonitoring in der ambulanten Psychotherapie, Abschlussbericht 2011, Tabellen 87 und 88 (S. 95)"
+
+/-- The groups' names in German. -/
+def gafNameDe (n : String) : String :=
+  if n == "Therapists given feedback" then "Therapeuten mit Rückmeldung"
+  else if n == "Therapists without feedback" then "Therapeuten ohne Rückmeldung" else n
+
 def gafGroups : Array GafGroup := #[
   { name := "Therapists given feedback", patients := 504, ablePatients := 552, before := 56.2,
     after := 73.5, ableBefore := 0.76, ableAfter := 0.78 },
@@ -1837,60 +2639,88 @@ def gafGroups : Array GafGroup := #[
 
 /-- The GAF before and after psychotherapy, group by group. -/
 def gafTable : Calc Figure := do
-  Calc.cite gafSource
-  Calc.step "Took the mean GAF at the start and at the end of therapy, and the share of patients \
+  let l ← Calc.locale
+  citeGaf
+  Calc.step (tr "Took the mean GAF at the start and at the end of therapy, and the share of patients \
     able to work, as the study reports them for the patients rated at both."
-  Calc.step "Took the end less the start." (some "change = GAF at the end − GAF at the start")
-  let num (v : Float) (d : Nat) (u := "") : Cell := { text := s!"{formatNumber v d}{u}", value := some v }
+    "Den mittleren GAF-Wert zu Beginn und am Ende der Therapie und den Anteil der arbeitsfähigen \
+      Patienten herangezogen, wie die Studie sie für die zu beiden Zeitpunkten eingeschätzten Patienten \
+      angibt.")
+  Calc.step (tr "Took the end less the start." "Das Ende abzüglich des Beginns berechnet.")
+    (some (formulaIn l "change = GAF at the end − GAF at the start"
+      "Veränderung = GAF am Ende − GAF zu Beginn"))
+  let num (v : Float) (d : Nat) (u := "") : Cell :=
+    { text := s!"{formatNumberIn l v d}{unitIn l u}", value := some v }
   return {
-    title := "Functioning before and after outpatient psychotherapy", kind := .table,
-    columns := #["", "Patients rated on the GAF", "GAF at the start", "GAF at the end", "Change",
-      "Patients asked about work", "Able to work at the start", "at the end"],
+    title := (tr "Functioning before and after outpatient psychotherapy"
+      "Funktionsniveau vor und nach ambulanter Psychotherapie").get l, kind := .table,
+    columns := if l == .en then #["", "Patients rated on the GAF", "GAF at the start", "GAF at the end",
+        "Change", "Patients asked about work", "Able to work at the start", "at the end"]
+      else #["", "Patienten mit GAF-Einschätzung", "GAF zu Beginn", "GAF am Ende", "Veränderung",
+        "Zur Arbeit befragte Patienten", "Arbeitsfähig zu Beginn", "am Ende"],
     cells := gafGroups.map fun g =>
-      #[{ text := g.name }, num g.patients.toFloat 0, num g.before 1, num g.after 1,
+      #[{ text := if l == .en then g.name else gafNameDe g.name }, num g.patients.toFloat 0,
+        num g.before 1, num g.after 1,
         num (g.after - g.before) 1, num g.ablePatients.toFloat 0, num (g.ableBefore * 100) 0 "%",
         num (g.ableAfter * 100) 0 "%"] }
 
 /-- The mean over the patients of both groups, weighted by their number: `count` says which
 patients a value is reported for. -/
-def gafMean (f : GafGroup → Float) (what : String) (decimals : Nat := 1) (unit := "")
+def gafMean (f : GafGroup → Float) (what : LText) (decimals : Nat := 1) (unit := "")
     (count : GafGroup → Nat := (·.patients)) : Calc Quantity := do
-  Calc.cite gafSource
+  let l ← Calc.locale
+  citeGaf
   let n := gafGroups.foldl (fun a g => a + (count g).toFloat) 0
-  Calc.step s!"Took the mean {what} over the patients of both groups for whom it is reported." (some "Σ (patients × value) ÷ Σ patients")
-  return { value := gafGroups.foldl (fun a g => a + (count g).toFloat * f g) 0 / n, decimals, unit }
+  Calc.step (tr s!"Took the mean {what.en} over the patients of both groups for whom it is reported."
+    s!"Den Mittelwert {what.get .de} über die Patienten beider Gruppen gebildet, für die er \
+      angegeben ist.")
+    (some (formulaIn l "Σ (patients × value) ÷ Σ patients" "Σ (Patienten × Wert) ÷ Σ Patienten"))
+  return { value := gafGroups.foldl (fun a g => a + (count g).toFloat * f g) 0 / n, decimals,
+           unit := if l == .de && unit == " points" then " Punkte" else unitWord l unit }
 
 def gafCount (count : GafGroup → Nat) : Calc Quantity := do
-  Calc.cite gafSource
-  Calc.step "Added up the patients of both groups."
+  citeGaf
+  Calc.step (tr "Added up the patients of both groups." "Die Patienten beider Gruppen addiert.")
   return { value := gafGroups.foldl (fun a g => a + (count g).toFloat) 0, decimals := 0 }
 
 def gafPatients : Calc Quantity := gafCount (·.patients)
 def ablePatients : Calc Quantity := gafCount (·.ablePatients)
-def gafBefore : Calc Quantity := gafMean (·.before) "GAF at the start"
-def gafAfter : Calc Quantity := gafMean (·.after) "GAF at the end"
-def gafChange : Calc Quantity := gafMean (fun g => g.after - g.before) "change of the GAF" 1 " points"
+def gafBefore : Calc Quantity := gafMean (·.before) (tr "GAF at the start" "des GAF-Werts zu Beginn")
+def gafAfter : Calc Quantity := gafMean (·.after) (tr "GAF at the end" "des GAF-Werts am Ende")
+def gafChange : Calc Quantity :=
+  gafMean (fun g => g.after - g.before) (tr "change of the GAF" "der Veränderung des GAF-Werts") 1
+    " points"
 def ableBefore : Calc Quantity :=
-  gafMean (·.ableBefore * 100) "share able to work at the start" 0 "%" (·.ablePatients)
+  gafMean (·.ableBefore * 100) (tr "share able to work at the start"
+    "des Anteils der Arbeitsfähigen zu Beginn") 0 "%" (·.ablePatients)
 def ableAfter : Calc Quantity :=
-  gafMean (·.ableAfter * 100) "share able to work at the end" 0 "%" (·.ablePatients)
+  gafMean (·.ableAfter * 100) (tr "share able to work at the end"
+    "des Anteils der Arbeitsfähigen am Ende") 0 "%" (·.ablePatients)
 
 /-- The two groups at the end of therapy: which ended higher on the GAF, and by how much. -/
 def gafEndGap : Calc Quantity := do
-  Calc.cite gafSource
+  citeGaf
   let g ← Calc.need "two groups" gafGroups[0]?
   let h ← Calc.need "two groups" gafGroups[1]?
   let (hi, lo) := if g.after ≥ h.after then (g, h) else (h, g)
-  Calc.step "Compared the mean GAF of the two groups at the end of therapy."
-    (some "gap = higher mean − lower mean")
+  let l ← Calc.locale
+  Calc.step (tr "Compared the mean GAF of the two groups at the end of therapy."
+    "Den mittleren GAF-Wert der beiden Gruppen am Ende der Therapie verglichen.")
+    (some (formulaIn l "gap = higher mean − lower mean"
+      "Abstand = höherer Mittelwert − niedrigerer Mittelwert"))
+  if l == .de then
+    return { value := hi.after - lo.after,
+             text := s!"Die Gruppe der {gafNameDe hi.name} lag am Ende höher, bei \
+               {formatNumberIn l hi.after 1} gegenüber {formatNumberIn l lo.after 1}" }
   return { value := hi.after - lo.after,
            text := s!"the group of the {hi.name.toLower} ended higher, at {formatNumber hi.after 1} \
              against {formatNumber lo.after 1}" }
 
 /-- The p-value the study reports for the difference between the groups at the end (table 88). -/
 def gafEndP : Calc Quantity := do
-  Calc.cite gafSource
-  Calc.step "Took the p-value of the difference between the groups at the end, from table 88."
+  citeGaf
+  Calc.step (tr "Took the p-value of the difference between the groups at the end, from table 88."
+    "Den p-Wert des Unterschieds zwischen den Gruppen am Ende herangezogen, aus Tabelle 88.")
   return { value := 0.010, decimals := 3 }
 
 /-! ## Prevention -/
@@ -1905,6 +2735,9 @@ def gmeinder : Link :=
       prevention?, OECD Health Working Papers No. 101: box 2 (p. 17) on reporting, paragraph 40 \
       (p. 28) on employers and occupational health care",
     url := "https://doi.org/10.1787/f19e803c-en" }
+
+/-- `gmeinder` with its label in German. -/
+def citeGmeinder : Calc Unit := citeIn gmeinder "Gmeinder, M., D. Morgan und M. Mueller (2017), How much do OECD countries spend on prevention?, OECD Health Working Papers Nr. 101: Kasten 2 (S. 17) zur Berichterstattung, Ziffer 40 (S. 28) zu Arbeitgebern und arbeitsmedizinischer Betreuung"
 
 /-- The last year before the pandemic. From 2020, the cost of testing and vaccinating against
 COVID-19 swells spending on prevention, and COVID-19 deaths enter mortality. -/
@@ -1933,8 +2766,11 @@ structure YearComparison where
 /-- Compares Germany with the other countries on a series in one year. -/
 def compareIn (id : String) (year : Nat) : Calc YearComparison := do
   let vals ← valuesIn id year
-  Calc.uses Models.median s!"Took the median of the {indicatorName id} over the countries that \
-    report it for {year}, and ranked them from the highest." (some "rank = 1 + countries with more")
+  Calc.uses Models.median (tr s!"Took the median of the {indicatorName id} over the countries that \
+    report it for {year}, and ranked them from the highest."
+    s!"Den Median {(deName id).gen} über die Länder gebildet, die Angaben für {year} melden, und \
+      sie vom höchsten Wert an geordnet.")
+    (some (formulaIn (← Calc.locale) "rank = 1 + countries with more" "Rang = 1 + Länder mit mehr"))
   let m ← Calc.need s!"a median of {id} in {year}" (median? (vals.map (·.2)))
   return { year, focus := (vals.find? (·.1 == focus)).map (·.2), median := m,
            rank := rank? vals focus, count := vals.size,
@@ -1950,8 +2786,12 @@ def preventionSince : Calc Nat := do
     let mut y := beforePandemic
     while y > 0 && (s.annualValue? (y - 1)).isSome do y := y - 1
     return some y
-  Calc.step s!"Took the first year from which every country with spending on prevention for \
-    {beforePandemic} reports it every year." (some "start = latest of the countries' first years")
+  Calc.step (tr s!"Took the first year from which every country with spending on prevention for \
+    {beforePandemic} reports it every year."
+    s!"Das erste Jahr ausgewählt, ab dem jedes Land mit Präventionsausgaben für {beforePandemic} sie \
+      in jedem Jahr meldet.")
+    (some (formulaIn (← Calc.locale) "start = latest of the countries' first years"
+      "Beginn = spätestes der ersten Jahre der Länder"))
   return ys.foldl max 0
 
 /-- The years of the comparison over time, from `preventionSince` to Germany's latest year. -/
@@ -1966,12 +2806,19 @@ def missingNote (id : String) (rows : Array YearComparison) : Calc Unit := do
   let gaps := countries.filterMap fun c =>
     let ys := (rows.filter (·.missing.contains c)).map (·.year)
     if ys.isEmpty then none else some (c, ys)
+  let l ← Calc.locale
   unless gaps.isEmpty do
-    Calc.note s!"Without {indicatorName id} in some years, and left out of those years' medians \
+    Calc.note (tr s!"Without {indicatorName id} in some years, and left out of those years' medians \
       and ranks: {andList (gaps.map fun (c, ys) => s!"{nameOf c} ({yearRuns ys})")}."
+      s!"In einigen Jahren ohne Angaben {withPrep "zu" (deName id).dat} und bei Median und Rang dieser Jahre \
+        weggelassen: {andListIn l (gaps.map fun (c, ys) => s!"{proseName l c} ({yearRunsIn l ys})")}.")
 
 /-- A country's name as it stands in a sentence: "the Netherlands". -/
 def theName (c : String) : String := if c == "NL" then s!"the {nameOf c}" else nameOf c
+
+/-- `theName` in the language; German writes "die Niederlande" only where the case asks, so the
+name alone. -/
+def theNameIn (l : Locale) (c : String) : String := if l == .en then theName c else nameIn l c
 
 /-- The years Eurostat flags as a break in a series (flag `b`) from `lo` to `hi`, by country. -/
 def seriesBreaks (id : String) (lo hi : Nat) : Calc (Array (String × Array Nat)) :=
@@ -1984,12 +2831,18 @@ def seriesBreaks (id : String) (lo hi : Nat) : Calc (Array (String × Array Nat)
 /-- The breaks in a series from `lo` to `hi`, as a note. -/
 def breakNote (id : String) (lo hi : Nat) : Calc Unit := do
   let bs ← seriesBreaks id lo hi
-  Calc.step s!"Listed the years Eurostat flags as a break in the series of {indicatorName id} \
+  let l ← Calc.locale
+  Calc.step (tr s!"Listed the years Eurostat flags as a break in the series of {indicatorName id} \
     (flag b)."
+    s!"Die Jahre aufgeführt, die Eurostat in der Reihe {(deName id).gen} als Bruch kennzeichnet \
+      (Kennzeichen b).")
   unless bs.isEmpty do
-    Calc.note s!"Eurostat flags a break in the series of {indicatorName id}, where the way it is \
+    Calc.note (tr s!"Eurostat flags a break in the series of {indicatorName id}, where the way it is \
       counted changed, for {andList (bs.map fun (c, ys) => s!"{theName c} ({yearRuns ys})")}: \
       the years before and after are not counted alike."
+      s!"Eurostat kennzeichnet einen Bruch in der Reihe {(deName id).gen}, wo sich die Zählweise \
+        geändert hat, für {andListIn l (bs.map fun (c, ys) => s!"{proseName l c} ({yearRunsIn l ys})")}: \
+        Die Jahre davor und danach sind nicht gleich gezählt.")
 
 /-- Germany, the median and Germany's rank, year by year, in PPS per person and as a share of
 health spending. -/
@@ -2000,17 +2853,19 @@ def preventionTable : Calc Figure := do
   missingNote preventionId pps
   breakNote preventionId (years[0]?.getD 0) (years.back?.getD 0)
   breakNote preventionShareId (years[0]?.getD 0) (years.back?.getD 0)
-  Calc.cite gmeinder
+  citeGmeinder
+  let l ← Calc.locale
   let num (v : Option Float) (d : Nat) : Cell := match v with
-    | some v => { text := formatNumber v d, value := some v }
+    | some v => { text := formatNumberIn l v d, value := some v }
     | none => { text := "–" }
   let rank (r : YearComparison) : Cell := match r.rank with
-    | some k => { text := s!"{k} of {r.count}", value := some k.toFloat }
-    | none => { text := s!"– of {r.count}" }
+    | some k => { text := ofText l (toString k) r.count, value := some k.toFloat }
+    | none => { text := ofText l "–" r.count }
   return {
-    title := "Germany's spending on prevention, year by year", kind := .table,
-    columns := #["", "PPS per person", "Median", "Germany's rank", "% of health spending",
-      "Median", "Germany's rank"],
+    title := (tr "Germany's spending on prevention, year by year"
+      "Die Präventionsausgaben Deutschlands, Jahr für Jahr").get l, kind := .table,
+    columns := #["", ppsUnit l, "Median", rankColumn l,
+      (tr "% of health spending" "% der Gesundheitsausgaben").get l, "Median", rankColumn l],
     cells := (pps.zip share).reverse.map fun (a, b) =>
       #[{ text := toString a.year, value := some a.year.toFloat }, num a.focus 0,
         num (some a.median) 0, rank a, num b.focus 2, num (some b.median) 2, rank b] }
@@ -2022,16 +2877,18 @@ def preventionFigure (share : Bool) (year : Option Nat) (what : String) : Calc Q
   let id := if share then preventionShareId else preventionId
   let r ← compareIn id y
   breakNote id (← preventionSince) y
-  let (d, unit) := if share then (1, "%") else (0, " PPS")
+  let l ← Calc.locale
+  let (d, unit) := if share then (1, "%") else (0, unitWord l " PPS")
   match what with
   | "focus" => return { value := ← Calc.need s!"{id} for {focus} in {y}" r.focus, decimals := d, unit }
   | "median" => return { value := r.median, decimals := d, unit }
   | _ =>
     let k ← Calc.need s!"a rank of {id} in {y}" r.rank
-    return { value := k.toFloat, text := s!"{ordinal k} of {r.count}" }
+    return { value := k.toFloat, text := rankText l k r.count }
 
 def beforePandemicText : Calc Quantity := do
-  Calc.step s!"Took {beforePandemic}, the last year before the pandemic."
+  Calc.step (tr s!"Took {beforePandemic}, the last year before the pandemic."
+    s!"{beforePandemic} ausgewählt, das letzte Jahr vor der Pandemie.")
   return { value := beforePandemic.toFloat, text := toString beforePandemic }
 
 def preventionYearText : Calc Quantity := do
@@ -2057,8 +2914,16 @@ def preventionAbove (year : Option Nat) : Calc Quantity := do
   let vals ← valuesIn preventionId y
   let de ← Calc.need s!"prevention in {focus}" ((vals.find? (·.1 == focus)).map (·.2))
   let above := (vals.filter (·.2 > de)).qsort (·.2 > ·.2)
-  Calc.step s!"Took the countries that spent more per person on prevention than Germany in {y}."
-    (some "spending > Germany's spending")
+  let l ← Calc.locale
+  Calc.step (tr s!"Took the countries that spent more per person on prevention than Germany in {y}."
+    s!"Die Länder ausgewählt, die {y} je Einwohner mehr für Prävention ausgaben als Deutschland.")
+    (some (formulaIn l "spending > Germany's spending" "Ausgaben > Ausgaben Deutschlands"))
+  if l == .de then
+    let text := match above.size with
+      | 0 => s!"mehr als jedes andere der {vals.size} Länder"
+      | 1 | 2 | 3 => s!"nur hinter {andListIn l (above.map (fun x => proseName l x.1 true))}"
+      | n => s!"weniger als {countWordIn l n} Länder"
+    return { value := above.size.toFloat, text }
   let text := match above.size with
     | 0 => s!"more than any other of the {vals.size} countries"
     | 1 | 2 | 3 => s!"behind only {andList (above.map (theName ·.1))}"
@@ -2073,8 +2938,18 @@ the years of the comparison over time, as a sentence. -/
 def prevBreaks : Calc Quantity := do
   let since ← preventionSince
   let bs ← seriesBreaks preventionId since (← preventionYear)
-  Calc.step s!"Listed the years from {since} that Eurostat flags as a break in the series of \
+  let l ← Calc.locale
+  Calc.step (tr s!"Listed the years from {since} that Eurostat flags as a break in the series of \
     spending on prevention per person (flag b)."
+    s!"Die Jahre ab {since} aufgeführt, die Eurostat in der Reihe der Präventionsausgaben je \
+      Einwohner als Bruch kennzeichnet (Kennzeichen b).")
+  if l == .de then
+    if bs.isEmpty then return { value := 0, text := s!"Seit {since} kennzeichnet Eurostat keinen \
+      Bruch in diesen Reihen" }
+    return { value := bs.size.toFloat, text := s!"Seit {since} kennzeichnet Eurostat einen Bruch in \
+      der Reihe, wo sich die Zählweise geändert hat, für \
+      {andListIn l (bs.map fun (c, ys) => s!"{proseName l c} ({yearRunsIn l ys})")}; die Jahre \
+      davor und danach sind nicht gleich gezählt" }
   if bs.isEmpty then return { value := 0, text := s!"Since {since}, Eurostat flags no break in \
     these series" }
   return { value := bs.size.toFloat, text := s!"Since {since}, Eurostat flags a break in the \
@@ -2085,12 +2960,17 @@ def prevBreaks : Calc Quantity := do
 def spendingRank2019 : Calc Quantity := do
   let r ← compareIn spendingId beforePandemic
   let k ← Calc.need s!"a rank in {beforePandemic}" r.rank
-  return { value := k.toFloat, text := s!"{ordinal k} of {r.count}" }
+  return { value := k.toFloat, text := rankText (← Calc.locale) k r.count }
 
 /-- The countries without spending on prevention in Germany's latest year, as a clause. -/
 def prevMissing : Calc Quantity := do
   let y ← preventionYear
   let r ← compareIn preventionId y
+  if (← Calc.locale) == .de then
+    let text := if r.missing.isEmpty then s!"Jedes Land meldet {y}"
+      else s!"{andListIn .de (r.missing.map (proseName .de))} {if r.missing.size == 1 then "hat" else "haben"} \
+        noch keinen Wert für {y}"
+    return { value := r.missing.size.toFloat, text }
   let text := if r.missing.isEmpty then s!"Every country reports {y}"
     else s!"{andList (r.missing.map fun c => nameOf c)} {if r.missing.size == 1 then "has" else "have"} \
       no figure for {y} yet"
@@ -2104,11 +2984,15 @@ def preventionPeakOf : Calc (Nat × Float × Float) := do
     match a with | some (b : Observation) => if o.value > b.value then some o else a | none => some o)
   let y := o.period.year
   let sh ← Calc.need "a share" (← valueIn focus preventionShareId y)
-  Calc.step "Took the year of Germany's highest spending per person on prevention."
+  Calc.step (tr "Took the year of Germany's highest spending per person on prevention."
+    "Das Jahr der höchsten Präventionsausgaben je Einwohner in Deutschland ausgewählt.")
   return (y, o.value, sh)
 
 def prevPeak : Calc Quantity := do
   let (y, v, sh) ← preventionPeakOf
+  if (← Calc.locale) == .de then
+    return { value := v, text := s!"{formatNumberIn .de v 0} KKS je Einwohner im Jahr {y}, \
+      {formatNumberIn .de sh 1} % der Gesundheitsausgaben" }
   return { value := v, text := s!"{formatNumber v 0} PPS per person in {y}, \
     {formatNumber sh 1}% of its health spending" }
 
@@ -2119,9 +3003,19 @@ def covidPart : Calc Quantity := do
   let t ← Calc.need "testing" (← valueIn focus "health-covid-testing-pps" y)
   let vac ← Calc.need "vaccination" (← valueIn focus "health-covid-vaccination-pps" y)
   let v0 ← Calc.need "prevention in 2019" (← valueIn focus preventionId beforePandemic)
-  Calc.step s!"Took Eurostat's memorandum items for COVID-19 testing and contact tracing and for \
+  let l ← Calc.locale
+  Calc.step (tr s!"Took Eurostat's memorandum items for COVID-19 testing and contact tracing and for \
     vaccination in Germany in {y}, and the rise of spending on prevention from {beforePandemic}."
-    (some "rise = prevention − prevention in 2019")
+    s!"Die nachrichtlichen Positionen von Eurostat für COVID-19-Tests und Kontaktnachverfolgung und \
+      für Impfungen in Deutschland im Jahr {y} herangezogen, und den Anstieg der Präventionsausgaben \
+      seit {beforePandemic}.")
+    (some (formulaIn l "rise = prevention − prevention in 2019"
+      "Anstieg = Prävention − Prävention 2019"))
+  if l == .de then
+    let f (v : Float) := formatNumberIn .de v 0
+    return { value := t + vac, text := s!"{f t} KKS je Einwohner für Tests und \
+      Kontaktnachverfolgung und {f vac} für Impfungen, zusammen {f (t + vac)}, gegenüber einem \
+      Anstieg der Präventionsausgaben um {f (v - v0)} seit {beforePandemic}" }
   return { value := t + vac, text := s!"{formatNumber t 0} PPS per person for testing and contact \
     tracing and {formatNumber vac 0} for vaccination, together {formatNumber (t + vac) 0}, against \
     a rise of spending on prevention by {formatNumber (v - v0) 0} since {beforePandemic}" }
@@ -2132,11 +3026,14 @@ def realChange (id : String) : Calc Quantity := do
   let (_, t) ← Calc.need s!"{id} in real terms" (← Models.transformed focus id "real")
   let a ← Calc.need "2019" ((t.observations.find? (·.period.year == beforePandemic)).map (·.value))
   let b ← Calc.need "latest" t.observations.back?
-  Calc.step s!"Took the change from {beforePandemic} to {b.period.year} in real terms."
-    (some "change = (latest ÷ value of 2019 − 1) × 100")
+  let l ← Calc.locale
+  Calc.step (tr s!"Took the change from {beforePandemic} to {b.period.year} in real terms."
+    s!"Die reale Veränderung von {beforePandemic} bis {b.period.year} berechnet.")
+    (some (formulaIn l "change = (latest ÷ value of 2019 − 1) × 100"
+      "Veränderung = (letzter Wert ÷ Wert von 2019 − 1) × 100"))
   let c := (b.value / a - 1) * 100
   return { value := c, decimals := 0, unit := "%",
-           text := s!"{if c ≥ 0 then "+" else "−"}{formatNumber c.abs 0}%" }
+           text := s!"{if c ≥ 0 then "+" else "−"}{formatNumberIn l c.abs 0}{unitIn l "%"}" }
 
 def prevRealChange : Calc Quantity := realChange preventionNacId
 def healthRealChange : Calc Quantity := realChange nacId
@@ -2157,25 +3054,33 @@ def preventionOverTime : Calc Figure := do
   modify fun t => { t with notes }
   let pys := perf.map (·.year)
   let (lo, hi) := (pys.foldl min (pys[0]?.getD 0), pys.foldl max 0)
-  Calc.note s!"The high performers are chosen on health spending and treatable mortality in each \
+  let l ← Calc.locale
+  Calc.note (tr s!"The high performers are chosen on health spending and treatable mortality in each \
     country's latest year with both ({if lo == hi then toString lo else s!"{lo} to {hi}"}), and \
     shown here in every year."
+    s!"Die leistungsstarken Länder werden nach Gesundheitsausgaben und behandelbarer Sterblichkeit \
+      im letzten Jahr jedes Landes mit beiden Angaben ausgewählt \
+      ({if lo == hi then toString lo else s!"{lo} bis {hi}"}) und hier in jedem Jahr gezeigt.")
   let cs := #[focus] ++ perf.map (·.country)
   let lines ← cs.zipIdx.filterMapM fun (c, i) => do
     return (← Calc.series? c preventionShareId).map fun s =>
-      Line.ofSeries s (nameOf c) (id := c) (since := since)
+      Line.ofSeries s (nameIn l c) (id := c) (since := since)
         (color := some (if c == focus then "--series" else s!"--cat-{i + 1}"))
   let rows ← years.mapM (compareIn preventionShareId)
   missingNote preventionShareId rows
   breakNote preventionShareId since (years.back?.getD 0)
-  Calc.step "Drew the share for Germany and the high performers as published, and the median of \
+  Calc.step (tr "Drew the share for Germany and the high performers as published, and the median of \
     the countries that report it, year by year."
+    "Den Anteil für Deutschland und die leistungsstarken Länder wie veröffentlicht gezeichnet, und \
+      den Median der Länder, die ihn melden, Jahr für Jahr.")
   let medianPoints : Array LinePoint := rows.map fun r =>
     { t := r.year.toFloat + 0.5, v := r.median, period := toString r.year }
   let median : Line :=
     { id := "median", name := "Median", kind := .trend, points := medianPoints }
-  return { title := "Prevention as a share of health spending", kind := .line, decimals := 2,
-           yUnit := "% of health spending", lines := lines.push median }
+  return { title := (tr "Prevention as a share of health spending"
+             "Prävention als Anteil an den Gesundheitsausgaben").get l, kind := .line, decimals := 2,
+           yUnit := (tr "% of health spending" "% der Gesundheitsausgaben").get l,
+           lines := lines.push median }
 
 /-- The sub-functions of prevention, with the series of each and a colour. The sixth, preparing
 for disasters and emergencies (HC.6.6), is not reported by Germany and is left in what is not
@@ -2203,42 +3108,52 @@ def preventionSplits (parts : Array (String × Array String × String)) (year : 
     let vals ← parts.mapM fun (_, ids, _) => ids.mapM (valueIn c · year)
     let (items, rest) := breakdown total vals
     return some (c, total, items, rest)
-  Calc.step s!"Split each country's spending per person on prevention in {year} by {what}; what \
-    the parts leave is shown as not split." (some "not split = total − Σ parts")
+  Calc.step (tr s!"Split each country's spending per person on prevention in {year} by {what}; what \
+    the parts leave is shown as not split."
+    s!"Die Präventionsausgaben je Einwohner jedes Landes im Jahr {year} nach \
+      {if what == "programme" then "Art des Programms" else "Finanzierungssystem"} aufgeteilt; \
+      was die Teile übrig lassen, ist als nicht aufgeteilt gezeigt.")
+    (some (formulaIn (← Calc.locale) "not split = total − Σ parts" "nicht aufgeteilt = Summe − Σ Teile"))
   return rows
 
 /-- Spending on prevention by the parts given, stacked, in a year. -/
-def preventionStacked (title : String) (parts : Array (String × Array String × String))
+def preventionStacked (title : LText) (parts : Array (String × Array String × String))
     (year : Nat) (what restName : String) : Calc Figure := do
+  let l ← Calc.locale
   let rows ← preventionSplits parts year what
-  Calc.cite gmeinder
+  citeGmeinder
   let none' := rows.filter fun (_, _, items, _) => items.all Option.isNone
   let absent := countries.filter fun c => !rows.any (·.1 == c)
   unless absent.isEmpty do
-    Calc.note s!"Without spending on prevention for {year}: {andList (absent.map nameOf)}."
+    Calc.note (tr s!"Without spending on prevention for {year}: {andList (absent.map nameOf)}."
+      s!"Ohne Präventionsausgaben für {year}: {andListIn l (absent.map (proseName l))}.")
   unless none'.isEmpty do
-    Calc.note s!"Reporting no split by {what} for {year}, and so shown as not split: \
+    Calc.note (tr s!"Reporting no split by {what} for {year}, and so shown as not split: \
       {andList (none'.map (nameOf ·.1))}."
+      s!"Ohne Aufteilung nach {if what == "programme" then "Art des Programms" else "Finanzierungssystem"} \
+        für {year} und daher als nicht aufgeteilt gezeigt: {andListIn l (none'.map (proseName l ·.1))}.")
   let rows := rows.qsort (·.2.1 > ·.2.1)
   return {
-    title, kind := .bars, decimals := 0, xUnit := "PPS per person",
-    segments := (parts.map fun (n, _, col) => ({ name := n, color := col } : Segment)).push
-      { name := restName, color := "--marker" },
+    title := title.get l, kind := .bars, decimals := 0, xUnit := ppsUnit l,
+    segments := (parts.map fun (n, _, col) => ({ name := partLabel l n, color := col } : Segment)).push
+      { name := partLabel l restName, color := "--marker" },
     rows := rows.map fun (c, total, items, rest) =>
-      { id := c, label := nameOf c, values := (items.map (·.getD 0)).push rest,
-        emphasis := c == focus, note := some s!"{formatNumber total 0} ({year})" } }
+      { id := c, label := nameIn l c, values := (items.map (·.getD 0)).push rest,
+        emphasis := c == focus, note := some s!"{formatNumberIn l total 0} ({year})" } }
 
 def preventionByPart : Calc Figure := do
-  preventionStacked "What prevention pays for, before the pandemic" preventionParts beforePandemic
-    "programme" "Not split"
+  preventionStacked (tr "What prevention pays for, before the pandemic"
+    "Wofür die Präventionsausgaben verwendet werden, vor der Pandemie") preventionParts
+    beforePandemic "programme" "Not split"
 
 def preventionByPartLatest : Calc Figure := do
-  preventionStacked "What prevention pays for, latest year" preventionParts (← preventionYear)
-    "programme" "Not split"
+  preventionStacked (tr "What prevention pays for, latest year"
+    "Wofür die Präventionsausgaben verwendet werden, im letzten Jahr") preventionParts
+    (← preventionYear) "programme" "Not split"
 
 def preventionByPayer : Calc Figure := do
-  preventionStacked "Who pays for prevention" preventionPayers (← preventionYear) "financing scheme"
-    "Voluntary insurance, charities and other"
+  preventionStacked (tr "Who pays for prevention" "Wer die Prävention bezahlt") preventionPayers
+    (← preventionYear) "financing scheme" "Voluntary insurance, charities and other"
 
 /-- Germany and the median of one part of prevention in a year, over the countries that report
 it; and Germany's rank among them. -/
@@ -2247,7 +3162,8 @@ def partIn (parts : Array (String × Array String × String)) (name : String) (y
   let rows ← preventionSplits parts year what
   let some i := parts.findIdx? (·.1 == name) | throw s!"no part {name}"
   let vals := rows.filterMap fun (c, _, items, _) => (items[i]?.join).map (c, ·)
-  Calc.uses Models.median s!"Took the median of {name.toLower} over the countries that report it."
+  Calc.uses Models.median (tr s!"Took the median of {name.toLower} over the countries that report it."
+    s!"Den Median für {partProse .de name} über die Länder gebildet, die Angaben dazu melden.")
   let m ← Calc.need s!"a median of {name}" (median? (vals.map (·.2)))
   return ((vals.find? (·.1 == focus)).map (·.2), m, rank? vals focus, vals.size)
 
@@ -2257,18 +3173,20 @@ def preventionPartTable : Calc Figure := do
   let rows ← preventionParts.mapM fun (n, _, _) => do
     return (n, ← partIn preventionParts n beforePandemic "programme",
       ← partIn preventionParts n y "programme")
+  let l ← Calc.locale
   let num (v : Option Float) : Cell := match v with
-    | some v => { text := formatNumber v 1, value := some v }
+    | some v => { text := formatNumberIn l v 1, value := some v }
     | none => { text := "–" }
   let rank (k : Option Nat) (n : Nat) : Cell := match k with
-    | some k => { text := s!"{k} of {n}", value := some k.toFloat }
-    | none => { text := s!"– of {n}" }
+    | some k => { text := ofText l (toString k) n, value := some k.toFloat }
+    | none => { text := ofText l "–" n }
   return {
-    title := "Germany and the median on each kind of prevention", kind := .table,
-    columns := #["", s!"Germany, {beforePandemic}", "Median", "Germany's rank",
-      s!"Germany, {y}", "Median", "Germany's rank"],
+    title := (tr "Germany and the median on each kind of prevention"
+      "Deutschland und der Median bei jeder Art der Prävention").get l, kind := .table,
+    columns := #["", s!"{nameIn l focus}, {beforePandemic}", "Median", rankColumn l,
+      s!"{nameIn l focus}, {y}", "Median", rankColumn l],
     cells := rows.map fun (n, (a, m, k, c), (b, m', k', c')) =>
-      #[{ text := n }, num a, num (some m), rank k c, num b, num (some m'), rank k' c'] }
+      #[{ text := partLabel l n }, num a, num (some m), rank k c, num b, num (some m'), rank k' c'] }
 
 /-- The parts of prevention on which Germany spent more than the median in 2019, the largest gap
 first, as prose with the amounts. -/
@@ -2276,12 +3194,17 @@ def partsAboveMedian : Calc Quantity := do
   let rows ← preventionParts.filterMapM fun (n, _, _) => do
     let (v, m, _, _) ← partIn preventionParts n beforePandemic "programme"
     return v.bind fun v => if v > m then some (n, v, m) else none
-  Calc.step "Took the kinds of prevention on which Germany spent more than the median, the largest \
-    gap first." (some "gap = Germany − median > 0")
+  let l ← Calc.locale
+  Calc.step (tr "Took the kinds of prevention on which Germany spent more than the median, the largest \
+    gap first." "Die Arten der Prävention ausgewählt, für die Deutschland mehr ausgab als der Median, \
+      den größten Abstand zuerst.")
+    (some (formulaIn l "gap = Germany − median > 0" "Abstand = Deutschland − Median > 0"))
   let rows := rows.qsort fun a b => a.2.1 - a.2.2 > b.2.1 - b.2.2
   return { value := rows.size.toFloat,
-           text := andList (rows.map fun (n, v, m) =>
-             s!"{n.toLower} ({formatNumber v 0} PPS against {formatNumber m 0})") }
+           text := if l == .en then andList (rows.map fun (n, v, m) =>
+               s!"{n.toLower} ({formatNumber v 0} PPS against {formatNumber m 0})")
+             else andListIn l (rows.map fun (n, v, m) =>
+               s!"{partProse l n} ({formatNumberIn l v 0} KKS gegenüber {formatNumberIn l m 0})") "" }
 
 /-- The kinds of prevention that grew most in Germany from 2019 to a year, the `n` largest rises
 first, as prose with the amounts. -/
@@ -2291,10 +3214,19 @@ def partGrowthTo (y : Nat) (n : Nat) : Calc Quantity := do
     let some a ← valueIn focus id beforePandemic | return none
     let some b ← valueIn focus id y | return none
     return some (name, a, b)
-  Calc.step s!"Took the change of each kind of prevention in Germany from {beforePandemic} to {y}, \
-    and the largest." (some "change = value in the year − value of 2019")
+  let l ← Calc.locale
+  Calc.step (tr s!"Took the change of each kind of prevention in Germany from {beforePandemic} to {y}, \
+    and the largest."
+    s!"Die Veränderung jeder Art der Prävention in Deutschland von {beforePandemic} bis {y} \
+      berechnet, und die größte.")
+    (some (formulaIn l "change = value in the year − value of 2019"
+      "Veränderung = Wert im Jahr − Wert von 2019"))
   let top := (rows.qsort fun a b => a.2.2 - a.2.1 > b.2.2 - b.2.1).extract 0 n
   if top.isEmpty then throw "no kinds of prevention"
+  if l == .de then
+    return { value := top.size.toFloat,
+             text := andListIn l (top.map fun (name, a, b) => s!"{partProse l name} (von \
+               {formatNumberIn l a 0} auf {formatNumberIn l b 0} KKS je Einwohner)") "" }
   return { value := top.size.toFloat,
            text := andList (top.map fun (name, a, b) => s!"{name.toLower} (from \
              {formatNumber a 0} to {formatNumber b 0} PPS per person)") }
@@ -2309,8 +3241,17 @@ def payerShare (name : String) (year : Option Nat) : Calc Quantity := do
   let some i := preventionPayers.findIdx? (·.1 == name) | throw s!"no payer {name}"
   let (_, total, items, _) ← Calc.need focus (rows.find? (·.1 == focus))
   let v ← Calc.need s!"{name} in {focus}" (items[i]?.join)
-  Calc.step s!"Divided what {name.toLower} paid for prevention in Germany by all its spending on \
-    prevention, {y}." (some "share = payer ÷ prevention × 100")
+  let (payerDe, paidDe) := match name with
+    | "Government" => ("der Staat", "zahlte")
+    | "Compulsory insurance" => ("die Pflichtversicherung", "zahlte")
+    | "Employers" => ("die Arbeitgeber", "zahlten")
+    | _ => ("die Haushalte", "zahlten")
+  Calc.step (tr s!"Divided what {name.toLower} paid for prevention in Germany by all its spending on \
+    prevention, {y}."
+    s!"Was {payerDe} in Deutschland für Prävention {paidDe}, durch alle Präventionsausgaben \
+      Deutschlands geteilt, {y}.")
+    (some (formulaIn (← Calc.locale) "share = payer ÷ prevention × 100"
+      "Anteil = Zahler ÷ Prävention × 100"))
   return { value := v / total * 100, decimals := 0, unit := "%" }
 
 def insuranceShare : Calc Quantity := payerShare "Compulsory insurance" none
@@ -2331,16 +3272,31 @@ def employerShareMedian : Calc Quantity := do
   let some i := preventionPayers.findIdx? (·.1 == "Employers") | throw "no employers"
   let shares := rows.filterMap fun (c, total, items, _) =>
     (items[i]?.join).map fun v => (c, v / total * 100)
-  Calc.uses Models.median "Took the median of employers' share of spending on prevention over the \
-    countries that report it." (some "share = employers ÷ prevention × 100")
+  let l ← Calc.locale
+  Calc.uses Models.median (tr "Took the median of employers' share of spending on prevention over the \
+    countries that report it."
+    "Den Median des Anteils der Arbeitgeber an den Präventionsausgaben über die Länder gebildet, \
+      die ihn melden.")
+    (some (formulaIn l "share = employers ÷ prevention × 100" "Anteil = Arbeitgeber ÷ Prävention × 100"))
   let m ← Calc.need "a median" (median? (shares.map (·.2)))
   let top := ((shares.qsort (·.2 > ·.2)).extract 0 3).map fun (c, v) =>
     s!"{nameOf c} ({formatNumber v 0}%)"
   -- countries that report (almost) nothing from employers probably lack the data (Gmeinder et al.,
   -- paragraph 40), so the median is also given without them
   let (few, rest) := shares.partition (·.2 < nearZeroShare)
-  Calc.uses Models.median s!"Took the median again without the countries where employers paid \
+  Calc.uses Models.median (tr s!"Took the median again without the countries where employers paid \
     less than {formatNumber nearZeroShare 0}% of spending on prevention."
+    s!"Den Median noch einmal ohne die Länder gebildet, in denen die Arbeitgeber weniger als \
+      {formatNumberIn .de nearZeroShare 0} % der Präventionsausgaben zahlten.")
+  if l == .de then
+    let top := ((shares.qsort (·.2 > ·.2)).extract 0 3).map fun (c, v) =>
+      s!"{proseName l c} ({formatNumberIn l v 0} %)"
+    let none' := if few.all (·.2 == 0) then "keine" else "fast keine"
+    let without := if few.isEmpty || rest.isEmpty then "" else
+      s!" ({formatNumberIn l ((median? (rest.map (·.2))).getD m) 0} % ohne \
+        {andListIn l (few.map (proseName l ·.1))}, die {none'} melden)"
+    return { value := m, decimals := 0, unit := "%",
+             text := s!"{formatNumberIn l m 0} %{without}, am höchsten in {andListIn l top}" }
   let none' := if few.all (·.2 == 0) then "none" else "almost none"
   let without := if few.isEmpty || rest.isEmpty then "" else
     s!" ({formatNumber ((median? (rest.map (·.2))).getD m) 0}% without \
@@ -2352,6 +3308,7 @@ def employerShareMedian : Calc Quantity := do
 def governmentSharePeak : Calc Quantity := do
   let (y, _, _) ← preventionPeakOf
   let q ← payerShare "Government" (some y)
+  if (← Calc.locale) == .de then return { q with text := s!"{formatNumberIn .de q.value 0} % im Jahr {y}" }
   return { q with text := s!"{formatNumber q.value 0}% in {y}" }
 
 /-! ### Prevention and outcomes -/
@@ -2378,63 +3335,93 @@ def preventionPoints (outcomeId : String) (lens : Lens) (share := false) :
       else missing := missing.push c
     | _, _ => missing := missing.push c
   let outcome := indicatorName outcomeId
-  Calc.step s!"Took each country's spending on prevention {if share then "as a share of its health \
+  let l ← Calc.locale
+  Calc.step (tr s!"Took each country's spending on prevention {if share then "as a share of its health \
     spending" else if lens == .pps then "per person, in purchasing power standards" else "per \
     person as a share of the average annual wage, both in national currency"}, and its \
     {outcome}, both in {y}, the last year before the pandemic."
+    s!"Für jedes Land die Präventionsausgaben {if share then "als Anteil an seinen \
+      Gesundheitsausgaben" else if lens == .pps then "je Einwohner in Kaufkraftstandards" else "je \
+      Einwohner als Anteil am durchschnittlichen Jahreslohn, beide in Landeswährung,"} und \
+      {(deName outcomeId).acc} herangezogen, beide im Jahr {y}, dem letzten Jahr vor der Pandemie.")
   if lens == .wages && !share then
-    Calc.uses Models.spendingInWages "Divided spending on prevention per person by the average \
+    Calc.uses Models.spendingInWages (tr "Divided spending on prevention per person by the average \
       annual wage per full-time employee, both in national currency, in the same year."
-      (some "prevention in wages = prevention per person ÷ average annual wage × 100")
+      "Die Präventionsausgaben je Einwohner durch den durchschnittlichen Jahreslohn je \
+        Vollzeitbeschäftigten geteilt, beide in Landeswährung und im selben Jahr.")
+      (some (formulaIn l "prevention in wages = prevention per person ÷ average annual wage × 100"
+        "Prävention in Löhnen = Prävention je Einwohner ÷ durchschnittlicher Jahreslohn × 100"))
   unless missing.isEmpty do
-    Calc.note s!"Without both figures for {y}: {andList (missing.map nameOf)}."
+    Calc.note (tr s!"Without both figures for {y}: {andList (missing.map nameOf)}."
+      s!"Ohne beide Angaben für {y}: {andListIn l (missing.map (proseName l))}.")
   breakNote (if share then preventionShareId else if lens == .pps then preventionId
     else preventionNacId) (← preventionSince) y
   return pts
 
-def preventionScatter (title outcomeId : String) (lowerIsBetter : Bool) (lens : Lens) :
+def preventionScatter (title : LText) (outcomeId : String) (lowerIsBetter : Bool) (lens : Lens) :
     Calc Figure := do
+  let l ← Calc.locale
   let pts ← preventionPoints outcomeId lens
-  let (unit, d) := if lens == .pps then ("spending on prevention per person, PPS", 0)
-    else ("spending on prevention per person, % of the average annual wage", 2)
-  let describe (v : Float) := if lens == .pps then s!"{formatNumber v 0} PPS per person"
-    else s!"{formatNumber v 2}% of the average wage per person"
-  outcomeScatter title pts outcomeId lowerIsBetter unit d describe "spending on prevention"
+  let (unit, d) := if lens == .pps then
+      ((tr "spending on prevention per person, PPS" "Präventionsausgaben je Einwohner, KKS").get l, 0)
+    else ((tr "spending on prevention per person, % of the average annual wage"
+      "Präventionsausgaben je Einwohner, % des durchschnittlichen Jahreslohns").get l, 2)
+  let describe (v : Float) := match l with
+    | .en => if lens == .pps then s!"{formatNumber v 0} PPS per person"
+      else s!"{formatNumber v 2}% of the average wage per person"
+    | .de => if lens == .pps then s!"{formatNumberIn l v 0} KKS je Einwohner"
+      else s!"{formatNumberIn l v 2} % des Durchschnittslohns je Einwohner"
+  outcomeScatter (title.get l) pts outcomeId lowerIsBetter unit d describe
+    (tr "spending on prevention" "Präventionsausgaben")
 
 def preventionMortality : Calc Figure :=
-  preventionScatter "Prevention and preventable mortality, 2019" "preventable-mortality" true .pps
+  preventionScatter (tr "Prevention and preventable mortality, 2019"
+    "Prävention und durch Prävention vermeidbare Sterblichkeit, 2019") "preventable-mortality" true .pps
 
 def preventionMortalityWages : Calc Figure :=
-  preventionScatter "Prevention in wages and preventable mortality, 2019" "preventable-mortality"
-    true .wages
+  preventionScatter (tr "Prevention in wages and preventable mortality, 2019"
+    "Prävention in Löhnen und durch Prävention vermeidbare Sterblichkeit, 2019")
+    "preventable-mortality" true .wages
 
 def preventionHealthyYears : Calc Figure :=
-  preventionScatter "Prevention and healthy life years at birth, 2019" "healthy-life-years" false
-    .pps
+  preventionScatter (tr "Prevention and healthy life years at birth, 2019"
+    "Prävention und gesunde Lebensjahre bei Geburt, 2019") "healthy-life-years" false .pps
 
 /-- The fit of preventable mortality on spending on prevention in 2019. -/
 def preventionFit (lens : Lens) (share := false) : Calc (Array Point × Stats.LinearFit) := do
   let pts ← preventionPoints "preventable-mortality" lens share
   let f ← Calc.need "a regression line" (fit? pts)
-  Calc.uses Models.healthRegression "Fitted preventable mortality against the logarithm of spending \
-    on prevention by least squares." (some "mortality = a + b · ln(prevention) + residual")
+  Calc.uses Models.healthRegression (tr "Fitted preventable mortality against the logarithm of spending \
+    on prevention by least squares."
+    "Eine Regressionsgerade der durch Prävention vermeidbaren Sterblichkeit auf den Logarithmus der \
+      Präventionsausgaben nach der Methode der kleinsten Quadrate angepasst.")
+    (some (formulaIn (← Calc.locale) "mortality = a + b · ln(prevention) + residual"
+      "Sterblichkeit = a + b · ln(Prävention) + Residuum"))
   return (pts, f)
 
 /-- R², the p-value and the number of countries of a fit, as prose. -/
-def fitText (f : Stats.LinearFit) : String :=
+def fitText (f : Stats.LinearFit) (l : Locale := .en) : String :=
   let p := f.slopePValue
-  s!"R² = {formatNumber f.r2 2}, {if p < 0.001 then "p < 0.001" else s!"p = {formatNumber p 3}"}, \
+  match l with
+  | .en => s!"R² = {formatNumber f.r2 2}, {if p < 0.001 then "p < 0.001" else s!"p = {formatNumber p 3}"}, \
     {f.n} countries"
+  | .de => s!"R² = {formatNumberIn l f.r2 2}, \
+    {if p < 0.001 then "p < 0,001" else s!"p = {formatNumberIn l p 3}"}, {f.n} Länder"
 
 def prevFitPps : Calc Quantity := do
   let (_, f) ← preventionFit .pps
-  return { value := f.r2, text := fitText f }
+  return { value := f.r2, text := fitText f (← Calc.locale) }
 
 /-- The line in wages against the line in PPS: weaker or stronger, with both fits. -/
 def prevFitWages : Calc Quantity := do
   let (_, f) ← preventionFit .wages
   let (_, g) ← preventionFit .pps
-  Calc.step "Compared R² of the line in wages with that of the line in PPS."
+  let l ← Calc.locale
+  Calc.step (tr "Compared R² of the line in wages with that of the line in PPS."
+    "R² der Geraden in Löhnen mit dem der Geraden in KKS verglichen.")
+  if l == .de then
+    return { value := f.r2, text := s!"{if f.r2 < g.r2 then "schwächer" else "stärker"} \
+      ({fitText f l}, gegenüber R² = {formatNumberIn l g.r2 2} in KKS)" }
   return { value := f.r2, text := s!"{if f.r2 < g.r2 then "weaker" else "stronger"} \
     ({fitText f}, against R² = {formatNumber g.r2 2} in PPS)" }
 
@@ -2442,8 +3429,13 @@ def prevFitWages : Calc Quantity := do
 a clause on how much of the spread it explains. -/
 def prevFitShare : Calc Quantity := do
   let (_, f) ← preventionFit .pps (share := true)
+  let l ← Calc.locale
+  Calc.step (tr "Described R² below 0.05 as almost none of the spread, below 0.25 as little."
+    "R² unter 0,05 als fast nichts von der Streuung beschrieben, unter 0,25 als wenig.")
+  if l == .de then
+    let how := if f.r2 < 0.05 then "fast nichts" else if f.r2 < 0.25 then "wenig" else "viel"
+    return { value := f.r2, text := s!"erklärt {how} von der Streuung ({fitText f l})" }
   let how := if f.r2 < 0.05 then "almost none" else if f.r2 < 0.25 then "little" else "much"
-  Calc.step "Described R² below 0.05 as almost none of the spread, below 0.25 as little."
   return { value := f.r2, text := s!"explains {how} of the spread ({fitText f})" }
 
 /-- The sign of the slope of a fit: whether more spending goes with lower mortality. -/
@@ -2452,13 +3444,22 @@ def slopeWord (f : Stats.LinearFit) : String :=
 
 def prevSlopePps : Calc Quantity := do
   let (_, f) ← preventionFit .pps
-  Calc.uses Models.healthRegression "Took the slope of the line times ln 2: the change in \
-    preventable mortality when spending on prevention doubles." (some "b · ln 2")
+  Calc.uses Models.healthRegression (tr "Took the slope of the line times ln 2: the change in \
+    preventable mortality when spending on prevention doubles."
+    "Die Steigung der Geraden mal ln 2 berechnet: die Änderung der durch Prävention vermeidbaren \
+      Sterblichkeit, wenn sich die Präventionsausgaben verdoppeln.") (some "b · ln 2")
+  if (← Calc.locale) == .de then
+    return { value := f.slope * Float.log 2, text := s!"einer \
+      {if f.slope < 0 then "niedrigeren" else "höheren"} durch Prävention vermeidbaren \
+      Sterblichkeit einher, um {formatNumberIn .de (f.slope * Float.log 2).abs 0} Todesfälle je \
+      100.000" }
   return { value := f.slope * Float.log 2, text := s!"{slopeWord f} preventable mortality, by \
     {formatNumber (f.slope * Float.log 2).abs 0} deaths per 100,000" }
 
 def prevSlopeShare : Calc Quantity := do
   let (_, f) ← preventionFit .pps (share := true)
+  if (← Calc.locale) == .de then
+    return { value := f.slope, text := if f.slope < 0 then "niedrigerer" else "höherer" }
   return { value := f.slope, text := slopeWord f }
 
 /-- The share of the spread in preventable mortality in 2019 that health spending as a whole
@@ -2468,10 +3469,18 @@ def totalSpendingFit : Calc Quantity := do
   let tot ← pts.filterMapM fun p => do
     return (← valueIn p.country spendingId beforePandemic).map fun s => { p with spending := s }
   let f ← Calc.need "a regression line" (fit? tot)
-  Calc.uses Models.healthRegression "Fitted preventable mortality in 2019 against the logarithm of \
-    all health spending per person in PPS, for the same countries." (some "mortality = a + b · \
-    ln(health spending) + residual")
+  let l ← Calc.locale
+  Calc.uses Models.healthRegression (tr "Fitted preventable mortality in 2019 against the logarithm of \
+    all health spending per person in PPS, for the same countries."
+    "Eine Regressionsgerade der durch Prävention vermeidbaren Sterblichkeit 2019 auf den Logarithmus \
+      aller Gesundheitsausgaben je Einwohner in KKS angepasst, für dieselben Länder.")
+    (some (formulaIn l "mortality = a + b · ln(health spending) + residual"
+      "Sterblichkeit = a + b · ln(Gesundheitsausgaben) + Residuum"))
   let (_, g) ← preventionFit .pps
+  if l == .de then
+    return { value := f.r2, text := s!"{if f.r2 > g.r2 then "mehr" else "weniger"} von der Streuung \
+      der durch Prävention vermeidbaren Sterblichkeit als die Präventionsausgaben: {fitText f l}, \
+      gegenüber R² = {formatNumberIn l g.r2 2}" }
   return { value := f.r2, text := s!"{if f.r2 > g.r2 then "more" else "less"} of the spread of \
     preventable mortality than spending on prevention does: {fitText f}, against R² = \
     {formatNumber g.r2 2}" }
@@ -2484,9 +3493,12 @@ def preventionWithTotal : Calc Quantity := do
     return (← valueIn p.country spendingId beforePandemic).map fun s =>
       (Float.log s, Float.log p.spending)
   let f ← Calc.need "a regression line" (Stats.ols? xy)
-  Calc.step "Fitted the logarithm of spending on prevention against the logarithm of all health \
-    spending per person, both in PPS, in 2019." (some "ln(prevention) = a + b · ln(health \
-    spending)")
+  Calc.step (tr "Fitted the logarithm of spending on prevention against the logarithm of all health \
+    spending per person, both in PPS, in 2019."
+    "Eine Regressionsgerade des Logarithmus der Präventionsausgaben auf den Logarithmus aller \
+      Gesundheitsausgaben je Einwohner angepasst, beide in KKS, 2019.")
+    (some (formulaIn (← Calc.locale) "ln(prevention) = a + b · ln(health spending)"
+      "ln(Prävention) = a + b · ln(Gesundheitsausgaben)"))
   return { value := f.r2 * 100, decimals := 0, unit := "%" }
 
 /-- Preventable mortality in 2019 against the logarithms of health spending as a whole and of
@@ -2502,10 +3514,16 @@ def preventionWithinTotal (year : Nat) :
     if let (some o, some t, some v) := (o, t, v) then
       if t > 0 && v > 0 then rows := rows.push (Float.log t, Float.log v, o)
   breakNote preventionId (← preventionSince) year
-  Calc.uses Models.healthRegression s!"Fitted preventable mortality in {beforePandemic} against \
+  Calc.uses Models.healthRegression (tr s!"Fitted preventable mortality in {beforePandemic} against \
     the logarithms of health spending as a whole and of spending on prevention, both per person \
     in PPS in {year}, by least squares, for the countries with all three; and against each alone."
-    (some "mortality = a + b₁ · ln(health spending) + b₂ · ln(prevention) + residual")
+    s!"Die durch Prävention vermeidbare Sterblichkeit {beforePandemic} nach der Methode der \
+      kleinsten Quadrate auf die Logarithmen der gesamten Gesundheitsausgaben und der \
+      Präventionsausgaben regressiert, beide je Einwohner in KKS im Jahr {year}, für die Länder \
+      mit allen drei Angaben; und auf jede allein.")
+    (some (formulaIn (← Calc.locale)
+      "mortality = a + b₁ · ln(health spending) + b₂ · ln(prevention) + residual"
+      "Sterblichkeit = a + b₁ · ln(Gesundheitsausgaben) + b₂ · ln(Prävention) + Residuum"))
   let f ← Calc.need "a fit on both" (Stats.ols2? rows)
   let total ← Calc.need "a line" (Stats.ols? (rows.map fun (t, _, o) => (t, o)))
   let prev ← Calc.need "a line" (Stats.ols? (rows.map fun (_, v, o) => (v, o)))
@@ -2513,19 +3531,35 @@ def preventionWithinTotal (year : Nat) :
 
 /-- The slope of spending on prevention, health spending held fixed, as a clause: the change in
 preventable mortality when it doubles, and its p-value. -/
-def heldFixedText (f : Stats.PlaneFit) : String :=
+def heldFixedText (f : Stats.PlaneFit) (l : Locale := .en) : String :=
   let p := f.pValue2
-  s!"{if f.slope2 < 0 then "lower" else "higher"} preventable mortality, by \
+  match l with
+  | .en => s!"{if f.slope2 < 0 then "lower" else "higher"} preventable mortality, by \
     {formatNumber (f.slope2 * Float.log 2).abs 0} deaths per 100,000 when it doubles \
     ({if p < 0.001 then "p < 0.001" else s!"p = {formatNumber p 2}"}, {f.n} countries)"
+  | .de => s!"einer {if f.slope2 < 0 then "niedrigeren" else "höheren"} durch Prävention \
+    vermeidbaren Sterblichkeit einher, um {formatNumberIn l (f.slope2 * Float.log 2).abs 0} \
+    Todesfälle je 100.000 bei einer Verdopplung \
+    ({if p < 0.001 then "p < 0,001" else s!"p = {formatNumberIn l p 2}"}, {f.n} Länder)"
 
 /-- Whether the association of spending on prevention with preventable mortality in 2019 is that
 of health spending as a whole: the slope of prevention with health spending held fixed. -/
 def prevPartialFit : Calc Quantity := do
   let (f, total, _) ← preventionWithinTotal beforePandemic
-  Calc.uses Models.healthRegression "Took the slope of prevention times ln 2, health spending held \
+  let l ← Calc.locale
+  Calc.uses Models.healthRegression (tr "Took the slope of prevention times ln 2, health spending held \
     fixed; described the association as largely that of health spending as a whole if its \
-    p-value is 0.05 or more." (some "b₂ · ln 2")
+    p-value is 0.05 or more."
+    "Die Steigung der Prävention mal ln 2 berechnet, bei festgehaltenen Gesundheitsausgaben; den \
+      Zusammenhang als weitgehend den der gesamten Gesundheitsausgaben beschrieben, wenn ihr \
+      p-Wert 0,05 oder mehr beträgt.") (some "b₂ · ln 2")
+  if l == .de then
+    let how := if f.pValue2 ≥ 0.05 then "weitgehend" else "nur zum Teil"
+    return { value := f.slope2 * Float.log 2, text := s!"{how} derjenige der gesamten \
+      Gesundheitsausgaben: Bei festgehaltenen Gesundheitsausgaben gehen höhere Präventionsausgaben \
+      mit {heldFixedText f l}, und beide zusammen erklären R² = {formatNumberIn l f.r2 2} der \
+      Streuung der durch Prävention vermeidbaren Sterblichkeit, gegenüber \
+      {formatNumberIn l total.r2 2} für die Gesundheitsausgaben allein" }
   let how := if f.pValue2 ≥ 0.05 then "largely" else "only in part"
   return { value := f.slope2 * Float.log 2, text := s!"{how} that of health spending as a whole: with health spending held fixed, more \
     spending on prevention goes with {heldFixedText f}, and the two together explain R² = \
@@ -2542,8 +3576,18 @@ def prevLagFit : Calc Quantity := do
   let y := beforePandemic - lagYears
   let (f, _, prev) ← preventionWithinTotal y
   let (_, same) ← preventionFit .pps
-  Calc.step s!"Compared R² of the line on spending of {y} with that on spending of \
+  let l ← Calc.locale
+  Calc.step (tr s!"Compared R² of the line on spending of {y} with that on spending of \
     {beforePandemic}."
+    s!"R² der Geraden auf die Ausgaben von {y} mit dem der Geraden auf die Ausgaben von \
+      {beforePandemic} verglichen.")
+  if l == .de then
+    return { value := prev.r2, text := s!"Den Präventionsausgaben von {y} gegenübergestellt, \
+      {countWordIn l lagYears} Jahre früher, folgt die durch Prävention vermeidbare Sterblichkeit \
+      von {beforePandemic} der Geraden {if prev.r2 > same.r2 then "enger" else "weniger eng"} \
+      ({fitText prev l}, gegenüber R² = {formatNumberIn l same.r2 2} für dasselbe Jahr); doch bei \
+      festgehaltenen Gesundheitsausgaben von {y} gehen höhere Präventionsausgaben mit \
+      {heldFixedText f l}" }
   return { value := prev.r2, text := s!"set against spending on prevention in {y}, \
     {countWord lagYears} years earlier, preventable mortality in {beforePandemic} follows the \
     line {if prev.r2 > same.r2 then "more" else "less"} closely ({fitText prev}, against \
@@ -2553,30 +3597,44 @@ def prevLagFit : Calc Quantity := do
 def prevFocusResidual : Calc Quantity := do
   let (pts, f) ← preventionFit .pps
   let p ← Calc.need focus (pts.find? (·.country == focus))
-  Calc.uses Models.healthRegression "Took Germany's preventable mortality less the value of the \
-    line at its spending on prevention." (some "residual = mortality − (a + b · ln(prevention))")
-  return lineSide (residual f p)
+  let l ← Calc.locale
+  Calc.uses Models.healthRegression (tr "Took Germany's preventable mortality less the value of the \
+    line at its spending on prevention."
+    "Die durch Prävention vermeidbare Sterblichkeit Deutschlands abzüglich des Werts der Geraden bei \
+      seinen Präventionsausgaben berechnet.")
+    (some (formulaIn l "residual = mortality − (a + b · ln(prevention))"
+      "Residuum = Sterblichkeit − (a + b · ln(Prävention))"))
+  return lineSide (residual f p) l
 
 def prevFocusResidualWages : Calc Quantity := do
   let (pts, f) ← preventionFit .wages
   let p ← Calc.need focus (pts.find? (·.country == focus))
-  Calc.uses Models.healthRegression "Took Germany's preventable mortality less the value of the \
-    line at its spending on prevention in wages." (some "residual = mortality − (a + b · ln(prevention))")
-  return lineSide (residual f p)
+  let l ← Calc.locale
+  Calc.uses Models.healthRegression (tr "Took Germany's preventable mortality less the value of the \
+    line at its spending on prevention in wages."
+    "Die durch Prävention vermeidbare Sterblichkeit Deutschlands abzüglich des Werts der Geraden bei \
+      seinen Präventionsausgaben in Löhnen berechnet.")
+    (some (formulaIn l "residual = mortality − (a + b · ln(prevention))"
+      "Residuum = Sterblichkeit − (a + b · ln(Prävention))"))
+  return lineSide (residual f p) l
 
 /-- Germany's preventable mortality in 2019, the median and its rank from the best, among the
 countries of the comparison with spending on prevention. -/
 def prevMortality (what : String) : Calc Quantity := do
   let (pts, _) ← preventionFit .pps
-  Calc.uses Models.median "Took the median of preventable mortality in 2019 over the countries \
-    compared, and ranked them from the lowest." (some "rank = 1 + countries with lower mortality")
+  Calc.uses Models.median (tr "Took the median of preventable mortality in 2019 over the countries \
+    compared, and ranked them from the lowest."
+    "Den Median der durch Prävention vermeidbaren Sterblichkeit 2019 über die verglichenen Länder \
+      gebildet und sie vom niedrigsten Wert an geordnet.")
+    (some (formulaIn (← Calc.locale) "rank = 1 + countries with lower mortality"
+      "Rang = 1 + Länder mit niedrigerer Sterblichkeit"))
   let p ← Calc.need focus (pts.find? (·.country == focus))
   match what with
   | "focus" => return { value := p.outcome, decimals := 0 }
   | "median" => return { value := ← Calc.need "a median" (median? (pts.map (·.outcome))), decimals := 0 }
   | _ =>
     let k ← Calc.need "a rank" (rank? (pts.map fun q => (q.country, -q.outcome)) focus)
-    return { value := k.toFloat, text := s!"{ordinal k} of {pts.size}" }
+    return { value := k.toFloat, text := rankText (← Calc.locale) k pts.size }
 
 def prevMortalityFocus : Calc Quantity := prevMortality "focus"
 def prevMortalityMedian : Calc Quantity := prevMortality "median"
@@ -2587,8 +3645,16 @@ and its fit, as a clause. -/
 def prevHlyFit : Calc Quantity := do
   let pts ← preventionPoints "healthy-life-years" .pps
   let f ← Calc.need "a regression line" (fit? pts)
-  Calc.uses Models.healthRegression "Fitted healthy life years at birth against the logarithm of \
-    spending on prevention by least squares." (some "years = a + b · ln(prevention) + residual")
+  let l ← Calc.locale
+  Calc.uses Models.healthRegression (tr "Fitted healthy life years at birth against the logarithm of \
+    spending on prevention by least squares."
+    "Eine Regressionsgerade der gesunden Lebensjahre bei Geburt auf den Logarithmus der \
+      Präventionsausgaben nach der Methode der kleinsten Quadrate angepasst.")
+    (some (formulaIn l "years = a + b · ln(prevention) + residual"
+      "Jahre = a + b · ln(Prävention) + Residuum"))
+  if l == .de then
+    return { value := f.slope, text := s!"{if f.slope > 0 then "mehr" else "weniger"} gesunden \
+      Lebensjahren einher ({fitText f l})" }
   return { value := f.slope, text := s!"{if f.slope > 0 then "more" else "fewer"} healthy years \
     ({fitText f})" }
 
@@ -2598,19 +3664,30 @@ def prevHlyResidual : Calc Quantity := do
   let pts ← preventionPoints "healthy-life-years" .pps
   let f ← Calc.need "a regression line" (fit? pts)
   let p ← Calc.need focus (pts.find? (·.country == focus))
-  Calc.uses Models.healthRegression "Took Germany's healthy life years at birth less the value of \
-    the line at its spending on prevention." (some "residual = years − (a + b · ln(prevention))")
+  let l ← Calc.locale
+  Calc.uses Models.healthRegression (tr "Took Germany's healthy life years at birth less the value of \
+    the line at its spending on prevention."
+    "Die gesunden Lebensjahre bei Geburt in Deutschland abzüglich des Werts der Geraden bei seinen \
+      Präventionsausgaben berechnet.")
+    (some (formulaIn l "residual = years − (a + b · ln(prevention))"
+      "Residuum = Jahre − (a + b · ln(Prävention))"))
   let r := residual f p
+  if l == .de then
+    return { value := r, text := s!"{formatNumberIn l r.abs 1} Jahre \
+      {if r > 0 then "über" else "unter"} der Geraden" }
   return { value := r, text := s!"{formatNumber r.abs 1} years \
     {if r > 0 then "above" else "below"} the line" }
 
 /-- The countries on the frontier of spending on prevention and preventable mortality, 2019. -/
 def prevFrontier : Calc Quantity := do
   let (pts, _) ← preventionFit .pps
-  Calc.uses Models.costFrontier "Took the countries no other country beats on both lower spending \
+  Calc.uses Models.costFrontier (tr "Took the countries no other country beats on both lower spending \
     on prevention and lower preventable mortality."
+    "Die Länder ausgewählt, die kein anderes Land zugleich mit niedrigeren Präventionsausgaben und \
+      niedrigerer durch Prävention vermeidbarer Sterblichkeit übertrifft.")
   let ids := Pensions.frontier (pts.map fun p => (p.country, p.spending, -p.outcome))
-  return { value := ids.size.toFloat, text := andList (ids.map nameOf) }
+  let l ← Calc.locale
+  return { value := ids.size.toFloat, text := andListIn l (ids.map (proseName l)) }
 
 /-- The countries that spent less on prevention than Germany in 2019 and had lower preventable
 mortality, as a clause. -/
@@ -2619,8 +3696,19 @@ def prevCheaperBetter : Calc Quantity := do
   let p ← Calc.need focus (pts.find? (·.country == focus))
   let sel := (pts.filter fun q => q.spending < p.spending && q.outcome < p.outcome).qsort
     (·.outcome < ·.outcome)
-  Calc.step "Took the countries that spent less per person on prevention than Germany and had lower \
-    preventable mortality, in 2019." (some "prevention < Germany's ∧ mortality < Germany's")
+  let l ← Calc.locale
+  Calc.step (tr "Took the countries that spent less per person on prevention than Germany and had lower \
+    preventable mortality, in 2019."
+    "Die Länder ausgewählt, die 2019 je Einwohner weniger für Prävention ausgaben als Deutschland und \
+      eine niedrigere durch Prävention vermeidbare Sterblichkeit hatten.")
+    (some (formulaIn l "prevention < Germany's ∧ mortality < Germany's"
+      "Prävention < Deutschland ∧ Sterblichkeit < Deutschland"))
+  if l == .de then
+    let text := match sel.size with
+      | 0 => "kein Land"
+      | 1 | 2 | 3 | 4 => andListIn l (sel.map (proseName l ·.country))
+      | n => s!"{countWordIn l n} der {countWordIn l (pts.size - 1)} anderen Länder"
+    return { value := sel.size.toFloat, text }
   let text := match sel.size with
     | 0 => "no country"
     | 1 | 2 | 3 | 4 => andList (sel.map (nameOf ·.country))
@@ -2630,6 +3718,386 @@ def prevCheaperBetter : Calc Quantity := do
 end Polity.Analyses.Health
 
 open Polity Polity.Doc Polity.Analyses.Health
+
+-- The analysis in German: the same values and figures as the English `doc` below, which, written
+-- with `#doc`, has to end the file.
+#docs (Analysis) Polity.Analyses.Health.docDe "Gesundheitssysteme in Europa" :=
+:::::::
+%%%
+slug := "health"
+date := "2026-12-26"
+summary := "Was Europas Gesundheitssysteme kosten, in Kaufkraft und in Löhnen, und was sie erreichen, gemessen an Sterblichkeit, gesunden Lebensjahren, Zugang und Fehlzeiten; wohin das Geld in Deutschland fließt, im Krankenhaus und außerhalb, wie viel davon Psychotherapie ist, was Deutschland für Prävention ausgibt, gemessen an den durch Prävention vermeidbaren Todesfällen, und was die Länder anders machen, die mit weniger Geld gut abschneiden."
+tags := #["Gesundheit", "Deutschland", "Europa"]
+%%%
+
+Im Jahr {value focusYear}[], dem letzten Jahr mit beiden Angaben, gab Deutschland je Einwohner {value focusSpending}[] für Gesundheit aus, gerechnet in Kaufkraftstandards (KKS), sodass eine Einheit in jedem Land etwa gleich viel kauft. Der Median der verglichenen europäischen Länder lag bei {value medianSpending}[]; {value higherSpenders}[]. Für dieses Geld starben in Deutschland vor dem Alter von 75 Jahren {value focusTreatable}[] von 100.000 Menschen an behandelbaren Ursachen; der Median lag bei {value medianTreatable}[].
+
+Diese Analyse fragt, was Deutschland im Vergleich mit den anderen europäischen Ländern für seine Gesundheitsausgaben erhält und wohin das Geld fließt. Sie vergleicht {value countryCount}[] Länder: jedes Land des Katalogs, das die Gesundheitsausgabenrechnung von Eurostat erfasst, jeweils im letzten Jahr mit Angaben sowohl zu den Ausgaben als auch zur behandelbaren Sterblichkeit.
+
+Die behandelbare Sterblichkeit zählt Todesfälle, die eine rechtzeitige und wirksame Versorgung hätte vermeiden können: an einer Blinddarmentzündung, an Krebs, der früh genug entdeckt wird, an einem Herzinfarkt, der rechtzeitig behandelt wird. Sie ist das Ergebnis, das dem, was ein Gesundheitssystem tut, am nächsten kommt, und Eurostat zählt sie in jedem Land auf dieselbe Weise.
+
+# Kosten und Ergebnis
+%%%
+anchor := "cost-and-outcome"
+%%%
+
+:::figure costMortality
+Jeder Punkt ist ein Land. Die gestrichelte Kurve ist die {model "health-regression"}[Regressionsgerade] der Sterblichkeit auf den Logarithmus der Ausgaben; die gestrichelten geraden Linien sind die Mediane. Die Stufenlinie verbindet die Länder, die kein anderes Land zugleich bei den Ausgaben und bei der Sterblichkeit übertrifft.
+:::
+
+Über die Länder hinweg erklären die Ausgaben {value rSquared}[] der Streuung der behandelbaren Sterblichkeit, und doppelt so hohe Ausgaben gehen mit {value slopeDoubling}[] Todesfällen je 100.000 weniger einher. Vieles davon ist Wohlstand: Reiche Länder geben mehr aus, und ihre Menschen leben gesünder. Deutschland liegt {value focusResidual}[]: {value furtherAbove}[].
+
+:::figure costLife
+Dasselbe für die Lebenserwartung bei Geburt, die von weit mehr abhängt als von der Versorgung: vom Rauchen, von Ernährung, Alkohol und Einkommen.
+:::
+
+:::figure residuals
+Die behandelbare Sterblichkeit abzüglich dessen, was die Gerade für die Ausgaben jedes Landes erwarten lässt. Deutschland ist blau, die leistungsstarken Länder sind grün.
+:::
+
+# In Löhnen gerechnet
+%%%
+anchor := "counted-in-wages"
+%%%
+
+Kaufkraftstandards bereinigen die Ausgaben um das allgemeine Preisniveau: Ein KKS kauft in jedem Land etwa denselben Korb an Waren und Dienstleistungen. Sie beantworten die Frage, wie viel von dem, was die Menschen sonst kaufen könnten, in die Gesundheit fließt, und sie bleiben hier das wichtigste Maß. Versorgung ist aber vor allem die Arbeit von Menschen, und die Löhne unterscheiden sich zwischen den Ländern stärker als die Preise von Waren. Wo die Löhne gemessen an den Preisen niedrig sind, bezahlt ein für Versorgung ausgegebener KKS mehr Stunden von Ärzten und Pflegekräften als dort, wo die Löhne hoch sind. Ökonomen nennen das die Baumolsche Kostenkrankheit: Dienstleistungen, deren Produktivität langsam wächst, kosten dort mehr, wo die Löhne hoch sind.
+
+Eine zweite Sichtweise zählt daher die {model "spending-in-wages"}[Ausgaben in Löhnen]: die Gesundheitsausgaben je Einwohner als Anteil am durchschnittlichen Jahreslohn je Vollzeitbeschäftigten, beide in Landeswährung und im selben Jahr, sodass weder ein Wechselkurs noch eine Kaufkraftparität eingeht. Deutschland gab für die Gesundheit jedes Einwohners {value focusWageShare}[] eines Durchschnittslohns aus; der Median lag bei {value medianWageShare}[].
+
+:::figure costMortalityWages
+Dasselbe wie in der ersten Abbildung, mit den Ausgaben als Anteil am durchschnittlichen Jahreslohn je Vollzeitbeschäftigten.
+:::
+
+Nach den Ausgaben je Einwohner geordnet, von den höchsten an, steht Deutschland in Kaufkraft auf {value focusRankPps}[] und in Löhnen auf {value focusRankWages}[]. Sein Platz ändert sich kaum, und es liegt weiterhin {value focusResidualWages}[]. Andere Länder verschieben sich weit. Ein Land rückt nach oben, wo die Löhne gemessen an seinen allgemeinen Preisen niedrig sind, und nach unten, wo sie hoch sind: am weitesten nach oben rücken {value moversUp}[], am weitesten nach unten {value moversDown}[]. {value commuterNote}[]
+
+Die Ausgaben in Löhnen erklären weniger von der Streuung der behandelbaren Sterblichkeit, {value rSquaredWages}[] statt {value rSquared}[]: Vieles von dem, was die Ausgaben in KKS mit der Sterblichkeit gemeinsam haben, ist Wohlstand, und die Division durch den Lohn nimmt einen Teil des Wohlstands heraus. Nach derselben Regel wie zuvor sind die leistungsstarken Länder in Löhnen: {value performerNamesWages}[]. {value performersChange}[].
+
+:::figure lensTable
+Die Ausgaben je Einwohner jedes Landes in beiden Sichtweisen, im selben Jahr, und sein Rang in jeder, von den höchsten an. Ein Land rückt nach oben, wenn sein Geld im Vergleich zu den anderen mehr Arbeit als Waren kauft.
+:::
+
+Welche Sichtweise die richtige ist, hängt von der Frage ab. Wer fragt, wie viel seiner Mittel ein Land für Gesundheit aufgibt, was seine Menschen sonst hätten kaufen können, für den sind die KKS das richtige Maß, oder der Anteil am BIP. Wer fragt, ob ein Land für sein Geld weniger Versorgung erhält als andere, kommt der Antwort mit der Lohnsicht näher, weil das Geld vor allem Arbeit kauft. Keine der beiden erfasst drei Dinge. Arzneimittel und Medizinprodukte werden auf Weltmärkten zu Preisen gekauft, die nicht den heimischen Löhnen folgen; für sie sind KKS oder sogar Wechselkurse der bessere Maßstab. Die Zusammensetzung der Qualifikationen unterscheidet sich: Was ein Arzt im Verhältnis zum Durchschnittslohn verdient, ist von Land zu Land verschieden, und das eine Land überlässt Pflegekräften, was das andere Ärzten überträgt. Und nur ein Teil der Gesundheitsausgaben bezahlt Löhne, ein Teil, der sich zwischen den Ländern unterscheidet, sodass die richtige Bereinigung irgendwo zwischen den beiden Sichtweisen liegt. Kaufkraftparitäten allein für Gesundheit würden die Frage klären, doch für die Versorgung, die Staat und Versicherungen bezahlen, werden sie größtenteils aus der Bezahlung des Personals abgeleitet, und Eurostat veröffentlicht sie nicht für die Gesundheitsausgaben insgesamt. Die Lohnsicht ist der Ersatz, den ein Leser nachprüfen kann.
+
+# Die leistungsstarken Länder
+%%%
+anchor := "the-high-performers"
+%%%
+
+Die {model "high-performers"}[leistungsstarken Länder] sind die Länder, die weniger ausgeben als der Median und eine niedrigere behandelbare Sterblichkeit haben als der Median. Die Regel findet {value performerCount}[]: {value performerNames}[]. Jedes gibt {value performerSpendingShare}[] dessen aus, was Deutschland ausgibt, und verliert weniger Menschen an behandelbare Ursachen.
+
+:::figure sideBySide
+Der letzte Wert jeder Reihe mit seinem Jahr und der Median aller verglichenen Länder. Der ungedeckte Bedarf zählt Menschen, die eine ärztliche Untersuchung gebraucht, aber nicht erhalten haben, weil sie zu teuer war, der Weg zu weit oder die Wartezeit zu lang.
+:::
+
+:::figure mortalityOverTime
+{value mortalityTrend}[]
+:::
+
+:::figure spendingOverTime
+Ausgaben je Einwohner in Kaufkraftstandards, in jeweiligen Preisen: Der Anstieg enthält die Inflation.
+:::
+
+# Wohin das Geld in Deutschland fließt
+%%%
+anchor := "where-germany-s-money-goes"
+%%%
+
+:::figure byFunction
+Ausgaben je Einwohner nach dem, wofür sie ausgegeben werden, im letzten Jahr jedes Landes.
+:::
+
+Im Jahr {value gapYear}[] gab Deutschland je Einwohner {value totalGap}[] mehr aus als der Mittelwert der leistungsstarken Länder. Der größte Teil des Unterschieds, {value longTermGap}[] oder {value longTermShare}[], ist Langzeitpflege: die Pflege alter und chronisch kranker Menschen. Dieser Teil ist mit Vorsicht zu lesen. Eurostat weist darauf hin, dass die Länder ihn unterschiedlich erfassen, und in Spanien und Italien leisten Familien einen großen Teil dieser Pflege, unbezahlt und ungezählt.
+
+Die stationäre Behandlung, die Behandlung von Patienten, die über Nacht im Krankenhaus bleiben, macht {value inpatientGap}[] aus, oder {value inpatientShare}[] des Unterschieds. Arzneimittel, die außerhalb des Krankenhauses gekauft werden, machen {value medicinesGap}[] aus, oder {value medicinesShare}[]. Die Verwaltung kostet Deutschland {value focusAdministration}[] je Einwohner gegenüber {value performerAdministration}[]: Das deutsche Geld fließt über viele gesetzliche Krankenkassen, die um Mitglieder konkurrieren (der [GKV-Spitzenverband führt sie auf](https://www.gkv-spitzenverband.de/service/krankenkassenliste/krankenkassen.jsp)), das von {value performerNames}[] meist über je ein nationales System.
+
+:::figure functionGap
+Die Ausgaben Deutschlands je Einwohner für jede Funktion abzüglich des Mittelwerts der leistungsstarken Länder.
+:::
+
+Nach den Empfängern des Geldes aufgeteilt, sieht der Unterschied anders aus. Deutschlands Krankenhäuser erhalten je Einwohner nur {value hospitalGap}[] mehr als die der leistungsstarken Länder, obwohl Deutschland viel mehr für stationäre Behandlung ausgibt: In Spanien und Italien leisten die Krankenhäuser auch einen großen Teil der ambulanten Versorgung, die in Deutschland niedergelassene Ärzte in eigenen Praxen erbringen. Diese Praxen erhalten zusammen mit den ambulanten Pflegediensten {value ambulatoryGap}[] mehr, die Pflegeheime {value residentialGap}[] mehr.
+
+:::figure byProvider
+Dasselbe Geld, nach seinen Empfängern aufgeteilt.
+:::
+
+:::figure providerGap
+Die Ausgaben Deutschlands je Einwohner bei jeder Art von Leistungserbringer abzüglich des Mittelwerts der leistungsstarken Länder.
+:::
+
+# Krankenhäuser
+%%%
+anchor := "hospitals"
+%%%
+
+Deutschland hat {value focusBeds}[] Krankenhausbetten je 100.000 Einwohner, {value bedsRank}[]; die leistungsstarken Länder haben im Mittel {value performerBeds}[]. Ein Patient bleibt in Deutschland im Durchschnitt {value focusStay}[] im Krankenhaus, gegenüber {value performerStay}[]. Deutschland beschäftigt außerdem {value focusNurses}[] Pflegekräfte je 100.000 Einwohner gegenüber {value performerNurses}[], verteilt aber auf viel mehr Betten und Patienten.
+
+:::figure beds
+Krankenhausbetten je 100.000 Einwohner. Die gestrichelte Linie ist der Median.
+:::
+
+:::figure stay
+Die durchschnittliche Dauer eines Krankenhausaufenthalts zur kurativen Behandlung.
+:::
+
+:::figure bedsOverTime
+Deutschland hat seit 2000 Betten abgebaut, wie die anderen auch, aber es begann auf hohem Niveau und ist dort geblieben.
+:::
+
+# Was die Versorgung außerhalb des Krankenhauses kostet
+%%%
+anchor := "what-care-outside-hospital-costs"
+%%%
+
+Die Versorgung außerhalb des Krankenhauses ist, was Ärzte, Zahnärzte und andere Gesundheitsberufe in ihren Praxen leisten, was Labore und Rettungsdienste leisten, und die Arzneimittel und Hilfsmittel, die in Apotheken und Geschäften gekauft werden. Sie kostete Deutschland {value focusOutsideHospital}[] je Einwohner, {value outsideHospitalShare}[] aller seiner Gesundheitsausgaben, {value rankOutsideHospital}[], von den höchsten an gezählt; der Median der verglichenen Länder lag bei {value medianOutsideHospital}[]. Die größten Posten Deutschlands sind {value largestItems}[].
+
+:::figure ambulatoryByFunction
+Ausgaben je Einwohner für die Versorgung außerhalb des Krankenhauses nach Funktion, im letzten Jahr jedes Landes: ambulante Behandlung, häusliche Behandlung, Nebenleistungen und medizinische Güter. Die häusliche Pflege fehlt: Sie ist Langzeitpflege und oben gezählt. {value unsplitFunctions}[]
+:::
+
+Wo Deutschland mehr ausgibt als der Median, ist es weniger bei den Ärzten als bei dem, was sie umgibt. Verschriebene Arzneimittel kosten {value prescribedFocus}[] je Einwohner gegenüber einem Median von {value prescribedMedian}[], {value prescribedRank}[], von den höchsten an gezählt, unter den Ländern, die sie melden. Zahnärzte kosten {value dentistsFocus}[] gegenüber {value dentistsMedian}[], {value dentistsRank}[], von den höchsten an gezählt. Physiotherapeuten, Psychotherapeuten und andere Gesundheitsberufe mit der ambulanten Rehabilitation kosten {value otherFocus}[] gegenüber {value otherMedian}[]; Hörgeräte, Brillen, Rollstühle und andere Hilfsmittel {value appliancesFocus}[] gegenüber {value appliancesMedian}[]; Rettungswagen und andere Krankentransporte {value transportFocus}[] gegenüber {value transportMedian}[]; Labore und Bildgebung {value labFocus}[] gegenüber {value labMedian}[]. Die ärztliche Versorgung selbst kostet weniger als der Median, soweit die Länder sie gleich einordnen: die Allgemeinmedizin {value gpFocus}[] gegenüber {value gpMedian}[], die Fachärzte {value specialistsFocus}[] gegenüber {value specialistsMedian}[].
+
+:::figure outsideHospitalGap
+Die Ausgaben Deutschlands je Einwohner für jeden Posten abzüglich des Medians der Länder, die ihn melden.
+:::
+
+:::figure ambulatoryTable
+Jeder Posten für Deutschland, sein Median und der Rang Deutschlands unter den Ländern, die ihn melden, und das Land, das am meisten dafür ausgibt.
+:::
+
+Über den größten Posten sagt die Lohnsicht am wenigsten. Arzneimittelpreise folgen nicht den heimischen Löhnen: Sie werden vom Hersteller und in den Verhandlungen jedes Landes festgelegt und unterscheiden sich stark zwischen den Ländern. In Deutschland wird ein neues Arzneimittel in den ersten Monaten zu dem Preis verkauft, den sein Hersteller verlangt, bevor der mit den Krankenkassen verhandelte Preis gilt.
+
+Nach den Empfängern des Geldes aufgeteilt, kehrt sich das Bild der Ärzte um. Deutschlands Arztpraxen erhalten {value practicesFocus}[] je Einwohner gegenüber einem Median von {value practicesMedian}[], weil in Deutschland Fachärzte ambulante Patienten in eigenen Praxen behandeln, während sie in den meisten anderen Ländern in den Ambulanzen der Krankenhäuser oder in ambulanten Zentren arbeiten. Deutschlands ambulante Zentren erhalten {value centresFocus}[] je Einwohner, gegenüber einem Median von {value centresMedian}[]. Die Apotheken erhalten {value pharmaciesFocus}[] gegenüber {value pharmaciesMedian}[]. Die ambulanten Pflegedienste erhalten {value homeServicesFocus}[] gegenüber {value homeServicesMedian}[], vor allem für die Pflege Pflegebedürftiger, die die Aufteilung nach Funktionen zur Langzeitpflege zählt.
+
+Nach Leistungserbringern gezählt, kostet die Versorgung außerhalb des Krankenhauses Deutschland {value focusProviderTotal}[] je Einwohner gegenüber einem Median von {value medianProviderTotal}[]: {value rankProviderTotal}[], von den höchsten an gezählt, gegenüber {value rankOutsideHospital}[] nach Funktionen. Die beiden Summen zählen Verschiedenes. Nach Leistungserbringern enthält das Geld der ambulanten Pflegedienste ihre Pflege Pflegebedürftiger, die die Aufteilung nach Funktionen als Langzeitpflege weglässt; und die ambulante Versorgung, die Krankenhäuser leisten, wird bei den Krankenhäusern gezählt, nicht hier. Deutschland pflegt viele Menschen zu Hause und überlässt die ambulante Versorgung eher den Praxen als den Krankenhäusern, sodass beide Unterschiede seinen Platz anheben.
+
+:::figure ambulatoryByProvider
+Dieselbe Versorgung, nach den Empfängern des Geldes aufgeteilt: Praxen, ambulante Zentren, ambulante Pflegedienste, Erbringer von Nebenleistungen und Einzelhandel. Die Ambulanzen der Krankenhäuser werden bei den Krankenhäusern gezählt, oben. {value unsplitProviders}[]
+:::
+
+:::figure ambulatoryProviderTable
+Jeder Leistungserbringer für Deutschland, sein Median und der Rang Deutschlands, und das Land, dessen Leistungserbringer dieser Art am meisten erhalten.
+:::
+
+# Psychotherapie unter den sonstigen Gesundheitsberufen
+%%%
+anchor := "psychotherapy-among-the-other-practitioners"
+%%%
+
+Die Gesundheitsausgabenrechnung zählt die Praxen von Psychotherapeuten, Physiotherapeuten, Hebammen und anderen Gesundheitsberufen, die keine Ärzte sind, als einen Leistungserbringer und die ambulante Versorgung, die sie leisten, als eine Funktion: Die Rechnung keines Landes sagt, wie viel davon Psychotherapie ist. Nationale Quellen füllen einen Teil der Lücke, die deutschen am besten. Die gesetzliche Krankenversicherung bezahlt die Psychotherapie aus einem eigenen Konto, außerhalb der ärztlichen Budgets, und der Betrag stieg in jeweiligen Preisen von {value psyGrowth}[]. Im Jahr {value psyFocusYear}[] machte er {value psyFocusShare}[] von allem aus, was Deutschland in den Praxen sonstiger Gesundheitsberufe ausgab, oder {value psyFocusPps}[] je Einwohner.
+
+Aus dem Konto werden auch Ärzte bezahlt, die Psychotherapie geben, und ihre Praxen werden bei den Ärzten gezählt. Im Jahr 2018 gingen {value nonPhysicianPercent}[] der Honorare an psychologische Psychotherapeuten und an Kinder- und Jugendlichenpsychotherapeuten, sodass die Psychotherapie eher {value psyFocusShareNonPhysician}[] der Ausgaben bei den sonstigen Gesundheitsberufen ausmacht. Physiotherapie, Ergotherapie und Logopädie und die anderen Heilmittel, die Ärzte verordnen und die gesetzliche Krankenversicherung bezahlt, nehmen {value remediesShare}[] ein. Der Rest ist, was die gesetzliche Krankenversicherung Hebammen und den anderen Gesundheitsberufen zahlt, und was private Versicherungen, Patienten und andere Zahler in all diesen Praxen ausgeben. Das Konto zählt nur die Psychotherapie, die außerhalb der ärztlichen Budgets bezahlt wird; was innerhalb dieser Budgets bezahlt wird, fehlt. Der Anteil ist daher insofern zu hoch, als das Konto Ärzte enthält, deren Praxen nicht zu den sonstigen Gesundheitsberufen gehören, und insofern zu niedrig, als er weglässt, was private Versicherungen und Patienten für Psychotherapie zahlen und was innerhalb der ärztlichen Budgets bezahlt wird. Psychiater sind Ärzte: Ihre Versorgung und die Psychotherapie, die sie geben, werden bei den Arztpraxen gezählt.
+
+:::figure psychotherapySplit
+Die Ausgaben Deutschlands in den Praxen sonstiger Gesundheitsberufe, aus der Gesundheitsausgabenrechnung, und was die gesetzliche Krankenversicherung davon für Psychotherapie (ihr Konto 04003) und für Physiotherapie und andere Heilmittel zahlt, Jahr für Jahr. Destatis, das die deutsche Rechnung erstellt, teilt das Konto 04003 seit der Revision seiner Rechnung mit dem Berichtsjahr 2018 nach den Leistungserbringern auf, und die Abbildung beginnt in diesem Jahr: Die Psychotherapie psychologischer Psychotherapeuten wird bei den sonstigen Gesundheitsberufen gezählt, die von Ärzten bei den Arztpraxen (seine Methodenbeschreibung, 2020).
+:::
+
+:::figure psychotherapyOverTime
+Was die gesetzliche Krankenversicherung in Deutschland für ambulante Psychotherapie und für Heilmittel zahlt, in Millionen Euro in jeweiligen Preisen, aus ihren endgültigen Rechnungsergebnissen (KJ1).
+:::
+
+Andere Länder veröffentlichen weniger, und was sie veröffentlichen, zählt Verschiedenes. In der Schweiz rechnen Psychologinnen und Psychologen seit 2022 auf ärztliche Anordnung selbst mit der obligatorischen Krankenpflegeversicherung ab, nicht mehr als Angestellte eines Arztes; die Umstellung war 2023 abgeschlossen, als die Schweizer Ausgaben bei den sonstigen Gesundheitsberufen sprunghaft stiegen. Die Psychotherapie machte 2024 {value psySwissShare}[] davon aus, {value psySwissPps}[] je Einwohner. Der Betrag ist das, was unter der obligatorischen Versicherung abgerechnet wurde, einschließlich dessen, was die Patienten als Kostenbeteiligung selbst zahlen; der Betrag für 2024 ist geschätzt; und er enthält die Psychotherapie der Spitalambulatorien, die {value swissHospitalPercent}[] davon abrechneten und die die Rechnung bei den Krankenhäusern zählt. Zählt man nur, was Psychotherapeuten aus eigener Praxis abrechneten, beträgt der Anteil etwa {value psySwissSharePractices}[]. Die österreichischen Sozialversicherungsträger gaben nach einer einzelnen Zahl des Psychotherapeutenverbands, deren Umfang nicht klar ist, 2022 {value psyAustriaShare}[] dessen für Psychotherapie aus, was Österreich bei den sonstigen Gesundheitsberufen ausgab, {value psyAustriaPps}[] je Einwohner; Österreicher bezahlen einen großen Teil ihrer Psychotherapie selbst, mit einem Zuschuss ihrer Versicherung. Für die anderen gibt es keine vergleichbare Reihe. In den Niederlanden wird die psychologische Grundversorgung durch Psychologen seit 2022, als sich ihre Vergütung änderte, nicht mehr gesondert gezählt; das französische Programm erstatteter Sitzungen bei Psychologen meldet seit 2022 nur seine Summen; die englischen Talking Therapies sind Dienste des National Health Service, keine Praxen; und für die nordischen Länder wurden keine solchen Zahlen gefunden. Die Tabelle ist daher ein grober Anhaltspunkt, keine Rangfolge.
+
+:::figure psychotherapyTable
+Die von der öffentlichen Versicherung bezahlte Psychotherapie, als Anteil an den Ausgaben jedes Landes in den Praxen sonstiger Gesundheitsberufe und in KKS je Einwohner, im letzten Jahr mit beiden Angaben. Gezählt wird nur die öffentliche Versicherung, während die Ausgaben bei den sonstigen Gesundheitsberufen alle Zahler umfassen.
+:::
+
+# Wer zahlt, und wer verzichtet
+%%%
+anchor := "who-pays-and-who-goes-without"
+%%%
+
+Was Deutschland für sein Geld erhält, ist ein leichter Zugang. Nur {value focusUnmet}[] der Menschen in Deutschland verzichteten auf eine ärztliche Untersuchung, die sie brauchten, gegenüber {value performerUnmet}[] in den leistungsstarken Ländern, und die Haushalte zahlen {value focusOutOfPocket}[] der Kosten selbst, gegenüber {value performerOutOfPocket}[]. Einen Teil dessen, was die leistungsstarken Länder sparen, zahlen ihre Patienten aus eigener Tasche oder mit Wartezeit.
+
+:::figure outOfPocket
+Der Anteil der Gesundheitsausgaben, den die Haushalte bei der Behandlung selbst zahlen.
+:::
+
+:::figure unmet
+Personen ab 16 Jahren, die eine ärztliche Untersuchung gebraucht, aber nicht erhalten haben.
+:::
+
+:::figure unmetReasons
+Der Anteil der Menschen, die eine ärztliche Untersuchung gebraucht, aber nicht erhalten haben, nach dem Hauptgrund, den sie angaben, im letzten Jahr jedes Landes.
+:::
+
+Aus keinem der beiden Gründe verzichten Menschen in Deutschland oft: {value unmetCostFocus}[] wegen der Kosten, gegenüber einem Median von {value unmetCostMedian}[], und {value unmetWaitingFocus}[] wegen der Wartezeit, gegenüber {value unmetWaitingMedian}[] ({value unmetWaitingRank}[] vom besten Wert an). Der dritte Grund, die Entfernung, spielt in Deutschland fast keine Rolle: {value unmetDistanceFocus}[]. Die Anteile sind klein, und ebenso die Stichproben dahinter: Eurostat kennzeichnet die deutschen Werte als wenig verlässlich, und zwar {value unreliableYears}[]. Der ungedeckte Bedarf wegen Wartezeiten veränderte sich von {value waitingRecent}[]. Die Erhebung zählt nur den Bedarf, den die Menschen empfanden und der nicht gedeckt wurde; über die Qualität der Versorgung, die sie erhielten, sagt sie nichts.
+
+# Jenseits der behandelbaren Sterblichkeit
+%%%
+anchor := "beyond-treatable-mortality"
+%%%
+
+Die behandelbare Sterblichkeit misst eines von dem, was ein Gesundheitssystem tut. Andere Maße betrachten, wie lange die Menschen in guter Gesundheit leben, wie viele durch ihre Gesundheit eingeschränkt sind und wie viel Arbeit Krankheit kostet. Jedes stammt aus einer eigenen Quelle und hat eigene Schwächen, und keines ist für sich ein Urteil. Zwei Schwächen wiegen für Deutschland am schwersten. Die Erhebung hinter den gesunden Lebensjahren, der Einschränkung, der selbst eingeschätzten Gesundheit und dem ungedeckten Bedarf ging 2020 im Mikrozensus auf, und Eurostat kennzeichnet seither Brüche in den deutschen Reihen. Ein solcher Bruch wächst sich nicht aus; ein Maß mit einem Bruch wird daher nur verglichen, wo der Wert Deutschlands von 2019, vor dem Übergang, auf derselben Seite des Medians liegt wie sein letzter Wert, sodass der Bruch nicht entscheiden kann, ob Deutschland besser oder schlechter abschneidet. Diese Prüfung bestehen: {value metricsBreakKept}[]; nicht bestehen: {value metricsBroken}[]. Und Fehlzeiten sind nicht besser, weil sie niedrig sind.
+
+:::figure scorecard
+Der letzte Wert Deutschlands bei jedem Maß, der Median der verglichenen Länder und sein Rang vom besten Wert an. Die nächsten beiden Spalten geben an, wie weit Deutschland von der Regressionsgeraden des Maßes auf die Ausgaben je Einwohner liegt, in KKS und in Löhnen, mit umgekehrtem Vorzeichen, wo nötig, sodass eine positive Zahl besser ist, als die Ausgaben erwarten lassen. Die letzte Spalte sagt, ob das Maß für Deutschland vergleichbar ist. Wo die deutsche Reihe nach dem Übergang der Erhebung in den Mikrozensus 2020 bricht, ist zur Prüfung der Rang angegeben, den Deutschland mit seinem Wert von 2019, vor dem Übergang, hätte; das Maß wird nur verglichen, wenn dieser Wert auf derselben Seite des Medians liegt wie der letzte. Die Fehlzeiten sind nur zur Einordnung gezeigt.
+:::
+
+Die Lebenserwartung bei Geburt beträgt in Deutschland {value lifeFocus}[], gegenüber einem Median von {value lifeMedian}[] ({value lifeRank}[]). Bei der durch Prävention vermeidbaren Sterblichkeit, den Todesfällen, die öffentliche Gesundheit und Prävention hätten vermeiden können, steht Deutschland auf {value preventableRank}[] vom besten Wert an; bei der behandelbaren Sterblichkeit auf {value treatableRank}[]. Diese drei werden aus den Sterberegistern berechnet, in jedem Land nach denselben Regeln.
+
+Für die gesunden Lebensjahre gilt das nicht. Sie verbinden die Sterberaten mit den Antworten auf die Frage nach der Einschränkung, unten, und erben deren Schwächen, in Deutschland vor allem den Übergang der Erhebung in den Mikrozensus. Die letzten deutschen Werte sind {value hlyFocus}[] bei Geburt, gegenüber einem Median von {value hlyMedian}[] ({value hlyRank}[]), und {value hly65Focus}[] mit 65, gegenüber {value hly65Median}[] ({value hly65Rank}[]). Doch ihre eigene Reihe bei Geburt ging von {value hlyBreak}[]; mit 65 von {value hly65Break}[]. Eine so große Veränderung binnen eines Jahres, in einem Jahr, das Eurostat als Bruch kennzeichnet, sagt mehr über die Erhebung als über die Gesundheit. Mit seinen Werten von 2019 stünde Deutschland bei Geburt {value hlyPreBreak}[], und mit 65 {value hly65PreBreak}[]. Weder sein letzter Rang noch der von 2019 lässt sich für bare Münze nehmen, und der Vergleich unten zählt keinen von beiden.
+
+:::figure costHealthyYears
+Die Ausgaben je Einwohner jedes Landes und die Jahre, die eine Person mit 65 noch ohne Einschränkung erwarten kann, mit der Regressionsgeraden, den Medianen und der Grenze. Der Wert Deutschlands ist wegen der Brüche in seiner Reihe nicht mit den anderen vergleichbar.
+:::
+
+:::figure costHealthyYearsWages
+Dasselbe, mit den Ausgaben als Anteil am Durchschnittslohn.
+:::
+
+:::figure healthyYearsRanking
+Gesunde Lebensjahre mit 65, im letzten Jahr jedes Landes. Der Wert Deutschlands ist wegen der Brüche in seiner Reihe nicht mit den anderen vergleichbar.
+:::
+
+:::figure costPreventable
+Ausgaben und durch Prävention vermeidbare Sterblichkeit: Todesfälle, die Prävention und öffentliche Gesundheit hätten vermeiden können.
+:::
+
+# Einschränkung und Gesundheit, wie die Menschen sie sehen
+%%%
+anchor := "limitation-and-health-as-people-see-it"
+%%%
+
+Die EU-SILC fragt alle ab 16 Jahren, ob ein gesundheitliches Problem sie seit mindestens sechs Monaten bei den Tätigkeiten eingeschränkt hat, die Menschen üblicherweise ausüben. {value limitationFocus}[] der Menschen in Deutschland bejahen das, gegenüber einem Median von {value limitationMedian}[] ({value limitationRank}[] vom besten Wert an). Der deutsche Anteil ging von {value limitationBreak}[]; mit seinem Wert von 2019 stünde Deutschland {value limitationPreBreak}[]. {value goodHealthFocus}[] bezeichnen ihre Gesundheit als gut oder sehr gut, gegenüber {value goodHealthMedian}[] ({value goodHealthRank}[]). Beides sind Antworten auf eine Frage, keine Diagnosen. Der Wortlaut der Frage unterscheidet sich zwischen den Sprachen, und ebenso, was die Menschen als Einschränkung zählen: Finnland, Norwegen, die Niederlande und die Schweiz melden viele Einschränkungen, und doch leben Norweger und Schweizer mit am längsten. Auch wie die Erhebung durchgeführt wird, spielt eine Rolle. In Deutschland ist sie seit 2020 Teil des Mikrozensus, meist auf Papier oder online beantwortet, und Eurostat kennzeichnet Brüche in den deutschen Reihen.
+
+:::figure limitationRanking
+Personen ab 16 Jahren, die seit mindestens sechs Monaten durch ein gesundheitliches Problem im Alltag eingeschränkt oder stark eingeschränkt sind. Der Wert Deutschlands ist wegen der Brüche in seiner Reihe nicht mit den anderen vergleichbar.
+:::
+
+:::figure costLimitation
+Ausgaben und Einschränkung im Alltag.
+:::
+
+# Krankheitsbedingte Fehlzeiten
+%%%
+anchor := "sick-leave"
+%%%
+
+Die OECD zählt die Wochen krankheitsbedingter Fehlzeit je Vollzeitbeschäftigten aus den Arbeitskräfteerhebungen: was Beschäftigte über ihre Abwesenheit in der Woche angeben, nach der die Erhebung fragt, ganze und angebrochene Wochen zusammen. Es sind nicht die Aufzeichnungen dessen, was Versicherungen oder Arbeitgeber zahlen. Beschäftigte in Deutschland fehlten {value sickLeaveFocus}[] im Jahr, etwa {value sickLeaveDays}[], gegenüber einem Median von {value sickLeaveMedian}[]: {value sickLeavePlace}[], von den wenigsten an gezählt. Die deutsche Reihe hat eine Lücke, wo die Arbeitskräfteerhebung in den Mikrozensus überging: {value sickLeaveGap}[], ein Rückgang, den die Änderung der Erhebung besser erklärt als eine Änderung der Gesundheit. Danach ging sie von {value sickLeave2023}[]. Von 2022 auf 2023 sanken die Fehlzeiten in {value sickLeaveOthers2023}[]. Seither liegen die deutschen Fehlzeiten bei {value sickLeaveLevels}[], den letzten Jahren vor der Lücke. Ob die niedrigen Werte von 2021 und 2022 eher zu den ersten Jahren des Mikrozensus als zur Gesundheit gehören, lässt sich der Reihe nicht entnehmen. Die elektronische Arbeitsunfähigkeitsbescheinigung von 2023 erklärt den Anstieg nicht, da eine Antwort in der Erhebung nicht von ihr abhängt.
+
+Fehlzeiten messen die Regeln und Gepflogenheiten des Arbeitsmarkts ebenso wie die Gesundheit. In Deutschland zahlen die Arbeitgeber bei einer Krankheit bis zu sechs Wochen den vollen Lohn, ohne Karenztage, sobald das Arbeitsverhältnis vier Wochen besteht ([§ 3](https://www.gesetze-im-internet.de/entgfg/__3.html) und [§ 4](https://www.gesetze-im-internet.de/entgfg/__4.html) des Entgeltfortzahlungsgesetzes); wo das Krankengeld erst nach Karenztagen einsetzt oder weniger zahlt, gehen mehr Menschen krank zur Arbeit. Das ändert, wie viel Fehlzeit sie nehmen, nicht, wie die Erhebung sie zählt. Ein niedriger Wert ist an sich nicht besser: Wer krank arbeitet, ist dadurch nicht gesünder. Die Fehlzeiten sind daher nur zur Einordnung gezeigt: Sie werden von den wenigsten an eingeordnet, nicht vom besten Wert an, nicht den Ausgaben gegenübergestellt und zählen nicht zu den Maßen, bei denen Deutschland besser oder schlechter abschneidet.
+
+:::figure sickLeaveRanking
+Wochen krankheitsbedingter Fehlzeit je Vollzeitbeschäftigten und Jahr, aus Arbeitskräfteerhebungen.
+:::
+
+:::figure sickLeaveOverTime
+Fehlzeiten in Deutschland und den leistungsstarken Ländern seit 2010. Die deutsche Reihe hat eine Lücke, wo ihre Erhebung in den Mikrozensus überging.
+:::
+
+# Funktionsniveau
+%%%
+anchor := "functioning"
+%%%
+
+Eine Skala des Funktionsniveaus von 1 bis 100, auf der 100 bedeutet, ohne Schwierigkeiten arbeiten und unter anderen leben zu können, gibt es: die Global Assessment of Functioning (GAF), Achse V der vierten Auflage des amerikanischen Handbuchs psychischer Störungen, DSM-IV, die in der deutschen Psychiatrie, Psychosomatik und Rehabilitation noch verwendet wird. Ihr Nachfolger im DSM-5 ist der Fragebogen der WHO zur Behinderung, WHODAS 2.0. Der Barthel-Index reicht von 0 bis 100, misst aber nur die Selbständigkeit im Alltag; der Grad der Behinderung (GdB) des deutschen Rechts reicht von 20 bis 100, in umgekehrter Richtung. Den GAF-Wert schätzt ein Kliniker bei Patienten ein; es gibt daher keine Zahlen für ganze Bevölkerungen und keine, nach denen sich Länder vergleichen ließen; das nächste Maß für Bevölkerungen ist der Anteil der im Alltag Eingeschränkten, oben.
+
+Es gibt Studien an Patienten. Eine deutsche Studie mit der GAF-Skala begleitete Versicherte der Techniker Krankenkasse, einer großen Krankenkasse, von 2005 bis 2009 durch eine ambulante Psychotherapie. Bei den {value gafPatients}[] Patienten, die von ihren Therapeuten zu Beginn und am Ende eingeschätzt wurden, stieg der GAF-Wert von {value gafBefore}[] auf {value gafAfter}[], um {value gafChange}[]. Der Anteil der Arbeitsfähigen, zu beiden Zeitpunkten für {value ablePatients}[] Patienten erfasst, ging von {value ableBefore}[] auf {value ableAfter}[]. Gezählt werden nur Patienten, die zu beiden Zeitpunkten eingeschätzt wurden: Wer die Therapie abbrach oder an ihrem Ende nicht eingeschätzt wurde, fehlt, und da es diesen Patienten wahrscheinlich schlechter erging, ist die Veränderung nach oben verzerrt. Es ist ein Vorher-nachher-Vergleich, kein Vergleich mit unbehandelten Patienten, und die Therapeuten schätzten ihre eigenen Patienten ein. Die Studie prüfte die Wirkung von Rückmeldungen: Die Therapeuten der einen Gruppe erhielten Berichte über den Fortschritt ihrer Patienten; den GAF-Wert hob das nicht: {value gafEndGap}[] (p = {value gafEndP}[] in der Studie). Die Evaluationen der Psychotherapiereform von 2017, vom Innovationsfonds des Gemeinsamen Bundesausschusses finanziert, weisen den GAF-Wert nicht aus.
+
+:::figure gafTable
+Das Funktionsniveau vor und nach ambulanter Psychotherapie, von den Therapeuten auf der GAF-Skala von 1 bis 100 eingeschätzt, und der Anteil der arbeitsfähigen Patienten, für die zu beiden Zeitpunkten eingeschätzten Patienten; die Studie erfasst beides für unterschiedlich viele Patienten. In einer Gruppe erhielten die Therapeuten während der Studie Rückmeldungen über den Fortschritt ihrer Patienten.
+:::
+
+# Prävention
+%%%
+anchor := "prevention"
+%%%
+
+Die durch Prävention vermeidbare Sterblichkeit, oben, zählt Todesfälle, die Prävention und öffentliche Gesundheit hätten vermeiden können. Was geben die Länder für Prävention aus, und gehen höhere Ausgaben mit weniger solchen Todesfällen einher? Die Gesundheitsausgabenrechnung zählt sie als eine Funktion, die Prävention: Programme, deren Hauptzweck es ist, Menschen vor Krankheit zu bewahren oder eine Krankheit früh zu erkennen. Sie teilt sie in sechs Arten von Programmen auf: Information, Aufklärung und Beratung; Impfungen; Früherkennung von Krankheiten, etwa Krebsfrüherkennung; Überwachung des Gesundheitszustands gesunder Menschen, etwa Gesundheitsuntersuchungen und arbeitsmedizinische Betreuung; epidemiologische Überwachung und Krankheitsbekämpfung; und Vorbereitung auf Katastrophen und Notfälle.
+
+Die Rechnung zählt weniger Prävention, als stattfindet, und sie zählt sie nicht überall gleich. Eine Umfrage unter den Korrespondenten der OECD ergab ([OECD Health Working Paper 101](https://doi.org/10.1787/f19e803c-en), Kasten 2), dass die Prävention in den meisten Ländern unterschätzt wird: Beratung und Routineuntersuchungen in einer gewöhnlichen Sprechstunde werden meist als kurative Behandlung gezählt, Impfungen außerhalb eines organisierten Programms ebenso, und manche Länder zählen die Laborarbeit der Früherkennung als Nebenleistung. Vorbeugende Arzneimittel, etwa gegen Bluthochdruck, werden als medizinische Güter gezählt, und die Arbeit der öffentlichen Gesundheit jenseits der Versorgung, etwa Lebensmittelsicherheit, Umweltschutz oder die Gesetze gegen das Rauchen, liegt außerhalb der Rechnung oder wird als Verwaltung gezählt. Die arbeitsmedizinische Betreuung wird als Überwachung des Gesundheitszustands gezählt und vor allem von den Arbeitgebern bezahlt, und mehrere Länder melden nichts von dem, was Arbeitgeber für Prävention zahlen, eher mangels Daten als mangels solcher Betreuung (Ziffer 40). Wie groß die Unterschiede der Verbuchung sind, ist nicht bekannt; sie können daher einen Teil des deutschen Vorsprungs unten erklären, namentlich bei der epidemiologischen Überwachung und Krankheitsbekämpfung und bei der Überwachung des Gesundheitszustands, zu der die arbeitsmedizinische Betreuung gehört.
+
+Im Jahr {value preventionYearText}[] gab Deutschland je Einwohner {value prevFocus}[] für Prävention aus, gegenüber einem Median von {value prevMedian}[]: {value prevRank}[], von den höchsten an gezählt, {value prevAbove}[]. {value prevBreaks}[]. Das waren {value prevShare}[] seiner Gesundheitsausgaben, gegenüber einem Median von {value prevShareMedian}[] ({value prevShareRank}[]). Seit 2020 enthalten die Zahlen die Kosten der Pandemie, da Tests und Impfungen gegen COVID-19 großenteils als Prävention gezählt werden. Die deutschen Präventionsausgaben erreichten ihren Höchststand mit {value prevPeak}[]. Für dieses Jahr zählen die nachrichtlichen Positionen von Eurostat {value covidPart}[]; die Positionen zählen die Kosten der Pandemie, wo immer sie verbucht sind; nicht alles davon ist also Prävention. Am stärksten wuchsen in Deutschland bis zu diesem Jahr die Arten {value partGrowthPeak}[]: Deutschland scheint die Tests als Früherkennung von Krankheiten zu verbuchen. {value prevMissing}[].
+
+Vor der Pandemie, im Jahr {value beforePandemicText}[], gab Deutschland je Einwohner {value prevFocus2019}[] für Prävention aus, gegenüber einem Median von {value prevMedian2019}[]: {value prevRank2019}[], von den höchsten an gezählt, {value prevAbove2019}[]. Sein Anteil an den Gesundheitsausgaben betrug {value prevShare2019}[], gegenüber {value prevShareMedian2019}[] ({value prevShareRank2019}[]). Deutschland gibt je Einwohner viel für Prävention aus, wie es viel für Gesundheit ausgibt: Bei den Gesundheitsausgaben je Einwohner stand es in diesem Jahr auf {value spendingRank2019}[]. In Landeswährung gerechnet und mit den Verbraucherpreisen bereinigt, veränderten sich seine Präventionsausgaben je Einwohner von {value beforePandemicText}[] bis {value preventionYearText}[] um {value prevRealChange}[], seine Gesundheitsausgaben insgesamt um {value healthRealChange}[].
+
+:::figure preventionTable
+Die Präventionsausgaben Deutschlands je Einwohner in KKS und als Anteil an seinen Gesundheitsausgaben, der Median der Länder, die sie für das Jahr melden, und der Rang Deutschlands von den höchsten an. Die Jahre ab 2020 enthalten die Kosten der Tests und Impfungen gegen COVID-19.
+:::
+
+:::figure preventionOverTime
+Die Präventionsausgaben als Anteil an den Gesundheitsausgaben, für Deutschland, die leistungsstarken Länder und den Median der Länder, die sie für das jeweilige Jahr melden. Der Anstieg von 2020 bis {value prevPeakYear}[] geht vor allem auf die Kosten der Pandemie zurück.
+:::
+
+## Wofür das Geld ausgegeben wird
+%%%
+anchor := "what-the-money-pays-for"
+%%%
+
+:::figure preventionByPart
+Präventionsausgaben je Einwohner nach Art des Programms, im Jahr {value beforePandemicText}[], vor der Pandemie. Wo ein Land die Arten nicht oder nicht alle meldet, ist der Rest als nicht aufgeteilt gezeigt, ebenso die sechste Art, die Vorbereitung auf Katastrophen und Notfälle, die Deutschland nicht meldet; die Länder verbuchen zudem dasselbe Programm unter verschiedenen Arten.
+:::
+
+:::figure preventionPartTable
+Die Ausgaben Deutschlands je Einwohner für jede Art der Prävention in KKS, der Median der Länder, die die Art melden, und der Rang Deutschlands von den höchsten an, vor der Pandemie und im letzten Jahr.
+:::
+
+Vor der Pandemie gab Deutschland mehr aus als der Median für {value partsAboveMedian}[]. Von {value beforePandemicText}[] bis {value preventionYearText}[] wuchs in Deutschland am stärksten die Art {value partGrowth}[].
+
+:::figure preventionByPartLatest
+Dasselbe im letzten Jahr.
+:::
+
+## Wer sie bezahlt
+%%%
+anchor := "who-pays-for-it"
+%%%
+
+Im Jahr {value preventionYearText}[] zahlte die Pflichtversicherung, in Deutschland vor allem die gesetzliche Krankenversicherung, {value insuranceShare}[] der deutschen Präventionsausgaben ({value insuranceShare2019}[] im Jahr {value beforePandemicText}[]) und Bund, Länder und Gemeinden {value governmentShare}[] ({value governmentShare2019}[] im Jahr {value beforePandemicText}[], {value governmentSharePeak}[]). Die Arbeitgeber zahlten {value employerShare}[], vor allem für die arbeitsmedizinische Betreuung. Über die Länder, die ihn melden, betrug der Median des Arbeitgeberanteils {value employerShareMedian}[]. Wo ein Land zählt, was die Arbeitgeber zahlen, und ein anderes nicht, sind die beiden nicht vergleichbar.
+
+:::figure preventionByPayer
+Präventionsausgaben je Einwohner nach Zahler, im Jahr {value preventionYearText}[]: staatliche Systeme, Pflichtkrankenversicherung, Arbeitgeber und die Haushalte direkt; der Rest sind freiwillige Versicherungen, gemeinnützige Organisationen, die übrige Welt (System HF.4, etwa aus dem Ausland bezahlte Versorgung) und unbekannte Zahler.
+:::
+
+## Prävention und vermeidbare Todesfälle
+%%%
+anchor := "prevention-and-preventable-deaths"
+%%%
+
+Der Vergleich mit den Ergebnissen wird im Jahr {value beforePandemicText}[] angestellt, vor der Pandemie, als weder die Präventionsausgaben noch die Sterblichkeit die Kosten und die Todesfälle von COVID-19 enthielten. In diesem Jahr verlor Deutschland vor dem Alter von 75 Jahren {value prevMortalityFocus}[] von 100.000 Menschen an durch Prävention vermeidbare Ursachen, gegenüber einem Median von {value prevMortalityMedian}[]: {value prevMortalityRank}[], vom niedrigsten Wert an gezählt.
+
+:::figure preventionMortality
+Jeder Punkt ist ein Land, im Jahr {value beforePandemicText}[]. Die gestrichelte Kurve ist die {model "health-regression"}[Regressionsgerade] der durch Prävention vermeidbaren Sterblichkeit auf den Logarithmus der Präventionsausgaben je Einwohner; die gestrichelten geraden Linien sind die Mediane; die Stufenlinie verbindet die Länder, die kein anderes Land zugleich mit niedrigeren Präventionsausgaben und niedrigerer durch Prävention vermeidbarer Sterblichkeit übertrifft.
+:::
+
+Über die Länder hinweg gehen höhere Präventionsausgaben je Einwohner bei einer Verdopplung mit {value prevSlopePps}[] ({value prevFitPps}[]). Deutschland liegt {value prevFocusResidual}[]. Die Länder, die kein anderes zugleich bei beidem übertrifft, sind {value prevFrontier}[]. Weniger als Deutschland für Prävention ausgegeben und weniger Menschen an durch Prävention vermeidbare Ursachen verloren haben: {value prevCheaperBetter}[].
+
+:::figure preventionMortalityWages
+Dasselbe, mit den Präventionsausgaben als Anteil am durchschnittlichen Jahreslohn je Vollzeitbeschäftigten, beide in Landeswährung.
+:::
+
+{model "spending-in-wages"}[In Löhnen] gezählt, ist die Gerade {value prevFitWages}[], und Deutschland liegt {value prevFocusResidualWages}[]. Der Zusammenhang in KKS ist {value prevPartialFit}[]. Länder, die mehr für Gesundheit ausgeben, geben auch mehr für Prävention aus: Die Gesundheitsausgaben insgesamt erklären {value preventionWithTotal}[] der Streuung der Präventionsausgaben über die Länder, und sie erklären {value totalSpendingFit}[]. Als Anteil an den Gesundheitsausgaben gezählt, also das, was ein Land lieber der Prävention als anderer Versorgung gibt, geht mehr Prävention mit {value prevSlopeShare}[] durch Prävention vermeidbarer Sterblichkeit einher, aber die Gerade {value prevFitShare}[].
+
+:::figure preventionHealthyYears
+Präventionsausgaben je Einwohner und gesunde Lebensjahre bei Geburt, im Jahr {value beforePandemicText}[], bevor die deutsche Erhebung in den Mikrozensus überging.
+:::
+
+Die gesunden Lebensjahre bei Geburt, die {value beforePandemicText}[] vom Bruch der deutschen Erhebung noch nicht berührt sind, lassen sich ebenfalls vergleichen: Höhere Präventionsausgaben gehen mit {value prevHlyFit}[], und Deutschland liegt {value prevHlyResidual}[].
+
+Nichts davon zeigt, was Prävention bewirkt. Ein Vergleich von Ländern in einem Jahr kann die Wirkung der Prävention nicht von dem trennen, was sich sonst zwischen ihnen unterscheidet. Die durch Prävention vermeidbare Sterblichkeit ist vor allem eine Folge der Lebensweise: des Rauchens, des Trinkens, der Ernährung und Bewegung, der Verkehrssicherheit und der Arbeit, die Tabak- und Alkoholsteuern, Vorschriften zu Werbung und Rauchen sowie Einkommen und Bildung weit stärker prägen als die Programme des Gesundheitssystems. Prävention wirkt zudem verzögert: Ein Früherkennungsprogramm oder eine Kampagne gegen das Rauchen rettet Leben Jahre oder Jahrzehnte später, und die Todesfälle von {value beforePandemicText}[] spiegeln die Gewohnheiten und die Versorgung der Jahre davor wider. Innerhalb der Jahre, die die Rechnung abdeckt, lässt sich die Verzögerung prüfen: {value prevLagFit}[]. Und was ein Land als Prävention zählt, zählt ein anderes als kurative Behandlung, sodass die verglichenen Ausgaben nicht ganz dasselbe sind. Dass Deutschland {value beforePandemicText}[] bei den Präventionsausgaben je Einwohner auf {value prevRank2019}[] und bei der durch Prävention vermeidbaren Sterblichkeit auf {value prevMortalityRank}[] stand, sagt ebenso viel darüber, was die Rechnung zählt und wie die Menschen in Deutschland leben, wie über das Geld.
+
+# Kauft das Geld Ergebnisse?
+%%%
+anchor := "does-the-money-buy-results"
+%%%
+
+Von den verglichenen Maßen werden {value metricsContext}[] nur zur Einordnung gezeigt. Bei den folgenden liegt der Wert Deutschlands von 2019, bevor seine Erhebung in den Mikrozensus überging, nicht auf derselben Seite des Medians wie sein letzter Wert: {value metricsBroken}[]. Sie bleiben bei der Zählung außen vor. Bei den übrigen schneidet Deutschland besser ab als der Median bei {value metricsBetter}[] und schlechter bei {value metricsWorse}[]. Gemessen an dem, was seine Ausgaben erwarten lassen, schneidet es in KKS bei {value metricsAboveLinePps}[] besser ab und in Löhnen bei {value metricsAboveLineWages}[].
+
+Dies ist ein Vergleich zwischen Ländern, jedes in einem Jahr, und er zeigt, was miteinander einhergeht, nicht, was das deutsche Geld bewirkt. Die Sterblichkeit folgt der Lebensweise ebenso wie der Versorgung: Rauchen, Trinken und Ernährung unterscheiden sich zwischen den Ländern, und die durch Prävention vermeidbare Sterblichkeit ist schon ihrer Definition nach vor allem eine Frage der Prävention und der Lebensweise, nicht der Ausgaben für Behandlung. Der Vorteil beim Zugang ist echt, aber klein und weniger sicher, als sein Rang nahelegt. {value unmetCostFocus}[] der Menschen in Deutschland verzichteten aus Kostengründen auf ärztliche Versorgung, gegenüber einem Median von {value unmetCostMedian}[]: ein Bruchteil eines Prozentpunkts. Gemessen an den Ausgaben in KKS liegt der deutsche ungedeckte Bedarf aus Kostengründen {value unmetCostLinePps}[] von der Geraden entfernt, fast auf ihr, und in Löhnen {value unmetCostLineWages}[]. Die Anteile sind so klein, dass Eurostat einige der deutschen als wenig verlässlich kennzeichnet; der ungedeckte Bedarf wegen Wartezeiten veränderte sich von {value waitingRecent}[], der ungedeckte Bedarf aus irgendeinem Grund von {value unmetRecent}[]. Was der Vergleich stützt, ist enger und beruht auf den Sterberegistern: Deutschland steht bei den Ausgaben je Einwohner auf {value focusSpendingRank}[], die Lebenserwartung beträgt {value lifeFocus}[] gegenüber einem Median von {value lifeMedian}[], und bei der behandelbaren Sterblichkeit steht es auf {value treatableRank}[], bei der durch Prävention vermeidbaren auf {value preventableRank}[].
+
+# Was dies zeigt und was nicht
+%%%
+anchor := "what-this-shows-and-what-it-does-not"
+%%%
+
+Deutschland steht bei den Gesundheitsausgaben je Einwohner auf {value focusSpendingRank}[], und seine Menschen sterben häufiger an behandelbaren Ursachen als in {value performerNames}[], die {value performerSpendingShare}[] davon ausgeben. Vom Unterschied im Geld sind die größten Teile die Langzeitpflege, die uneinheitlich gezählt wird, und die Versorgung im Krankenhaus, wo Deutschland {value hospitalBeyondPerformers}[]. Arzneimittel und Verwaltung tragen je einen kleineren Teil bei. Dafür warten die Menschen in Deutschland weniger und zahlen bei der Behandlung weniger selbst. In Löhnen statt in Kaufkraft gerechnet, behält das Bild seine Gestalt: Deutschland steht bei den Ausgaben auf {value focusRankWages}[] und liegt weiterhin {value focusResidualWages}[]. Außerhalb des Krankenhauses wird, was Deutschland über den Median hinaus ausgibt, vor allem für {value gapItems}[] ausgegeben, nicht für die ärztliche Versorgung.
+
+Deutschland gibt auch viel für Prävention aus: Vor der Pandemie stand es bei den Präventionsausgaben je Einwohner auf {value prevRank2019}[] und gab {value prevShare2019}[] seiner Gesundheitsausgaben dafür aus, gegenüber einem Median von {value prevShareMedian2019}[]. Über die Länder hinweg gehen höhere Präventionsausgaben je Einwohner bei einer Verdopplung mit {value prevSlopePps}[], doch Länder, die mehr für Gesundheit ausgeben, geben auch mehr für Prävention aus, und für die Anteile an den Gesundheitsausgaben gilt: Die Gerade {value prevFitShare}[]. Ein Vergleich eines Jahres kann nicht sagen, ob Prävention die Sterblichkeit senkt, was sie verzögert und gegen das Gewicht von Rauchen, Trinken und Ernährung täte, noch ob die deutsche Prävention zu gering ist oder für die falschen Dinge ausgegeben wird; und er zählt nur, was die Gesundheitsausgabenrechnung Prävention nennt, was die Prävention in gewöhnlichen Sprechstunden und die Arbeit der öffentlichen Gesundheit jenseits der Versorgung weglässt.
+
+Der Vergleich zeigt nicht, dass ein Abbau von Krankenhäusern Leben retten würde. Die behandelbare Sterblichkeit hängt von mehr ab als von der Versorgung: davon, wie früh die Menschen sie suchen, und von der Gesundheit, die sie mitbringen. Die durch Prävention vermeidbare Sterblichkeit, die Todesfälle, die Prävention und öffentliche Gesundheit hätten vermeiden können, beträgt in Deutschland {value focusPreventable}[] je 100.000 gegenüber {value performerPreventable}[] in den leistungsstarken Ländern. Dieser Abstand verweist darauf, wie die Menschen leben, nicht nur darauf, wie sie behandelt werden. Was der Vergleich zeigt, ist, dass eine niedrigere behandelbare Sterblichkeit als die deutsche anderswo mit {value performerSpendingShare}[] seiner Ausgaben erreicht wird, anders ausgegeben, obwohl über alle Länder höhere Ausgaben mit niedrigerer Sterblichkeit einhergehen.
+
+Die weiteren Maße lassen dieses Bild, wie es war. Bei den für Deutschland vergleichbaren schneidet es schlechter ab als der Median bei {value metricsWorse}[]. Ob die Menschen in Deutschland auch mehr Jahre durch ihre Gesundheit eingeschränkt verbringen, lässt sich nicht sagen, solange die deutsche Reihe der Erhebung bricht; und die Fehlzeiten sagen mehr über die Regeln der Entgeltfortzahlung als über die Gesundheit. Besser schneidet Deutschland bei {value metricsBetter}[] ab, mit knappem Vorsprung. Wie viel der Ausgaben außerhalb des Krankenhauses auf Psychotherapie entfällt, sagt die Gesundheitsausgabenrechnung nicht; in Deutschland sind es etwa {value psyFocusShareNonPhysician}[] dessen, was in den Praxen sonstiger Gesundheitsberufe ausgegeben wird. Die einzige deutsche Studie zum Funktionsniveau fand die Patienten am Ende der Therapie besser als zu ihrem Beginn, ohne einen Vergleich, der sagen würde, wie viel davon die Therapie bewirkte.
+:::::::
 
 def Polity.Analyses.Health.doc : Verso.Doc.VersoDoc Analysis := #doc (Analysis) "Health systems in Europe" =>
 %%%

@@ -838,7 +838,7 @@ def site (s : Suite) : IO Unit := do
       (english.all fun f => ((f.2.compress.splitOn "\"fallback\"").length == 1))
     for f in ["de/analyses.json", "de/models.json", "de/catalog.json",
         "de/analyses/pension-calculator.json", "de/analyses/pensions.json",
-        "de/analyses/living-standards.json"] do
+        "de/analyses/living-standards.json", "de/analyses/health.json"] do
       s.check s!"site has {f}" (files.any (·.1.toString == f))
     s.check "German pages only for analyses written in German"
       ((files.filter fun f => f.1.toString.startsWith "de/analyses/").size ==
@@ -2220,7 +2220,7 @@ def i18n (s : Suite) : IO Unit := do
       s.check s!"German note {fn.name} of {sc.id}" (t.has .de)
     s.check s!"German names of {sc.id}" (sc.name.has .de && sc.shortName.has .de &&
       sc.startRule.has .de && (sc.comparisonNote.en.isEmpty || sc.comparisonNote.has .de))
-  for (id, _) in Catalog.indicatorsDe do
+  for (id, _) in Catalog.indicatorTexts .de do
     s.check s!"German indicator {id} is in the catalog" (Catalog.indicator? id).isSome
   for (code, _) in Catalog.countriesDe do
     s.check s!"German country {code} is in the catalog" (Catalog.country? code).isSome
@@ -2234,12 +2234,12 @@ def i18n (s : Suite) : IO Unit := do
       s.check s!"German model {id} is not marked" (Models.localize .de m).fallback.isNone
   for m in #[Models.pensionCalculator, Models.versorgungsanstalt, Models.costPerOldPerson,
       Models.costFrontier, Models.lifeCycle, Models.wageBillReturn, Models.median, Models.realPrices,
-      Models.indexNumbers] do
+      Models.indexNumbers, Models.healthRegression, Models.highPerformers, Models.spendingInWages] do
     s.check s!"the model {m.id} is translated" (Models.textsDe.any (·.1 == m.id))
   -- The German pages: the same figures and numbers as the English ones, and every word of them
   -- translated.
   let (data, _) ← Store.load "data"
-  for slug in ["pension-calculator", "pensions", "living-standards"] do
+  for slug in ["pension-calculator", "pensions", "living-standards", "health"] do
     let some (en, de) ← germanPages s data slug | pure ()
     let differ := Site.numbersDiffer .de en de
     s.check s!"the German page {slug} has the English numbers" differ.isEmpty
@@ -2261,6 +2261,15 @@ def i18n (s : Suite) : IO Unit := do
       (de.series.all (·.fallback.isNone))
     s.check s!"the German page {slug} keeps the English anchors"
       (de.sections.map (·.anchor) == en.sections.map (·.anchor))
+  match Analyses.Health.lifeFocus.run data, Analyses.Health.lifeFocus.run data .de,
+      Analyses.Health.focusRankPps.run data, Analyses.Health.focusRankPps.run data .de with
+  | .ok (en, _), .ok (de, _), .ok (rEn, _), .ok (rDe, _) =>
+    s.check "German life expectancy is the English one" (de.value == en.value &&
+      en.text == s!"{formatNumber en.value 1} years" &&
+      de.text == s!"{formatNumberIn .de en.value 1} Jahre") s!"{en.text} / {de.text}"
+    s.check "German rank in spending is the English one" (rDe.value == rEn.value &&
+      rDe.text.startsWith s!"Platz {rEn.value.toUInt64.toNat} von ") s!"{rEn.text} / {rDe.text}"
+  | _, _, _, _ => s.check "the health values compute" false
   -- One value of each analysis, as German writes it.
   let quantity (p : Doc.Page) (name : String) : Option Quantity :=
     (p.values.find? (·.name == name)).map (·.quantity)
