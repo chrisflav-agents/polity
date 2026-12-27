@@ -315,7 +315,7 @@ def headline (r : Reform) (id : String) : Calc Quantity := do
       let lie := if e.outsideBand == 1 then "liegt" else "liegen"
       let this := if e.model == .level then "dieser Durchschnitt" else "dieser Trend"
       let cutDe := if e.readUntil.isSome then s!" {breakText r e .de}" else ""
-      let de := s!"Nach {nounDat r} lag die Reihe „{nameOf rl id .de}“ im Durchschnitt \
+      let de := s!"Nach {nounDat r} lag die Reihe „{nameOf rl id .de}“ im Mittel \
         {formatNumberIn .de gap.abs d}{unitDe'} {if gap > 0 then "über" else "unter"} \
         {(trendDe e.model).dat} der {n} Beobachtungen davor. {e.outsideBand} von {e.postCount} \
         Beobachtungen seither {lie} außerhalb des Bereichs, den {this} erwarten lässt.{cutDe}"

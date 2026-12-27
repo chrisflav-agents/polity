@@ -307,7 +307,6 @@ def evaluate (reform : Reform) (indicator transforms : String) (window : Nat)
   -- The German noun with its article, after "vor" and "nach" (dative) and as a subject.
   let nounDat := if reform.kind == .event then "dem Ereignis" else "der Reform"
   let nounGen := if reform.kind == .event then "des Ereignisses" else "der Reform"
-  let nounNom := if reform.kind == .event then "das Ereignis" else "die Reform"
   let say (en de : String) : String := (tr en de).get locale
   let date (d : String) : String := dateIn locale d
   let known := match baseline with

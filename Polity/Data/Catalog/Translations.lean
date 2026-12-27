@@ -682,22 +682,6 @@ def labourIndicatorsDe : Array (String × IndicatorText) := #[
 
 /-- The indicators the reforms and events are read against, in German. -/
 def reformIndicatorsDe : Array (String × IndicatorText) := #[
-  ("gdp-growth",
-    { name := "BIP-Wachstum",
-      description := "Jährliche Veränderung des Bruttoinlandsprodukts, preisbereinigt. Vor 1961 \
-        aus den langen Reihen von Destatis für Westdeutschland, in Preisen von 1991.",
-      unit := "%" }),
-  ("inflation",
-    { name := "Inflation",
-      description := "Jährliche Veränderung der Verbraucherpreise. Vor 1960 aus den langen Reihen \
-        von Destatis für Westdeutschland: der Preisindex für die Lebenshaltung von \
-        4-Personen-Arbeitnehmerhaushalten, vor 1962 der einzige Index.",
-      unit := "%" }),
-  ("military-expenditure",
-    { name := "Militärausgaben",
-      description := "Militärausgaben als Anteil am BIP (SIPRI): was der Staat für seine \
-        Streitkräfte ausgibt, ein Maß dafür, wie bedroht er sich fühlte.",
-      unit := "% des BIP" }),
   ("gdp-per-capita",
     { name := "BIP je Einwohner",
       description := "Bruttoinlandsprodukt je Einwohner, in US-Dollar zu Preisen von 2015.",

@@ -2411,6 +2411,24 @@ def i18n (s : Suite) : IO Unit := do
         (g.value == e.value && e.unit == " points" && g.unit == " Prozentpunkte")
     | _, _ => s.check "AI and the labour market gives the rise of the peak" false
 
+/-- No indicator has its German text in two tables: the tables are joined by `indicatorTexts`, and
+a copy in a second one could drift from the first. -/
+def germanIndicatorTables (s : Suite) : IO Unit := do
+  let tables := #[("indicatorsDe", Catalog.indicatorsDe),
+    ("overviewIndicatorsDe", Catalog.overviewIndicatorsDe),
+    ("labourIndicatorsDe", Catalog.labourIndicatorsDe),
+    ("healthIndicatorsDe", Catalog.healthIndicatorsDe),
+    ("reformIndicatorsDe", Catalog.reformIndicatorsDe),
+    ("societyIndicatorsDe", Catalog.societyIndicatorsDe)]
+  let mut seen : Array (String × String) := #[]
+  for (table, rows) in tables do
+    for (id, _) in rows do
+      match seen.find? (·.1 == id) with
+      | some (_, other) =>
+        s.check s!"the German text of {id} is in one table only" false s!"{other} and {table}"
+      | none => seen := seen.push (id, table)
+  s.check "the German indicator tables are not empty" (seen.size > 0)
+
 /-- The German crisis and society analyses: every crisis and rule has German words, and one value
 of each analysis as German writes it. -/
 def germanCrisesSociety (s : Suite) : IO Unit := do
@@ -2476,6 +2494,7 @@ def main : IO UInt32 := do
   pensionCalcBaev s
   syntheticControl s
   i18n s
+  germanIndicatorTables s
   germanCrisesSociety s
   let failed ← s.failed.get
   for f in failed do IO.eprintln s!"FAIL {f}"

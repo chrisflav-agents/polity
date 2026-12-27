@@ -1,5 +1,6 @@
 import Polity.Data.Reform
 import Polity.I18n
+import Polity.Data.Catalog.Crises.DE
 
 /-!
 # Reforms and events in German
@@ -25,20 +26,19 @@ structure ExpectationText where
 
 /-- The words of a reform or event in another language. -/
 structure ReformText where
-  title : String
+  /-- Empty for a crisis: its title is that of `Catalog.DE.crisesDe`. -/
+  title : String := ""
   summary : String
   /-- The labels of the links, in order; an empty label keeps the English one (`SGB II`). -/
   links : Array String := #[]
   /-- The label and description of each comparison, in order. -/
   comparisons : Array (String × String) := #[]
   expectations : Array ExpectationText := #[]
-  /-- How the event meets the rule of its crisis domain, if it is a crisis. -/
+  /-- How the event meets the rule of its crisis domain, if it is a crisis; empty takes the one of
+  `Catalog.DE.crisesDe`. -/
   basis : String := ""
 
 namespace DE
-
-private def ucdpDe (years : String) : String :=
-  s!"UCDP/PRIO verzeichnet einen Krieg (mindestens 1.000 Kampftote in einem Jahr) {years}."
 
 private def economicBasisDe : String :=
   "Benennt die Wirtschaftskrise, die die Reihen um das Ereignis zeigen."
@@ -127,23 +127,17 @@ def reformsDe : Array (String × ReformText) := #[
       übersteigen."
     links := #[""] }),
   ("refugee-arrivals-2015", {
-    title := "Flüchtlingszuwanderung"
     summary := "Deutschland nahm die in Ungarn festsitzenden Flüchtlinge auf; 2015 kamen rund \
       890.000 Asylsuchende."
-    links := #["", ""]
-    basis := "441.899 Asylerstanträge im Jahr 2015 und 722.370 im Jahr 2016 (BAMF)." }),
+    links := #["", ""] }),
   ("skilled-immigration-2020", {
     title := "Fachkräfteeinwanderungsgesetz"
     summary := "Öffnete den Arbeitsmarkt für Arbeitskräfte von außerhalb der EU mit einer \
       Berufsausbildung, nicht nur für Hochschulabsolventen." }),
   ("covid-19-2020", {
-    title := "COVID-19-Pandemie"
     summary := "Die ersten bundesweiten Kontaktbeschränkungen; Kurzarbeit und Hilfsprogramme \
-      folgten."
-    basis := "Die WHO erklärte am 11. März 2020 eine Pandemie und beendete am 5. Mai 2023 die \
-      gesundheitliche Notlage." }),
+      folgten." }),
   ("energy-price-shock-2022", {
-    title := "Energiepreiskrise"
     summary := "Der russische Angriff auf die Ukraine und das Ende der russischen Gaslieferungen \
       trieben erst die Energie- und dann die Verbraucherpreise in die Höhe."
     basis := economicBasisDe }),
@@ -277,191 +271,112 @@ def reformsDe : Array (String × ReformText) := #[
         source := bmf2026De }] }),
   -- The crises
   ("hungarian-uprising-1956", {
-    title := "Ungarischer Volksaufstand"
     summary := "Die sowjetische Armee schlug den Aufstand in Ungarn nieder; der Westen griff \
-      nicht ein."
-    basis := ucdpDe "in Ungarn 1956" }),
+      nicht ein." }),
   ("berlin-crisis-1961", {
-    title := "Mauerbau und Berlin-Krise"
     summary := "Die DDR riegelte West-Berlin mit einer Mauer ab. Im Oktober standen sich \
-      amerikanische und sowjetische Panzer am Checkpoint Charlie gegenüber."
-    basis := "Amerikanische und sowjetische Panzer standen sich am 27. und 28. Oktober 1961 am \
-      Checkpoint Charlie gegenüber." }),
+      amerikanische und sowjetische Panzer am Checkpoint Charlie gegenüber." }),
   ("cuban-missile-crisis-1962", {
-    title := "Kubakrise"
     summary := "Die Vereinigten Staaten entdeckten sowjetische Atomraketen auf Kuba und \
-      blockierten die Insel, bis die Sowjetunion sie abzog."
-    basis := "Die Vereinigten Staaten hoben die Bereitschaft ihrer Streitkräfte auf DEFCON 2 \
-      an." }),
+      blockierten die Insel, bis die Sowjetunion sie abzog." }),
   ("yom-kippur-war-1973", {
-    title := "Jom-Kippur-Krieg"
     summary := "Ägypten und Syrien griffen Israel an. Als die Sowjetunion mit einem Eingreifen \
-      drohte, versetzten die Vereinigten Staaten ihre Streitkräfte in Alarmbereitschaft."
-    basis := "Die Vereinigten Staaten hoben die Bereitschaft ihrer Streitkräfte am 24. und \
-      25. Oktober 1973 auf DEFCON 3 an." }),
+      drohte, versetzten die Vereinigten Staaten ihre Streitkräfte in Alarmbereitschaft." }),
   ("cyprus-1974", {
-    title := "Türkische Invasion Zyperns"
     summary := "Nach einem von der griechischen Junta unterstützten Putsch besetzte die Türkei \
-      den Norden Zyperns."
-    basis := ucdpDe "in Zypern 1974" }),
+      den Norden Zyperns." }),
   ("yugoslav-wars-1991", {
-    title := "Jugoslawienkriege"
     summary := "Jugoslawien zerfiel in Kriegen um Slowenien, Kroatien und Bosnien und \
-      Herzegowina, bis zum Abkommen von Dayton im Dezember 1995."
-    basis := ucdpDe "in Kroatien 1991, 1992 und 1995 und in Bosnien und Herzegowina von 1992 bis \
-      1995" }),
+      Herzegowina, bis zum Abkommen von Dayton im Dezember 1995." }),
   ("karabakh-war-1991", {
-    title := "Erster Bergkarabachkrieg"
     summary := "Armenien und Aserbaidschan kämpften um Bergkarabach bis zu einem \
-      Waffenstillstand 1994."
-    basis := ucdpDe "in Aserbaidschan von 1992 bis 1994" }),
+      Waffenstillstand 1994." }),
   ("abkhazia-war-1992", {
-    title := "Abchasienkrieg"
     summary := "Abchasien löste sich in einem Krieg von Georgien, der den größten Teil seiner \
-      georgischen Bevölkerung vertrieb."
-    basis := ucdpDe "in Georgien 1993" }),
+      georgischen Bevölkerung vertrieb." }),
   ("chechen-war-1994", {
-    title := "Erster Tschetschenienkrieg"
     summary := "Russische Truppen marschierten in Tschetschenien ein, das seine Unabhängigkeit \
-      erklärt hatte, und zogen 1996 ab."
-    basis := ucdpDe "in Russland 1995 und 1996" }),
+      erklärt hatte, und zogen 1996 ab." }),
   ("kosovo-war-1999", {
-    title := "Kosovokrieg"
     summary := "Die NATO bombardierte Jugoslawien, um die Vertreibung der Albaner des Kosovo zu \
-      beenden; die Bundeswehr kämpfte zum ersten Mal in einem Krieg."
-    basis := ucdpDe "im Kosovo 1998 und 1999, mit deutscher Beteiligung an den Kämpfen 1999" }),
+      beenden; die Bundeswehr kämpfte zum ersten Mal in einem Krieg." }),
   ("chechen-war-1999", {
-    title := "Zweiter Tschetschenienkrieg"
     summary := "Russische Truppen marschierten erneut in Tschetschenien ein und brachten es \
-      wieder unter die Kontrolle Moskaus."
-    basis := ucdpDe "in Russland 1999, 2000, 2002 und 2004" }),
+      wieder unter die Kontrolle Moskaus." }),
   ("september-11-2001", {
-    title := "Terroranschläge vom 11. September"
     summary := "Al-Qaida tötete in den Vereinigten Staaten fast 3.000 Menschen. Die NATO rief \
-      zum ersten Mal den Bündnisfall aus."
-    basis := "Die Vereinigten Staaten hoben die Bereitschaft ihrer Streitkräfte auf DEFCON 3 \
-      an." }),
+      zum ersten Mal den Bündnisfall aus." }),
   ("afghanistan-2001", {
-    title := "Krieg in Afghanistan"
-    summary := "Der Bundestag entsandte die Bundeswehr nach Afghanistan, wo sie bis 2021 blieb."
-    basis := ucdpDe "in Afghanistan von 2005 bis 2014, wo Deutschland auf der Seite \
-      der Regierung kämpfte" }),
+    summary := "Der Bundestag entsandte die Bundeswehr nach Afghanistan, wo sie bis 2021 blieb." }),
   ("donbas-war-2014", {
-    title := "Annexion der Krim und Krieg im Donbas"
     summary := "Russland annektierte die Krim; von ihm bewaffnete Separatisten kämpften im Osten \
-      gegen die ukrainische Armee."
-    basis := ucdpDe "in der Ostukraine 2014 und 2015" }),
+      gegen die ukrainische Armee." }),
   ("karabakh-war-2020", {
-    title := "Zweiter Bergkarabachkrieg"
     summary := "Aserbaidschan eroberte den größten Teil des Gebiets zurück, das es 1994 verloren \
-      hatte."
-    basis := ucdpDe "in Aserbaidschan 2020" }),
+      hatte." }),
   ("ukraine-invasion-2022", {
-    title := "Russischer Angriffskrieg gegen die Ukraine"
-    summary := "Russland griff die Ukraine an allen Fronten an."
-    basis := ucdpDe "in der Ukraine 2022, 2023 und 2024" }),
+    summary := "Russland griff die Ukraine an allen Fronten an." }),
   ("oil-crisis-1973", {
-    title := "Erste Ölkrise"
     summary := "Die arabischen Förderländer drosselten die Öllieferungen an den Westen; der \
       Ölpreis vervierfachte sich, und in Deutschland gab es autofreie Sonntage."
     basis := economicBasisDe }),
   ("oil-crisis-1979", {
-    title := "Zweite Ölkrise"
     summary := "Die Revolution im Iran und danach der Krieg zwischen Iran und Irak ließen den \
       Ölpreis auf mehr als das Doppelte steigen."
     basis := economicBasisDe }),
   ("financial-crisis-2008", {
-    title := "Finanzkrise"
     summary := "Die Insolvenz von Lehman Brothers machte aus der amerikanischen Hypothekenkrise \
       eine weltweite Rezession; Deutschland rettete Banken und zahlte Kurzarbeitergeld."
     basis := economicBasisDe }),
   ("covid-recession-2020", {
-    title := "COVID-19-Rezession"
     summary := "Die Wirtschaftsleistung sank, als die Kontaktbeschränkungen Geschäfte und \
       Gaststätten schlossen und Lieferketten rissen."
     basis := economicBasisDe }),
   ("asian-flu-1957", {
-    title := "Asiatische Grippe"
     summary := "Ein neues Grippevirus (H2N2) ging um die Welt und erreichte Deutschland im \
-      Herbst 1957."
-    basis := "Die WHO zählt sie zu den Influenzapandemien." }),
+      Herbst 1957." }),
   ("hong-kong-flu-1968", {
-    title := "Hongkong-Grippe"
     summary := "Ein neues Grippevirus (H3N2) breitete sich von Hongkong aus; in Deutschland kam \
-      seine tödlichste Welle im Winter 1969/70."
-    basis := "Die WHO zählt sie zu den Influenzapandemien." }),
+      seine tödlichste Welle im Winter 1969/70." }),
   ("swine-flu-2009", {
-    title := "Schweinegrippe"
     summary := "Ein neues Grippevirus (H1N1) breitete sich von Mexiko aus; es verlief milder als \
-      befürchtet."
-    basis := "Die WHO erklärte am 11. Juni 2009 eine Pandemie und am 10. August 2010 ihr Ende." }),
+      befürchtet." }),
   ("luisenthal-1962", {
-    title := "Grubenunglück von Luisenthal"
     summary := "Eine Schlagwetterexplosion in einer Steinkohlengrube im Saarland, das schwerste \
-      Grubenunglück der Bundesrepublik."
-    basis := "299 Bergleute starben." }),
+      Grubenunglück der Bundesrepublik." }),
   ("hamburg-flood-1962", {
-    title := "Sturmflut 1962"
-    summary := "Eine Sturmflut brach die Deiche Hamburgs."
-    basis := "315 Menschen starben in Hamburg." }),
+    summary := "Eine Sturmflut brach die Deiche Hamburgs." }),
   ("chernobyl-1986", {
-    title := "Reaktorkatastrophe von Tschernobyl"
     summary := "Ein Reaktor des Kraftwerks Tschernobyl explodierte; radioaktiver Niederschlag \
-      erreichte Süddeutschland."
-    basis := "Eingestuft auf Stufe 7 der Internationalen Bewertungsskala für nukleare \
-      Ereignisse." }),
+      erreichte Süddeutschland." }),
   ("eschede-1998", {
-    title := "ICE-Unglück von Eschede"
     summary := "Ein ICE entgleiste bei voller Fahrt nach einem Radreifenbruch und prallte gegen \
-      eine Straßenbrücke."
-    basis := "101 Menschen starben." }),
+      eine Straßenbrücke." }),
   ("fukushima-2011", {
-    title := "Nuklearkatastrophe von Fukushima"
     summary := "Ein Tsunami überflutete das Kraftwerk Fukushima Daiichi; in drei Reaktoren kam \
-      es zur Kernschmelze."
-    basis := "Eingestuft auf Stufe 7 der Internationalen Bewertungsskala für nukleare \
-      Ereignisse." }),
+      es zur Kernschmelze." }),
   ("ahr-flood-2021", {
-    title := "Flutkatastrophe an Ahr und Erft"
-    summary := "Starkregen überflutete Täler in Rheinland-Pfalz und Nordrhein-Westfalen."
-    basis := "Mehr als 180 Menschen starben in Deutschland, 135 im Ahrtal." }),
+    summary := "Starkregen überflutete Täler in Rheinland-Pfalz und Nordrhein-Westfalen." }),
   ("munich-massacre-1972", {
-    title := "Olympia-Attentat von München"
     summary := "Palästinensische Terroristen nahmen bei den Olympischen Spielen die israelische \
-      Mannschaft als Geiseln; die Befreiung scheiterte."
-    basis := "Elf israelische Sportler und Trainer und ein deutscher Polizist starben." }),
+      Mannschaft als Geiseln; die Befreiung scheiterte." }),
   ("german-autumn-1977", {
-    title := "Deutscher Herbst"
     summary := "Die Rote Armee Fraktion entführte und ermordete Arbeitgeberpräsident Hanns \
-      Martin Schleyer, um ihre inhaftierten Anführer freizupressen."
-    basis := "Die RAF tötete von 1971 bis 1993 insgesamt 34 Menschen, die meisten davon 1977." }),
+      Martin Schleyer, um ihre inhaftierten Anführer freizupressen." }),
   ("oktoberfest-bombing-1980", {
-    title := "Oktoberfest-Attentat"
-    summary := "Ein Rechtsextremist zündete am Haupteingang des Oktoberfests eine Bombe."
-    basis := "13 Menschen starben, der Attentäter unter ihnen." }),
+    summary := "Ein Rechtsextremist zündete am Haupteingang des Oktoberfests eine Bombe." }),
   ("nsu-2011", {
-    title := "Selbstenttarnung des NSU"
     summary := "Eine rechtsterroristische Zelle hatte, wie sich zeigte, neun Einwanderer und eine \
-      Polizistin ermordet; die Polizei hatte die Familien der Opfer verdächtigt."
-    basis := "Der Nationalsozialistische Untergrund ermordete von 2000 bis 2007 zehn \
-      Menschen." }),
+      Polizistin ermordet; die Polizei hatte die Familien der Opfer verdächtigt." }),
   ("breitscheidplatz-2016", {
-    title := "Anschlag auf dem Breitscheidplatz"
-    summary := "Ein Islamist fuhr mit einem Lastwagen in einen Weihnachtsmarkt in Berlin."
-    basis := "13 Menschen starben, der letzte von ihnen 2021 an seinen Verletzungen." }),
+    summary := "Ein Islamist fuhr mit einem Lastwagen in einen Weihnachtsmarkt in Berlin." }),
   ("hanau-2020", {
-    title := "Anschlag in Hanau"
-    summary := "Ein Rechtsextremist erschoss neun Menschen aus Einwandererfamilien."
-    basis := "Der Täter erschoss neun Menschen, dann seine Mutter und sich selbst." }),
+    summary := "Ein Rechtsextremist erschoss neun Menschen aus Einwandererfamilien." }),
   ("asylum-1992", {
-    title := "Asylsuchende aus dem Balkan und Osteuropa"
     summary := "Die Kriege in Jugoslawien und die Öffnung Osteuropas brachten so viele \
       Asylsuchende wie nie zuvor; das Asylrecht des Grundgesetzes wurde 1993 eingeschränkt."
-    links := #[""]
-    basis := "438.191 Asylanträge im Jahr 1992 und 322.599 im Jahr 1993 (BAMF): alle Anträge, \
-      Erst- und Folgeanträge zusammen, die einzige vor 1995 veröffentlichte Zählung." }),
+    links := #[""] }),
   ("ukraine-refugees-2022", {
-    title := "Flüchtlinge aus der Ukraine"
     summary := "Die EU gewährte allen, die vor dem Krieg in der Ukraine flohen, vorübergehenden \
       Schutz."
     links := #[""]
@@ -503,8 +418,11 @@ def localizeReform (l : Locale) (r : Reform) : Reform × Bool :=
                  moreSources := x.moreSources.zipIdx.map fun (k, j) =>
                    labelled k e.moreSources[j]? }
       | none => x
-    let crisis := r.crisis.map fun c => if t.basis.isEmpty then c else { c with basis := t.basis }
-    ({ r with title := t.title, summary := t.summary, links, comparisons, expectations, crisis },
+    let crisisText := DE.crisesDe.find? (·.1 == r.id)
+    let title := if !t.title.isEmpty then t.title else (crisisText.map (·.2.1)).getD r.title
+    let basis := if !t.basis.isEmpty then t.basis else (crisisText.map (·.2.2)).getD ""
+    let crisis := r.crisis.map fun c => if basis.isEmpty then c else { c with basis }
+    ({ r with title, summary := t.summary, links, comparisons, expectations, crisis },
      false)
 
 end Polity.Catalog
