@@ -246,7 +246,7 @@ def rowsOf (cat : Category) : Calc (Array Row) := do
     {Api.compareSlack}; for growth rates, balances and the budget balance the mean of the \
     {meanYears} years up to each. The change is in percent for amounts and indices, and in the \
     unit for shares, rates, years and rates per population, from the rounded values."
-    s!"Jeden Indikator in den Jahren {fromYear} und {toYear} herangezogen oder im nächsten Jahr, \
+    s!"Jeden Indikator in den Jahren {fromYear} und {toYear} herangezogen oder im nächstgelegenen Jahr, \
     das höchstens {Api.compareSlack} Jahre davon entfernt liegt; bei Wachstumsraten, Salden und \
     dem Finanzierungssaldo des Staates das Mittel der {meanYears} Jahre bis zum jeweiligen Jahr. \
     Die Veränderung ist für Beträge und Indizes in Prozent angegeben, für Anteile, Quoten, Jahre \
@@ -420,7 +420,7 @@ def notesOf (cat : Category) (all : Array Row) : Calc Unit := do
   unless neither.isEmpty do
     let list := joined neither fun r => s!"{name r} ({r.span.1}–{r.span.2})"
     Calc.note (tr s!"Left out for want of a value near either year: {list}."
-      s!"Weggelassen, da es nahe keinem der beiden Jahre einen Wert gibt: {list}.")
+      s!"Weggelassen, da es um keines der beiden Jahre herum einen Wert gibt: {list}.")
   let stored := all.map (·.indicator.id)
   let absent := (indicatorsOf cat).filter fun i => !stored.contains i.id
   unless absent.isEmpty do
@@ -776,11 +776,11 @@ open Polity Polity.Doc Polity.Analyses.ThenAndNow
 %%%
 slug := "then-and-now"
 date := "2026-12-26"
-summary := "Deutschland einige Jahre nach der Wiedervereinigung und heute im Vergleich, bei jedem Indikator mit Daten: Beträge in Euro auch preisbereinigt, und keine Veränderung über einen Bruch in einer Reihe hinweg."
+summary := "Deutschland einige Jahre nach der Wiedervereinigung und heute im Vergleich, bei jedem Indikator mit Daten: Beträge in Euro auch preisbereinigt, und keine Veränderung über einen Reihenbruch hinweg ausgewiesen."
 tags := #["Überblick", "Deutschland"]
 %%%
 
-Wie hat sich {value countryName}[] zwischen {value fromYearValue}[], einige Jahre nach der Wiedervereinigung, und {value toYearValue}[] verändert, bei jedem Indikator, den polity erfasst? Die Tabellen unten stellen die beiden Jahre für ein Land nebeneinander. Sie umfassen die {value seriesCount}[] der {value catalogCount}[] Indikatoren des Katalogs, für die es eine Reihe für {value countryName}[] gibt; die übrigen sind unter jeder Tabelle genannt. Mit {value fromYearValue}[] beginnen viele Reihen für das vereinte Deutschland: {value eurostatStart}[]. {value toYearValue}[] ist das letzte Jahr mit breiter Abdeckung: {value toYearCoverage}[] der deutschen Reihen haben einen Wert dafür, nur {value nextYearCoverage}[] für {value nextYearValue}[]. Wo es für ein Jahr keinen Wert gibt, verwendet eine Tabelle das nächste Jahr, das höchstens {value slackValue}[] davon entfernt liegt, und gibt an, welches.
+Wie hat sich {value countryName}[] bei jedem Indikator, den polity erfasst, zwischen {value fromYearValue}[], einige Jahre nach der Wiedervereinigung, und {value toYearValue}[] verändert? Die Tabellen unten stellen die beiden Jahre für ein Land nebeneinander. Sie umfassen die {value seriesCount}[] der {value catalogCount}[] Indikatoren des Katalogs, für die es eine Reihe für {value countryName}[] gibt; die übrigen sind unter jeder Tabelle genannt. Mit {value fromYearValue}[] beginnen viele Reihen für das vereinte Deutschland: {value eurostatStart}[]. {value toYearValue}[] ist das letzte Jahr mit breiter Abdeckung: {value toYearCoverage}[] der deutschen Reihen haben einen Wert dafür, nur {value nextYearCoverage}[] für {value nextYearValue}[]. Wo es für ein Jahr keinen Wert gibt, verwendet eine Tabelle das nächstgelegene Jahr, das höchstens {value slackValue}[] davon entfernt liegt, und gibt an, welches.
 
 # Wie die Tabellen zu lesen sind
 %%%
@@ -789,7 +789,7 @@ anchor := "how-to-read-the-tables"
 
 Eine Veränderung ist für Beträge und Indexzahlen, etwa Einkommen oder Preise, in Prozent angegeben und für Anteile und Quoten, etwa die Arbeitslosenquote, in Prozentpunkten (Pp.): Eine Veränderung in Punkten ist die Differenz der beiden Quoten, eine Veränderung in Prozent wäre diese Differenz im Verhältnis zur ersten Quote. Die Lebenserwartung, Raten je Einwohner und andere Größen, die sich natürlicherweise in ihrer eigenen Einheit verändern, sind in dieser Einheit angegeben. Wachstumsraten, Salden von Antworten (der Anteil der Unternehmen oder Haushalte, die bessere Zeiten erwarten, abzüglich des Anteils derer, die schlechtere erwarten) und der Finanzierungssaldo des Staates bewegen sich mit der Konjunktur, und der Wanderungssaldo schwankt mit Kriegen und Fluchtbewegungen; für sie steht deshalb jedes Jahr für das Mittel der {value meanYearsValue}[] bis dahin.
 
-Die Spalte *Preisbereinigt* ist für Beträge in Euro oder in Landeswährung zu jeweiligen Preisen angegeben: Sie ist die Veränderung zwischen den beiden Jahren {model "real-prices"}[nach Bereinigung um die Verbraucherpreise]. Beträge in konstanten Preisen sind bereits real, und Beträge in Kaufkraftstandards (KKS) sind ohne sie angegeben: Ein KKS ist eine Einheit, mit der man in jedem Land in einem Jahr denselben Warenkorb kaufen kann, gemacht für den Vergleich von Ländern, nicht von Jahren. Wo der Anbieter zwischen den beiden Jahren einen Bruch in einer Reihe kennzeichnet, etwa eine neue Erhebung, oder der Katalog einen verzeichnet, zeigt die Tabelle keine Veränderung. Jede Reihe lässt sich Jahr für Jahr in den {series "DE" "cpi"}[Daten] verfolgen.
+Die Spalte *Preisbereinigt* ist für Beträge in Euro oder in Landeswährung zu jeweiligen Preisen angegeben: Sie ist die Veränderung zwischen den beiden Jahren {model "real-prices"}[nach Bereinigung um die Verbraucherpreise]. Beträge in konstanten Preisen sind bereits real, und Beträge in Kaufkraftstandards (KKS) sind ohne sie angegeben: Ein KKS ist eine Einheit, mit der man in jedem Land in einem Jahr denselben Warenkorb kaufen kann, gedacht für den Vergleich von Ländern, nicht von Jahren. Wo der Anbieter zwischen den beiden Jahren einen Bruch in einer Reihe kennzeichnet, etwa eine neue Erhebung, oder der Katalog einen verzeichnet, zeigt die Tabelle keine Veränderung. Jede Reihe lässt sich Jahr für Jahr in den {series "DE" "cpi"}[Daten] verfolgen.
 
 # Wirtschaft
 %%%
@@ -799,7 +799,7 @@ anchor := "economy"
 {value economyChanges}[]
 
 :::figure economy
-{value countryName}[]. Ein Jahr in Klammern ist das nächste Jahr mit Daten; „Mittel“ kennzeichnet ein Mittel über die angegebenen Jahre. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
+{value countryName}[]. Ein Jahr in Klammern ist das nächstgelegene Jahr mit Daten; „Mittel“ kennzeichnet ein Mittel über die angegebenen Jahre. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
 :::
 
 # Einkommen und Armut
@@ -810,7 +810,7 @@ anchor := "income-and-poverty"
 {value incomeChanges}[]
 
 :::figure income
-{value countryName}[]. Ein Jahr in Klammern ist das nächste Jahr mit Daten. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
+{value countryName}[]. Ein Jahr in Klammern ist das nächstgelegene Jahr mit Daten. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
 :::
 
 # Soziale Sicherung
@@ -821,7 +821,7 @@ anchor := "social-protection"
 {value socialProtectionChanges}[]
 
 :::figure socialProtection
-{value countryName}[]. Ein Jahr in Klammern ist das nächste Jahr mit Daten. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
+{value countryName}[]. Ein Jahr in Klammern ist das nächstgelegene Jahr mit Daten. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
 :::
 
 # Arbeit
@@ -832,7 +832,7 @@ anchor := "work"
 {value labourChanges}[]
 
 :::figure labour
-{value countryName}[]. Ein Jahr in Klammern ist das nächste Jahr mit Daten. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
+{value countryName}[]. Ein Jahr in Klammern ist das nächstgelegene Jahr mit Daten. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
 :::
 
 # Preise
@@ -843,7 +843,7 @@ anchor := "prices"
 {value pricesChanges}[]
 
 :::figure prices
-{value countryName}[]. Ein Jahr in Klammern ist das nächste Jahr mit Daten; „Mittel“ kennzeichnet ein Mittel über die angegebenen Jahre. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
+{value countryName}[]. Ein Jahr in Klammern ist das nächstgelegene Jahr mit Daten; „Mittel“ kennzeichnet ein Mittel über die angegebenen Jahre. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
 :::
 
 # Wohnen
@@ -854,7 +854,7 @@ anchor := "housing"
 {value housingChanges}[]
 
 :::figure housing
-{value countryName}[]. Ein Jahr in Klammern ist das nächste Jahr mit Daten. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
+{value countryName}[]. Ein Jahr in Klammern ist das nächstgelegene Jahr mit Daten. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
 :::
 
 # Öffentliche Finanzen
@@ -865,7 +865,7 @@ anchor := "public-finances"
 {value publicFinanceChanges}[]
 
 :::figure publicFinance
-{value countryName}[]. Ein Jahr in Klammern ist das nächste Jahr mit Daten; „Mittel“ kennzeichnet ein Mittel über die angegebenen Jahre. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
+{value countryName}[]. Ein Jahr in Klammern ist das nächstgelegene Jahr mit Daten; „Mittel“ kennzeichnet ein Mittel über die angegebenen Jahre. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
 :::
 
 # Bevölkerung
@@ -876,7 +876,7 @@ anchor := "population"
 {value demographyChanges}[]
 
 :::figure demography
-{value countryName}[]. Ein Jahr in Klammern ist das nächste Jahr mit Daten; „Mittel“ kennzeichnet ein Mittel über die angegebenen Jahre. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
+{value countryName}[]. Ein Jahr in Klammern ist das nächstgelegene Jahr mit Daten; „Mittel“ kennzeichnet ein Mittel über die angegebenen Jahre. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
 :::
 
 # Gesundheit
@@ -887,7 +887,7 @@ anchor := "health"
 {value healthChanges}[] Die Ausgaben nach Leistungserbringern und die feineren Posten schlüsselt die Analyse {analysis "health"}[Gesundheitssysteme in Europa] auf.
 
 :::figure health
-{value countryName}[]. Ein Jahr in Klammern ist das nächste Jahr mit Daten. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
+{value countryName}[]. Ein Jahr in Klammern ist das nächstgelegene Jahr mit Daten. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
 :::
 
 # Bildung und Teilhabe
@@ -898,7 +898,7 @@ anchor := "education-and-access"
 {value educationChanges}[]
 
 :::figure education
-{value countryName}[]. Ein Jahr in Klammern ist das nächste Jahr mit Daten. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
+{value countryName}[]. Ein Jahr in Klammern ist das nächstgelegene Jahr mit Daten. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
 :::
 
 # Demokratie und Politik
@@ -909,7 +909,7 @@ anchor := "democracy-and-politics"
 {value politicsChanges}[]
 
 :::figure politics
-{value countryName}[]. Ein Jahr in Klammern ist das nächste Jahr mit Daten. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
+{value countryName}[]. Ein Jahr in Klammern ist das nächstgelegene Jahr mit Daten. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
 :::
 
 # Kriminalität und Sicherheit
@@ -920,7 +920,7 @@ anchor := "crime-and-safety"
 {value safetyChanges}[]
 
 :::figure safety
-{value countryName}[]. Ein Jahr in Klammern ist das nächste Jahr mit Daten. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
+{value countryName}[]. Ein Jahr in Klammern ist das nächstgelegene Jahr mit Daten. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
 :::
 
 # Umwelt
@@ -931,7 +931,7 @@ anchor := "environment"
 {value environmentChanges}[]
 
 :::figure environment
-{value countryName}[]. Ein Jahr in Klammern ist das nächste Jahr mit Daten. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
+{value countryName}[]. Ein Jahr in Klammern ist das nächstgelegene Jahr mit Daten. Die Anmerkungen nennen die Zeilen ohne Veränderung und die Indikatoren ohne Daten.
 :::
 
 # Was das zeigt und was nicht
@@ -941,9 +941,9 @@ anchor := "what-this-shows-and-what-it-does-not"
 
 Die wichtigsten Veränderungen sind hier nach einer einzigen Regel ausgewählt, derselben, der der Satz zu jeder Tabelle folgt: die größte Veränderung in Prozent (preisbereinigt, wo es eine preisbereinigte gibt), in Prozentpunkten und in der Einheit im Verhältnis zum Ausgangswert. {value mainChanges}[] {value betterCount}[].
 
-Die Tabellen zeigen, wie stark sich jeder Indikator zwischen den beiden Jahren bewegt hat und in welche Richtung: {value changeCount}[] der {value rowCount}[] Zeilen zeigen eine Veränderung. Sie beschreiben Veränderungen, nicht deren Ursachen: Eine Tabelle kann nicht sagen, was das Werk der Politik war, der Wirtschaft, einer alternden Bevölkerung oder der übrigen Welt.
+Die Tabellen zeigen, wie stark sich jeder Indikator zwischen den beiden Jahren bewegt hat und in welche Richtung: {value changeCount}[] der {value rowCount}[] Zeilen zeigen eine Veränderung. Sie beschreiben Veränderungen, nicht deren Ursachen: Eine Tabelle kann nicht sagen, was auf die Politik zurückgeht, auf die Wirtschaft, auf eine alternde Bevölkerung oder auf die übrige Welt.
 
-Manches, was sie nicht zeigen können, ist eine Frage der Methode. In {value brokenCount}[] Zeilen kennzeichnet der Anbieter zwischen den beiden Jahren einen Bruch in der Reihe, oder der Katalog verzeichnet einen, und es ist keine Veränderung angegeben. {value incomeBrokenCount}[] davon betreffen Einkommen und Armut, wo die frühen Zahlen aus einer anderen Erhebung stammen, dem ECHP, als die späteren aus EU-SILC, das Deutschland später in den Mikrozensus eingliederte. Die Quoten der Arbeitskräfteerhebung haben 2005 einen Bruch, als der Mikrozensus zu einer über das Jahr verteilten Erhebung wurde, und die Zahl der registrierten Arbeitslosen im selben Jahr, als sie die Bezieher von Arbeitslosengeld II aufnahm; die Bildungsstände haben eigene Brüche. Die Anmerkungen unter jeder Tabelle nennen die Jahre. Wo eine Reihe einen Bruch hat, den ihr Anbieter nicht kennzeichnet, ist auch die gezeigte Veränderung zum Teil methodisch bedingt. Ein einzelnes Jahr hängt davon ab, wo die Konjunktur stand, und die Mittel über {value meanYearsValue}[] für die am stärksten konjunkturabhängigen Indikatoren mildern das nur: Das Wirtschaftswachstum lag {value toYearValue}[] bei {value growthTo}[]. *Preisbereinigt* bereinigt mit dem Verbraucherpreisindex, der dem Warenkorb eines durchschnittlichen Haushalts folgt und nicht dem entsprechen muss, was ein bestimmter Haushalt kauft. Und {value absentCount}[] Indikatoren des Katalogs haben keine deutsche Reihe und fehlen, wie jedes Jahr dazwischen: Zwei Jahre sagen nichts über den Weg zwischen ihnen.
+Manches, was sie nicht zeigen können, ist eine Frage der Methode. In {value brokenCount}[] Zeilen kennzeichnet der Anbieter zwischen den beiden Jahren einen Bruch in der Reihe, oder der Katalog verzeichnet einen, und es ist keine Veränderung angegeben. {value incomeBrokenCount}[] davon betreffen Einkommen und Armut, wo die frühen Zahlen aus einer anderen Erhebung stammen, dem ECHP, als die späteren aus EU-SILC, das Deutschland später in den Mikrozensus eingliederte. Die Quoten der Arbeitskräfteerhebung haben 2005 einen Bruch, als der Mikrozensus zu einer unterjährigen Erhebung wurde, und die Zahl der registrierten Arbeitslosen hat im selben Jahr einen, als die erwerbsfähigen Bezieher von Arbeitslosengeld II hinzukamen; die Bildungsstände haben eigene Brüche. Die Anmerkungen unter jeder Tabelle nennen die Jahre. Wo eine Reihe einen Bruch hat, den ihr Anbieter nicht kennzeichnet, ist auch die gezeigte Veränderung zum Teil methodisch bedingt. Ein einzelnes Jahr hängt davon ab, wo die Konjunktur stand, und die Mittel über {value meanYearsValue}[] für die am stärksten konjunkturabhängigen Indikatoren mildern das nur: Das Wirtschaftswachstum lag {value toYearValue}[] bei {value growthTo}[]. Die Spalte *Preisbereinigt* rechnet mit dem Verbraucherpreisindex, der dem Warenkorb eines durchschnittlichen Haushalts folgt und nicht dem entsprechen muss, was ein bestimmter Haushalt kauft. Und {value absentCount}[] Indikatoren des Katalogs haben keine deutsche Reihe und fehlen, wie jedes Jahr dazwischen: Zwei Jahre sagen nichts über den Weg zwischen ihnen.
 :::::::
 
 def Polity.Analyses.ThenAndNow.doc : Verso.Doc.VersoDoc Analysis := #doc (Analysis) "Then and now" =>

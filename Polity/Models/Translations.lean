@@ -556,7 +556,7 @@ def aiLabourMarketDe : ModelText where
     Restrepo). Jede Aufgabe wird entweder von Arbeitskräften einer von zwei Gruppen erledigt oder, \
     sobald sie automatisiert ist, von KI-Kapital: Software, Rechenleistung, Robotern. Die Gruppen \
     sind Arbeitskräfte ohne Hochschulabschluss, deren Arbeit stärker aus Routine besteht, und \
-    Arbeitskräfte mit einem. Vier Kräfte verschieben Aufgaben: Was KI kann, wächst entlang einer \
+    solche mit Hochschulabschluss. Vier Kräfte verschieben Aufgaben: Was KI kann, wächst entlang einer \
     logistischen Kurve der Fähigkeiten; Unternehmen automatisieren, was KI kann, in endlichem \
     Tempo und nur dort, wo sie billiger ist als Arbeit; neue Aufgaben, bei denen Arbeit im Vorteil \
     ist, entstehen fortlaufend und verdünnen den automatisierten Anteil; und KI macht \
@@ -658,7 +658,7 @@ def aiLabourCalibrationDe : ModelText where
     Staaten von 2015–2024 gesetzt werden und wie sich das Modell schlägt, wenn es ab 1980 auf die \
     Computerisierung angewandt wird."
   description := #[
-    "Parameter mit einer direkten Entsprechung in den Daten werden aus ihnen gesetzt: Abschreibung \
+    "Parameter mit einer direkten Entsprechung in den Daten werden aus ihnen bestimmt: Abschreibung \
     und Preisrückgang des KI-Kapitals sind die der Informations- und Kommunikationstechnik (IKT) \
     in den Anlagevermögensrechnungen des BEA, die Rate, mit der Arbeitslose eine Stelle finden, \
     stammt aus den Strömen des Current Population Survey, das Einführungstempo aus der \
@@ -726,11 +726,11 @@ def aiValueChainDe : ModelText where
     Löhnen und die Ausgaben für KI-Dienste, alles zu Wettbewerbspreisen. Er wirkt nicht auf die \
     Wirtschaft zurück.",
     "KI-Dienste erreichen die Unternehmen, die sie nutzen, über drei Stufen: Rechenleistung und \
-    Energie, Modellanbieter und Vermittler. Jede schlägt einen Aufschlag auf: die Rechenleistung \
+    Energie, Modellanbieter und Vermittler. Jede Stufe erhebt einen Aufschlag: die Rechenleistung \
     einen, der mit dem Aufbau der Kapazitäten sinkt; Anbieter und Vermittler den des \
     Cournot-Wettbewerbs zwischen einer Zahl von Unternehmen, begrenzt durch die Alternative eines \
     Modells mit offenen Gewichten oder einer Eigenentwicklung des Dienstes. Die Nutzer kaufen \
-    beim höheren Preis weniger, entlang einer Nachfragekurve, deren Überschuss zu Kosten dem \
+    beim höheren Preis weniger, entlang einer Nachfragekurve, deren Überschuss bei Preisen in Höhe der Kosten dem \
     Gewinn der Wirtschaft entspricht, was ihre Elastizität festlegt.",
     "Was nach dem Wohlfahrtsverlust, den Fixkosten der Anbieter, dem Gewinn der Arbeitskräfte und \
     den Renten der drei Stufen bleibt, geht an die Unternehmen, die KI nutzen; einen Teil davon \
@@ -746,7 +746,7 @@ def aiValueChainDe : ModelText where
     "Unternehmen = S − Arbeitskräfte − Rechenleistung − Anbieter − Vermittler,  \
       Verbraucher = ρ · Unternehmen"]
   assumptions := #[
-    "Die Parameter sind vorläufig, aus Belegen zu Margen, Preisen und Marktanteilen gesetzt, nicht \
+    "Die Parameter sind vorläufig, aus Belegen zu Margen, Preisen und Marktanteilen abgeleitet, nicht \
     kalibriert.",
     "Der Gewinn der Arbeitskräfte ist der der Wirtschaft im Wettbewerb, skaliert mit dem \
     Wohlfahrtsverlust: Er reagiert konstruktionsbedingt nicht auf die Kette.",
@@ -758,7 +758,7 @@ def aiValueChainDe : ModelText where
   parameters := #[
     "Kostenanteile: Rechenleistung, Anbieter, Vermittler",
     "Aufschlag der Rechenleistung",
-    "Anbieter an der Spitze",
+    "Anbieter von Spitzenmodellen",
     "Aufschlag gegenüber offenen Modellen und ihr Anteil",
     "Vermittler, Aufschlag einer Eigenentwicklung",
     "Weitergabe an die Preise",

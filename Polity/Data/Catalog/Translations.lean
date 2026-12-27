@@ -75,7 +75,7 @@ def overviewIndicatorsDe : Array (String × IndicatorText) := #[
   ("consumption-per-capita",
     { name := "Konsumausgaben der privaten Haushalte je Einwohner",
       description := "Was die privaten Haushalte und die privaten Organisationen ohne \
-        Erwerbszweck, die ihnen dienen, für Waren und Dienstleistungen ausgeben, je Einwohner, in \
+        Erwerbszweck für Waren und Dienstleistungen ausgeben, je Einwohner, in \
         US-Dollar zu Preisen von 2015: das nächstliegende einzelne Maß des materiellen \
         Lebensstandards.",
       unit := "USD (Preise von 2015)" }),
@@ -319,7 +319,7 @@ def overviewIndicatorsDe : Array (String × IndicatorText) := #[
         Table, `rgdpna / emp`).",
       unit := "USD (Preise von 2021)" }),
   ("labour-share-nonfarm",
-    { name := "Lohnquote, Unternehmen außerhalb der Landwirtschaft",
+    { name := "Lohnquote des nichtlandwirtschaftlichen Unternehmenssektors",
       description := "Der Anteil der Produktion der Unternehmen außerhalb der Landwirtschaft, der \
         als Arbeitseinkommen gezahlt wird, als Index (BLS Productivity and Costs, PRS85006173).",
       unit := "Index, 2017 = 100" }),
