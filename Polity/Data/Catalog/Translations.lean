@@ -1199,7 +1199,7 @@ def societyIndicatorsDe : Array (String × IndicatorText) := #[
       unit := "% der 12- bis 25-Jährigen" }),
   ("youth-suicide-rate",
     { name := "Suizidrate, 15–24",
-      description := "Suizide von Menschen im Alter von 15–24 Jahren je 100.000 dieses Alters, \
+      description := "Suizide von Menschen im Alter von 15–24 Jahren je 100.000 Menschen dieses Alters, \
         aus der Mortalitätsdatenbank der WHO: bis 1990 Westdeutschland (bis 1961 ohne \
         West-Berlin), ab 1991 Deutschland. Die Klassifikation der Todesursachen änderte sich 1968, \
         1979 und 1998. Die Dateien der WHO enthalten keine Rate nach 2020: Die deutschen \
@@ -1257,12 +1257,12 @@ def societyIndicatorsDe : Array (String × IndicatorText) := #[
   lowAchieversDe "pisa-low-reading" "im Lesen",
   lowAchieversDe "pisa-low-science" "in den Naturwissenschaften",
   ("early-leavers",
-    { name := "Frühe Schul- und Ausbildungsabgänger",
+    { name := "Frühzeitige Schul- und Ausbildungsabgänger",
       description := "Anteil der 18- bis 24-Jährigen, die höchstens einen Abschluss der \
         Sekundarstufe I haben und sich nicht in Bildung oder Ausbildung befinden.",
       unit := "%" }),
   ("neet-rate",
-    { name := "Junge Menschen weder in Arbeit noch in Ausbildung",
+    { name := "Junge Menschen weder in Beschäftigung noch in Bildung oder Ausbildung",
       description := "Anteil der 15- bis 29-Jährigen, die weder erwerbstätig sind noch sich in \
         Bildung oder Ausbildung befinden.",
       unit := "%" }),
@@ -1294,7 +1294,7 @@ def societyIndicatorsDe : Array (String × IndicatorText) := #[
   ("press-freedom",
     { name := "Pressefreiheit",
       description := "Rangliste der Pressefreiheit von Reporter ohne Grenzen, von 0 bis 100 \
-        (höher ist freier), aus fünf Teilwerten: dem politischen, wirtschaftlichen, rechtlichen \
+        (ein höherer Wert bedeutet mehr Freiheit), aus fünf Teilwerten: dem politischen, wirtschaftlichen, rechtlichen \
         und gesellschaftlichen Umfeld und der Sicherheit von Journalisten. Vergleichbar ab 2022, \
         als sich die Methode änderte.",
       unit := "Punkte, 0–100" }),
@@ -1323,7 +1323,7 @@ def societyIndicatorsDe : Array (String × IndicatorText) := #[
     { name := "Tötungsrate",
       description := "Opfer vorsätzlicher Tötungsdelikte je 100.000 Einwohner (UNODC).",
       unit := "je 100.000 Einwohner" }),
-  recordedDe "recorded-assault" "schwere Körperverletzungen" "schwerer Körperverletzung",
+  recordedDe "recorded-assault" "gefährliche und schwere Körperverletzungen" "gefährlicher und schwerer Körperverletzung",
   recordedDe "recorded-sexual-violence" "sexuelle Gewalt" "sexueller Gewalt",
   recordedDe "recorded-robbery" "Raubdelikte" "von Raub",
   recordedDe "recorded-burglary" "Wohnungseinbrüche" "von Wohnungseinbruch",

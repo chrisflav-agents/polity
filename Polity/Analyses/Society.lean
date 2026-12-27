@@ -38,9 +38,7 @@ def indicatorNameIn (l : Locale) (id : String) : String :=
   ((Catalog.indicator? id).map fun i => (Catalog.localize l i).1.name).getD id
 
 /-- A period in a German sentence: `2015`, or a month as `01/2017`. -/
-def periodDe : Period → String
-  | .month y m => s!"{if m < 10 then "0" else ""}{m}/{y}"
-  | p => toString p
+def periodDe : Period → String := periodTextIn .de
 
 /-- The runs of missing years between the observations of an annual series, from `since`. -/
 def missingRuns (s : Series) (since : Nat := 0) : Array (Nat × Nat) :=
@@ -228,7 +226,7 @@ def pisa : Calc Figure :=
       ("pisa-science", tr "Science" "Naturwissenschaften")] 0
 
 /-- How often PISA was held, from the rounds in the series of mean scores in mathematics. The
-German text follows "Die Runden folgen". -/
+German text follows "Die Runden finden". -/
 def pisaRounds : Calc Quantity := do
   let s ← Calc.series focus "pisa-maths"
   Calc.step (tr "Took the years between rounds, the most common of them and the longest."
@@ -245,7 +243,7 @@ def pisaRounds : Calc Quantity := do
     else tr "" ""
   return { value := usual.toFloat,
            text := (tr s!"usually every {usual} years{extra.en}"
-             s!"in der Regel alle {usual} Jahre aufeinander{extra.de}").get (← Calc.locale) }
+             s!"in der Regel alle {usual} Jahre statt{extra.de}").get (← Calc.locale) }
 
 /-- Whether the mean scores reach the latest round of the shares below the basic level. -/
 def pisaVintage : Calc Quantity := do
@@ -528,7 +526,7 @@ def answerTextDe (better worse neither : Array String) : String :=
     | true, true => "Keiner der Trends zählt als Verbesserung oder Verschlechterung."
   if neither.isEmpty then main
   else main ++ s!" Weder als Verbesserung noch als Verschlechterung gezählt: \
-    {(wordListIn .de neither).capitalize}."
+    {wordListIn .de neither}."
 
 /-- The trends the closing weighs, by indicator, with their names in the answer and how each
 moved. The share of new businesses is left out: its change crosses breaks in the series. -/
@@ -544,7 +542,7 @@ def closingTrends : Array (String × LText × Calc Quantity) :=
     ("recorded-burglary", tr "recorded burglaries" "die polizeilich erfassten Wohnungseinbrüche",
       burglaryMove),
     ("recorded-assault", tr "recorded serious assaults"
-        "die polizeilich erfassten schweren Körperverletzungen", assaultMove),
+        "die polizeilich erfassten gefährlichen und schweren Körperverletzungen", assaultMove),
     ("homicide-rate", tr "the homicide rate" "die Tötungsrate", homicideMove),
     ("poll-afd", tr "the AfD's share in the polls" "der Anteil der AfD in den Umfragen", afdMove)]
 
@@ -621,10 +619,10 @@ Positive minus negative Antworten in den monatlichen Umfragen der Europäischen 
 anchor := "do-pupils-learn-less"
 %%%
 
-Der Anteil der 15-Jährigen unter dem Mindestniveau bei PISA {value lowMathsMove}[] in Mathematik, {value lowReadingMove}[] im Lesen und {value lowScienceMove}[] in den Naturwissenschaften. Die Durchschnittspunktzahl in Mathematik {value pisaMathsMove}[]. Der Anteil der jungen Erwachsenen mit tertiärem Abschluss {value tertiaryMove}[], und der Anteil der frühen Schul- und Ausbildungsabgänger {value earlyMove}[]. Beide stammen aus der Arbeitskräfteerhebung, in der Eurostat Brüche kennzeichnet, {value schoolBreaks}[].
+Der Anteil der 15-Jährigen unter dem Mindestniveau bei PISA {value lowMathsMove}[] in Mathematik, {value lowReadingMove}[] im Lesen und {value lowScienceMove}[] in den Naturwissenschaften. Die Durchschnittspunktzahl in Mathematik {value pisaMathsMove}[]. Der Anteil der jungen Erwachsenen mit tertiärem Abschluss {value tertiaryMove}[], und der Anteil der frühen Schul- und Ausbildungsabgänger {value earlyMove}[]. Beide stammen aus der Arbeitskräfteerhebung, in der Eurostat Brüche {value schoolBreaks}[] kennzeichnet.
 
 :::figure pisa
-Durchschnittliche Punktzahlen der 15-Jährigen in den PISA-Tests der OECD (Programme for International Student Assessment). Die Runden folgen {value pisaRounds}[]. {value pisaVintage}[]
+Durchschnittliche Punktzahlen der 15-Jährigen in den PISA-Tests der OECD (Programme for International Student Assessment). Die Runden finden {value pisaRounds}[] statt. {value pisaVintage}[]
 :::
 
 :::figure pisaLow
@@ -632,7 +630,7 @@ Anteil der 15-Jährigen unter dem Mindestniveau bei PISA: Sie können das Gelern
 :::
 
 :::figure educationTable
-Junge Menschen, die die Schule früh verlassen haben, junge Menschen weder in Arbeit noch in Bildung oder Ausbildung, und der Anteil der 25- bis 34-Jährigen mit tertiärem Abschluss, einschließlich Meister- und Technikerabschlüssen. Eurostat kennzeichnet in diesen Reihen Brüche zwischen den beiden verglichenen Jahren, wie die Anmerkungen aufführen.
+Junge Menschen, die die Schule früh verlassen haben, junge Menschen weder in Beschäftigung noch in Bildung oder Ausbildung, und der Anteil der 25- bis 34-Jährigen mit tertiärem Abschluss, einschließlich Meister- und Technikerabschlüssen. Eurostat kennzeichnet in diesen Reihen Brüche zwischen den beiden verglichenen Jahren, wie die Anmerkungen aufführen.
 :::
 
 # Sind Wahlen und Presse so frei wie zuvor?
@@ -647,7 +645,7 @@ Die Werte von V-Dem von 0 bis 1, aus den Urteilen von Fachleuten für jedes Land
 :::
 
 :::figure press
-Der Wert von Reporter ohne Grenzen von 0 bis 100, höher ist freier, und sein Wert für die Sicherheit von Journalisten: Angriffe, Drohungen, Festnahmen und wie gut der Staat sie schützt. Vergleichbar ab {value pressFrom}[], als sich die Methode änderte.
+Der Wert von Reporter ohne Grenzen von 0 bis 100 (ein höherer Wert bedeutet mehr Freiheit), und sein Wert für die Sicherheit von Journalisten: Angriffe, Drohungen, Festnahmen und wie gut der Staat sie schützt. Vergleichbar ab {value pressFrom}[], als sich die Methode änderte.
 :::
 
 :::figure democracyTable
@@ -662,7 +660,7 @@ anchor := "how-do-people-mean-to-vote"
 Umfragen zeigen, wie die Menschen zum jeweiligen Zeitpunkt wählen wollen, nicht, wie sie wählen werden. Die Umfrageinstitute unterscheiden sich in ihrer Methode. Die Abbildung zeigt den Monatsdurchschnitt aller veröffentlichten Umfragen, in dem Institute, die mehr Umfragen veröffentlichen, mehr Gewicht haben. Die Werte unter dem Titel sind der Durchschnitt der Umfragen des Monats {value lastPoll}[]. Der Anteil der AfD {value afdMove}[] und der der CDU/CSU {value unionMove}[], jeweils vom ersten gezeigten Monat an.
 
 :::figure polls
-Der Anteil jeder Partei in veröffentlichten Umfragen zur nächsten Bundestagswahl, gemittelt über alle Umfragen eines Monats. Manche Institute zählen eine Partei unter Sonstige, die andere Institute aufführen, sodass die Anteile eines Monats nicht 100 % ergeben müssen: siehe die Anmerkungen.
+Der Anteil jeder Partei in veröffentlichten Umfragen zur nächsten Bundestagswahl, gemittelt über alle Umfragen eines Monats. Manche Institute zählen eine Partei unter „Sonstige“, die andere Institute gesondert aufführen, sodass die Anteile eines Monats nicht 100 % ergeben müssen: siehe die Anmerkungen.
 :::
 
 # Gibt es mehr Kriminalität?
@@ -691,7 +689,7 @@ anchor := "what-this-shows-and-what-it-does-not"
 
 In der Schulbildung: Der Anteil der 15-Jährigen unter dem Mindestniveau in Mathematik {value lowMathsMove}[], der Anteil der jungen Erwachsenen mit tertiärem Abschluss dagegen {value tertiaryMove}[]. Der Index der elektoralen Demokratie von V-Dem {value electoralMove}[], und der Index der wahrgenommenen Korruption {value cpiMove}[]. Bei der erfassten Kriminalität: Die Zahl der Wohnungseinbrüche {value burglaryMove}[], die der schweren Körperverletzungen dagegen {value assaultMove}[]; die Tötungsrate {value homicideMove}[]. In den Umfragen: Der Anteil der AfD {value afdMove}[]. Der Anteil neuer Unternehmen {value birthMove}[], doch Eurostat kennzeichnet in dieser Reihe Brüche {value birthRateBreaks}[], weshalb die Veränderung bei den Trends nicht mitzählt.
 
-Die Abbildungen zeigen, was sich verändert hat, nicht warum, und für sie gelten diese Grenzen. Brüche: Eurostat kennzeichnet in {value breakCount}[] hier verwendeten Eurostat-Reihen einen Bruch in den letzten zehn Jahren, durch neue Erhebungen und neue Quellen, sodass eine Veränderung über sie hinweg das Geschehen mit der Art der Zählung vermischt. Die erfasste Kriminalität folgt dem Gesetz und der Bereitschaft, Anzeige zu erstatten: Die Zahl der erfassten Fälle sexueller Gewalt {value sexualMove}[], und das Gesetz wurde {value sexualReform}[] erweitert, sodass mehr Handlungen zählen als zuvor. Umfragen sind Momentaufnahmen von Absichten, gemittelt über Institute, die kleine Parteien unterschiedlich zählen. Und Deutschland wird allein gezeigt: Ob eine Veränderung deutsch ist oder von den Nachbarn geteilt wird, lässt sich diesen Zahlen nicht entnehmen.
+Die Abbildungen zeigen, was sich verändert hat, nicht warum, und für sie gelten diese Grenzen. Brüche: Eurostat kennzeichnet in {value breakCount}[] hier verwendeten Eurostat-Reihen einen Bruch in den letzten zehn Jahren, durch neue Erhebungen und neue Quellen, sodass eine Veränderung über sie hinweg das Geschehen mit der Art der Zählung vermischt. Die erfasste Kriminalität folgt dem Gesetz und der Bereitschaft, Anzeige zu erstatten: Die Zahl der erfassten Fälle sexueller Gewalt {value sexualMove}[], und das Gesetz wurde {value sexualReform}[] erweitert, sodass mehr Handlungen zählen als zuvor. Umfragen sind Momentaufnahmen von Absichten, gemittelt über Institute, die kleine Parteien unterschiedlich zählen. Und Deutschland wird allein gezeigt: Ob eine Veränderung eine deutsche Besonderheit ist oder die Nachbarn sie teilen, lässt sich diesen Zahlen nicht entnehmen.
 :::::::
 
 def Polity.Analyses.Society.doc : Verso.Doc.VersoDoc Analysis := #doc (Analysis) "State and society" =>

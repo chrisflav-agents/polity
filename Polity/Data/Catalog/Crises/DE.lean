@@ -242,8 +242,8 @@ def crisesDe : Array (String × String × String) := #[
     2004"),
   ("september-11-2001", "Terroranschläge vom 11. September", "Die Vereinigten Staaten hoben die \
     Bereitschaft ihrer Streitkräfte auf DEFCON 3 an."),
-  ("afghanistan-2001", "Krieg in Afghanistan", ucdpDe "in Afghanistan von 2005 bis 2014, mit \
-    Deutschland kämpfend auf der Seite der Regierung"),
+  ("afghanistan-2001", "Krieg in Afghanistan", ucdpDe "in Afghanistan von 2005 bis 2014, wo \
+    Deutschland auf der Seite der Regierung kämpfte"),
   ("donbas-war-2014", "Annexion der Krim und Krieg im Donbas", ucdpDe "in der Ostukraine 2014 \
     und 2015"),
   ("karabakh-war-2020", "Zweiter Bergkarabachkrieg", ucdpDe "in Aserbaidschan 2020"),

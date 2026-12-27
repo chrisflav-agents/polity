@@ -814,7 +814,7 @@ def crisisRulesDe : ModelText where
 
 /-- The model of crises at random in German. -/
 def crisesAtRandomDe : ModelText where
-  name := "Krisen nach dem Zufall"
+  name := "Zufällig verteilte Krisen"
   summary := "Wie stark die Zahl eines Jahrzehnts schwanken würde, wenn Krisen unabhängig \
     voneinander mit konstanter Rate kämen: die Spanne, in die eine Poisson-verteilte Zahl fällt."
   description := #[

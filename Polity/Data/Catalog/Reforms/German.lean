@@ -343,8 +343,8 @@ def reformsDe : Array (String × ReformText) := #[
   ("afghanistan-2001", {
     title := "Krieg in Afghanistan"
     summary := "Der Bundestag entsandte die Bundeswehr nach Afghanistan, wo sie bis 2021 blieb."
-    basis := ucdpDe "in Afghanistan von 2005 bis 2014, mit Deutschland kämpfend auf der Seite \
-      der Regierung" }),
+    basis := ucdpDe "in Afghanistan von 2005 bis 2014, wo Deutschland auf der Seite \
+      der Regierung kämpfte" }),
   ("donbas-war-2014", {
     title := "Annexion der Krim und Krieg im Donbas"
     summary := "Russland annektierte die Krim; von ihm bewaffnete Separatisten kämpften im Osten \
