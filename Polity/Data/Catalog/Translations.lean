@@ -59,6 +59,275 @@ private def oldAgeIncomeDe (id what : String) : String × IndicatorText :=
            {what} stammt.",
          unit := "% des Einkommens vor Steuern der Menschen ab 66" })
 
+/-- The indicators of the analyses *Then and now* and *AI and the labour market* in German, as
+Destatis, Eurostat, the OECD and the US statistical agencies name them. -/
+def overviewIndicatorsDe : Array (String × IndicatorText) := #[
+  -- Economy
+  ("gdp-per-capita",
+    { name := "BIP je Einwohner",
+      description := "Bruttoinlandsprodukt je Einwohner, in US-Dollar zu Preisen von 2015.",
+      unit := "USD (Preise von 2015)" }),
+  ("gdp-per-capita-ppp",
+    { name := "BIP je Einwohner, kaufkraftbereinigt",
+      description := "Bruttoinlandsprodukt je Einwohner, um die Preisunterschiede bereinigt, \
+        sodass sich Länder vergleichen lassen, in internationalen Dollar zu Preisen von 2021.",
+      unit := "internationale $ (2021)" }),
+  ("consumption-per-capita",
+    { name := "Konsumausgaben der privaten Haushalte je Einwohner",
+      description := "Was die privaten Haushalte und die privaten Organisationen ohne \
+        Erwerbszweck, die ihnen dienen, für Waren und Dienstleistungen ausgeben, je Einwohner, in \
+        US-Dollar zu Preisen von 2015: das nächstliegende einzelne Maß des materiellen \
+        Lebensstandards.",
+      unit := "USD (Preise von 2015)" }),
+  ("investment-share",
+    { name := "Bruttoanlageinvestitionen",
+      description := "Investitionen der gesamten Volkswirtschaft in Bauten, Maschinen und andere \
+        Anlagegüter, die länger als ein Jahr genutzt werden, als Anteil am BIP.",
+      unit := "% des BIP" }),
+  -- Prices and housing
+  ("house-prices",
+    { name := "Häuserpreisindex",
+      description := "Preise aller von privaten Haushalten gekauften Wohnimmobilien, 2015 = 100.",
+      unit := "Index, 2015 = 100" }),
+  ("electricity-prices",
+    { name := "Strompreise",
+      description := "Verbraucherpreise für Strom für die Wohnung.",
+      unit := "Index, 2015 = 100" }),
+  ("overburden-tenants",
+    { name := "Mieter mit Wohnkosten über 40 % des Einkommens",
+      description := "Anteil der Mieter mit Marktmiete, deren Haushalt mehr als 40 % seines \
+        Einkommens nach Steuern und Sozialleistungen für das Wohnen ausgibt.",
+      unit := "%" }),
+  -- Work
+  ("unemployment-rate",
+    { name := "Erwerbslosenquote",
+      description := "Erwerbslose als Anteil an allen Erwerbspersonen, nach der Definition und \
+        der Schätzung der ILO.",
+      unit := "%" }),
+  ("youth-unemployment-rate",
+    { name := "Jugenderwerbslosenquote",
+      description := "Erwerbslose im Alter von 15–24 Jahren als Anteil an allen Erwerbspersonen \
+        dieses Alters.",
+      unit := "%" }),
+  ("employment-rate",
+    { name := "Erwerbstätigenquote (20–64)",
+      description := "Erwerbstätige im Alter von 20–64 Jahren als Anteil an allen Personen \
+        dieses Alters.",
+      unit := "%" }),
+  ("employment-rate-65-69",
+    { name := "Erwerbstätigenquote (65–69)",
+      description := "Erwerbstätige im Alter von 65–69 Jahren als Anteil an allen Personen \
+        dieses Alters.",
+      unit := "%" }),
+  ("female-labour-participation",
+    { name := "Erwerbsquote der Frauen",
+      description := "Frauen ab 15 Jahren, die erwerbstätig sind oder Arbeit suchen, als Anteil \
+        an allen Frauen dieses Alters.",
+      unit := "%" }),
+  ("minimum-wage",
+    { name := "Mindestlohn",
+      description := "Der gesetzliche Mindestlohn je Monat, in Euro (jeweilige Preise); \
+        zweimal im Jahr veröffentlicht.",
+      unit := "EUR im Monat" }),
+  ("temporary-employment",
+    { name := "Befristet Beschäftigte",
+      description := "Arbeitnehmer mit befristetem Vertrag als Anteil an allen Arbeitnehmern, aus \
+        der Arbeitskräfteerhebung (OECD). Leiharbeitnehmer zählen nur, wenn ihr eigener Vertrag \
+        befristet ist.",
+      unit := "% der Arbeitnehmer" }),
+  -- Income and poverty
+  ("poverty-or-exclusion-rate",
+    { name := "Von Armut oder sozialer Ausgrenzung bedroht",
+      description := "Anteil der Menschen, die armutsgefährdet sind, die sich sieben oder mehr \
+        von dreizehn grundlegenden Dingen nicht leisten können oder die in einem Haushalt leben, \
+        in dem die Erwachsenen sehr wenig arbeiten (wie die EU es für ihr Ziel für 2030 \
+        festlegt).",
+      unit := "%" }),
+  ("severe-deprivation-rate",
+    { name := "Erhebliche materielle und soziale Entbehrung",
+      description := "Anteil der Menschen, die sich mindestens sieben von dreizehn Dingen nicht \
+        leisten können, die die EU für ein angemessenes Leben als notwendig ansieht.",
+      unit := "%" }),
+  ("gini",
+    { name := "Gini-Index der Einkommen",
+      description := "Ungleichheit der Einkommen (0 = alle haben gleich viel, 100 = einer hat \
+        alles), Schätzung der Weltbank.",
+      unit := "Index" }),
+  ("poverty-rate-families",
+    { name := "Armutsgefährdung in Haushalten mit Kindern",
+      description := "Anteil der Menschen in Haushalten mit abhängigen Kindern, die \
+        armutsgefährdet sind.",
+      unit := "%" }),
+  ("poverty-rate-childless",
+    { name := "Armutsgefährdung in Haushalten ohne Kinder",
+      description := "Anteil der Menschen in Haushalten ohne abhängige Kinder, die \
+        armutsgefährdet sind.",
+      unit := "%" }),
+  ("poverty-rate-65plus",
+    { name := "Armutsgefährdung ab 65",
+      description := "Anteil der Menschen ab 65 Jahren, die armutsgefährdet sind.",
+      unit := "%" }),
+  ("labour-share",
+    { name := "Lohnquote",
+      description := "Der Anteil des BIP, der als Arbeitseinkommen gezahlt wird, einschließlich \
+        des Einkommens der Selbständigen, in jeweiligen Preisen (Penn World Table, `labsh`).",
+      unit := "% des BIP" }),
+  -- Public finances
+  ("government-debt",
+    { name := "Schuldenstand des Staates",
+      description := "Bruttoschulden aller staatlichen Ebenen, ohne die Schulden der Ebenen \
+        untereinander (Maastricht-Abgrenzung), als Anteil am BIP.",
+      unit := "% des BIP" }),
+  ("government-balance",
+    { name := "Finanzierungssaldo des Staates",
+      description := "Überschuss (+) oder Defizit (−) aller staatlichen Ebenen, als Anteil am BIP.",
+      unit := "% des BIP" }),
+  ("government-expenditure",
+    { name := "Staatsausgaben",
+      description := "Gesamte Ausgaben aller staatlichen Ebenen, als Anteil am BIP.",
+      unit := "% des BIP" }),
+  ("tax-revenue",
+    { name := "Steuereinnahmen des Zentralstaats",
+      description := "An den Zentralstaat gezahlte Steuern, als Anteil am BIP: ohne die Steuern \
+        der Länder und Gemeinden und ohne Sozialbeiträge, daher weit unter der Steuerquote des \
+        gesamten Staates.",
+      unit := "% des BIP, nur Zentralstaat" }),
+  ("pension-expenditure",
+    { name := "Öffentliche Ausgaben für Altersrenten",
+      description := "Ausgaben aller staatlichen Ebenen für das Alter (COFOG 10.2), als Anteil \
+        am BIP.",
+      unit := "% des BIP" }),
+  -- Population
+  ("population",
+    { name := "Bevölkerung",
+      description := "Im Land lebende Menschen, geschätzt zur Jahresmitte. Polity teilt andere \
+        Reihen durch sie, um sie je Einwohner zu zeigen.",
+      unit := "Personen" }),
+  ("fertility-rate",
+    { name := "Zusammengefasste Geburtenziffer",
+      description := "Die Zahl der Kinder, die eine Frau bekäme, wenn in jedem Alter ihrer \
+        fruchtbaren Jahre die Geburtenhäufigkeit dieses Jahres für dieses Alter gälte.",
+      unit := "Geburten je Frau" }),
+  ("net-migration",
+    { name := "Wanderungssaldo",
+      description := "Zuzüge abzüglich Fortzüge im Jahr, wie die nationalen statistischen Ämter \
+        sie zählen (Eurostat: Einwanderung abzüglich Auswanderung). Für Länder, die Eurostat nicht \
+        erfasst, die Zahl der Weltbank, die für die letzten Jahre eine Schätzung der World \
+        Population Prospects der Vereinten Nationen ist.",
+      unit := "Personen" }),
+  -- Health
+  ("infant-mortality",
+    { name := "Säuglingssterblichkeit",
+      description := "Gestorbene vor Vollendung des ersten Lebensjahres je 1.000 Lebendgeborene.",
+      unit := "je 1.000 Lebendgeborene" }),
+  ("health-expenditure",
+    { name := "Gesundheitsausgaben",
+      description := "Laufende Gesundheitsausgaben, öffentlich und privat, als Anteil am BIP.",
+      unit := "% des BIP" }),
+  ("health-compulsory",
+    { name := "Getragen von Staat und Pflichtversicherung",
+      description := "Der Anteil der Gesundheitsausgaben, den staatliche Systeme und die \
+        verpflichtende Krankenversicherung tragen.",
+      unit := "% der Gesundheitsausgaben" }),
+  ("health-voluntary",
+    { name := "Getragen von freiwilliger Versicherung",
+      description := "Der Anteil der Gesundheitsausgaben, den freiwillige Krankenversicherungen \
+        und andere freiwillige Systeme tragen.",
+      unit := "% der Gesundheitsausgaben" }),
+  ("out-of-pocket-health",
+    { name := "Selbstzahlungen für Gesundheit",
+      description := "Gesundheitsausgaben, die die Haushalte selbst zahlen, als Anteil an den \
+        laufenden Gesundheitsausgaben.",
+      unit := "% der Gesundheitsausgaben" }),
+  -- Education and access
+  ("education-expenditure",
+    { name := "Öffentliche Bildungsausgaben",
+      description := "Bildungsausgaben des Staates, als Anteil am BIP.",
+      unit := "% des BIP" }),
+  ("internet-users",
+    { name := "Internetnutzer",
+      description := "Anteil der Bevölkerung, der das Internet in den letzten drei Monaten \
+        genutzt hat.",
+      unit := "%" }),
+  -- Environment
+  ("co2-per-capita",
+    { name := "CO₂-Emissionen je Einwohner",
+      description := "Ausgestoßenes Kohlendioxid je Einwohner, ohne Landnutzung.",
+      unit := "t CO₂ je Einwohner" }),
+  ("renewable-energy-share",
+    { name := "Anteil erneuerbarer Energien",
+      description := "Erneuerbare Energien als Anteil am gesamten Endenergieverbrauch.",
+      unit := "%" }),
+  ("renewable-heating",
+    { name := "Erneuerbare Energien bei Wärme und Kälte",
+      description := "Erneuerbare Energien als Anteil an der Energie, die für Heizung und Kühlung \
+        verbraucht wird.",
+      unit := "%" }),
+  -- The United States, for the model of AI and the labour market
+  ("college-premium",
+    { name := "Lohnprämie für einen Hochschulabschluss",
+      description := "Der durchschnittliche Jahresverdienst der Erwerbstätigen mit Bachelor oder \
+        höherem Abschluss im Verhältnis zu dem der Erwerbstätigen ohne einen solchen Abschluss \
+        (Census CPS Table A-3).",
+      unit := "Verhältnis" }),
+  ("degree-share-earners",
+    { name := "Erwerbstätige mit Hochschulabschluss",
+      description := "Der Anteil der Erwerbstätigen ab 18 Jahren mit Verdienst, die einen \
+        Bachelor oder höheren Abschluss haben (Census CPS Table A-3).",
+      unit := "%" }),
+  ("ict-capital",
+    { name := "IKT-Kapital",
+      description := "Der Nettobestand der privaten Unternehmen an Ausrüstungen der \
+        Informationsverarbeitung und an Software, zu Wiederbeschaffungspreisen, als Anteil am \
+        BIP (BEA Fixed Assets, Table 2.1).",
+      unit := "% des BIP" }),
+  ("gross-investment-share",
+    { name := "Bruttoinlandsinvestitionen",
+      description := "Bruttoinlandsinvestitionen, privat und öffentlich, als Anteil am BIP (BEA \
+        NIPA, W170RC / A191RC).",
+      unit := "% des BIP" }),
+  ("gdp-per-capita-chained",
+    { name := "BIP je Einwohner, verkettete Preise",
+      description := "Reales BIP je Einwohner in verketteten Dollar von 2017 (BEA NIPA, A939RX).",
+      unit := "USD (Preise von 2017)" }),
+  ("unemployment-rate-no-degree",
+    { name := "Arbeitslosenquote ohne Hochschulabschluss",
+      description := "Die Arbeitslosenquote der Menschen ab 25 Jahren ohne Bachelorabschluss, \
+        gewichtet mit den Erwerbspersonen (BLS, LNS14027659, LNS14027660, LNS14027689).",
+      unit := "%" }),
+  ("unemployment-rate-degree",
+    { name := "Arbeitslosenquote mit Hochschulabschluss",
+      description := "Die Arbeitslosenquote der Menschen ab 25 Jahren mit Bachelor oder höherem \
+        Abschluss (BLS, LNS14027662).",
+      unit := "%" }),
+  ("earnings-no-degree",
+    { name := "Durchschnittsverdienst ohne Hochschulabschluss",
+      description := "Der durchschnittliche Jahresverdienst der Erwerbstätigen ab 18 Jahren ohne \
+        Bachelorabschluss, in Dollar von 2017, mit dem Verbraucherpreisindex umgerechnet (Census \
+        CPS Table A-3).",
+      unit := "USD (Preise von 2017)" }),
+  ("earnings-degree",
+    { name := "Durchschnittsverdienst mit Hochschulabschluss",
+      description := "Der durchschnittliche Jahresverdienst der Erwerbstätigen ab 18 Jahren mit \
+        Bachelor oder höherem Abschluss, in Dollar von 2017, mit dem Verbraucherpreisindex \
+        umgerechnet (Census CPS Table A-3). Die Verdienste schließen Unterschiede bei den \
+        gearbeiteten Stunden und Wochen ein.",
+      unit := "USD (Preise von 2017)" }),
+  ("unemployment-rate-cps",
+    { name := "Arbeitslosenquote (Haushaltsbefragung)",
+      description := "Die zivile Arbeitslosenquote ab 16 Jahren aus dem Current Population \
+        Survey (BLS, LNS14000000), im Jahresmittel.",
+      unit := "%" }),
+  ("job-finding-rate",
+    { name := "Abgangsrate aus Arbeitslosigkeit in Beschäftigung",
+      description := "Die Rate, mit der Arbeitslose Arbeit finden, je Jahr, aus der \
+        Arbeitslosigkeit nach ihrer Dauer nach der Methode von Shimer (2012); die kurze \
+        Arbeitslosigkeit nach der Umstellung der Erhebung 1994 ist mit dem Faktor 1,1 skaliert. \
+        Die Jahresrate ist das Mittel der zwölf Monatsraten; 2020 fehlt: Beim Sprung der \
+        Arbeitslosigkeit in jenem Frühjahr ergibt die Methode für mindestens einen Monat keine \
+        Rate.",
+      unit := "je Jahr" })]
+
 /-- The indicators in German, as Destatis and Eurostat name them. -/
 def indicatorsDe : Array (String × IndicatorText) := #[
   ("cpi", { name := "Verbraucherpreisindex",
@@ -686,10 +955,219 @@ def healthIndicatorsDe : Array (String × IndicatorText) := #[
       description := "Pflegekräfte, die Patienten versorgen, je 100.000 Einwohner.",
       unit := "je 100.000" })]
 
+/-- A mean score of PISA in German: the subject, and the subject after "in" (`im Lesen`). -/
+private def pisaDe (id subject inSubject : String) : String × IndicatorText :=
+  (id, { name := s!"PISA {subject}",
+         description := s!"Durchschnittliche Punktzahl der 15-Jährigen {inSubject} in den \
+           PISA-Tests der OECD, die alle drei Jahre stattfinden (2022 ein Jahr später). Die OECD \
+           hat die Skala so festgelegt, dass ihre Mitglieder im Durchschnitt 500 Punkte erreichten.",
+         unit := "PISA-Punkte" })
+
+/-- The share of low achievers in a subject of PISA in German, the subject after "in". -/
+private def lowAchieversDe (id inSubject : String) : String × IndicatorText :=
+  (id, { name := s!"Leistungsschwache Schüler {inSubject}",
+         description := s!"Anteil der 15-Jährigen unter Kompetenzstufe 2 {inSubject} bei PISA: \
+           Sie können das Gelernte in einfachen Alltagssituationen nicht anwenden.",
+         unit := "%" })
+
+/-- A party's share in the polls in German: its name, its name in the genitive, and its group. -/
+private def pollDe (id party genitive group : String) : String × IndicatorText :=
+  (id, { name := s!"Umfragen: {party}",
+         description := s!"Anteil {genitive} in veröffentlichten Umfragen zur nächsten \
+           Bundestagswahl, gemittelt über die Umfragen jedes Monats (DAWUM).",
+         unit := "% der Wahlabsichten", group })
+
+/-- Offences of a category recorded by the police in German. -/
+private def recordedDe (id name genitive : String) : String × IndicatorText :=
+  (id, { name := s!"Polizeilich erfasste {name}",
+         description := s!"Von der Polizei erfasste Fälle {genitive}, je 100.000 Einwohner. Die \
+           Zahl hängt davon ab, was angezeigt und wie es von der Polizei erfasst wird, nicht nur \
+           davon, was geschieht.",
+         unit := "je 100.000 Einwohner" })
+
+/-- The indicators of the analyses of crises and of state and society in German, as Destatis,
+Eurostat, the OECD and the providers name them. -/
+def societyIndicatorsDe : Array (String × IndicatorText) := #[
+  -- Crises
+  ("gdp-growth",
+    { name := "BIP-Wachstum",
+      description := "Jährliche Veränderung des Bruttoinlandsprodukts, preisbereinigt. Vor 1961 \
+        aus den langen Reihen von Destatis für Westdeutschland, in Preisen von 1991.",
+      unit := "%" }),
+  ("inflation",
+    { name := "Inflation",
+      description := "Jährliche Veränderung der Verbraucherpreise. Vor 1960 aus den langen Reihen \
+        von Destatis für Westdeutschland: der Preisindex für die Lebenshaltung von \
+        4-Personen-Arbeitnehmerhaushalten, vor 1962 der einzige Index.",
+      unit := "%" }),
+  ("youth-unemployment-long",
+    { name := "Jugenderwerbslosenquote (OECD)",
+      description := "Erwerbslose im Alter von 15–24 Jahren als Anteil an den Erwerbspersonen \
+        dieses Alters, aus der Arbeitskräfteerhebung (OECD), ab 1970: vor 1991 Westdeutschland.",
+      unit := "%" }),
+  ("military-expenditure",
+    { name := "Militärausgaben",
+      description := "Militärausgaben als Anteil am BIP (SIPRI): was der Staat für seine \
+        Streitkräfte ausgibt, ein Maß dafür, wie bedroht er sich fühlte.",
+      unit := "% des BIP" }),
+  ("youth-confidence",
+    { name := "Junge Menschen, die zuversichtlich in die Zukunft der Gesellschaft blicken \
+        (15–24, West)",
+      description := "Anteil der 15- bis 24-Jährigen in Westdeutschland, die die Zukunft der \
+        Gesellschaft eher zuversichtlich als düster sehen, in den Shell Jugendstudien 1981–2010 \
+        (ohne Unentschiedene). Aus dem „Zeitreihenvergleich zur Einschätzung der \
+        gesellschaftlichen Zukunft“ der 16. Studie (2010, TNS Infratest), wiedergegeben vom \
+        LVR-Landesjugendamt Rheinland (Seite 23): Ein Exemplar beim Herausgeber war online nicht \
+        zu finden. Die Werte 1981–2006 stehen auch in der Studie von 2006 (Jugend 2006, S. 101). \
+        Die Wellen sind nach dem Jahr der Studie datiert; die von 1992, 1997 und 2000 wurden im \
+        Jahr davor erhoben.",
+      unit := "% der 15- bis 24-Jährigen" }),
+  ("youth-confidence-12-25",
+    { name := "Junge Menschen, die zuversichtlich in die Zukunft der Gesellschaft blicken (12–25)",
+      description := "Anteil der 12- bis 25-Jährigen in Deutschland, die die Zukunft der \
+        Gesellschaft zuversichtlich sehen, aus den Zusammenfassungen der Shell Jugendstudien 2006 \
+        (S. 2, die auch den Wert von 2002 nennt), 2015 (S. 3), 2019 (S. 20) und 2024 (S. 26). \
+        Nicht vergleichbar mit der Reihe der 15- bis 24-Jährigen im Westen.",
+      unit := "% der 12- bis 25-Jährigen" }),
+  ("youth-suicide-rate",
+    { name := "Suizidrate, 15–24",
+      description := "Suizide von Menschen im Alter von 15–24 Jahren je 100.000 dieses Alters, \
+        aus der Mortalitätsdatenbank der WHO: bis 1990 Westdeutschland (bis 1961 ohne \
+        West-Berlin), ab 1991 Deutschland. Die Klassifikation der Todesursachen änderte sich 1968, \
+        1979 und 1998. Die Dateien der WHO enthalten keine Rate nach 2020: Die deutschen \
+        Sterbefälle von 2021 und 2022 sind mit unterdrückten kleinen Fallzahlen und ohne \
+        Bevölkerung veröffentlicht.",
+      unit := "je 100.000 im Alter von 15–24" }),
+  -- Business
+  ("business-births",
+    { name := "Unternehmensgründungen",
+      description := "Im Jahr gegründete Unternehmen in Industrie, Baugewerbe und \
+        marktbestimmten Dienstleistungen, ohne Entstehung durch Fusion oder Wechsel der \
+        Rechtsform.",
+      unit := "Unternehmen" }),
+  ("business-birth-rate",
+    { name := "Gründungsrate",
+      description := "Neu gegründete Unternehmen als Anteil an allen im Jahr aktiven Unternehmen.",
+      unit := "% der aktiven Unternehmen" }),
+  ("business-survival-3y",
+    { name := "Neugründungen, die nach drei Jahren noch aktiv sind",
+      description := "Anteil der drei Jahre zuvor gegründeten Unternehmen, die noch aktiv sind.",
+      unit := "% der drei Jahre zuvor gegründeten Unternehmen" }),
+  ("business-survival-5y",
+    { name := "Neugründungen, die nach fünf Jahren noch aktiv sind",
+      description := "Anteil der fünf Jahre zuvor gegründeten Unternehmen, die noch aktiv sind. \
+        Für Deutschland seit dem Wechsel der Quelle 2021 noch nicht veröffentlicht.",
+      unit := "% der fünf Jahre zuvor gegründeten Unternehmen" }),
+  ("economic-sentiment",
+    { name := "Indikator der wirtschaftlichen Einschätzung",
+      description := "Monatlicher Index der Europäischen Kommission, der das Vertrauen von \
+        Industrie, Dienstleistern, Einzelhandel, Baugewerbe und Verbrauchern zusammenfasst; 100 \
+        ist der langjährige Durchschnitt. In Deutschland führt das ifo Institut die \
+        Unternehmensumfragen durch.",
+      unit := "Index, langjähriger Durchschnitt = 100" }),
+  ("industry-confidence",
+    { name := "Vertrauensindikator für die Industrie",
+      description := "Monatlicher Saldo der Antworten der Hersteller zu Auftragsbestand, \
+        Lagerbeständen und erwarteter Produktion: positive minus negative Antworten.",
+      unit := "Saldo der Antworten, Punkte" }),
+  ("services-confidence",
+    { name := "Vertrauensindikator für Dienstleistungen",
+      description := "Monatlicher Saldo der Antworten von Dienstleistungsunternehmen zur \
+        Geschäftslage und zur vergangenen und erwarteten Nachfrage.",
+      unit := "Saldo der Antworten, Punkte" }),
+  ("consumer-confidence",
+    { name := "Verbrauchervertrauen",
+      description := "Monatlicher Saldo der Antworten der Haushalte zu ihrer finanziellen Lage, \
+        zur allgemeinen Wirtschaftslage und zu größeren Anschaffungen, rückblickend und \
+        erwartet.",
+      unit := "Saldo der Antworten, Punkte" }),
+  -- Education
+  pisaDe "pisa-maths" "Mathematik" "in Mathematik",
+  pisaDe "pisa-reading" "Lesen" "im Lesen",
+  pisaDe "pisa-science" "Naturwissenschaften" "in den Naturwissenschaften",
+  lowAchieversDe "pisa-low-maths" "in Mathematik",
+  lowAchieversDe "pisa-low-reading" "im Lesen",
+  lowAchieversDe "pisa-low-science" "in den Naturwissenschaften",
+  ("early-leavers",
+    { name := "Frühe Schul- und Ausbildungsabgänger",
+      description := "Anteil der 18- bis 24-Jährigen, die höchstens einen Abschluss der \
+        Sekundarstufe I haben und sich nicht in Bildung oder Ausbildung befinden.",
+      unit := "%" }),
+  ("neet-rate",
+    { name := "Junge Menschen weder in Arbeit noch in Ausbildung",
+      description := "Anteil der 15- bis 29-Jährigen, die weder erwerbstätig sind noch sich in \
+        Bildung oder Ausbildung befinden.",
+      unit := "%" }),
+  ("tertiary-attainment",
+    { name := "Tertiärer Bildungsabschluss, 25- bis 34-Jährige",
+      description := "Anteil der 25- bis 34-Jährigen mit tertiärem Abschluss: ein \
+        Hochschulabschluss, ein Meister- oder Technikerabschluss oder gleichwertig (ISCED 5–8).",
+      unit := "%" }),
+  -- Democracy
+  ("electoral-democracy",
+    { name := "Index der elektoralen Demokratie",
+      description := "Index von V-Dem dafür, wie weit die Bürger ihre Regierenden in freien und \
+        fairen Wahlen bestimmen, in denen alle Erwachsenen wählen dürfen, mit Vereinigungs- und \
+        Meinungsfreiheit, von 0 bis 1. Für Deutschland sind die Jahre 1949–1990 die Werte \
+        Westdeutschlands.",
+      unit := "Index, 0–1" }),
+  ("liberal-democracy",
+    { name := "Index der liberalen Demokratie",
+      description := "Index von V-Dem für freie und faire Wahlen, Vereinigungs- und \
+        Meinungsfreiheit, bürgerliche Freiheiten, Rechtsstaatlichkeit und die Kontrolle der \
+        Exekutive, von 0 bis 1, nach dem Urteil von Fachleuten für jedes Land. Für Deutschland \
+        sind die Jahre 1949–1990 die Werte Westdeutschlands.",
+      unit := "Index, 0–1" }),
+  ("corruption-perceptions",
+    { name := "Korruptionswahrnehmungsindex",
+      description := "Bewertung von Transparency International, wie korrupt der öffentliche \
+        Sektor erscheint, von 0 (sehr korrupt) bis 100 (sehr sauber); vergleichbar ab 2012.",
+      unit := "Punkte, 0–100" }),
+  ("press-freedom",
+    { name := "Pressefreiheit",
+      description := "Rangliste der Pressefreiheit von Reporter ohne Grenzen, von 0 bis 100 \
+        (höher ist freier), aus fünf Teilwerten: dem politischen, wirtschaftlichen, rechtlichen \
+        und gesellschaftlichen Umfeld und der Sicherheit von Journalisten. Vergleichbar ab 2022, \
+        als sich die Methode änderte.",
+      unit := "Punkte, 0–100" }),
+  ("journalist-safety",
+    { name := "Sicherheit von Journalisten",
+      description := "Der Teilwert Sicherheit der Rangliste der Pressefreiheit von RSF, von 0 bis \
+        100: körperliche Angriffe, Festnahmen, Drohungen und Schikanen gegen Journalisten und der \
+        Schutz, den der Staat ihnen gewährt.",
+      unit := "Punkte, 0–100" }),
+  ("voter-turnout",
+    { name := "Wahlbeteiligung bei nationalen Wahlen",
+      description := "Abgegebene Stimmen als Anteil der Wahlberechtigten bei Wahlen zum \
+        nationalen Parlament (V-Dem).",
+      unit := "% der Wahlberechtigten" }),
+  -- Polls
+  pollDe "poll-cdu-csu" "CDU/CSU" "der CDU/CSU" "CDU/CSU",
+  pollDe "poll-afd" "AfD" "der AfD" "AfD",
+  pollDe "poll-spd" "SPD" "der SPD" "SPD",
+  pollDe "poll-greens" "Grüne" "der Grünen" "Grüne",
+  pollDe "poll-left" "Linke" "der Linken" "Linke",
+  pollDe "poll-bsw" "BSW" "des BSW" "BSW",
+  pollDe "poll-fdp" "FDP" "der FDP" "FDP",
+  pollDe "poll-others" "Sonstige" "der sonstigen Parteien" "Sonstige",
+  -- Crime
+  ("homicide-rate",
+    { name := "Tötungsrate",
+      description := "Opfer vorsätzlicher Tötungsdelikte je 100.000 Einwohner (UNODC).",
+      unit := "je 100.000 Einwohner" }),
+  recordedDe "recorded-assault" "schwere Körperverletzungen" "schwerer Körperverletzung",
+  recordedDe "recorded-sexual-violence" "sexuelle Gewalt" "sexueller Gewalt",
+  recordedDe "recorded-robbery" "Raubdelikte" "von Raub",
+  recordedDe "recorded-burglary" "Wohnungseinbrüche" "von Wohnungseinbruch",
+  recordedDe "recorded-theft" "Diebstähle" "von Diebstahl",
+  recordedDe "recorded-fraud" "Betrugsdelikte" "von Betrug",
+  recordedDe "recorded-cybercrime" "Angriffe auf Computersysteme" "von Angriffen auf Computersysteme"]
+
 /-- The table of indicator texts of a language. -/
 def indicatorTexts : Locale → Array (String × IndicatorText)
   | .en => #[]
-  | .de => indicatorsDe ++ labourIndicatorsDe ++ healthIndicatorsDe
+  | .de => indicatorsDe ++ labourIndicatorsDe ++ healthIndicatorsDe ++ societyIndicatorsDe ++
+      overviewIndicatorsDe
 
 /-- The table of country names of a language. -/
 def countryNames : Locale → Array (String × String)
