@@ -26,9 +26,8 @@ structure IndicatorText where
 /-- A percentile of income after tax and benefits, in German. -/
 private def incomePercentileDe (id group : String) : String × IndicatorText :=
   (id, { name := s!"Nettoäquivalenzeinkommen, {group}",
-         description := s!"Jährliches Einkommen nach Steuern und Sozialleistungen, nach der \
-           Haushaltsgröße gewichtet, am {group}: das Einkommen, unter dem dieser Prozentsatz der \
-           Menschen liegt, etwa ein Zehntel beim 10. Perzentil. In Euro (jeweilige Preise).",
+         description := s!"Jährliches Einkommen nach Steuern und Sozialleistungen, bedarfsgewichtet, \
+           am {group}: das Einkommen, unter dem dieser Prozentsatz der Menschen liegt, etwa ein Zehntel beim 10. Perzentil. In Euro (jeweilige Preise).",
          unit := "EUR im Jahr", group })
 
 /-- A percentile of gross monthly earnings, in German. -/
@@ -95,7 +94,7 @@ def indicatorsDe : Array (String × IndicatorText) := #[
   -- Incomes and earnings
   ("median-income", { name := "Medianeinkommen",
                       description := "Median des jährlichen Einkommens nach Steuern und \
-                        Sozialleistungen, nach der Haushaltsgröße gewichtet, in Euro (jeweilige \
+                        Sozialleistungen, bedarfsgewichtet, in Euro (jeweilige \
                         Preise).",
                       unit := "EUR im Jahr", group := "Median" }),
   incomePercentileDe "income-p10" "10. Perzentil",
@@ -110,7 +109,7 @@ def indicatorsDe : Array (String × IndicatorText) := #[
   -- The guaranteed minimum
   ("poverty-threshold", { name := "Armutsgefährdungsschwelle, alleinlebende Person",
                           description := "60 % des Medians des Einkommens nach Steuern und \
-                            Sozialleistungen, nach der Haushaltsgröße gewichtet: Die Statistik \
+                            Sozialleistungen, bedarfsgewichtet: Die Statistik \
                             zählt eine alleinlebende Person mit weniger als armutsgefährdet. Im \
                             Monat, in Euro (jeweilige Preise).",
                           unit := "EUR im Monat" }),
@@ -119,7 +118,7 @@ def indicatorsDe : Array (String × IndicatorText) := #[
                                    Erwachsene mit zwei Kindern unter 14 Jahren, im Monat, in Euro \
                                    (jeweilige Preise).",
                                  unit := "EUR im Monat" }),
-  ("standard-rate", { name := "Regelsatz, alleinstehende Person",
+  ("standard-rate", { name := "Regelbedarf, alleinstehende Person",
                       description := "Das Mindesteinkommen, das der Staat einer alleinstehenden \
                         Person ohne Arbeit garantiert, ohne die Kosten der Unterkunft: bis 2004 \
                         Sozialhilfe, ab 2005 Arbeitslosengeld II, ab 2023 Bürgergeld. Miete und \
@@ -127,7 +126,7 @@ def indicatorsDe : Array (String × IndicatorText) := #[
                         aus dem Steuer- und Sozialleistungsmodell der OECD.",
                       unit := "EUR im Monat" }),
   ("minimum-income-single", { name := "Mindesteinkommen mit Unterkunft, alleinstehende Person",
-                              description := "Der Regelsatz einer alleinstehenden Person ohne \
+                              description := "Der Regelbedarf einer alleinstehenden Person ohne \
                                 Arbeit, mit den Kosten der Unterkunft, die er trägt, wie die OECD \
                                 sie modelliert. Im Monat, in Euro (jeweilige Preise).",
                               unit := "EUR im Monat" }),
@@ -181,32 +180,32 @@ def indicatorsDe : Array (String × IndicatorText) := #[
                                 unit := "% des Einkommens der Bevölkerung" }),
   ("median-income-oecd", { name := "Medianeinkommen (OECD)",
                            description := "Median des Einkommens nach Steuern und \
-                             Sozialleistungen, nach der Haushaltsgröße gewichtet, der gesamten \
+                             Sozialleistungen, bedarfsgewichtet, der gesamten \
                              Bevölkerung, in Landeswährung (jeweilige Preise): Die Hälfte der \
                              Menschen hat mehr, die Hälfte weniger.",
                            unit := "Landeswährung" }),
   ("median-income-66", { name := "Medianeinkommen der Menschen ab 66",
                          description := "Median des Einkommens nach Steuern und Sozialleistungen, \
-                           nach der Haushaltsgröße gewichtet, der Menschen über 65 Jahren, in \
+                           bedarfsgewichtet, der Menschen über 65 Jahren, in \
                            Landeswährung (jeweilige Preise).",
                          unit := "Landeswährung" }),
   ("old-age-poverty", { name := "Armut der Menschen ab 66",
                         description := "Anteil der Menschen ab 66 Jahren mit weniger als der \
                           Hälfte des Medians des Einkommens nach Steuern und Sozialleistungen, \
-                          nach der Haushaltsgröße gewichtet.",
+                          bedarfsgewichtet.",
                         unit := "%" }),
-  ("pension-replacement-rate", { name := "Rente im Verhältnis zum Verdienst (Pflichtsysteme)",
+  ("pension-replacement-rate", { name := "Nettoersatzquote (Pflichtsysteme)",
                                  description := "Die Nettorente aus Pflichtsystemen eines Mannes, \
                                    der 2024 mit 22 Jahren und dem Durchschnittsverdienst zu \
                                    arbeiten beginnt, als Anteil an seinem Nettoverdienst vor dem \
                                    Ruhestand.",
                                  unit := "% des Nettoverdiensts" }),
   ("pension-replacement-rate-voluntary",
-    { name := "Rente im Verhältnis zum Verdienst (mit freiwilligen Systemen)",
+    { name := "Nettoersatzquote (mit freiwilligen Systemen)",
       description := "Wie bei den Pflichtsystemen, aber zuzüglich der im Land üblichen \
         freiwilligen betrieblichen oder privaten Altersvorsorge.",
       unit := "% des Nettoverdiensts" }),
-  ("pension-assets", { name := "Vermögen der Altersvorsorge",
+  ("pension-assets", { name := "Vorsorgevermögen",
                        description := "Für den Ruhestand zurückgelegtes Vermögen, in \
                          Pensionsfonds, Versicherungsverträgen, Pensionsrückstellungen der \
                          Unternehmen und anderen Formen, als Anteil am BIP.",

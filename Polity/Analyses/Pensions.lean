@@ -26,6 +26,35 @@ def countryNameDe (code : String) : String :=
 def countryNameIn (l : Locale) (code : String) : String :=
   if l == Locale.de then countryNameDe code else countryName code
 
+/-- The name of a country in a German sentence, with the article some names take. -/
+def countryNameProse (code : String) : String :=
+  match code with
+  | "CH" => "die Schweiz"
+  | "GB" => "das Vereinigte Königreich"
+  | "NL" => "die Niederlande"
+  | "SK" => "die Slowakei"
+  | "US" => "die Vereinigten Staaten"
+  | _ => countryNameDe code
+
+/-- The name of a country in a German sentence after a preposition that takes the dative. -/
+def countryNameDative (code : String) : String :=
+  match code with
+  | "CH" => "der Schweiz"
+  | "GB" => "dem Vereinigten Königreich"
+  | "NL" => "den Niederlanden"
+  | "SK" => "der Slowakei"
+  | "US" => "den Vereinigten Staaten"
+  | _ => countryNameDe code
+
+/-- The verb and the possessive that go with a single country as the subject of a German sentence:
+`("weist", "sein")` for Luxemburg, `("weist", "ihr")` for die Schweiz, `("weisen", "ihr")` for die
+Niederlande. -/
+def countryAgreement (code : String) : String × String :=
+  match code with
+  | "NL" | "US" => ("weisen", "ihr")
+  | "CH" | "SK" => ("weist", "ihr")
+  | _ => ("weist", "sein")
+
 def focusName : String := countryName focus
 
 def focusNameDe : String := countryNameDe focus
@@ -93,7 +122,7 @@ def schemesDe : Array (String × String) := #[
   ("Statutory pension insurance", "Gesetzliche Rentenversicherung"),
   ("Public pensions", "Öffentliche Renten"),
   ("All pension schemes", "Alle Rentensysteme"),
-  ("AOW (flat-rate state pension)", "AOW (staatliche Grundrente)")]
+  ("AOW (flat-rate state pension)", "AOW (staatliche Volksrente)")]
 
 /-- The name of a scheme in the language. -/
 def schemeIn (l : Locale) (scheme : String) : String :=
@@ -192,13 +221,13 @@ def lifeCycleText (l : LifeCycle) : String :=
 def lifeCycleTextDe (l : LifeCycle) : String :=
   s!"eine Rente von {fmtDe l.replacement 0} % des letzten Lohns, {l.workingYears} Arbeitsjahre, \
     {l.retiredYears} Jahre Ruhestand und ein Lohnwachstum von {fmtDe l.wageGrowth} % im Jahr über \
-    der Inflation, alles angenommen"
+    der Inflation"
 
 /-- Record the use of the model of a working life, with its parameters and formula. -/
 def lifeCycleStep (l : LifeCycle) (what : LText) : Calc Unit := do
   Calc.uses Models.lifeCycle
     (tr s!"Computed the contribution rate that {lifeCycleText l} needs {what.en}."
-      s!"Den Beitragssatz {what.de} berechnet, den das Modell erfordert: \
+      s!"Den Beitragssatz berechnet, den das Modell {what.de} erfordert; angenommen sind \
         {lifeCycleTextDe l}.")
     (formulaIn (← Calc.locale)
       "contribution rate = replacement × P(r) ÷ C(r), with C and P as on the model's page"
@@ -220,7 +249,7 @@ def luxembourgNote (p : PensionComparison) (cost : CountryPensions → Option Fl
       who live abroad and are not counted among its people 65 and over."
       s!"Die Kosten Luxemburgs je älteren Menschen, {fmtDe c 0} %, überzeichnen, was es für jeden \
       dort lebenden älteren Menschen ausgibt: Ein Teil seiner Renten geht an frühere \
-      Grenzgänger, die im Ausland leben und nicht zu seinen Menschen ab 65 zählen.")
+      Grenzgänger, die im Ausland leben und nicht zu seiner Bevölkerung ab 65 zählen.")
 
 def grossNote : LText :=
   tr "Spending is gross, before the taxes pensioners pay; incomes are after tax. Where pensions are \
@@ -236,7 +265,7 @@ def confoundersNote : LText :=
   The figure shows how the two go together, not what a policy would change."
   "Die Kosten und das Einkommen der Älteren hängen auch von Dingen ab, die die Abbildung nicht \
   zeigt: wann die Menschen in Rente gehen, wie viel die Älteren noch arbeiten, ob sie Wohneigentum \
-  haben und wie Renten besteuert werden. Die Abbildung zeigt, wie beides zusammengeht, nicht, was \
+  haben und wie Renten besteuert werden. Die Abbildung zeigt, wie beides zusammenhängt, nicht, was \
   eine politische Maßnahme ändern würde."
 
 /-- The countries whose total wages of the last year of the window are provisional. -/
@@ -255,7 +284,7 @@ def provisionalNote (countries : Array String) : Calc Unit := do
     Calc.note (tr s!"The national accounts of {Catalog.pmfLastYear} are provisional for \
       {names (ps.map countryName)}, and may be revised."
       s!"Die Volkswirtschaftlichen Gesamtrechnungen {Catalog.pmfLastYear} sind für \
-      {namesDe (ps.map countryNameDe)} vorläufig und können revidiert werden.")
+      {namesDe (ps.map countryNameProse)} vorläufig und können revidiert werden.")
 
 /-- How an outcome of the scatters is named: in English (`average`), and in German as a noun in
 the genitive (`Durchschnitts`) and as the income it is (`Durchschnittseinkommen`). -/
@@ -278,7 +307,7 @@ def costOutcome (title : LText) (withPrivate : Bool) (outcomeId : Array String)
   let cost (r : CountryPensions) := if withPrivate then r.totalCost else r.publicCost
   let rows := p.countries.filter fun r => (cost r).isSome && (outcome r).isSome
   Calc.step (tr s!"Took the latest {what.en} income of the old relative to everyone's."
-    s!"Das jüngste {what.deIncome} der Älteren im Verhältnis zu dem aller genommen.")
+    s!"Das jüngste {what.deIncome} der Älteren im Verhältnis zu dem der Gesamtbevölkerung herangezogen.")
   Calc.uses Models.costFrontier
     (tr "Marked the countries no other country beats on both a lower cost and a higher income."
       "Die Länder markiert, die kein anderes Land zugleich mit niedrigeren Kosten und höherem \
@@ -347,7 +376,7 @@ def medianCost : Calc Quantity := do
   let p ← comparison costIds
   costSteps false
   Calc.uses Models.median (tr "Took the median over the countries."
-    "Den Median über die Länder genommen.")
+    "Den Median über die Länder ermittelt.")
   return { value := ← Calc.need "median cost" p.medians.publicCost, decimals := 0, unit := "%" }
 
 def countryCount : Calc Quantity := do
@@ -371,7 +400,7 @@ def totalCostCount : Calc Quantity := do
 def spendingYears : Calc Quantity := do
   let p ← comparison costIds
   Calc.step (tr "Took the year of the latest public pension spending of each country with a cost."
-    "Für jedes Land mit Kosten das Jahr der jüngsten öffentlichen Rentenausgaben genommen.")
+    "Für jedes Land mit Kosten das Jahr der jüngsten öffentlichen Rentenausgaben herangezogen.")
   return textQuantity <| yearRange <| p.countries.filterMap fun r =>
     r.publicCost.bind fun _ => r.publicSpending.map (·.year)
 
@@ -379,7 +408,7 @@ def spendingYears : Calc Quantity := do
 def incomeYears : Calc Quantity := do
   let p ← comparison (costIds ++ #[relativeIncomeId])
   Calc.step (tr "Took the year of the latest average income of the old of each country with a cost."
-    "Für jedes Land mit Kosten das Jahr des jüngsten Durchschnittseinkommens der Älteren genommen.")
+    "Für jedes Land mit Kosten das Jahr des jüngsten Durchschnittseinkommens der Älteren herangezogen.")
   return textQuantity <| yearRange <| p.countries.filterMap fun r =>
     r.publicCost.bind fun _ => r.relativeIncome.map (·.year)
 
@@ -399,7 +428,7 @@ def medianTotalCost : Calc Quantity := do
   let p ← comparison costIds
   costSteps true
   Calc.uses Models.median (tr "Took the median over the countries with private spending."
-    "Den Median über die Länder mit privaten Ausgaben genommen.")
+    "Den Median über die Länder mit privaten Ausgaben ermittelt.")
   return { value := ← Calc.need "median cost" p.medians.totalCost, decimals := 0, unit := "%" }
 
 /-- The formula of the rise of the cost when private spending is counted. -/
@@ -412,12 +441,12 @@ def privateMovers : Calc Quantity := do
   let p ← comparison costIds
   costSteps true
   Calc.step (tr "Took the three countries whose cost per old person rises most when private pension \
-    spending is counted." "Die drei Länder genommen, deren Kosten je älteren Menschen am stärksten \
+    spending is counted." "Die drei Länder ausgewählt, deren Kosten je älteren Menschen am stärksten \
     steigen, wenn die privaten Rentenausgaben mitgezählt werden.") (← riseFormula)
   let rows := p.countries.filterMap fun r => do return (r, (← r.totalCost) - (← r.publicCost))
   let top := (rows.qsort (·.2 > ·.2)).extract 0 3
   wordsQ (tr (names <| top.map fun (r, d) => s!"{r.name} ({formatNumber d 0} points)")
-    (namesDe <| top.map fun (r, d) => s!"{countryNameDe r.country} ({fmtDe d 0} Prozentpunkte)"))
+    (namesDe <| top.map fun (r, d) => s!"{countryNameProse r.country} ({fmtDe d 0} Prozentpunkte)"))
 
 /-- How much the cost of the focus country rises when private spending is counted. -/
 def focusPrivateRise : Calc Quantity := do
@@ -433,7 +462,7 @@ def focusPrivateRise : Calc Quantity := do
 
 def relativeIncomeStep : LText :=
   tr "Took the latest average income of people 66+ relative to everyone's."
-    "Das jüngste Durchschnittseinkommen der Menschen ab 66 im Verhältnis zu dem aller genommen."
+    "Das jüngste Durchschnittseinkommen der Menschen ab 66 im Verhältnis zu dem der Gesamtbevölkerung herangezogen."
 
 def focusIncome : Calc Quantity := do
   let p ← comparison #[relativeIncomeId]
@@ -445,7 +474,7 @@ def medianIncome : Calc Quantity := do
   let p ← comparison (costIds ++ #[relativeIncomeId])
   Calc.step relativeIncomeStep
   Calc.uses Models.median (tr "Took the median over the countries."
-    "Den Median über die Länder genommen.")
+    "Den Median über die Länder ermittelt.")
   return { value := ← Calc.need "median income" p.medians.relativeIncome, unit := "%" }
 
 def focusMedianIncome : Calc Quantity := do
@@ -481,7 +510,7 @@ def frontierPeer : Calc (CountryPensions × CountryPensions) := do
     average income of the old, took the one with the highest income among those whose state \
     spends no more per old person than {focusName}'s." s!"Von den Ländern auf der Grenze von \
     staatlichen Kosten und Durchschnittseinkommen der Älteren dasjenige mit dem höchsten \
-    Einkommen unter denen genommen, deren Staat je älteren Menschen nicht mehr ausgibt als der \
+    Einkommen unter denen ausgewählt, deren Staat je älteren Menschen nicht mehr ausgibt als der \
     Staat in {focusNameDe}.")
   let me ← focusRow p
   let c ← Calc.need "cost" me.publicCost
@@ -497,7 +526,8 @@ def frontierPeer : Calc (CountryPensions × CountryPensions) := do
 
 def frontierPeerName : Calc Quantity := do
   let (_, b) ← frontierPeer
-  return textQuantity (countryNameIn (← Calc.locale) b.country)
+  let l ← Calc.locale
+  return textQuantity (if l == Locale.de then countryNameProse b.country else countryName b.country)
 
 def frontierPeerCost : Calc Quantity := do
   let (_, b) ← frontierPeer
@@ -518,9 +548,9 @@ def lowState : Calc (Array CountryPensions × CountryPensions) := do
   let p ← comparison (costIds ++ incomeSourceIds ++ #[relativeIncomeId])
   Calc.step (tr "Took the share of state pensions and benefits in the income of people 66+, as in \
     the figure of the sources of income." "Den Anteil staatlicher Renten und Sozialleistungen am \
-    Einkommen der Menschen ab 66 genommen, wie in der Abbildung der Einkommensquellen.")
+    Einkommen der Menschen ab 66 herangezogen, wie in der Abbildung der Einkommensquellen.")
   Calc.uses Models.median (tr "Took the countries where the share is below the median."
-    "Die Länder genommen, in denen der Anteil unter dem Median liegt.")
+    "Die Länder ausgewählt, in denen der Anteil unter dem Median liegt.")
   let m ← Calc.need "median share" (median (p.countries.filterMap (·.incomeSources.map publicShare)))
   let low := p.countries.filter fun r =>
     r.incomeSources.any (publicShare · < m) && r.relativeIncome.isSome
@@ -534,7 +564,7 @@ def lowStateBelow : Calc Quantity := do
   let (low, me) ← lowState
   Calc.step (tr s!"Counted those where the average income of the old, relative to everyone's, is \
     below {focusName}'s." s!"Die Länder gezählt, in denen das Durchschnittseinkommen der Älteren \
-    im Verhältnis zu dem aller niedriger ist als in {focusNameDe}.")
+    im Verhältnis zu dem der Gesamtbevölkerung niedriger ist als in {focusNameDe}.")
   let mine := (me.relativeIncome.map (·.value)).getD 0
   let n := (low.filter fun r => r.relativeIncome.any (·.value < mine)).size
   return { value := n.toFloat, decimals := 0 }
@@ -561,7 +591,7 @@ def incomeSources : Calc Figure := do
   let p ← comparison (incomeSourceIds ++ #[assetsId])
   Calc.step (tr "Took each source's share of the income before tax of people 66+, all four of the \
     latest year that has all of them, scaled so that the four add up to 100."
-    "Den Anteil jeder Quelle am Einkommen vor Steuern der Menschen ab 66 genommen, alle vier aus \
+    "Den Anteil jeder Quelle am Einkommen vor Steuern der Menschen ab 66 herangezogen, alle vier aus \
     dem jüngsten Jahr, für das alle vorliegen, so skaliert, dass die vier zusammen 100 ergeben.")
     (formulaIn l "share shown = share ÷ sum of the four shares × 100"
       "gezeigter Anteil = Anteil ÷ Summe der vier Anteile × 100")
@@ -575,11 +605,11 @@ def incomeSources : Calc Figure := do
   let noWorkplace := rows.filter fun (r, i) =>
     i.shares[1]! == 0 && r.assets.any (·.value > assets)
   Calc.step (tr "Took the countries that show no income from workplace pensions but whose pension \
-    savings are above the median." "Die Länder genommen, die kein Einkommen aus Betriebsrenten \
+    savings are above the median." "Die Länder ausgewählt, die kein Einkommen aus Betriebsrenten \
     ausweisen, deren Vorsorgevermögen aber über dem Median liegt.")
   unless noWorkplace.isEmpty do
-    let verb := if noWorkplace.size == 1 then "weist" else "weisen"
-    let their := if noWorkplace.size == 1 then "sein" else "ihr"
+    let (verb, their) := if noWorkplace.size == 1 then countryAgreement noWorkplace[0]!.1.country
+      else ("weisen", "ihr")
     Calc.note (tr s!"The OECD's sources sort workplace pensions differently by country: mandatory \
       occupational pensions may be counted as public transfers, and occupational pensions as \
       income from capital. {names (noWorkplace.map (·.1.name))} show no income from workplace \
@@ -587,7 +617,7 @@ def incomeSources : Calc Figure := do
       there are none."
       s!"Die Quellen der OECD ordnen Betriebsrenten je nach Land unterschiedlich zu: \
       Verpflichtende Betriebsrenten können als öffentliche Transfers zählen, betriebliche Renten \
-      als Kapitaleinkommen. {namesDe (noWorkplace.map (countryNameDe ·.1.country))} {verb} kein \
+      als Kapitaleinkommen. {namesDe (noWorkplace.map (countryNameProse ·.1.country))} {verb} kein \
       Einkommen aus Betriebsrenten aus, obwohl {their} Vorsorgevermögen über dem Median liegt: \
       Ein Anteil von 0 heißt nicht, dass es keine gibt.")
   missingNote p (·.incomeSources.isSome)
@@ -616,7 +646,7 @@ def savings : Calc Figure := do
   let l ← Calc.locale
   let p ← comparison #[assetsId]
   Calc.step (tr "Took the latest pension savings in % of GDP."
-    "Das jüngste Vorsorgevermögen in % des BIP genommen.")
+    "Das jüngste Vorsorgevermögen in % des BIP herangezogen.")
   Calc.uses Models.median (tr "Drew the median as a dashed line."
     "Den Median als gestrichelte Linie gezeichnet.")
   Calc.note (tr "What the OECD counts differs by country. For Germany it counts autonomous pension \
@@ -626,7 +656,7 @@ def savings : Calc Figure := do
     "Was die OECD zählt, unterscheidet sich von Land zu Land. Für Deutschland zählt sie nur \
     rechtlich selbständige Einrichtungen (Pensionskassen und Pensionsfonds): Die \
     Pensionsrückstellungen der Unternehmen für die Renten, die sie schulden (Direktzusagen), und \
-    Versicherungsverträge der Altersvorsorge sind nicht in der Abbildung, das Vorsorgevermögen \
+    Versicherungsverträge der Altersvorsorge sind in der Abbildung nicht enthalten; das Vorsorgevermögen \
     Deutschlands ist also größer als gezeigt.")
   Calc.citeText (tr germanAssetsByVehicle.label
     "OECD, Assets earmarked for retirement, Deutschland, nach Art der Anlage")
@@ -691,7 +721,7 @@ def pastReturns : Calc Figure := do
     and public reserve fund of the catalog's countries that the OECD reports over twenty years, \
     and of two pay-as-you-go schemes as their returns are measured."
     "Die durchschnittlichen jährlichen Renditen über der Inflation aller privaten Vorsorgeträger \
-    und öffentlichen Reservefonds der Länder des Katalogs genommen, für die die OECD zwanzig \
+    und öffentlichen Reservefonds der Länder des Katalogs herangezogen, für die die OECD zwanzig \
     Jahre ausweist, und die zweier umlagefinanzierter Systeme, so wie ihre Renditen gemessen \
     werden.")
   for r in Catalog.realReturns do citeIn r.source
@@ -699,7 +729,7 @@ def pastReturns : Calc Figure := do
     s!"Für {focusNameDe} das Wachstum der Lohnsumme berechnet")
   Calc.note (tr "The returns of funds are market returns: they carry the risk of losses, and past \
     returns promise nothing. The growth of total wages is not a market return."
-    "Die Renditen der Fonds sind Marktrenditen: Sie tragen das Risiko von Verlusten, und \
+    "Die Renditen der Fonds sind Marktrenditen: Sie bergen Verlustrisiken, und \
     vergangene Renditen versprechen nichts. Das Wachstum der Lohnsumme ist keine Marktrendite.")
   let pmfPeriod := wageBillPeriodText
   let others := Catalog.realReturns.filter (·.period != pmfPeriod)
@@ -791,7 +821,7 @@ def fastestWageBills : Calc (Array (String × Float × Float × Float)) := do
   wageBillStep byCountry
   wageSplitStep
   Calc.step (tr "Took the three countries where total wages grew fastest."
-    "Die drei Länder genommen, in denen die Lohnsumme am schnellsten wuchs.")
+    "Die drei Länder ausgewählt, in denen die Lohnsumme am schnellsten wuchs.")
   let rows := (p.countries.filterMap fun r => r.wageBillReturn.map (r, ·)).qsort
     (·.2.value > ·.2.value)
   let mut out := #[]
@@ -802,7 +832,7 @@ def fastestWageBills : Calc (Array (String × Float × Float × Float)) := do
 
 def fastestNames : Calc Quantity := do
   let rs ← fastestWageBills
-  wordsQ (tr (names <| rs.map (countryName ·.1)) (namesDe <| rs.map (countryNameDe ·.1)))
+  wordsQ (tr (names <| rs.map (countryName ·.1)) (namesDe <| rs.map (countryNameDative ·.1)))
 
 /-- Percentages of the fastest growths of total wages in words. -/
 def fastestPercents (f : String × Float × Float × Float → Float) : Calc Quantity := do
@@ -855,8 +885,8 @@ def contributionAt (id : String) (l : LifeCycle := {}) : Calc Quantity := do
   else citeIn r.source
   lifeCycleStep l (tr s!"at the return of {countryName r.country}: {r.scheme}, \
     {formatNumber r.value 2}% a year above inflation"
-    s!"bei der Rendite für {countryNameDe r.country}: {schemeIn .de r.scheme}, {fmtDe r.value 2} % im \
-    Jahr über der Inflation,")
+    s!"bei der Rendite „{countryNameDe r.country}: {schemeIn .de r.scheme}“ ({fmtDe r.value 2} % im \
+    Jahr über der Inflation)")
   return { value := l.contributionRate r.value, decimals := 0, unit := "%" }
 
 def contributionAtWages : Calc Quantity := contributionAt focusWageBillId
@@ -871,7 +901,7 @@ def cppReturn : Calc Quantity := do
   let r ← returnOf p "ca-cpp"
   citeIn r.source
   Calc.step (tr "Took the 20-year average return above inflation of CPP Investments."
-    "Die durchschnittliche Rendite von CPP Investments über der Inflation in 20 Jahren genommen.")
+    "Die durchschnittliche reale Rendite von CPP Investments über 20 Jahre herangezogen.")
   return { value := r.value, unit := "%" }
 
 def focusFundedReturn : Calc Quantity := do
@@ -879,8 +909,8 @@ def focusFundedReturn : Calc Quantity := do
   let r ← returnOf p s!"{focus.toLower}-providers"
   citeIn r.source
   Calc.step (tr s!"Took the 20-year average return above inflation of {focusName}'s pension funds \
-    and insurers." s!"Die durchschnittliche Rendite der Pensionsfonds und Versicherer in \
-    {focusNameDe} über der Inflation in 20 Jahren genommen.")
+    and insurers." s!"Die durchschnittliche reale Rendite der Pensionsfonds und Versicherer in \
+    {focusNameDe} über 20 Jahre herangezogen.")
   return { value := r.value, unit := "%" }
 
 /-- The returns of the private pension providers, chosen by the rule of the catalog. -/
@@ -890,7 +920,7 @@ def fundedReturns : Calc (Array RealReturn) := do
   for r in rs do citeIn r.source
   Calc.step (tr "Took the 20-year average returns above inflation of the private pension providers \
     of every country of the catalog that the OECD reports." "Die durchschnittlichen Renditen der \
-    privaten Vorsorgeträger über der Inflation in 20 Jahren genommen, für jedes Land des \
+    privaten Vorsorgeträger über der Inflation in 20 Jahren herangezogen, für jedes Land des \
     Katalogs, für das die OECD sie ausweist.")
   return rs
 
@@ -899,7 +929,7 @@ def fundedCount : Calc Quantity := do
 
 def medianFundedValue : Calc Float := do
   let rs ← fundedReturns
-  Calc.uses Models.median (tr "Took the median of these returns." "Den Median dieser Renditen genommen.")
+  Calc.uses Models.median (tr "Took the median of these returns." "Den Median dieser Renditen ermittelt.")
   Calc.need "median return" (median (rs.map (·.value)))
 
 def medianFunded : Calc Quantity := do
@@ -909,7 +939,7 @@ def contributionAtMedianFunded : Calc Quantity := do
   let r ← medianFundedValue
   let l : LifeCycle := {}
   lifeCycleStep l (tr s!"at the median return, {formatNumber r 2}% a year above inflation"
-    s!"beim Median der Renditen, {fmtDe r 2} % im Jahr über der Inflation,")
+    s!"beim Median der Renditen ({fmtDe r 2} % im Jahr über der Inflation)")
   return { value := l.contributionRate r, decimals := 0, unit := "%" }
 
 def modelReplacement : Calc Quantity := do
@@ -928,10 +958,10 @@ def taxShares : Calc Figure := do
   let l ← Calc.locale
   Calc.step (tr "Took the share of each scheme's spending paid from general taxes, from the schemes' \
     accounts." "Den Anteil der Ausgaben jedes Systems, den allgemeine Steuern zahlen, aus den \
-    Rechnungen der Systeme genommen.")
+    Rechnungen der Systeme herangezogen.")
   for t in Catalog.taxFinancing do citeIn t.source
   Calc.note (tr "The schemes cover different things: the notes say what."
-    "Die Systeme umfassen Unterschiedliches: Die Anmerkungen sagen, was.")
+    "Die Systeme umfassen Unterschiedliches; was jeweils, steht in den Anmerkungen.")
   let rows := Catalog.taxFinancing.qsort (·.share > ·.share)
   return {
     title := (tr "Paid from taxes" "Aus Steuern gezahlt").get l, kind := .bars, decimals := 1,
@@ -951,14 +981,14 @@ def untaxedDe : Array (String × String) := #[
 /-- The schemes of the figure that general taxes pay nothing of. -/
 def untaxedSchemes : Calc Quantity := do
   Calc.step (tr "Took the schemes general taxes pay nothing of."
-    "Die Systeme genommen, zu denen allgemeine Steuern nichts beitragen.")
+    "Die Systeme ausgewählt, zu denen allgemeine Steuern nichts beitragen.")
   for t in Catalog.taxFinancing do citeIn t.source
   let rows := Catalog.taxFinancing.filter (·.share == 0)
   let short (scheme : String) := ((scheme.splitOn " (")[0]!)
   let shortDe (scheme : String) :=
     ((untaxedDe.find? (·.1 == short scheme)).map (·.2)).getD (short (schemeIn .de scheme))
   wordsQ (tr (names <| rows.map fun t => s!"the {short t.scheme} in {countryName t.country}")
-    (namesDe <| rows.map fun t => s!"{shortDe t.scheme} in {countryNameDe t.country}"))
+    (namesDe <| rows.map fun t => s!"{shortDe t.scheme} in {countryNameDative t.country}"))
 
 /-- The accounts of the statutory scheme of the focus country. -/
 def accounts : Calc Figure := do
@@ -966,14 +996,14 @@ def accounts : Calc Figure := do
   let rows := Catalog.pensionAccounts.filter (·.country == focus)
   Calc.step (tr "Took contributions, state funds and spending from the scheme's accounts, and divided \
     state funds by spending." "Beiträge, Bundesmittel und Ausgaben aus den Rechnungen der \
-    Rentenversicherung genommen und die Bundesmittel durch die Ausgaben geteilt.")
+    Rentenversicherung herangezogen und die Bundesmittel durch die Ausgaben geteilt.")
     (formulaIn l "state share = state funds ÷ spending × 100"
       "Bundesanteil = Bundesmittel ÷ Ausgaben × 100")
   for a in rows do citeIn a.source
   let cell (v : Float) (d : Nat := 1) : Cell := { text := formatNumberIn l v d, value := some v }
   return {
     title := (tr s!"The statutory pension scheme of {focusName}, billions"
-      s!"Die gesetzliche Rentenversicherung in {focusNameDe}, Milliarden").get l, kind := .table,
+      s!"Die gesetzliche Rentenversicherung in {focusNameDe}, in Mrd. Euro").get l, kind := .table,
     columns := if l == Locale.de then #["Jahr", "Beiträge", "Bundesmittel", "Ausgaben", "Bundesanteil, %"]
       else #["Year", "Contributions", "State funds", "Spending", "State share, %"],
     cells := rows.map fun a =>
@@ -998,7 +1028,7 @@ def allCountries : Calc Figure := do
   Calc.step (tr "Took the mandatory contribution rates of 2024 from the OECD's table: the OECD's \
     effective rate, the public and private rates together at the average wage, after ceilings \
     on the wages contributions are paid on."
-    "Die Pflichtbeitragssätze 2024 aus der Tabelle der OECD genommen: den effektiven Satz der \
+    "Die Pflichtbeitragssätze 2024 aus der Tabelle der OECD herangezogen: den effektiven Satz der \
     OECD, die öffentlichen und privaten Sätze zusammen beim Durchschnittslohn, nach den \
     Beitragsbemessungsgrenzen.")
   for r in Catalog.contributionRates.toList.take 1 do citeIn r.source
@@ -1051,7 +1081,7 @@ Diese Analyse fragt aus deutscher Sicht, was der Staat für jeden älteren Mensc
 
 Die öffentlichen Rentenausgaben in Deutschland, geteilt durch die Zahl der Menschen ab 65, betragen {value focusCost}[] des Nationaleinkommens je Person im erwerbsfähigen Alter (15 bis 64 Jahre). Der Median der Länder liegt bei {value medianCost}[]. Mit den privaten Renten beträgt der Wert für Deutschland {value focusTotalCost}[]; der Median der {value totalCostCount}[] Länder, für die die OECD private Ausgaben veröffentlicht, liegt bei {value medianTotalCost}[].
 
-Die Rechnung je älteren Menschen nimmt das Alter der Bevölkerung heraus: Der Altenquotient, die Zahl der Menschen ab 65 je 100 Menschen von 15 bis 64 Jahren, ist von Land zu Land sehr verschieden. Das Nationaleinkommen, das Bruttonationaleinkommen, ist das BIP ohne die Einkommen, die ins Ausland gehen, etwa die Gewinne von Unternehmen in ausländischem Besitz; gemessen daran fallen Unterschiede in Wohlstand und Preisen heraus. Wie das geschieht, erklärt das Modell der {model "cost-per-old-person"}[Rentenausgaben je älteren Menschen]. Die Kosten sind ein Verhältnis, kein Geldbetrag, den jeder ältere Mensch erhält: Die Ausgaben umfassen Hinterbliebenenrenten und Renten, die vor 65 gezahlt werden.
+Die Rechnung je älteren Menschen bereinigt um die Altersstruktur der Bevölkerung: Der Altenquotient, die Zahl der Menschen ab 65 je 100 Menschen von 15 bis 64 Jahren, ist von Land zu Land sehr verschieden. Das Nationaleinkommen, das Bruttonationaleinkommen, ist das BIP ohne die Einkommen, die ins Ausland gehen, etwa die Gewinne von Unternehmen in ausländischem Besitz; der Bezug darauf bereinigt um Unterschiede in Wohlstand und Preisniveau. Wie das geschieht, erklärt das Modell der {model "cost-per-old-person"}[Rentenausgaben je älteren Menschen]. Die Kosten sind ein Verhältnis, kein Geldbetrag, den jeder ältere Mensch erhält: Die Ausgaben umfassen Hinterbliebenenrenten und Renten, die vor 65 gezahlt werden.
 
 # Kaufen höhere Ausgaben den Älteren mehr Einkommen?
 %%%
@@ -1072,7 +1102,7 @@ Die Reichsten unter den Älteren ziehen deren Durchschnittseinkommen nach oben; 
 Staatliche Rentenausgaben je Person ab 65 und das Medianeinkommen der Menschen über 65, nach Ländern.
 :::
 
-Wo Betriebsrenten und private Ersparnisse groß sind, erzählen die Ausgaben des Staates nur einen Teil der Geschichte. Zählt man die privaten Rentenausgaben mit, rücken diese Länder am weitesten nach rechts: {value privateMovers}[]. Deutschland rückt um {value focusPrivateRise}[] nach rechts.
+Wo Betriebsrenten und private Ersparnisse groß sind, bilden die Ausgaben des Staates nur einen Teil des Bildes ab. Zählt man die privaten Rentenausgaben mit, rücken diese Länder am weitesten nach rechts: {value privateMovers}[]. Deutschland rückt um {value focusPrivateRise}[] nach rechts.
 
 :::figure costTotalAverage
 Staatliche und private Rentenausgaben je Person ab 65 und das Durchschnittseinkommen der Menschen ab 66, nach Ländern, für die Länder mit Daten zu den privaten Ausgaben.
@@ -1085,13 +1115,13 @@ Keine dieser Abbildungen zeigt, was eine politische Maßnahme ändern würde. Di
 anchor := "where-does-the-income-of-the-old-come-from"
 %%%
 
-Von den {value lowStateCount}[] Ländern, in denen staatliche Renten und Sozialleistungen einen kleineren Teil des Einkommens der Älteren ausmachen als im Median der Länder, geben {value lowStateBelow}[] den Älteren ein im Verhältnis zu allen niedrigeres Durchschnittseinkommen als Deutschland. Mit den privaten Renten geben {value lowStateCostlier}[] der {value lowStateWithTotal}[] unter ihnen, für die Daten vorliegen, je älteren Menschen mehr aus als Deutschland. Wo Betriebsrenten und Ersparnisse einen großen Teil des Einkommens der Älteren tragen, gibt der Staat weniger aus, aber die Älteren haben am Ende nicht immer mehr: Man vergleiche die Abbildungen oben.
+Von den {value lowStateCount}[] Ländern, in denen staatliche Renten und Sozialleistungen einen kleineren Teil des Einkommens der Älteren ausmachen als im Median der Länder, haben die Älteren in {value lowStateBelow}[] ein im Verhältnis zu allen niedrigeres Durchschnittseinkommen als in Deutschland. Mit den privaten Renten geben {value lowStateCostlier}[] der {value lowStateWithTotal}[] unter ihnen, für die Daten vorliegen, je älteren Menschen mehr aus als Deutschland. Wo Betriebsrenten und Ersparnisse einen großen Teil des Einkommens der Älteren tragen, gibt der Staat weniger aus, aber die Älteren haben am Ende nicht immer mehr: Man vergleiche die Abbildungen oben.
 
 :::figure incomeSources
 Quellen des Einkommens vor Steuern der Menschen ab 66 Jahren, nach Ländern, jeweils alle aus einem Jahr (in der Anmerkung).
 :::
 
-Geld, das für das Alter zurückgelegt ist, in Pensionsfonds, Versicherungsverträgen und in manchen Ländern in Pensionsrückstellungen der Unternehmen. Was die OECD zählt, unterscheidet sich: Für Deutschland zählt sie nur die Pensionsfonds.
+Geld, das für das Alter zurückgelegt ist, in Pensionsfonds, Versicherungsverträgen und in manchen Ländern in Pensionsrückstellungen der Unternehmen. Was die OECD zählt, unterscheidet sich: Für Deutschland zählt sie nur Pensionskassen und Pensionsfonds.
 
 :::figure savings
 Vorsorgevermögen als Anteil am BIP, nach Ländern.
@@ -1110,7 +1140,7 @@ Der Beitrag, den die Rente des Modells erfordert, nach der jährlichen Rendite �
 
 Beim Wachstum der Lohnsumme in Deutschland, {value focusWageGrowth}[] im Jahr über der Inflation in den Jahren {value wageBillPeriod}[], erfordert die Rente des Modells {value contributionAtWages}[] jedes Lohns. Der Median der Renditen der Pensionsfonds und Versicherer der {value fundedCount}[] Länder in der Abbildung unten, {value medianFunded}[], erfordert {value contributionAtMedianFunded}[]. Die deutschen Pensionsfonds und Versicherer erzielten {value focusFundedReturn}[] und würden {value contributionAtFocusFunded}[] erfordern. Bei der Rendite des kanadischen öffentlichen Pensionsfonds CPP Investments, {value cppReturn}[], erfordert sie {value contributionAtCpp}[]. Dauert der Ruhestand {value longerRetiredYears}[], betragen die Sätze beim Wachstum der deutschen Lohnsumme und bei der Rendite von CPP Investments {value contributionAtWagesLonger}[] und {value contributionAtCppLonger}[].
 
-Diese Sätze geben an, was jede Rendite kaufen würde, wenn sie sicher erzielt würde, nicht, was ein Wechsel von einem System zum anderen kosten würde. Der Vergleich lässt weg, was die Kapitaldeckung teurer macht, als sie aussieht. Marktrenditen tragen ein Risiko: Ein Durchschnitt über zwanzig Jahre verbirgt Verlustjahre, und ein Jahrgang, der nach einem Kurssturz in Rente geht, erhält weniger. Der Übergang von der Umlage zum Ansparen lässt eine Generation doppelt zahlen, für die Renten ihrer Eltern und für die eigenen. Und Fonds verlangen Gebühren, und die Umwandlung der Ersparnisse in eine lebenslange Rente kostet noch einmal. Die Umlage trägt eigene Risiken: Weniger Erwerbstätige oder ein langsameres Lohnwachstum senken ihre Rendite.
+Diese Sätze geben an, was jede Rendite kaufen würde, wenn sie sicher erzielt würde, nicht, was ein Wechsel von einem System zum anderen kosten würde. Der Vergleich lässt weg, was die Kapitaldeckung teurer macht, als sie aussieht. Marktrenditen bergen Risiken: Ein Durchschnitt über zwanzig Jahre verbirgt Verlustjahre, und ein Jahrgang, der nach einem Kurssturz in Rente geht, erhält weniger. Der Übergang von der Umlage zum Ansparen lässt eine Generation doppelt zahlen, für die Renten ihrer Eltern und für die eigenen. Und Fonds verlangen Gebühren, und die Umwandlung der Ersparnisse in eine lebenslange Rente kostet noch einmal. Die Umlage trägt eigene Risiken: Weniger Erwerbstätige oder ein langsameres Lohnwachstum senken ihre Rendite.
 
 :::figure pastReturns
 Kapitalgedeckte Systeme und staatliche Reservefonds so, wie die Fonds sie ausweisen; zwei umlagefinanzierte Systeme so, wie ihre Renditen gemessen werden; für Deutschland außerdem das Wachstum der Lohnsumme, hervorgehoben. Die Zeiträume unterscheiden sich: siehe die Anmerkungen.
@@ -1127,13 +1157,13 @@ Das Wachstum der Lohnsumme über der Inflation in zwanzig Jahren, nach Ländern,
 anchor := "how-much-do-taxes-pay"
 %%%
 
-Die meisten staatlichen Systeme werden zum Teil aus allgemeinen Steuern bezahlt; wo ein System es nicht wird ({value untaxedSchemes}[]), steht eine eigene steuerfinanzierte Rente daneben. Wie viel die allgemeinen Steuern zahlen, ist sehr verschieden, und die Systeme umfassen Unterschiedliches. Steuern ändern die Kosten je älteren Menschen oben nicht; sie ändern, wer sie trägt.
+Die meisten staatlichen Systeme werden zum Teil aus allgemeinen Steuern bezahlt; wo ein System nichts aus Steuern erhält ({value untaxedSchemes}[]), steht eine eigene steuerfinanzierte Rente daneben. Wie viel die allgemeinen Steuern zahlen, ist sehr verschieden, und die Systeme umfassen Unterschiedliches. Steuern ändern die Kosten je älteren Menschen oben nicht; sie ändern, wer sie trägt.
 
 :::figure taxShares
 Der Anteil der Ausgaben staatlicher Rentensysteme, den allgemeine Steuern zahlen.
 :::
 
-In Deutschland zahlte der Bundeshaushalt im letzten Jahr {value stateShare}[] der Ausgaben der gesetzlichen Rentenversicherung.
+In Deutschland zahlte der Bundeshaushalt im jüngsten Berichtsjahr {value stateShare}[] der Ausgaben der gesetzlichen Rentenversicherung.
 
 :::figure accounts
 Beiträge, Bundesmittel und Ausgaben der gesetzlichen Rentenversicherung in Deutschland.
@@ -1144,7 +1174,7 @@ Beiträge, Bundesmittel und Ausgaben der gesetzlichen Rentenversicherung in Deut
 anchor := "what-this-shows-and-what-it-does-not"
 %%%
 
-Der deutsche Staat gibt für jeden Menschen ab 65 {value focusCost}[] des Nationaleinkommens je Person im erwerbsfähigen Alter aus; im Median der Länder sind es {value medianCost}[]. Dafür haben die Älteren in Deutschland ein Durchschnittseinkommen von {value focusIncome}[] des Einkommens aller, gegenüber einem Median von {value medianIncome}[]. Deutschland liegt auf {value focusFrontiers}[] der Grenzen. Auf der Grenze von staatlichen Kosten und Durchschnittseinkommen gibt {value frontierPeerName}[] je älteren Menschen {value frontierPeerCost}[] aus, nicht mehr als Deutschland, und seine Älteren haben {value frontierPeerIncome}[] des Einkommens aller. Wo private Renten mehr leisten, gibt der Staat weniger aus, aber die Älteren sind in der Regel nicht besser gestellt: In {value lowStateBelow}[] der {value lowStateCount}[] Länder, in denen der Staat einen kleineren Teil ihres Einkommens stellt als im Median der Länder, haben die Älteren im Verhältnis zu allen ein niedrigeres Einkommen als in Deutschland, und mit den privaten Ausgaben geben {value lowStateCostlier}[] von {value lowStateWithTotal}[] je älteren Menschen mehr aus als Deutschland. Ein aus den laufenden Löhnen gezahlter Beitrag erbrachte in Deutschland in den Jahren {value wageBillPeriod}[] {value focusWageGrowth}[] im Jahr; die deutschen Pensionsfonds und Versicherer erzielten {value focusFundedReturn}[] und der Median der privaten Pensionsfonds und Versicherer der {value fundedCount}[] Länder in der Abbildung {value medianFunded}[]. Im Modell eines Erwerbslebens erfordern diese Renditen {value contributionAtWages}[], {value contributionAtFocusFunded}[] und {value contributionAtMedianFunded}[] jedes Lohns, wenn sie sicher erzielt würden.
+Der deutsche Staat gibt für jeden Menschen ab 65 {value focusCost}[] des Nationaleinkommens je Person im erwerbsfähigen Alter aus; im Median der Länder sind es {value medianCost}[]. Dafür haben die Älteren in Deutschland ein Durchschnittseinkommen von {value focusIncome}[] des Einkommens aller, gegenüber einem Median von {value medianIncome}[]. Deutschland liegt auf {value focusFrontiers}[] der Grenzen. Auf der Grenze von staatlichen Kosten und Durchschnittseinkommen gibt {value frontierPeerName}[] je älteren Menschen {value frontierPeerCost}[] aus, nicht mehr als Deutschland, und seine Älteren haben {value frontierPeerIncome}[] des Einkommens aller. Wo private Renten mehr leisten, gibt der Staat weniger aus, aber die Älteren sind in der Regel nicht besser gestellt: In {value lowStateBelow}[] der {value lowStateCount}[] Länder, in denen der Staat einen kleineren Teil ihres Einkommens stellt als im Median der Länder, haben die Älteren im Verhältnis zu allen ein niedrigeres Einkommen als in Deutschland, und mit den privaten Ausgaben geben {value lowStateCostlier}[] von {value lowStateWithTotal}[] je älteren Menschen mehr aus als Deutschland. Ein aus den laufenden Löhnen gezahlter Beitrag erbrachte in Deutschland {value focusWageGrowth}[] im Jahr, und zwar in den Jahren {value wageBillPeriod}[]; die deutschen Pensionsfonds und Versicherer erzielten {value focusFundedReturn}[] und der Median der privaten Pensionsfonds und Versicherer der {value fundedCount}[] Länder in der Abbildung {value medianFunded}[]. Im Modell eines Erwerbslebens erfordern diese Renditen {value contributionAtWages}[], {value contributionAtFocusFunded}[] und {value contributionAtMedianFunded}[] jedes Lohns, wenn sie sicher erzielt würden.
 
 Was der Vergleich nicht zeigen kann, ist ebenso wichtig:
 
@@ -1155,7 +1185,7 @@ Was der Vergleich nicht zeigen kann, ist ebenso wichtig:
 5. Die Renditen der Fonds sind vergangene Durchschnitte mit Marktrisiko, vor den Kosten der Umwandlung der Ersparnisse in eine lebenslange Rente; und ein Wechsel zum Ansparen lässt eine Generation doppelt zahlen.
 6. Die Parameter des Erwerbslebens sind angenommen; mit einem längeren Ruhestand ist jeder Satz höher.
 7. Das Wachstum der Lohnsumme ist das der vergangenen zwanzig Jahre, in denen sich die Beschäftigung in Vollzeitäquivalenten in Deutschland um {value focusJobsGrowth}[] im Jahr veränderte. Es muss sich nicht fortsetzen, wenn die Erwerbsbevölkerung schrumpft.
-8. Ein Streudiagramm und seine Grenze zeigen, wie Kosten und Einkommen zusammengehen, nicht, was eine politische Maßnahme ändern würde. Steuern, die einen Teil der staatlichen Renten bezahlen, und die Garantien, die sie finanzieren, ändern, wer zahlt, nicht die Kosten.
+8. Ein Streudiagramm und seine Grenze zeigen, wie Kosten und Einkommen zusammenhängen, nicht, was eine politische Maßnahme ändern würde. Steuern, die einen Teil der staatlichen Renten bezahlen, und die Garantien, die sie finanzieren, ändern, wer zahlt, nicht die Kosten.
 
 # Alle Länder
 %%%
