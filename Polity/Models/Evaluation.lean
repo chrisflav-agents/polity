@@ -1,6 +1,7 @@
 import Polity.Models.Stats
 import Polity.Models.Transform
 import Polity.Data.Reform
+import Polity.I18n
 
 /-!
 # Evaluating a reform against one indicator
@@ -283,17 +284,31 @@ def freeze (reform : Reform) (indicator transforms today : String) (window : Nat
   return { reform := reform.id, indicator, transforms, unit := series.unit, frozenAt := today,
            dataUntil := last.period, fittedBefore := known, trend }
 
+/-- Periods in German with their preposition: `im Jahr 2005`, `in den Jahren 2005 und 2011`,
+`im Zeitraum 2005-Q1`, each written by `text` (by default as it is). -/
+def periodsAtDe (ps : Array Period) (text : Period → String := toString) : String :=
+  let annual := ps.all fun p => p matches .annual _
+  let items := wordListIn .de (ps.map text)
+  if ps.size == 1 then (if annual then "im Jahr " else "im Zeitraum ") ++ items
+  else (if annual then "in den Jahren " else "in den Zeiträumen ") ++ items
+
 /-- Evaluate `reform` against a series of one indicator after the transforms `transforms`, with
 the trend model `model`, or `suggested` if none is asked for. A frozen `baseline` replaces the
 fit, and its model the choice. Other reforms overlap if they name one of `related`, by default
-the indicator itself (a comparison names its two groups). -/
+the indicator itself (a comparison names its two groups). The notes are written in `locale`. -/
 def evaluate (reform : Reform) (indicator transforms : String) (window : Nat)
     (series : Transformed) (suggested : TrendModel) (model : Option TrendModel)
-    (all : Array Reform) (baseline : Option Baseline := none) (related : Array String := #[]) :
+    (all : Array Reform) (baseline : Option Baseline := none) (related : Array String := #[])
+    (locale : Locale := .en) :
     Except String Evaluation := do
   let some eff := fractionalYearOfDate? reform.date
     | throw s!"reform {reform.id} has no valid date: {reform.date}"
   let noun := if reform.kind == .event then "event" else "reform"
+  -- The German noun with its article, after "vor" and "nach" (dative) and as a subject.
+  let nounDat := if reform.kind == .event then "dem Ereignis" else "der Reform"
+  let nounNom := if reform.kind == .event then "das Ereignis" else "die Reform"
+  let say (en de : String) : String := (tr en de).get locale
+  let date (d : String) : String := dateIn locale d
   let known := match baseline with
     | some b => b.fittedBefore
     | none => reform.knownFrom?.getD eff
@@ -328,14 +343,20 @@ def evaluate (reform : Reform) (indicator transforms : String) (window : Nat)
     | some b => b.trend.model
     | none => usableModel asked inRange
   if baseline.isNone && model != asked then
-    notes := notes.push "The series has values at or below zero, which steady growth cannot \
-      describe, so the trend is a straight line."
+    notes := notes.push <| say "The series has values at or below zero, which steady growth \
+      cannot describe, so the trend is a straight line."
+      "Die Reihe hat Werte von null oder darunter, die stetiges Wachstum nicht beschreiben kann; \
+      der Trend ist daher eine Gerade."
   if let some b := baseline then
-    notes := notes.push s!"The trend was fixed on {b.frozenAt}, from the data up to \
+    notes := notes.push <| say s!"The trend was fixed on {b.frozenAt}, from the data up to \
       {b.dataUntil}, and is carried forward unchanged: later data and revisions do not move it."
+      s!"Der Trend wurde am {date b.frozenAt} aus den Daten bis {b.dataUntil} festgelegt und \
+      wird unverändert fortgeschrieben: Spätere Daten und Revisionen verschieben ihn nicht."
   else if known < eff then
-    notes := notes.push s!"The trend uses only the years before the {noun} was announced, \
+    notes := notes.push <| say s!"The trend uses only the years before the {noun} was announced, \
       since people could adjust from then on."
+      s!"Der Trend beruht nur auf den Jahren, bevor {nounNom} angekündigt wurde, da man sich von \
+      da an darauf einstellen konnte."
   let pairs (os : Array Observation) := os.map fun o => (o.period.midpoint, o.value)
   let preTrend := match baseline with
     | some b => some b.trend
@@ -377,45 +398,69 @@ def evaluate (reform : Reform) (indicator transforms : String) (window : Nat)
     | some l, some u => p.actual < l ∨ p.actual > u
     | _, _ => false) |>.size
   let observations (n : Nat) := if n == 1 then "1 observation" else s!"{n} observations"
+  let observationsDe (n : Nat) := if n == 1 then "1 Beobachtung" else s!"{n} Beobachtungen"
+  let verbDe (n : Nat) := if n == 1 then "wird" else "werden"
   if baseline.isSome then pure ()
   else if preObs.size < TrendFit.minPoints model then
-    notes := notes.push s!"Only {observations preObs.size} before the {noun}: too few for a \
-      trend."
+    notes := notes.push <| say s!"Only {observations preObs.size} before the {noun}: too few for \
+      a trend."
+      s!"Nur {observationsDe preObs.size} vor {nounDat}: zu wenige für einen Trend."
   else if preObs.size < 5 then
-    notes := notes.push
+    notes := notes.push <| say
       s!"Only {preObs.size} observations before the {noun}: the trend is uncertain."
+      s!"Nur {preObs.size} Beobachtungen vor {nounDat}: Der Trend ist unsicher."
   if allPost.isEmpty then
-    notes := notes.push s!"No observations after the {noun} yet."
+    notes := notes.push <| say s!"No observations after the {noun} yet."
+      s!"Noch keine Beobachtungen nach {nounDat}."
   if preObs.size < allPre.size then
     if let some first := preObs[0]? then
-      notes := notes.push s!"A break is marked in the series in {first.period}: the trend is \
-        fitted only to the years from then on."
+      notes := notes.push <| say s!"A break is marked in the series in {first.period}: the trend \
+        is fitted only to the years from then on."
+        s!"In der Reihe ist {periodsAtDe #[first.period]} ein Bruch gekennzeichnet: Der Trend \
+        wird nur an die Jahre von da an angepasst."
   let periods (ps : Array Period) := match (ps.toList.map toString).reverse with
     | [] => ""
     | [p] => p
     | last :: rest => ", ".intercalate rest.reverse ++ " and " ++ last
+  let markedDe (ps : Array Period) : String :=
+    s!"In der Reihe {if ps.size == 1 then "ist ein Bruch" else "sind Brüche"} {periodsAtDe ps} \
+      gekennzeichnet"
+  let acrossDe (ps : Array Period) : String :=
+    s!"über {if ps.size == 1 then "einen Bruch" else "Brüche"} der Reihe {periodsAtDe ps} hinweg"
   if let some b := baseline then
     if let (some first, some across) := (b.firstFrozenAt, b.refrozenAcross) then
-      notes := notes.push s!"A trend fixed on {first} was fitted across a break in the series \
-        in {periods across}; it was fixed again on {b.frozenAt}, from the break on, before any \
-        data after the {noun} were published."
+      notes := notes.push <| say s!"A trend fixed on {first} was fitted across a break in the \
+        series in {periods across}; it was fixed again on {b.frozenAt}, from the break on, before \
+        any data after the {noun} were published."
+        s!"Ein am {date first} festgelegter Trend war {acrossDe across} angepasst worden; er \
+        wurde am {date b.frozenAt} ab dem Bruch neu festgelegt, bevor Daten nach {nounDat} \
+        veröffentlicht waren."
   if !fittedAcross.isEmpty then
-    notes := notes.push s!"The frozen trend was fitted across a break in the series in \
+    notes := notes.push <| say s!"The frozen trend was fitted across a break in the series in \
       {periods fittedAcross}: it cannot be compared with later years, so no gap is given."
+      s!"Der festgeschriebene Trend wurde {acrossDe fittedAcross} angepasst: Er lässt sich nicht \
+      mit späteren Jahren vergleichen, daher wird keine Abweichung angegeben."
   else if !comparable then
-    notes := notes.push s!"A break is marked in the series in {periods (breaks.map (·.period))}, \
-      before any year after the {noun}: the years before are not comparable with those after, so \
-      no gap is given."
+    notes := notes.push <| say s!"A break is marked in the series in \
+      {periods (breaks.map (·.period))}, before any year after the {noun}: the years before are \
+      not comparable with those after, so no gap is given."
+      s!"{markedDe (breaks.map (·.period))}, noch vor dem ersten Jahr nach {nounDat}: Die Jahre \
+      davor sind mit denen danach nicht vergleichbar, daher wird keine Abweichung angegeben."
   else if let (some last, some _) := (readUntil, preTrend) then
-    notes := notes.push s!"A break is marked in the series in \
+    notes := notes.push <| say s!"A break is marked in the series in \
       {periods (breaks.map (·.period))}: only the {observations postObs.size} after the \
       {noun}, up to {last}, are read."
+      s!"{markedDe (breaks.map (·.period))}: Ausgewertet {verbDe postObs.size} nur die \
+      {observationsDe postObs.size} nach {nounDat} bis {last}."
   if let some f := preTrend then
     let fitted := if baseline.isSome then f.fit.n else preObs.size
     if f.model != .level && f.fit.r2 < 0.5 && (fitted ≥ 5 || baseline.isSome) then
-      notes := notes.push
+      notes := notes.push <| say
         s!"The series did not follow the trend before the {noun} (R² below 0.5), so carrying \
         it forward says little. A flat line at the average may fit better."
+        s!"Die Reihe folgte vor {nounDat} nicht dem Trend (R² unter 0,5), seine Fortschreibung \
+        sagt daher wenig. Eine waagerechte Linie auf Höhe des Durchschnitts passt womöglich \
+        besser."
   return { reform := reform.id, indicator, unit := series.unit, transforms, effectiveAt := eff,
            fittedBefore := known, frozenAt := baseline.map (·.frozenAt),
            dataUntil := baseline.map (·.dataUntil), window, model, suggested,

@@ -228,6 +228,14 @@ def evaluation (s : Suite) : IO Unit := do
       (e.notes.any (·.startsWith "Only 3 observations before the event") &&
         !e.notes.any (·.contains "reform")) s!"{e.notes}"
   | .error err => s.check "evaluate an event" false err
+  -- The same notes in German, with the event's article and the German break.
+  match evaluate event "x" "" 5 flaggedBefore .linear (some .linear) #[event] (locale := .de) with
+  | .ok e =>
+    s.check "the German notes of an event"
+      (e.notes.any (·.startsWith "Nur 3 Beobachtungen vor dem Ereignis") &&
+        e.notes.any (·.startsWith "In der Reihe ist im Jahr 2012 ein Bruch gekennzeichnet") &&
+        !e.notes.any (·.contains "event")) s!"{e.notes}"
+  | .error err => s.check "evaluate an event in German" false err
   s.check "overlapping reforms" (overlappingReforms reform #["x"] 5 #[reform, other, far] == #["s"])
   let recession : Reform := { reform with
     id := "c", date := "2016-06-01", kind := .event, indicators := #["y"], economyWide := true }
@@ -2232,15 +2240,30 @@ def i18n (s : Suite) : IO Unit := do
     | some m =>
       s.check s!"German model {id} has every parameter" (t.parameters.size == m.parameters.size)
       s.check s!"German model {id} is not marked" (Models.localize .de m).fallback.isNone
+  -- Every reform and event has German words, as many of each as the English, and none for a
+  -- reform the catalog no longer has.
+  for r in Catalog.reforms do
+    match (Catalog.reformTexts .de).find? (·.1 == r.id) with
+    | none => s.check s!"German words of the reform {r.id}" false
+    | some (_, t) =>
+      s.check s!"German words of the reform {r.id}"
+        (t.links.size == r.links.size && t.comparisons.size == r.comparisons.size &&
+          t.expectations.size == r.expectations.size &&
+          (r.expectations.zip t.expectations).all (fun (x, e) =>
+            e.moreSources.size == x.moreSources.size && (x.size.isSome || e.size.isEmpty)) &&
+          (r.crisis.isNone || !t.basis.isEmpty))
+  for (id, _) in Catalog.reformTexts .de do
+    s.check s!"German reform {id} is in the catalog" (Catalog.reforms.any (·.id == id))
   for m in #[Models.pensionCalculator, Models.versorgungsanstalt, Models.costPerOldPerson,
       Models.costFrontier, Models.lifeCycle, Models.wageBillReturn, Models.median, Models.realPrices,
       Models.indexNumbers, Models.syntheticControl, Models.healthRegression, Models.highPerformers, Models.spendingInWages,
-      Models.aiLabourMarket, Models.aiLabourCalibration, Models.aiValueChain, Models.crisisRules, Models.crisesAtRandom, Models.economicCrisis] do
+      Models.trendEvaluation, Models.crisisRules, Models.crisesAtRandom, Models.economicCrisis, Models.aiLabourMarket, Models.aiLabourCalibration, Models.aiValueChain] do
     s.check s!"the model {m.id} is translated" (Models.textsDe.any (·.1 == m.id))
   -- The German pages: the same figures and numbers as the English ones, and every word of them
   -- translated.
   let (data, _) ← Store.load "data"
-  for slug in ["pension-calculator", "pensions", "living-standards", "agenda-2010", "health", "then-and-now", "ai-labour", "crises", "society"] do
+  let reformSlugs := (Catalog.reformsOf Analyses.Reforms.focus).map Analyses.Reforms.slugOf
+  for slug in #["pension-calculator", "pensions", "living-standards", "agenda-2010", "health", "reforms", "crises", "society", "then-and-now", "ai-labour"] ++ reformSlugs do
     let some (en, de) ← germanPages s data slug | pure ()
     let differ := Site.numbersDiffer .de en de
     s.check s!"the German page {slug} has the English numbers" differ.isEmpty
@@ -2248,8 +2271,10 @@ def i18n (s : Suite) : IO Unit := do
     s.check s!"the German page {slug} has every value" (de.values.size == en.values.size &&
       en.values.all fun v => de.values.any fun w => w.name == v.name &&
         w.quantity.value == v.quantity.value && w.quantity.decimals == v.quantity.decimals)
-    s.check s!"the German page {slug} has its own words" (de.title != en.title &&
-      de.summary != en.summary && de.slug == en.slug)
+    -- A reform's German title may be its English one (`Hartz IV`, `Deutschlandticket`).
+    s.check s!"the German page {slug} has its own words"
+      ((de.title != en.title || reformSlugs.contains slug) && de.summary != en.summary &&
+        de.slug == en.slug)
     let traces := de.figures.map (·.trace) ++ de.values.map (·.trace)
     let untranslated := traces.flatMap fun t => (t.steps.filter (·.fallback == some true)).map (·.description)
     s.check s!"every step of the German page {slug} is German" untranslated.isEmpty
@@ -2299,6 +2324,25 @@ def i18n (s : Suite) : IO Unit := do
       s.check "the German spread of incomes moves as the English one"
         (g.value == e.value && german.lookup e.text == some g.text) s!"{e.text} / {g.text}"
     | _, _ => s.check "the living standards quote the change of the spread" false
+  if let some (en, de) ← germanPages s data "reforms" then
+    match quantity en "Polity.Analyses.Reforms.frozenFewest",
+        quantity de "Polity.Analyses.Reforms.frozenFewest" with
+    | some e, some g =>
+      s.check "the German fewest observations of a frozen trend are the English ones"
+        (g.value == e.value && numbersIn .de g.text == numbersIn .en e.text &&
+          g.text.startsWith s!"{e.value.toUInt64.toNat} Beobachtungen (") s!"{e.text} / {g.text}"
+    | _, _ => s.check "the reforms analysis gives the fewest observations of a frozen trend" false
+  if let some (en, de) ← germanPages s data "reform-refugee-arrivals-2015" then
+    let name := "Polity.Analyses.Reforms.refugee_arrivals_2015_net_migration_headline"
+    match quantity en name, quantity de name with
+    | some e, some g =>
+      s.check "the German reading of net migration after the refugee arrivals"
+        (g.value == e.value && numbersIn .de g.text == numbersIn .en e.text &&
+          g.text.startsWith "Nach dem Ereignis lag die Reihe „Wanderungssaldo“ im Durchschnitt " &&
+          (g.text.splitOn " über dem Durchschnitt ").length ==
+            (e.text.splitOn " above the average ").length)
+        s!"{e.text} / {g.text}"
+    | _, _ => s.check "the refugee arrivals page reads net migration" false
   if let some (en, de) ← germanPages s data "agenda-2010" then
     match quantity en "Polity.Analyses.Agenda2010.employmentWeights",
         quantity de "Polity.Analyses.Agenda2010.employmentWeights" with
