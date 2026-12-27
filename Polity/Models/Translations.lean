@@ -322,17 +322,6 @@ def realPricesDe : ModelText where
   formulas := #["realer Wert(t) = Wert(t) × VPI(Basis) ÷ VPI(t)"]
   assumptions := #["Unterjährige Reihen werden mit dem Jahresindex ihres Jahres bereinigt."]
 
-/-- Index numbers in German. -/
-def indexNumbersDe : ModelText where
-  name := "Index, Basisjahr = 100"
-  summary := "Eine Reihe geteilt durch ihren Mittelwert in einem Basisjahr, mal 100: Reihen in \
-    verschiedenen Einheiten lassen sich auf einer Skala zeichnen."
-  description := #[
-    "Ein Index von 120 bedeutet 20 % mehr als im Basisjahr. Zwei auf dasselbe Jahr bezogene \
-    Reihen zeigen, welche seitdem schneller gewachsen ist, aber nicht, welche größer war: Die \
-    Wahl des Basisjahres entscheidet, wo sie beginnen."]
-  formulas := #["Index(t) = Wert(t) ÷ Mittelwert der Werte im Basisjahr × 100"]
-
 /-- The outcome for the money in German. -/
 def healthRegressionDe : ModelText where
   name := "Ergebnis für das Geld"
@@ -427,20 +416,31 @@ def spendingInWagesDe : ModelText where
     "OECD (2023), Average annual wages (indicator), definitions and sources.",
     "Eurostat/OECD (2012), Eurostat-OECD Methodological Manual on Purchasing Power Parities."]
 
+/-- Index numbers in German. -/
+def indexNumbersDe : ModelText where
+  name := "Index, Basisjahr = 100"
+  summary := "Eine Reihe geteilt durch ihren Mittelwert in einem Basisjahr, mal 100: Reihen in \
+    verschiedenen Einheiten lassen sich auf einer Skala zeichnen."
+  description := #[
+    "Ein Index von 120 bedeutet 20 % mehr als im Basisjahr. Zwei auf dasselbe Jahr bezogene \
+    Reihen zeigen, welche seitdem schneller gewachsen ist, aber nicht, welche größer war: Die \
+    Wahl des Basisjahres entscheidet, wo sie beginnen."]
+  formulas := #["Index(t) = Wert(t) ÷ Mittelwert der Werte im Basisjahr × 100"]
+
 /-- The models in German. -/
 def textsDe : Array (String × ModelText) := #[
   ("pension-calculator", pensionCalculatorDe),
   ("pension-calculator-baev", versorgungsanstaltDe),
   ("cost-per-old-person", costPerOldPersonDe),
   ("cost-frontier", costFrontierDe),
+  ("health-regression", healthRegressionDe),
+  ("high-performers", highPerformersDe),
+  ("spending-in-wages", spendingInWagesDe),
   ("life-cycle", lifeCycleDe),
   ("wage-bill-return", wageBillReturnDe),
   ("median", medianDe),
   ("real-prices", realPricesDe),
-  ("index", indexNumbersDe),
-  ("health-regression", healthRegressionDe),
-  ("high-performers", highPerformersDe),
-  ("spending-in-wages", spendingInWagesDe)]
+  ("index", indexNumbersDe)]
 
 /-- The table of model texts of a language. -/
 def texts : Locale → Array (String × ModelText)

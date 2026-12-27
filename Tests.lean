@@ -2261,6 +2261,15 @@ def i18n (s : Suite) : IO Unit := do
       (de.series.all (·.fallback.isNone))
     s.check s!"the German page {slug} keeps the English anchors"
       (de.sections.map (·.anchor) == en.sections.map (·.anchor))
+  match Analyses.Health.lifeFocus.run data, Analyses.Health.lifeFocus.run data .de,
+      Analyses.Health.focusRankPps.run data, Analyses.Health.focusRankPps.run data .de with
+  | .ok (en, _), .ok (de, _), .ok (rEn, _), .ok (rDe, _) =>
+    s.check "German life expectancy is the English one" (de.value == en.value &&
+      en.text == s!"{formatNumber en.value 1} years" &&
+      de.text == s!"{formatNumberIn .de en.value 1} Jahre") s!"{en.text} / {de.text}"
+    s.check "German rank in spending is the English one" (rDe.value == rEn.value &&
+      rDe.text.startsWith s!"Platz {rEn.value.toUInt64.toNat} von ") s!"{rEn.text} / {rDe.text}"
+  | _, _, _, _ => s.check "the health values compute" false
   -- One value of each analysis, as German writes it.
   let quantity (p : Doc.Page) (name : String) : Option Quantity :=
     (p.values.find? (·.name == name)).map (·.quantity)
@@ -2281,15 +2290,6 @@ def i18n (s : Suite) : IO Unit := do
       s.check "the German spread of incomes moves as the English one"
         (g.value == e.value && german.lookup e.text == some g.text) s!"{e.text} / {g.text}"
     | _, _ => s.check "the living standards quote the change of the spread" false
-  match Analyses.Health.lifeFocus.run data, Analyses.Health.lifeFocus.run data .de,
-      Analyses.Health.focusRankPps.run data, Analyses.Health.focusRankPps.run data .de with
-  | .ok (en, _), .ok (de, _), .ok (rEn, _), .ok (rDe, _) =>
-    s.check "German life expectancy is the English one" (de.value == en.value &&
-      en.text == s!"{formatNumber en.value 1} years" &&
-      de.text == s!"{formatNumberIn .de en.value 1} Jahre") s!"{en.text} / {de.text}"
-    s.check "German rank in spending is the English one" (rDe.value == rEn.value &&
-      rDe.text.startsWith s!"Platz {rEn.value.toUInt64.toNat} von ") s!"{rEn.text} / {rDe.text}"
-  | _, _, _, _ => s.check "the health values compute" false
 
 def main : IO UInt32 := do
   let s : Suite := { passed := ← IO.mkRef 0, failed := ← IO.mkRef #[] }

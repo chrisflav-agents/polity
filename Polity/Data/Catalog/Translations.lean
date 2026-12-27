@@ -238,6 +238,17 @@ def indicatorsDe : Array (String × IndicatorText) := #[
                       Einkommen, die aus dem Ausland zufließen.",
                     unit := "Landeswährung" })]
 
+/-- The countries' names in German. -/
+def countriesDe : Array (String × String) := #[
+  ("DE", "Deutschland"), ("AT", "Österreich"), ("AU", "Australien"), ("BE", "Belgien"),
+  ("CA", "Kanada"), ("CH", "Schweiz"), ("CL", "Chile"), ("CZ", "Tschechien"), ("DK", "Dänemark"),
+  ("EE", "Estland"), ("ES", "Spanien"), ("FI", "Finnland"), ("FR", "Frankreich"),
+  ("GB", "Vereinigtes Königreich"), ("GR", "Griechenland"), ("HU", "Ungarn"), ("IE", "Irland"),
+  ("IL", "Israel"), ("IS", "Island"), ("IT", "Italien"), ("JP", "Japan"), ("KR", "Korea"),
+  ("LT", "Litauen"), ("LU", "Luxemburg"), ("LV", "Lettland"), ("NL", "Niederlande"),
+  ("NO", "Norwegen"), ("NZ", "Neuseeland"), ("PL", "Polen"), ("PT", "Portugal"),
+  ("SE", "Schweden"), ("SI", "Slowenien"), ("SK", "Slowakei"), ("US", "Vereinigte Staaten")]
+
 /-- The indicators of the health analysis in German, as Eurostat, the OECD and Destatis name
 them. -/
 def healthIndicatorsDe : Array (String × IndicatorText) := #[
@@ -529,17 +540,6 @@ def healthIndicatorsDe : Array (String × IndicatorText) := #[
     { name := "Praktizierende Pflegekräfte",
       description := "Pflegekräfte, die Patienten versorgen, je 100.000 Einwohner.",
       unit := "je 100.000" })]
-
-/-- The countries' names in German. -/
-def countriesDe : Array (String × String) := #[
-  ("DE", "Deutschland"), ("AT", "Österreich"), ("AU", "Australien"), ("BE", "Belgien"),
-  ("CA", "Kanada"), ("CH", "Schweiz"), ("CL", "Chile"), ("CZ", "Tschechien"), ("DK", "Dänemark"),
-  ("EE", "Estland"), ("ES", "Spanien"), ("FI", "Finnland"), ("FR", "Frankreich"),
-  ("GB", "Vereinigtes Königreich"), ("GR", "Griechenland"), ("HU", "Ungarn"), ("IE", "Irland"),
-  ("IL", "Israel"), ("IS", "Island"), ("IT", "Italien"), ("JP", "Japan"), ("KR", "Korea"),
-  ("LT", "Litauen"), ("LU", "Luxemburg"), ("LV", "Lettland"), ("NL", "Niederlande"),
-  ("NO", "Norwegen"), ("NZ", "Neuseeland"), ("PL", "Polen"), ("PT", "Portugal"),
-  ("SE", "Schweden"), ("SI", "Slowenien"), ("SK", "Slowakei"), ("US", "Vereinigte Staaten")]
 
 /-- The table of indicator texts of a language. -/
 def indicatorTexts : Locale → Array (String × IndicatorText)
