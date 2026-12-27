@@ -4,7 +4,7 @@ import Polity.Models.Catalog
 /-!
 # Agenda 2010 and what followed
 
-The labour-market and welfare reforms of 2003 to 2005, what followed for work, wages and poverty,
+The labour-market and welfare reforms of 2003 to 2006, what followed for work, wages and poverty,
 and how much of it a comparison with other countries can attribute to them: a synthetic control
 (`Polity.SyntheticControl`) fitted to the years before, read with placebos and other choices of
 donors and years. The figures and numbers first, then the text.
@@ -408,6 +408,13 @@ def measures : Array Measure := #[
       "Die kürzere Bezugsdauer des Arbeitslosengelds galt nun für neue Ansprüche.",
     source := bgbl "BGBl. I 2003, p. 3002" "03" "3002" }]
 
+/-- The first and the last year in which a measure of the table took effect. -/
+def reformYears : Option (String × String) :=
+  let years := measures.map fun m => (m.date.splitOn "-").headD ""
+  match years.toList.mergeSort (· ≤ ·) with
+  | [] => none
+  | ys => some (ys.head!, ys.getLast!)
+
 /-- The columns of a table in the language, each given in English and German. -/
 def columnsIn (l : Locale) (cs : Array (String × String)) : Array String :=
   cs.map fun (en, de) => (tr en de).get l
@@ -640,7 +647,7 @@ def lowPayLongYear : Calc Quantity := do
   let _ ← Calc.series focus "low-pay-incidence"
   Calc.step (tr s!"Took the latest year up to {longTo} in which {indicatorName "low-pay-incidence"} \
     has a value for {countryName focus} and for at least ten of the other countries of the EU-15."
-    s!"Das letzte Jahr bis {longTo} abgelesen, in dem die Reihe {seriesDe "low-pay-incidence"} \
+    s!"Als Jahr das letzte bis {longTo} bestimmt, in dem die Reihe {seriesDe "low-pay-incidence"} \
     für {countryDe focus} und für mindestens zehn der anderen Länder der EU-15 einen Wert hat.")
   return textQuantity (toString y)
 
@@ -1561,7 +1568,7 @@ open Polity Polity.Doc Polity.Analyses.Agenda2010
 %%%
 slug := "agenda-2010"
 date := "2026-12-26"
-summary := "Was die Arbeitsmarkt- und Sozialreformen Deutschlands von 2003 bis 2005 änderten, was für Arbeit, Löhne und Armut folgte und wie viel davon ein Vergleich mit einem synthetischen Deutschland aus anderen Ländern ihnen zuschreiben kann."
+summary := "Was die Arbeitsmarkt- und Sozialreformen Deutschlands von 2003 bis 2006 änderten, was für Arbeit, Löhne und Armut folgte und wie viel davon ein Vergleich mit einem synthetischen Deutschland aus anderen Ländern ihnen zuschreiben kann."
 tags := #["Reformen", "Arbeitsmarkt", "Ungleichheit", "Deutschland"]
 buildsOn := #["reforms"]
 %%%
@@ -1767,7 +1774,7 @@ def Polity.Analyses.Agenda2010.doc : Verso.Doc.VersoDoc Analysis := #doc (Analys
 %%%
 slug := "agenda-2010"
 date := "2026-12-26"
-summary := "What Germany's labour-market and welfare reforms of 2003 to 2005 changed, what followed for work, wages and poverty, and how much of it a comparison with a synthetic Germany made of other countries can attribute to them."
+summary := "What Germany's labour-market and welfare reforms of 2003 to 2006 changed, what followed for work, wages and poverty, and how much of it a comparison with a synthetic Germany made of other countries can attribute to them."
 tags := #["reforms", "labour market", "inequality", "Germany"]
 buildsOn := #["reforms"]
 %%%

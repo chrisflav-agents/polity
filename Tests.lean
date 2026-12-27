@@ -2308,6 +2308,14 @@ def i18n (s : Suite) : IO Unit := do
       s.check "the German rank of Germany's employment among the placebos"
         (g.value == e.value && g.text == e.text.replace " of " " von ") s!"{e.text} / {g.text}"
     | _, _ => s.check "the Agenda 2010 analysis ranks Germany among the placebos" false
+    -- The summary and the introduction give the years of the measures table.
+    match Analyses.Agenda2010.reformYears with
+    | some (first, last) =>
+      s.check "the English summary gives the years of the measures"
+        ((en.summary.splitOn s!"{first} to {last}").length == 2) en.summary
+      s.check "the German summary gives the years of the measures"
+        ((de.summary.splitOn s!"{first} bis {last}").length == 2) de.summary
+    | none => s.check "the Agenda 2010 table has measures" false
     -- The year the text gives for the latest low pay is the year its value is taken in.
     for (lang, p, inYear) in [("en", en, fun (y : String) => s!" in {y}."), ("de", de, fun (y : String) => s!" im Jahr {y} ")] do
       let step := ((p.values.find? (·.name == "Polity.Analyses.Agenda2010.lowPayLong")).bind
