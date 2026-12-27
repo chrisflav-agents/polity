@@ -2234,12 +2234,14 @@ def i18n (s : Suite) : IO Unit := do
       s.check s!"German model {id} is not marked" (Models.localize .de m).fallback.isNone
   for m in #[Models.pensionCalculator, Models.versorgungsanstalt, Models.costPerOldPerson,
       Models.costFrontier, Models.lifeCycle, Models.wageBillReturn, Models.median, Models.realPrices,
-      Models.indexNumbers, Models.syntheticControl, Models.healthRegression, Models.highPerformers, Models.spendingInWages] do
+      Models.indexNumbers, Models.syntheticControl, Models.healthRegression, Models.highPerformers, Models.spendingInWages,
+      Models.aiLabourMarket, Models.aiLabourCalibration, Models.aiValueChain] do
     s.check s!"the model {m.id} is translated" (Models.textsDe.any (·.1 == m.id))
   -- The German pages: the same figures and numbers as the English ones, and every word of them
   -- translated.
   let (data, _) ← Store.load "data"
-  for slug in ["pension-calculator", "pensions", "living-standards", "agenda-2010", "health"] do
+  for slug in ["pension-calculator", "pensions", "living-standards", "agenda-2010", "health",
+      "then-and-now", "ai-labour"] do
     let some (en, de) ← germanPages s data slug | pure ()
     let differ := Site.numbersDiffer .de en de
     s.check s!"the German page {slug} has the English numbers" differ.isEmpty
@@ -2270,6 +2272,14 @@ def i18n (s : Suite) : IO Unit := do
     s.check "German rank in spending is the English one" (rDe.value == rEn.value &&
       rDe.text.startsWith s!"Platz {rEn.value.toUInt64.toNat} von ") s!"{rEn.text} / {rDe.text}"
   | _, _, _, _ => s.check "the health values compute" false
+  -- The scenarios, variants and value chains of AI and the labour market have German names.
+  s.check "every scenario of AI and the labour market has German words"
+    (AiLabour.scenarios.all fun sc => Analyses.AiLabour.scenariosDe.any (·.1 == sc.id))
+  s.check "every variant of AI and the labour market has German words"
+    (Analyses.AiLabour.variants.all fun v => !v.nameDe.isEmpty && !v.descriptionDe.isEmpty)
+  s.check "every value chain has a German name"
+    (AiLabour.ValueChain.scenarios.all fun vs =>
+      Analyses.AiLabour.valueChainNamesDe.any (·.1 == vs.id))
   -- One value of each analysis, as German writes it.
   let quantity (p : Doc.Page) (name : String) : Option Quantity :=
     (p.values.find? (·.name == name)).map (·.quantity)
@@ -2317,6 +2327,38 @@ def i18n (s : Suite) : IO Unit := do
         s.check s!"the year of the latest low pay is the year of its value ({lang})"
           ((d.splitOn (inYear y.text)).length == 2) s!"{y.text} / {d}"
       | _, _ => s.check "the Agenda 2010 analysis gives the year of the latest low pay" false
+  if let some (en, de) ← germanPages s data "then-and-now" then
+    match quantity en "Polity.Analyses.ThenAndNow.eurostatStart",
+        quantity de "Polity.Analyses.ThenAndNow.eurostatStart" with
+    | some e, some g =>
+      -- The count of the German series from Eurostat that begin in 1995, as German writes it.
+      s.check "the German count of the series that begin in 1995"
+        (g.value == e.value && numbersIn .de g.text == numbersIn .en e.text &&
+          g.text.startsWith s!"{e.value.toUInt64.toNat} der " &&
+          (g.text.splitOn " deutschen Reihen von Eurostat beginnen 1995, ").length == 2)
+        s!"{e.text} / {g.text}"
+    | _, _ => s.check "Then and now counts the series that begin in 1995" false
+    match quantity en "Polity.Analyses.ThenAndNow.slackValue",
+        quantity de "Polity.Analyses.ThenAndNow.slackValue" with
+    | some e, some g =>
+      s.check "the German slack is in years" (g.value == e.value && g.unit == " Jahre")
+    | _, _ => s.check "Then and now gives its slack" false
+  if let some (en, de) ← germanPages s data "ai-labour" then
+    match quantity en "Polity.Analyses.AiLabour.largestFallCountry",
+        quantity de "Polity.Analyses.AiLabour.largestFallCountry" with
+    | some e, some g =>
+      -- The country after "in", with its article where it takes one.
+      let expected := [("United States", "in den Vereinigten Staaten"), ("Germany", "in Deutschland"),
+        ("France", "in Frankreich"), ("United Kingdom", "im Vereinigten Königreich"),
+        ("Japan", "in Japan")]
+      s.check "the German country with the largest fall of the labour share"
+        (g.value == e.value && expected.lookup e.text == some g.text) s!"{e.text} / {g.text}"
+    | _, _ => s.check "AI and the labour market names the largest fall of the labour share" false
+    match quantity en "Polity.Analyses.AiLabour.fastRise", quantity de "Polity.Analyses.AiLabour.fastRise" with
+    | some e, some g =>
+      s.check "the German rise of the peak is in percentage points"
+        (g.value == e.value && e.unit == " points" && g.unit == " Prozentpunkte")
+    | _, _ => s.check "AI and the labour market gives the rise of the peak" false
 
 def main : IO UInt32 := do
   let s : Suite := { passed := ← IO.mkRef 0, failed := ← IO.mkRef #[] }
