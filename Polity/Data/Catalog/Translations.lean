@@ -174,8 +174,8 @@ def indicatorsDe : Array (String × IndicatorText) := #[
                              Jahren.",
                            unit := "je 100 von 15 bis 64 Jahren" }),
   ("old-age-relative-income", { name := "Relatives Einkommen der Menschen ab 66",
-                                description := "Einkommen nach Steuern und Sozialleistungen, nach \
-                                  der Haushaltsgröße gewichtet, der Menschen ab 66 Jahren, als \
+                                description := "Einkommen nach Steuern und Sozialleistungen, \
+                                  bedarfsgewichtet, der Menschen ab 66 Jahren, als \
                                   Anteil an dem der gesamten Bevölkerung.",
                                 unit := "% des Einkommens der Bevölkerung" }),
   ("median-income-oecd", { name := "Medianeinkommen (OECD)",
@@ -352,13 +352,13 @@ def labourIndicatorsDe : Array (String × IndicatorText) := #[
   ("poverty-risk-rate",
     { name := "Armutsgefährdungsquote",
       description := "Anteil der Menschen, deren Einkommen nach Steuern und Sozialleistungen, \
-        nach der Haushaltsgröße gewichtet, unter 60 % des nationalen Medians liegt.",
+        bedarfsgewichtet, unter 60 % des nationalen Medians liegt.",
       unit := "%" }),
   ("poverty-rate-unemployed",
     { name := "Armutsgefährdungsquote der Arbeitslosen",
       description := "Anteil der Menschen ab 16 Jahren, die im Vorjahr überwiegend arbeitslos \
-        waren und deren Einkommen nach Steuern und Sozialleistungen, nach der Haushaltsgröße \
-        gewichtet, unter 60 % des nationalen Medians liegt. Bis 2001 aus dem Europäischen \
+        waren und deren Einkommen nach Steuern und Sozialleistungen, \
+        bedarfsgewichtet, unter 60 % des nationalen Medians liegt. Bis 2001 aus dem Europäischen \
         Haushaltspanel, ab 2005 aus EU-SILC; für Deutschland veröffentlicht Eurostat nur einige \
         Jahre von EU-SILC nach dem Erwerbsstatus.",
       unit := "%" }),

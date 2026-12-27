@@ -336,20 +336,20 @@ def indexNumbersDe : ModelText where
 /-- The synthetic control in German. -/
 def syntheticControlDe : ModelText where
   name := "Synthetische Kontrolle"
-  summary := "Wie sich eine Größe in einem Land ohne eine Reform entwickelt hätte, geschätzt als \
+  summary := "Wie sich eine Zielgröße in einem Land ohne eine Reform entwickelt hätte, geschätzt als \
     der gewichtete Durchschnitt anderer Länder, der ihr in den Jahren davor am besten folgt."
   description := #[
     "Das Land mit der Reform wird mit einem synthetischen Zwilling verglichen: einem gewichteten \
     Durchschnitt von Ländern, die die Reform nicht erreichte, den Vergleichsländern. Die Gewichte \
     sind nicht negativ und ergeben zusammen eins; der Zwilling ist also eine Mischung realer \
-    Länder und extrapoliert nie über sie hinaus. Sie werden so gewählt, dass die Größe des \
+    Länder und extrapoliert nie über sie hinaus. Sie werden so gewählt, dass die Zielgröße des \
     Zwillings der des Landes in den Jahren vor der Reform so genau wie möglich folgt, nach der \
     Methode der kleinsten Quadrate. Danach ist der Abstand zwischen dem Land und seinem \
     Zwilling die Schätzung dessen, was die Reform verändert hat.",
     "Ob ein Abstand ungewöhnlich ist, zeigen Placebos. Jedes Vergleichsland wird der Reihe nach \
     so behandelt, als hätte es die Reform im selben Jahr gehabt, mit den übrigen \
-    Vergleichsländern als seinem Kreis. Für jedes wird die Wurzel des mittleren quadrierten \
-    Abstands nach der Reform durch die davor geteilt, damit ein Land, dem sein Zwilling vorher \
+    Ländern als seinem Kreis der Vergleichsländer. Für jedes wird die Wurzel der mittleren \
+    quadratischen Abweichung nach der Reform durch die davor geteilt, damit ein Land, dem sein Zwilling vorher \
     schlecht folgt, nicht als große Wirkung zählt. Der Rang des Landes mit der Reform unter \
     diesen Verhältnissen, geteilt durch die Zahl der Länder, ist ein Permutations-p-Wert: die \
     Wahrscheinlichkeit eines mindestens so großen Verhältnisses, wenn die Reform einem \
@@ -357,7 +357,7 @@ def syntheticControlDe : ModelText where
     ist ein schlechter Vergleich, und sein Verhältnis ist zufällig groß oder klein; der Rang wird \
     deshalb auch nur unter den Placebos angegeben, deren Anpassungsfehler vorher höchstens \
     einige Male so groß ist wie der des Landes mit der Reform, eine Auswahl nach Abadie, Diamond \
-    und Hainmueller (2010). Das Verhältnis ist für einen Abstand in beide Richtungen groß.",
+    und Hainmueller (2010). Das Verhältnis ist groß, gleich in welche Richtung der Abstand geht.",
     "Derselbe Vergleich mit gleichen Gewichten für alle Vergleichsländer ist ein \
     Differenz-von-Differenzen-Vergleich: die Veränderung des Abstands zwischen dem Land und dem \
     Mittel der anderen von den Jahren davor zu den Jahren danach.",
@@ -378,26 +378,26 @@ def syntheticControlDe : ModelText where
     Verhältnisses ÷ Zahl der Länder",
     "gefiltertes p = Rang unter den Placebos mit Anpassungsfehler vorher ≤ k × dem des Landes mit \
     der Reform ÷ ihrer Zahl + 1",
-    "Differenz von Differenzen = mittlerer Abstand nachher − mittlerer Abstand vorher, mit \
+    "Differenz-von-Differenzen = mittlerer Abstand nachher − mittlerer Abstand vorher, mit \
     wⱼ = 1 ÷ Zahl der Vergleichsländer"]
   assumptions := #[
     "Kein Vergleichsland hatte nach dem Reformjahr eine eigene Reform oder einen eigenen Schock, \
-    der die Größe bewegte: Ein Vergleichsland, das eine eigene Krise trifft, lässt das Land mit \
+    der die Zielgröße bewegte: Ein Vergleichsland, das eine eigene Krise trifft, lässt das Land mit \
     der Reform besser aussehen, als es war. Vergleichsländer werden nach einer angegebenen Regel \
-    aufgenommen oder weggelassen, und das Ergebnis wird für andere Kreise gezeigt.",
-    "Die Reform bewegte die Größe der Vergleichsländer nicht: kein Übergreifen über Handel oder \
+    aufgenommen oder weggelassen, und das Ergebnis wird für andere Kreise von Vergleichsländern gezeigt.",
+    "Die Reform bewegte die Zielgröße der Vergleichsländer nicht: kein Übergreifen über Handel oder \
     Löhne vom Land mit der Reform auf seine Nachbarn.",
-    "Was die Größe des Landes in den Jahren davor bestimmte, beobachtet oder nicht, wirkt danach \
-    auf dieselbe Weise weiter: Ein Zwilling, der dem Land nur zufällig folgte, steht nicht für \
-    es. Eine lange und genaue Anpassung davor macht das wahrscheinlicher; der Anpassungsfehler \
+    "Was die Zielgröße des Landes in den Jahren davor bestimmte, beobachtet oder nicht, wirkt danach \
+    auf dieselbe Weise weiter: Ein Zwilling, der dem Land nur zufällig folgte, bildet es \
+    nicht ab. Eine lange und genaue Anpassung davor macht das wahrscheinlicher; der Anpassungsfehler \
     vorher wird angegeben.",
-    "Die Gewichte werden an die Größe selbst in jedem Jahr davor angepasst, nicht an andere \
+    "Die Gewichte werden an die Zielgröße selbst in jedem Jahr davor angepasst, nicht an andere \
     erklärende Merkmale wie Einkommen oder Wirtschaftsstruktur; so kann die Wahl dieser Merkmale \
     das Ergebnis nicht lenken.",
     "Ein Placebo-p-Wert ist nur so fein wie die Zahl der Vergleichsländer: Bei n Ländern kann er \
     nicht kleiner sein als 1 ÷ n.",
-    "Die Größe wird in jedem Land und Jahr gleich gemessen; ein Bruch in der Reihe eines Landes \
-    ist eine Lücke für sich."]
+    "Die Zielgröße wird in jedem Land und Jahr gleich gemessen; ein Bruch in der Reihe eines \
+    Landes erzeugt einen eigenen Abstand."]
 
 /-- The models in German. -/
 def textsDe : Array (String × ModelText) := #[

@@ -73,7 +73,7 @@ def alg2Reason : String :=
 def alg2ReasonDe : String :=
   "das Arbeitslosengeld II die Arbeitslosenhilfe und die Sozialhilfe zusammenführte und die \
     erwerbsfähigen Bezieher von Sozialhilfe, von denen die meisten zuvor nicht gemeldet waren, \
-    als arbeitslos gezählt wurden und die kommunalen Jobcenter ebenfalls zu melden begannen"
+    als arbeitslos gezählt wurden und auch die kommunalen Träger zu melden begannen"
 
 /-- The Mikrozensus of 2005, in German, as a clause after "als". -/
 def mikrozensusReasonDe : String :=

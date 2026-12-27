@@ -2299,6 +2299,15 @@ def i18n (s : Suite) : IO Unit := do
       s.check "the German rank of Germany's employment among the placebos"
         (g.value == e.value && g.text == e.text.replace " of " " von ") s!"{e.text} / {g.text}"
     | _, _ => s.check "the Agenda 2010 analysis ranks Germany among the placebos" false
+    -- The year the text gives for the latest low pay is the year its value is taken in.
+    for (lang, p, inYear) in [("en", en, fun (y : String) => s!" in {y}."), ("de", de, fun (y : String) => s!" im Jahr {y} ")] do
+      let step := ((p.values.find? (·.name == "Polity.Analyses.Agenda2010.lowPayLong")).bind
+        (·.trace.steps[0]?)).map (·.description : Step → String)
+      match quantity p "Polity.Analyses.Agenda2010.lowPayLongYear", step with
+      | some y, some d =>
+        s.check s!"the year of the latest low pay is the year of its value ({lang})"
+          ((d.splitOn (inYear y.text)).length == 2) s!"{y.text} / {d}"
+      | _, _ => s.check "the Agenda 2010 analysis gives the year of the latest low pay" false
 
 def main : IO UInt32 := do
   let s : Suite := { passed := ← IO.mkRef 0, failed := ← IO.mkRef #[] }
