@@ -250,8 +250,8 @@ def breakNotes (ids : Array String) : Calc Unit := do
     if b.country == focus && ids.contains b.indicator then
       Calc.note (tr s!"{indicatorName b.indicator}: a break in the series in {b.period}, when \
         {b.reason}; the years before and after are not comparable."
-        (if b.reasonDe.isEmpty then "" else s!"{indicatorNameIn .de b.indicator}: ein Bruch in \
-          der Reihe {b.period}, als {b.reasonDe}; die Jahre davor und danach sind nicht \
+        (if b.reasonDe.isEmpty then "" else s!"{indicatorNameIn .de b.indicator}: {b.period} ein \
+          Bruch in der Reihe, als {b.reasonDe}; die Jahre davor und danach sind nicht \
           vergleichbar."))
       Calc.cite (b.sourceIn (← Calc.locale))
 
@@ -544,8 +544,8 @@ def beveridgeFigure : Calc Figure := do
     they report changes over time." "Die Betriebe melden der Arbeitsagentur nur einen Teil ihrer \
     offenen Stellen, und der gemeldete Anteil ändert sich mit der Zeit.")
   Calc.step (tr s!"Took registered unemployment and registered vacancies, the yearly averages, from \
-    {preFrom} to {longTo}." s!"Die registrierten Arbeitslosen und die gemeldeten Arbeitsstellen \
-    abgelesen, die Jahresdurchschnitte, von {preFrom} bis {longTo}.")
+    {preFrom} to {longTo}." s!"Die Jahresdurchschnitte der registrierten Arbeitslosen und der \
+    gemeldeten Arbeitsstellen von {preFrom} bis {longTo} abgelesen.")
   let pts := (years preFrom longTo).filterMap fun y => do
     let x ← u.annualValue? y
     let w ← v.annualValue? y
@@ -1297,8 +1297,8 @@ def olderWorkersBreaks : Calc Quantity := do
   let ys ← flaggedBreaks "employment-rate-60-64" 2006 longTo
   Calc.note (tr s!"{indicatorName "employment-rate-60-64"}: Eurostat flags breaks in the series in \
     {wordList (ys.map toString)}, between the years compared."
-    s!"{indicatorNameIn .de "employment-rate-60-64"}: Eurostat kennzeichnet Brüche in der Reihe \
-    {inYearsDe (ys.map toString)}, zwischen den verglichenen Jahren.")
+    s!"{indicatorNameIn .de "employment-rate-60-64"}: Eurostat kennzeichnet \
+    {inYearsDe (ys.map toString)} Brüche in der Reihe, zwischen den verglichenen Jahren.")
   return textQuantity (wordListIn (← Calc.locale) (ys.map toString))
 
 /-- The pension reforms that raised the ages of early retirement before the Agenda. -/
@@ -1535,6 +1535,215 @@ def studyCount : Calc Quantity := do
 end Polity.Analyses.Agenda2010
 
 open Polity Polity.Doc Polity.Analyses.Agenda2010
+
+-- The analysis in German: the same values and figures as the English `doc` below, which, written
+-- with `#doc`, has to end the file.
+#docs (Analysis) Polity.Analyses.Agenda2010.docDe "Die Agenda 2010 und was folgte" :=
+:::::::
+%%%
+slug := "agenda-2010"
+date := "2026-12-26"
+summary := "Was die Arbeitsmarkt- und Sozialreformen Deutschlands von 2003 bis 2005 änderten, was für Arbeit, Löhne und Armut folgte und wie viel davon ein Vergleich mit einem synthetischen Deutschland aus anderen Ländern ihnen zuschreiben kann."
+tags := #["Reformen", "Arbeitsmarkt", "Ungleichheit", "Deutschland"]
+buildsOn := #["reforms"]
+%%%
+
+Was änderte die Agenda 2010, die Reformen des Arbeitsmarkts und des Sozialstaats, die Bundeskanzler Schröder im März 2003 ankündigte und die von 2003 bis 2006 in Kraft traten? Was folgte für Beschäftigung, Arbeitslosigkeit, Löhne, Ungleichheit und Armut? Und wie viel von dem, was folgte, lässt sich den Reformen zuschreiben statt anderen Ursachen?
+
+Die Analyse betrachtet Deutschland, von 1991, dem ersten Jahr mit Daten für das ganze Land, bis zum letzten Jahr mit Daten, {value latestLfsYear}[] für die Erwerbslosigkeit. Um die Reformen von dem zu trennen, was in diesen Jahren alle Länder bewegte, wird Deutschland mit den {value eu15Count}[] anderen Mitgliedern der EU vor ihrer Erweiterung von 2004 verglichen, der EU-15, die Deutschland bei Beginn der Reformen in Einkommen und Institutionen am nächsten waren, und zur Kontrolle mit allen {value oecdCount}[] anderen Ländern des Katalogs von polity. Der Vergleich ist eine {model "synthetic-control"}[synthetische Kontrolle]: ein gewichteter Durchschnitt dieser Länder, der der Erwerbstätigen- und der Erwerbslosenquote Deutschlands in den Jahren vor den Reformen, {value mainPeriod}[], so genau wie möglich folgt und zeigt, was diese Länder danach taten.
+
+# Was die Reformen änderten
+%%%
+anchor := "what-the-reforms-changed"
+%%%
+
+Die Agenda 2010 war ein Programm aus {value measureCount}[] Gesetzen und Schritten, nicht ein einzelnes Gesetz. Die Hartz-Gesetze I bis IV, benannt nach dem Vorsitzenden der Kommission, die sie vorschlug, bauten die Arbeitsverwaltung um, deregulierten Leiharbeit und Minijobs und ersetzten die Arbeitslosenhilfe, die einen Teil des letzten Lohns zahlte, solange man arbeitslos war, durch eine nach dem Bedarf bemessene Leistung, das Arbeitslosengeld II. Andere Gesetze verkürzten das Arbeitslosengeld, lockerten den Kündigungsschutz in Kleinbetrieben und die Regeln für die Gründung eines Handwerksbetriebs und senkten die Steuern. Die Gesundheits- und die Rentenreform derselben Jahre gehören zum Programm, wirken aber auf anderes als den Arbeitsmarkt; sie sind der Vollständigkeit halber aufgeführt und werden hier nicht weiter betrachtet.
+
+:::figure timeline
+Die Maßnahmen der Agenda 2010 nach dem Tag ihres Inkrafttretens, jede mit dem Gesetz, das sie einführte. Das Gesetz verweist auf seinen Text im Bundesgesetzblatt. Hartz IV hat außerdem eine eigene Seite unter den Reformen, auf der seine Reihen mit dem Trend davor verglichen werden.
+:::
+
+# Was geschah mit der Arbeitslosigkeit?
+%%%
+anchor := "what-happened-to-unemployment"
+%%%
+
+Die Erwerbslosigkeit, wie die Arbeitskräfteerhebung sie nach der Definition der ILO zählt, betrug 2002 {value unemploymentBefore}[] und erreichte {value unemploymentPeakYear}[], im Jahr, in dem Hartz IV in Kraft trat, mit {value unemploymentPeak}[] ihren Höchststand. 2008 betrug sie {value unemploymentPreCrisis}[], 2019 {value unemploymentLong}[] und {value unemploymentLatest}[] im Jahr {value latestLfsYear}[].
+
+:::figure unemploymentFigure
+Die Arbeitslosenquote in Deutschland, nach der Arbeitskräfteerhebung und wie bei der Arbeitsagentur registriert. Beide Reihen haben 2005 einen Bruch, markiert: Die Erhebung wurde auf das ganze Jahr verteilt, und in die registrierte Zahl gingen die erwerbsfähigen Bezieher von Arbeitslosengeld II ein.
+:::
+
+Ein Teil des Anstiegs von 2005 ist eine Änderung der Zählweise. Als das Arbeitslosengeld II für Erwerbsfähige die Sozialhilfe ablöste, mussten sich seine Bezieher arbeitslos melden, und die Zahl der registrierten Arbeitslosen stieg von 2004 auf 2005 um {value registeredJump}[]; ihren Höchststand erreichte sie {value registeredPeakYear}[] mit {value registeredPeak}[]. Die Arbeitskräfteerhebung, die Erwerbslose zählt, ob gemeldet oder nicht, hat im selben Jahr aus einem anderen Grund einen Bruch: Der Mikrozensus, zu dem sie gehört, wurde auf eine über das ganze Jahr verteilte Erhebung umgestellt. Keine der beiden Reihen lässt sich über 2005 hinweg lesen, ohne das zu bedenken.
+
+Die Langzeitarbeitslosigkeit, ein Jahr oder länger, war ein Hauptziel der Reformen. Ihr Anteil an allen Arbeitslosen betrug 2002 {value longTermBefore}[], erreichte {value longTermPeakYear}[] mit {value longTermPeak}[] seinen Höchststand und betrug 2019 {value longTermLong}[], gegenüber einem Median von {value longTermMedianLong}[] in der EU-15.
+
+:::figure longTermFigure
+Die Arbeitslosen, die seit einem Jahr oder länger arbeitslos waren, als Anteil an allen Arbeitslosen, in Deutschland und im Median der EU-15 ohne Deutschland.
+:::
+
+# Was geschah mit der Beschäftigung?
+%%%
+anchor := "what-happened-to-employment"
+%%%
+
+Der Anteil der Menschen im erwerbsfähigen Alter, die erwerbstätig waren, betrug 2002 {value employmentBefore}[], 2008 {value employmentPreCrisis}[] und 2019 {value employmentLong}[]; der Median der EU-15 veränderte sich von {value employmentMedianBefore}[] auf {value employmentMedianLong}[]. Nicht alle neue Arbeit war Vollzeitarbeit: Die jährlichen Arbeitsstunden je Erwerbstätigen sanken von {value hoursBefore}[] 2002 auf {value hoursLong}[] 2019, was mehr Teilzeitarbeit mit sich bringen würde, auch wenn die Stunden je Erwerbstätigen allein nicht zeigen, wie viel mehr davon es gab.
+
+:::figure employmentFigure
+Erwerbstätige im Alter von 15 bis 64 Jahren als Anteil an allen Menschen dieses Alters, in Deutschland und im Median der EU-15 ohne Deutschland. Als erwerbstätig zählt, wer in der Berichtswoche eine Stunde gearbeitet hat.
+:::
+
+Zwei Arten von Arbeit, die die Reformen öffneten, wuchsen, eine davon nur anfangs. Im Juni 2003, nachdem die Minijobs im April ausgeweitet worden waren, hatten {value minijobsFirst}[] Menschen einen Minijob als einzige Beschäftigung; ein Jahr später {value minijobsNext}[] und 2019 {value minijobsLong}[]: Minijobs als einzige Beschäftigung nahmen im ersten Jahr zu und waren 2019 weniger als ein Jahr nach der Reform. Die Leiharbeit wuchs von {value agencyBefore}[] Leiharbeitnehmern 2002 auf {value agencyPreCrisis}[] 2008, {value agencyShare2008}[] der sozialversicherungspflichtigen Beschäftigungsverhältnisse. Deren Zahl, die der regulären Stellen mit vollen Sozialbeiträgen, sank von {value socialJobsBefore}[] 2002 auf {value socialJobsLow}[] 2005 und stieg dann auf {value socialJobsLong}[] 2019.
+
+:::figure jobsFigure
+Menschen, deren einzige Beschäftigung ein Minijob ist, und Leiharbeitnehmer in Deutschland, Ende Juni. Die Tabelle der Minijobs beginnt 2003; die Zählung der Leiharbeitnehmer wechselt 2013 die Quelle, markiert.
+:::
+
+Die Arbeitslosen und die offenen Stellen zeigen, wie gut beide zueinanderfinden. 2004 kamen auf hundert registrierte Arbeitslose {value vacanciesBefore}[] gemeldete Arbeitsstellen, 2008 {value vacanciesPreCrisis}[] und 2019 {value vacanciesLong}[]. Die Kurve selbst verschob sich: 2000 waren {value unemployedIn2000}[] Menschen arbeitslos gemeldet, bei {value vacanciesIn2000}[] offenen Stellen; 2012, bei etwa so vielen offenen Stellen, {value vacanciesIn2012}[], waren nur {value unemployedIn2012}[] arbeitslos. So sähe ein effizienteres Zusammenführen von Arbeitslosen und Stellen aus. So sähe es aber auch aus, wenn die Betriebe der Arbeitsagentur einen größeren Teil ihrer offenen Stellen meldeten, und die Zahl der registrierten Arbeitslosen hat 2005 einen Bruch; die Abbildung deutet also auf eine Veränderung hin, ohne sie zu messen.
+
+:::figure beveridgeFigure
+Registrierte Arbeitslose und gemeldete Arbeitsstellen in Deutschland, Jahresdurchschnitte, ein Punkt je Jahr; die Jahre ab 2005 hervorgehoben. Eine Verschiebung der Punkte zum Ursprung bedeutet weniger Arbeitslose bei gleich vielen offenen Stellen.
+:::
+
+# Was geschah mit den Löhnen und ihrer Spreizung?
+%%%
+anchor := "what-happened-to-wages-and-their-spread"
+%%%
+
+Unter den Vollzeitbeschäftigten verdienten die am 90. Perzentil 1995 {value p9010Before}[]-mal so viel wie die am 10., 2005 {value p9010Mid}[]-mal und 2019 {value p9010Long}[]-mal so viel. Der größte Teil der Spreizung kam von unten: Das Verhältnis des Medians zum 10. Perzentil veränderte sich von {value p5010Before}[] auf {value p5010Mid}[] und {value p5010Long}[], das des oberen Endes zum Median von {value p9050Before}[] auf {value p9050Long}[]. Die Spreizung nahm schon vor Beginn der Reformen zu: Das Verhältnis des 90. zum 10. Perzentil betrug 2002 bereits {value p9010Pre}[].
+
+:::figure wageDistributionFigure
+Die Bruttoverdienste der Vollzeitbeschäftigten am 90. Perzentil im Verhältnis zu denen am 10. und die beiden Hälften dieses Verhältnisses. Die Verdienste von Teilzeitbeschäftigten und aus Minijobs gehen in diese Verhältnisse nicht ein.
+:::
+
+Der Anteil der Vollzeitbeschäftigten mit Niedriglohn, weniger als zwei Dritteln des Medians, betrug 1995 {value lowPayBefore}[], 2006 {value lowPayMid}[] und 2019 {value lowPayLong}[], gegenüber einem Median von {value lowPayMedianLong}[] in der EU-15. Die Verdienststrukturerhebung, die auch Teilzeit- und Minijob-Beschäftigte zählt, je Stunde, findet ab 2006 mehr von ihnen; der Mindestlohn von 2015 gehört in ein anderes Kapitel.
+
+:::figure lowPayFigure
+Niedriglohn in Deutschland nach zwei Maßen und das Maß der OECD für den Median der EU-15 ohne Deutschland.
+:::
+
+Lohnzurückhaltung gab es schon vor den Reformen, nicht erst danach. Von 1995 bis 2005 wuchs der preisbereinigte Durchschnittslohn in Deutschland um {value realWageEarly}[], gegenüber einem Median von {value realWageEarlyMedian}[] in der EU-15; von 2005 bis 2019 um {value realWageLate}[] gegenüber {value realWageLateMedian}[]. Der Anteil der Beschäftigten mit Tarifbindung sank von {value coverageBefore}[] 1995 auf {value coverageMid}[] 2005 und {value coverageLong}[] 2019: Die Löhne wurden immer mehr in den Betrieben festgelegt, nicht durch Flächentarifverträge.
+
+:::figure realWageFigure
+Der preisbereinigte durchschnittliche Bruttolohn je Vollzeitäquivalent als Index des eigenen Werts jedes Landes von 1995, für Deutschland und den Median der EU-15 ohne Deutschland.
+:::
+
+# Was geschah mit der Armut?
+%%%
+anchor := "what-happened-to-poverty"
+%%%
+
+Der Anteil der armutsgefährdeten Menschen, mit weniger als 60 % des Medianeinkommens, lässt sich nicht über die Reformen hinweg verfolgen: Bis 2001 stammt er aus dem Europäischen Haushaltspanel, ab 2005 aus EU-SILC, und die beiden Erhebungen unterscheiden sich. Innerhalb jeder von ihnen sind Arbeitslose viel öfter arm. 2001 waren {value povertyUnemployedEchp}[] der Arbeitslosen armutsgefährdet, gegenüber {value povertyAllEchp}[] aller Menschen. 2009, nach der neuen Erhebung, {value povertyUnemployedSilc}[] gegenüber {value povertyAllSilc}[]; 2019 {value povertyUnemployedLong}[] gegenüber {value povertyAllLong}[]. Der Median der EU-15 für die Arbeitslosen betrug 2019 {value povertyUnemployedMedianLong}[]. {value povertyUnemployedHigher}[] war die Quote höher als in Deutschland.
+
+:::figure povertyFigure
+Der Anteil der Armutsgefährdeten in Deutschland, aller Menschen und der Arbeitslosen. Die Erhebungen wechseln 2005 und 2020, als EU-SILC in Deutschland in den Mikrozensus integriert wurde, beides markiert; für 2002–2008 und 2010–2014 veröffentlicht Eurostat keine Quote der Arbeitslosen in Deutschland.
+:::
+
+Teilzeit kann gewählt sein oder mangels einer Vollzeitstelle hingenommen. Von den Teilzeitbeschäftigten in Deutschland wollten 2002 {value involuntaryBefore}[] eine Vollzeitstelle; der Anteil erreichte {value involuntaryPeakYear}[] mit {value involuntaryPeak}[] seinen Höchststand und betrug 2019 {value involuntaryLong}[].
+
+:::figure involuntaryFigure
+Teilzeitbeschäftigte, die in Teilzeit arbeiten, weil sie keine Vollzeitstelle finden konnten, als Anteil an allen Teilzeitbeschäftigten, in Deutschland und im Median der EU-15 ohne Deutschland.
+:::
+
+# Wie viel davon waren die Reformen?
+%%%
+anchor := "how-much-of-it-was-the-reforms"
+%%%
+
+Dass sich eine Reihe nach den Reformen bewegte, zeigt nicht, dass die Reformen sie bewegten: Die Konjunktur, der Euro, die Lohnzurückhaltung der Jahre davor, das Alter der Bevölkerung und die Finanzkrise bewegten dieselben Reihen. Ein synthetisches Deutschland ist ein Weg, herauszunehmen, was auch andere Länder bewegte. Seine Gewichte werden an Deutschlands eigene Erwerbstätigen- oder Erwerbslosenquote von 1991 bis 2002 angepasst, sodass der gewichtete Durchschnitt der Vergleichsländer ihr folgt; nach 2002 entwickelt sich der Zwilling weiter wie die Vergleichsländer. Der Abstand zwischen Deutschland und seinem Zwilling ist dann das, was Deutschland abhob: die Reformen und alles andere, was diese Jahre in Deutschland besonders machte.
+
+Für die Erwerbstätigenquote wird der Zwilling aus {value employmentWeights}[] gebildet; die Wurzel des mittleren quadrierten Abstands, mit der er Deutschland vor den Reformen folgt, beträgt {value employmentMisfit}[]. Von 2003 bis 2008 beträgt der mittlere Abstand, Deutschland abzüglich seines Zwillings, {value employmentGapEarly}[]: in den ersten Jahren unter dem Zwilling, 2008 darüber. Von 2009 bis 2019 beträgt er {value employmentGapLate}[].
+
+:::figure synthEmployment
+Die Erwerbstätigenquote Deutschlands und seines synthetischen Zwillings, eines gewichteten Durchschnitts von Ländern der EU-15, angepasst an 1991–2002. Die Arbeitskräfteerhebung Deutschlands hat 2005 einen Bruch, markiert.
+:::
+
+Für die Erwerbslosenquote wird der Zwilling aus {value unemploymentWeights}[] gebildet; sein Anpassungsfehler vorher beträgt {value unemploymentMisfit}[]. Deutschlands Erwerbslosigkeit lag nach den Reformen über der seines Zwillings: Der mittlere Abstand von 2003 bis 2008 beträgt {value unemploymentGapEarly}[], 2005 {value unemploymentGapPeak}[]. Von 2009 bis 2019 beträgt der mittlere Abstand {value unemploymentGapLate}[]. Doch {value unemploymentProgrammeWeight}[] des Gewichts des Zwillings liegen auf {value programmeNames}[], den Ländern, die in der Eurokrise Finanzhilfen brauchten: Ab 2009 steigt die Erwerbslosigkeit des Zwillings mit ihrer Krise, und der Abstand sagt mehr über sie als über Deutschland.
+
+:::figure synthUnemployment
+Die Erwerbslosenquote Deutschlands und seines synthetischen Zwillings, eines gewichteten Durchschnitts von Ländern der EU-15, angepasst an 1991–2002.
+:::
+
+Ist ein Abstand wie der Deutschlands ungewöhnlich? Jedes Vergleichsland erhält der Reihe nach einen eigenen Zwilling aus den anderen, als hätte es die Reformen gehabt. Gemessen am Abstand nach den Reformen im Verhältnis zum Anpassungsfehler davor, das größte Verhältnis zuerst, liegt Deutschlands Erwerbstätigenquote über 2003–2019 auf Platz {value employmentRank}[], was einem Permutations-p-Wert von {value employmentP}[] entspricht, mit {value employmentOwn}[]. Darüber {value employmentAbove}[]. Ein Verhältnis ist groß, wo der Abstand danach groß ist oder wo der Zwilling dem Land vorher genau folgte: Ein Land, dem sein Zwilling besser folgte als der Zwilling Deutschlands diesem, braucht für dasselbe Verhältnis einen kleineren Abstand. Das Verhältnis ist außerdem für einen Abstand in beide Richtungen groß: Direkt unter Deutschland {value employmentBelow}[]. Nach dem mittleren Abstand selbst, mit Vorzeichen, liegt Deutschlands Erwerbstätigenquote auf Platz {value employmentGapRank}[]; doch dieses Maß übergeht, wie genau jeder Zwilling seinem Land vorher folgte, und ist kein stärkerer Beleg als das Verhältnis. In den Varianten der Tabelle, die die EU-15 oder deren Teil außerhalb der Programmländer bis 2019 auswerten, reicht der p-Wert von {value employmentPRangeEu15}[].
+
+Unter allen Ländern des Katalogs liegt Deutschlands Erwerbstätigenquote auf Platz {value employmentRankAll}[], bei einem p-Wert von {value employmentPAll}[]. Doch dieser Zwilling besteht aus {value employmentWeightsAll}[], und er hat {value donorCountAll}[] Vergleichsländer für {value preYearCount}[] Jahre davor: So viele können fast jedem Land genau folgen. Sein Anpassungsfehler vorher beträgt {value employmentMisfitAll}[], in der EU-15 {value employmentMisfit}[], und ein kleiner Anpassungsfehler ergibt ein großes Verhältnis. Derselbe Kreis gibt manchen Placebos Zwillinge, die ihnen schlecht folgen, was ihre Verhältnisse klein macht. Beschränkt auf die Placebos, deren Anpassungsfehler vorher höchstens fünfmal so groß ist wie der Deutschlands, wie bei Abadie, Diamond und Hainmueller, liegt Deutschland auf Platz {value employmentRankAll5}[] (p-Wert {value employmentPAll5}[]); bei höchstens dem Doppelten auf Platz {value employmentRankAll2}[] ({value employmentPAll2}[]). Der weitere und weniger ähnliche Kreis lässt den Abstand ungewöhnlich aussehen, aber nicht belastbar. In der EU-15 liegt die Erwerbslosenquote auf Platz {value unemploymentRank}[], bei einem p-Wert von {value unemploymentP}[], doch das ist die Eurokrise der Vergleichsländer, aus denen ihr Zwilling besteht, wie der nächste Absatz zeigt. Nur bis 2008, in der EU-15, liegt die Erwerbstätigenquote auf Platz {value employmentRankEarly}[] und die Erwerbslosenquote auf Platz {value unemploymentRankEarly}[]: In den ersten Jahren nach den Reformen sind Deutschlands Abstände von einer Größe, wie sie auch Länder ohne Reformen zeigen.
+
+:::figure placeboEmployment
+Für Deutschland und jedes Vergleichsland, behandelt, als hätte es die Reformen gehabt: die Wurzel des mittleren quadrierten Abstands zu seinem Zwilling über 2003–2019, geteilt durch die über 1991–2002. Deutschland hervorgehoben.
+:::
+
+:::figure placeboUnemployment
+Dasselbe für die Erwerbslosenquote.
+:::
+
+Das Ergebnis hängt von Entscheidungen ab, deshalb zeigt die Tabelle es unter anderen: nur die Jahre bis 2008, eine Anpassung an 1995–2002, ein Kreis ohne die Länder der Programme der Eurokrise, alle Länder des Katalogs und alle ohne die Programmländer. Ohne die Programmländer beträgt der Abstand der Erwerbslosenquote von 2003 bis 2019 {value unemploymentGapNoProgramme}[] statt {value unemploymentGapMain}[] mit ihnen, über alle Länder {value unemploymentGapAll}[]. Der Abstand der Erwerbstätigenquote hält besser: {value employmentGapNoProgramme}[] ohne die Programmländer, {value employmentGapAll}[] über alle Länder, und über alle Varianten und die Anpassungen, die jeweils ein Vergleichsland weglassen, liegt er {value employmentGapRange}[]. Die letzte Zeile unterstellt, die Reformen seien 1999 gekommen, und passt den Zwilling an 1991–1998 an: Von 1999 bis 2002, vor jeder Reform, wich die Erwerbstätigenquote bereits um {value employmentTimePlacebo}[] von ihrem Zwilling ab, ein Abstand, der unter den Placebos auf Platz {value employmentTimePlaceboRank}[] liegt, und die Erwerbslosenquote um {value unemploymentTimePlacebo}[]. Deutschlands Erwerbstätigenquote entfernte sich schon vor den Reformen von ihrem Zwilling, nach unten: Ein bis 2002 angepasster Zwilling beginnt bei einem Deutschland, das bereits in einer eigenen Flaute steckte.
+
+:::figure robustness
+Die synthetische Kontrolle beider Zielgrößen in jeder Variante von Vergleichsländern und Jahren: die Vergleichsländer mit einem Gewicht von mindestens 1 %, der Anpassungsfehler vorher, der mittlere Abstand nachher und Deutschlands Rang unter den Placebos mit seinem p-Wert. Die letzten Zeilen unterstellen, die Reformen seien 1999 gekommen.
+:::
+
+Der einfachste Vergleich, eine Differenz von Differenzen gegenüber dem ungewichteten Mittel der EU-15, ergibt eine Veränderung des Abstands von 1991–2002 zu 2003–2019 um {value employmentDid}[] für die Erwerbstätigenquote und um {value unemploymentDid}[] für die Erwerbslosenquote.
+
+# Was könnte es sonst erklären?
+%%%
+anchor := "what-else-could-explain-it"
+%%%
+
+Das synthetische Deutschland nimmt heraus, was Deutschland mit seinen Vergleichsländern teilte, nicht das, was diese Jahre in Deutschland außer den Reformen besonders machte. Die Literatur nennt andere Ursachen; dies sind die wichtigsten.
+
+Lohnzurückhaltung, die vor den Reformen begann. Die Löhne wurden immer mehr in den Betrieben festgelegt, die Tarifbindung sank, und die Reallöhne wuchsen ab 1995 langsamer als im Median der EU-15, wie der Abschnitt über die Löhne zeigt. Dustmann und Mitautoren argumentieren, dass diese Dezentralisierung, nicht die Hartz-Gesetze, der Hauptgrund für die Wende in Deutschland war: Sie begann Mitte der 1990er Jahre, vor den Reformen, und machte deutsche Arbeit im Vergleich zu den Nachbarn billiger.
+
+Der Euro und der Exportboom. Die Exporte betrugen 1995 {value exportsEarly}[] des BIP, 2002 {value exportsBefore}[] und 2008 {value exportsPreCrisis}[], während sich der Median der EU-15 von 2002 bis 2008 um {value exportsMedianChange}[] veränderte. Ein Exportboom erhöht die Beschäftigung, wie auch immer die Regeln des Arbeitsmarkts lauten, und ein Teil davon mag dieselbe Lohnzurückhaltung gewesen sein: Im Euro konnte sie nicht mehr durch eine steigende D-Mark ausgeglichen werden.
+
+:::figure exportsFigure
+Exporte von Waren und Dienstleistungen als Anteil am BIP, Deutschland und der Median der EU-15 ohne Deutschland.
+:::
+
+Das Alter der Bevölkerung. Menschen im erwerbsfähigen Alter machten 2002 {value workingAgeBefore}[] der Bevölkerung Deutschlands aus und 2019 {value workingAgeLong}[], während sich der Median der EU-15 um {value workingAgeMedianChange}[] veränderte: Der Anteil im erwerbsfähigen Alter hebt Deutschland nicht ab. Stärker veränderte sich in Deutschland die Arbeit im höheren Alter: Die Erwerbstätigenquote der 60- bis 64-Jährigen stieg von {value olderWorkersBefore}[] 2005 auf {value olderWorkersLong}[] 2019, doch Eurostat kennzeichnet für {value olderWorkersBreaks}[] Brüche in der Reihe, sodass der Anstieg nicht durchgehend gleich gemessen ist. Die Frühverrentung wurde schrittweise verschlossen. Die Rentenreformen von {value earlierPensionReforms}[], außerhalb der Agenda, hoben ab 1997 die Altersgrenzen an, ab denen vorgezogene Renten ohne Abschlag bezogen werden konnten. Zwei der eigenen Maßnahmen der Agenda, in der Tabelle oben, verschlossen den Weg über die Arbeitslosigkeit: Das Arbeitslosengeld für Ältere wurde von bis zu 32 auf 18 Monate gekürzt, und das RV-Nachhaltigkeitsgesetz hob ab 2006 das früheste Alter für die Altersrente wegen Arbeitslosigkeit oder nach Altersteilzeit von 60 auf 63 Jahre an. Beides erhöht die Erwerbstätigenquote, die die synthetische Kontrolle vergleicht. Diese Erklärung überschneidet sich also mit den Reformen: Ein Teil des Anstiegs im höheren Alter geht auf sie zurück, über Regeln für Leistungen und Renten statt über Vermittlung und Leiharbeit, und ein Teil auf die früheren Rentenreformen.
+
+Kurzarbeit 2008–09. In der Rezession hielt Deutschland Menschen in Arbeit, indem es Stunden kürzte: mit Kurzarbeit, die die Arbeitsagentur bezahlte, und, wie Burda und Hunt finden, mehr noch mit Arbeitszeitkonten; die Zurückhaltung der Arbeitgeber bei Einstellungen im Aufschwung davor erklärt {value burdaHuntHiring}[] der Beschäftigung, die nicht verloren ging. Auch Rinne und Zimmermann zählen die früheren Reformen zu den Gründen der milden Reaktion. Deshalb lassen sich die Jahre ab 2009 nicht allein als Folge der Reformen lesen, weder in Deutschland noch im Vergleich mit seinem Zwilling.
+
+# Was die Studien finden
+%%%
+anchor := "what-the-studies-find"
+%%%
+
+:::figure literature
+Studien zu den Wirkungen der Reformen und zu den Jahren danach, mit ihrer Methode und dem, was sie finden. Die eigene Evaluation der Bundesregierung von 2006 steht in den Quellen.
+:::
+
+Die {value studyCount}[] Studien sind sich über die Richtung einiger als über die Größe. Nach den Modellen, die Hartz IV eine Zahl geben, senkte es die langfristige Arbeitslosigkeit um {value launovWaldeEffect}[] (Launov und Wälde) bis {value krebsScheffelEffect}[] (Krebs und Scheffel), und Krause und Uhlig finden einen großen Rückgang; Hochmuth und Mitautoren sehen in Hartz IV eine wesentliche Ursache, über Arbeitslose, die intensiver suchten, und in gleichem Maß über Betriebe, die daraufhin mehr Stellen schufen, und bieten dies als Weg an, den Widerspruch zwischen den früheren Modellen aufzulösen. Die Studien der Ströme stimmen darin überein, dass Arbeitslose nach den Reformen schneller Stellen fanden: Hertweck und Sigrist finden das Matching um {value hertweckSigristGain}[] effizienter, Klinger und Rothe finden den Gewinn für die Langzeitarbeitslosen am größten, und Launov und Wälde führen {value launovWaldeAgency}[] des Rückgangs der Arbeitslosigkeit auf die reformierte Arbeitsverwaltung zurück statt auf die Leistungskürzung. Die Evaluationen einzelner Programme finden, dass manche wirkten und manche nicht. Uneins sind die Studien darin, wie viel vom Rest auf die Reformen zurückging: Dustmann und Mitautoren stellen die Lohnfindung an die erste Stelle, und Carrillo-Tudela und Mitautoren finden, dass ein Teil des Rückgangs der Arbeitslosigkeit darauf beruhte, dass Menschen sich nicht mehr meldeten und gering bezahlte Teilzeitarbeit aufnahmen.
+
+Die Studien der Tabelle, die die Wohlfahrt messen, finden Verlierer unter den Arbeitslosen: Krebs und Scheffel finden Haushalte von Arbeitslosen schlechter gestellt, während Haushalte mit Beschäftigten gewannen, und Launov und Wälde finden {value launovWaldeWelfare}[] der Arbeitskräfte schlechter gestellt, wenn man die Versicherung mitrechnet, die die Leistungen bieten.
+
+# Wer gewann und wer verlor?
+%%%
+anchor := "who-gained-and-who-lost"
+%%%
+
+Was die Daten zeigen: mehr Menschen in Arbeit, viele davon in Minijobs, Leiharbeit und Teilzeit; eine größere Spreizung der Vollzeitverdienste, vor allem am unteren Ende, die vor den Reformen begonnen hatte; ein Anteil gering bezahlter Vollzeitbeschäftigter, der bis 2006 auf {value lowPayMid}[] stieg; und unter den Arbeitslosen eine Armutsgefährdung von {value povertyUnemployedLong}[] im Jahr 2019, weit über den {value povertyAllLong}[] aller Menschen, in einer Erhebung, die sich mit der vor den Reformen nicht vergleichen lässt. Weniger Arbeitslose, und weniger davon ein Jahr oder länger, bedeuten weniger Menschen, die diesem Risiko ausgesetzt sind; wer arbeitslos blieb, war ihm stärker ausgesetzt.
+
+Eine normative Frage, kein Befund: Ob mehr Menschen in Arbeit, viele davon in gering bezahlten oder Teilzeitstellen, ein geringeres Einkommen für die wert sind, die arbeitslos bleiben, hängt davon ab, wie man Arbeit gegen Einkommenssicherheit abwägt und das untere Ende der Verteilung gegen die Mitte. Die Daten können das nicht entscheiden; sie zeigen, wer auf welcher Seite steht.
+
+# Was das zeigt und was nicht
+%%%
+anchor := "what-this-shows-and-what-it-does-not"
+%%%
+
+Deutschlands Erwerbslosenquote stieg {value unemploymentPeakYear}[] auf {value unemploymentPeak}[] und sank bis 2019 auf {value unemploymentLong}[]; die Erwerbstätigenquote stieg von {value employmentBefore}[] 2002 auf {value employmentLong}[]. Gegenüber einem synthetischen Deutschland aus Ländern der EU-15 zeigen die Jahre bis 2008 keinen Abstand von ungewöhnlicher Größe: Die Erwerbstätigenquote wich im Mittel um {value employmentGapEarly}[] von ihrem Zwilling ab, die Erwerbslosenquote lag um {value unemploymentGapEarly}[] darüber. Von 2009 bis 2019 lag Deutschlands Erwerbstätigenquote im Mittel um {value employmentGapLate}[] über der ihres Zwillings. Der mittlere Abstand über 2003–2019 hält unter anderen Vergleichsländern und Jahren stand: Er liegt {value employmentGapRange}[]. Ob er ungewöhnlich ist, ist weniger klar. In der EU-15 liegt er unter den Placebos auf Platz {value employmentRank}[] (p-Wert {value employmentP}[], in den anderen Varianten {value employmentPRangeEu15}[]). Unter allen Ländern des Katalogs liegt er auf Platz {value employmentRankAll}[] (p-Wert {value employmentPAll}[]), aber gegenüber einem Zwilling aus vielen unähnlichen Vergleichsländern, und auf Platz {value employmentRankAll5}[] (p-Wert {value employmentPAll5}[]) unter den Placebos, die vorher etwa so gut angepasst sind. Ungewöhnlich ist er nur im weiteren und weniger ähnlichen Kreis, und auch dort nicht belastbar. Der Rückgang der Erwerbslosigkeit gegenüber ihrem Zwilling hängt von den Vergleichsländern ab: Viel davon ist die Eurokrise der Länder, aus denen er gebildet ist.
+
+Was der Vergleich nicht zeigen kann, ist ebenso wichtig:
+
+1. Der Abstand ist das, was Deutschland von seinem Zwilling abhob, nicht das, was die Reformen bewirkten. Die Lohnzurückhaltung, die Mitte der 1990er Jahre begann, der Exportboom, die früheren Rentenreformen und die Alterung der Bevölkerung wirkten in denselben Jahren, und der Zwilling nimmt sie nicht heraus. Das Verschließen der Frühverrentung ist zum Teil das Werk der Agenda selbst, über das kürzere Arbeitslosengeld für Ältere und die spätere Rente wegen Arbeitslosigkeit: Soweit es die Beschäftigung erhöhte, gehört es zu den Reformen, nicht zu den anderen Ursachen, wenn auch nicht zu ihren Arbeitsmarktgesetzen.
+2. Der Abstand wächst ab 2009, Jahre nach den Reformen, in der Finanzkrise, der Deutschland mit Kurzarbeit und Arbeitszeitkonten begegnete und seine Vergleichsländer mit Entlassungen, und in der Eurokrise einiger Vergleichsländer. Eine späte Wirkung der Reformen und diese anderen Ursachen lassen sich in diesen Daten nicht unterscheiden.
+3. In den ersten Jahren nach den Reformen sind die Abstände von einer Größe, wie sie die Placebos und das Placebo in der Zeit ohne jede Reform zeigen: Eine synthetische Kontrolle eines einzelnen Landes mit einer Handvoll Vergleichsländern kann eine kleine oder langsame Wirkung nicht erkennen. Und mit {value placeboCountries}[] Ländern im Kreis der EU-15 kann ein p-Wert nicht kleiner sein als {value smallestP}[].
+4. Die Arbeitskräfteerhebung Deutschlands hat 2005, im Jahr von Hartz IV, einen Bruch, und die Zahl der registrierten Arbeitslosen mit ihr. Ein Teil des Abstands von 2005 und danach kann an der Messung liegen.
+5. Die Armut vor und nach den Reformen stammt aus zwei verschiedenen Erhebungen, und die Quote der Arbeitslosen fehlt für die meisten Jahre um die Reformen: Was die Daten über die Armut sagen, ist, wie hoch sie danach war, nicht, wie sie sich veränderte.
+6. Die Verdienstverhältnisse zählen nur Vollzeitbeschäftigte, und die Tabelle der Minijobs beginnt nach der Minijob-Reform: Das untere Ende der Verteilung, wo die Reformen am stärksten wirkten, ist der Teil, den diese Daten am wenigsten sehen.
+7. Die Studien, die der Wirkung eine Zahl geben, verwenden Modelle mit unterschiedlichen Annahmen, und ihre Schätzungen unterscheiden sich um mehr als eine Größenordnung.
+
+Die Antwort auf die Frage ist also begrenzt. Die Reformen änderten die Regeln für Leistungen, Vermittlung, Leiharbeit und Minijobs, und es folgte mehr Arbeit, mehr davon gering bezahlt oder in Teilzeit. Die Armutsgefährdung der Arbeitslosen lässt sich über die Reformen hinweg nicht vergleichen; in der Erhebung danach stieg sie, von {value povertyUnemployedSilc}[] 2009 auf {value povertyUnemployedLong}[] 2019, während die Arbeitslosen weniger wurden, von {value unemploymentSilcYear}[] der Erwerbspersonen auf {value unemploymentLong}[]. Ein Vergleich mit anderen Ländern deutet auf einen Anstieg der Beschäftigung ab 2009 hin, über das hinaus, was die Vergleichsländer taten. Ungewöhnlich ist er nur gegenüber dem weiteren und weniger ähnlichen Kreis des Katalogs, und auch dort nicht belastbar; und der Vergleich kann die Reformen nicht von der Lohnzurückhaltung, dem Exportboom und der Krisenpolitik derselben Jahre trennen, und die Studien, die die Reformen modellieren, sind uneins, wie viel auf sie zurückging.
+:::::::
 
 def Polity.Analyses.Agenda2010.doc : Verso.Doc.VersoDoc Analysis := #doc (Analysis) "Agenda 2010 and what followed" =>
 %%%
