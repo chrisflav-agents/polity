@@ -432,9 +432,9 @@ def evaluate (reform : Reform) (indicator transforms : String) (window : Nat)
       notes := notes.push <| say s!"A trend fixed on {first} was fitted across a break in the \
         series in {periods across}; it was fixed again on {b.frozenAt}, from the break on, before \
         any data after the {noun} were published."
-        s!"Ein am {date first} festgelegter Trend war {acrossDe across} angepasst; er wurde am \
-        {date b.frozenAt} ab dem Bruch neu festgelegt, bevor Daten nach {nounDat} veröffentlicht \
-        waren."
+        s!"Ein am {date first} festgelegter Trend war {acrossDe across} angepasst worden; er \
+        wurde am {date b.frozenAt} ab dem Bruch neu festgelegt, bevor Daten nach {nounDat} \
+        veröffentlicht waren."
   if !fittedAcross.isEmpty then
     notes := notes.push <| say s!"The frozen trend was fitted across a break in the series in \
       {periods fittedAcross}: it cannot be compared with later years, so no gap is given."

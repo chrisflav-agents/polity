@@ -167,7 +167,8 @@ def evaluation (r : Reform) (id : String) : Calc Evaluation := do
     let relative := ((Catalog.indicator? c.treated).map (·.measure.relativeChange)).getD false
     if relative then Calc.step (tr s!"Divided {nameOf r c.treated} by {nameOf r c.control}: \
       {c.description}"
-      s!"„{nameOf rl c.treated .de}“ durch „{nameOf rl c.control .de}“ geteilt: {cl.description}")
+      s!"„{nameOf rl c.treated .de}“ durch „{nameOf rl c.control .de}“ geteilt: \
+      {cl.description}")
     else Calc.step (tr s!"Subtracted {inSentence (nameOf r c.control)} from \
       {inSentence (nameOf r c.treated)}: {c.description}"
       s!"„{nameOf rl c.control .de}“ von „{nameOf rl c.treated .de}“ abgezogen: \
@@ -397,7 +398,8 @@ def evaluationFigure (r : Reform) (id : String) : Calc Figure := do
         #[{ id := "trend", kind := .trend, points := trend,
             name := if e.model == .level then w "Average before" "Durchschnitt davor"
               else w "Trend before the reform" s!"Trend vor {nounDat r}" }]),
-    band := if band.isEmpty then none else some { name := w "95% range" "95-%-Bereich", points := band },
+    band := if band.isEmpty then none else
+      some { name := w "95% range" "95-%-Bereich", points := band },
     markers,
     xDomain := some ((e.fittedBefore - window.toFloat).floor,
       (e.effectiveAt + window.toFloat).ceil),
@@ -436,7 +438,8 @@ def soFar (r : Reform) (x : Expectation) (e : Option Evaluation) (l : Locale := 
         dem ersten Jahr nach {nounDat r}."
     else if e.preTrend.isNone then w "No trend to compare with: too few observations before it."
       "Kein Trend zum Vergleich: zu wenige Beobachtungen davor."
-    else if e.postCount == 0 then w s!"Waiting for data after the reform; the latest is from {last}."
+    else if e.postCount == 0 then
+      w s!"Waiting for data after the reform; the latest is from {last}."
       s!"Noch keine Daten nach {nounDat r}; die neuesten stammen {fromLast}."
     else
       let upTo := (e.readUntil.map fun p => w s!", read up to the break after {p}"
@@ -582,7 +585,8 @@ def rail : Calc Figure := do
            kind := .custom,
            component := "reformRail",
            payload := toJson rls,
-           columns := #[w "Date" "Datum", w "Reform or event" "Reform oder Ereignis", w "Kind" "Art"],
+           columns := #[w "Date" "Datum", w "Reform or event" "Reform oder Ereignis",
+             w "Kind" "Art"],
            cells := rls.map fun r =>
              #[{ text := dateIn l r.date }, { text := r.title, href := hrefOf r },
                { text := kindName r.kind l }] }
