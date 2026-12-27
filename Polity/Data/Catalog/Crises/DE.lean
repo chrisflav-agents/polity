@@ -253,7 +253,7 @@ def crisesDe : Array (String × String × String) := #[
   ("oil-crisis-1973", "Erste Ölkrise", ""),
   ("oil-crisis-1979", "Zweite Ölkrise", ""),
   ("financial-crisis-2008", "Finanzkrise", ""),
-  ("covid-recession-2020", "Corona-Rezession", ""),
+  ("covid-recession-2020", "COVID-19-Rezession", ""),
   ("energy-price-shock-2022", "Energiepreiskrise", ""),
   -- Pandemics
   ("asian-flu-1957", "Asiatische Grippe", "Die WHO zählt sie zu den Influenzapandemien."),
