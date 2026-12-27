@@ -723,7 +723,7 @@ def reformIndicatorsDe : Array (String × IndicatorText) := #[
         dieses Alters.",
       unit := "%" }),
   ("female-labour-participation",
-    { name := "Erwerbsbeteiligung von Frauen",
+    { name := "Erwerbsquote der Frauen",
       description := "Frauen ab 15 Jahren, die erwerbstätig oder erwerbslos sind, als Anteil an \
         allen Frauen dieses Alters.",
       unit := "%" }),
@@ -768,7 +768,7 @@ def reformIndicatorsDe : Array (String × IndicatorText) := #[
   ("fertility-rate",
     { name := "Geburtenrate",
       description := "Die Zahl der Kinder, die eine Frau bekäme, wenn sie in jedem Alter ihrer \
-        fruchtbaren Jahre Kinder mit der diesjährigen Rate dieses Alters bekäme \
+        fruchtbaren Jahre Kinder nach den altersspezifischen Geburtenziffern des betreffenden Jahres bekäme \
         (zusammengefasste Geburtenziffer).",
       unit := "Kinder je Frau" }),
   ("net-migration",
@@ -783,7 +783,7 @@ def reformIndicatorsDe : Array (String × IndicatorText) := #[
       description := "Laufende Gesundheitsausgaben, öffentliche und private, als Anteil am BIP.",
       unit := "% des BIP" }),
   ("out-of-pocket-health",
-    { name := "Selbst gezahlte Gesundheitsausgaben",
+    { name := "Selbstzahlungen der privaten Haushalte",
       description := "Gesundheitsausgaben, die die Haushalte selbst zahlen, als Anteil an den \
         laufenden Gesundheitsausgaben.",
       unit := "% der Gesundheitsausgaben" }),

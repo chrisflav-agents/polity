@@ -324,7 +324,7 @@ def realPricesDe : ModelText where
 
 /-- A reform against the trend before it, in German. -/
 def trendEvaluationDe : ModelText where
-  name := "Reform gegen den Trend davor"
+  name := "Reform im Vergleich zum Trend davor"
   summary := "Ein an die Jahre vor einer Reform angepasster Trend, mit seinem \
     95-%-Prognoseintervall fortgeschrieben: was die Reihe wahrscheinlich getan hätte, wenn sich \
     nichts geändert hätte."
@@ -334,7 +334,7 @@ def trendEvaluationDe : ModelText where
     von da an auf sie einstellen konnte. Er wird über die Jahre danach fortgeschrieben, mit dem \
     95-%-Prognoseintervall der Anpassung: dem Bereich, in den eine neue Beobachtung 95 von \
     100 Malen fiele, wenn der Trend wie zuvor weiterliefe.",
-    "Eine Beobachtung zählt nur dann als vor der Reform, wenn ihr Zeitraum zu Ende ist, als die \
+    "Eine Beobachtung zählt nur dann als vor der Reform, wenn ihr Zeitraum schon abgelaufen war, als die \
     Reform bekannt wurde, und als danach, sobald ihr Zeitraum nach dem Inkrafttreten endet: Das \
     Jahr einer Reform, die im September in Kraft trat, gehört zu den Jahren danach, nicht zum \
     Trend.",
@@ -345,12 +345,12 @@ def trendEvaluationDe : ModelText where
     Jahre davor mit denen danach nicht vergleichbar, und es wird keine Abweichung angegeben. An \
     einem gespeicherten Trend, der über einen Bruch hinweg angepasst wurde, wird nicht gemessen.",
     "Nach der Reform wird jede Beobachtung mit dem Trend verglichen: Die Abweichung ist die \
-    Beobachtung abzüglich des Trends, und eine Beobachtung außerhalb des Intervalls ist allein \
-    unter dem Trend unwahrscheinlich. Dasselbe Modell wird an die Jahre nach der Reform \
+    Beobachtung abzüglich des Trends, und eine Beobachtung außerhalb des Intervalls wäre \
+    unwahrscheinlich, wenn allein der Trend wirkte. Dasselbe Modell wird an die Jahre nach der Reform \
     angepasst, um die Raten zu vergleichen.",
     "Drei Trends sind möglich: eine Gerade, stetiges Wachstum (eine Gerade durch die \
     Logarithmen) und ein konstantes Niveau, der Durchschnitt der Jahre davor. Jede Reihe hat den, \
-    der zu ihr passt; Geldbeträge werden preisbereinigt gelesen.",
+    der zu ihr passt; Geldbeträge werden preisbereinigt betrachtet.",
     "Für eine Reform, die sich in den Daten noch nicht zeigt, wird der Trend angepasst und \
     gespeichert, bevor Daten nach der Reform veröffentlicht sind (`polity freeze`), und nicht \
     neu angepasst, sobald sie vorliegen: Der Maßstab steht vor dem Ergebnis fest. Ein \
@@ -360,7 +360,7 @@ def trendEvaluationDe : ModelText where
     "Die Abweichung zeigt, was geschah, nicht, was es verursachte: Andere Reformen und \
     Ereignisse derselben Jahre bewegen dieselben Reihen. Die im Katalog verzeichneten werden \
     bei jeder Auswertung genannt: die Reformen, von denen erwartet wurde, dass sie dieselbe \
-    Reihe bewegen, und die Rezessionen und die Pandemie, die alle bewegen."]
+    Reihe bewegen, und die Rezessionen und die Pandemie, die alle Reihen bewegen."]
   formulas := #[
     "Trend(t) = a + b·t, nach der Methode der kleinsten Quadrate an die Jahre davor angepasst",
     "95-%-Intervall(t) = Trend(t) ± t₀,₉₇₅(n − 2) · s · √(1 + 1/n + (t − t̄)² / Σ(tᵢ − t̄)²)",

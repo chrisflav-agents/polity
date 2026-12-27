@@ -55,7 +55,7 @@ def reformsDe : Array (String × ReformText) := #[
   ("reunification-1990", {
     title := "Wiedervereinigung"
     summary := "Die DDR trat der Bundesrepublik bei. Vor 1991 umfasst jede Reihe für \
-      Deutschland entweder nur Westdeutschland oder eine Schätzung für das Ganze." }),
+      Deutschland entweder nur Westdeutschland oder eine Schätzung für Gesamtdeutschland." }),
   ("eeg-2000", {
     title := "Erneuerbare-Energien-Gesetz"
     summary := "Garantierte für zwanzig Jahre feste Vergütungen für ins Netz eingespeisten Strom \
@@ -83,13 +83,14 @@ def reformsDe : Array (String × ReformText) := #[
   ("parental-allowance-2007", {
     title := "Elterngeld"
     summary := "Ersetzte das pauschale Erziehungsgeld durch eine Leistung von 67 % des \
-      vorherigen Nettoeinkommens für bis zu zwölf Monate, vierzehn, wenn sich beide Eltern \
+      vorherigen Nettoeinkommens für bis zu zwölf Monate, oder vierzehn, wenn sich beide Eltern \
       beteiligen."
     links := #[""] }),
   ("debt-brake-2009", {
     title := "Schuldenbremse"
-    summary := "Eine Grenze für die Defizite im Grundgesetz, ohne die Wirkung von Aufschwung und \
-      Abschwung: 0,35 % des BIP für den Bund ab 2016, keine Neuverschuldung der Länder ab 2020, \
+    summary := "Eine im Grundgesetz verankerte Obergrenze für die Defizite, bereinigt um die Wirkung von \
+      Aufschwung und Abschwung (konjunkturbereinigt): 0,35 % des BIP für den Bund ab 2016, keine \
+      strukturelle Neuverschuldung der Länder ab 2020, \
       schrittweise eingeführt ab 2011."
     links := #["Grundgesetz, Artikel 115"] }),
   ("free-movement-2011", {
@@ -104,8 +105,8 @@ def reformsDe : Array (String × ReformText) := #[
     links := #[""] }),
   ("pension-at-67-2012", {
     title := "Rente mit 67"
-    summary := "Die Regelaltersgrenze begann von 65 Jahren an zu steigen, um einen Monat im Jahr \
-      und später um zwei, bis auf 67 Jahre für die 1964 Geborenen." }),
+    summary := "Die Regelaltersgrenze begann, von 65 Jahren an zu steigen, erst um einen Monat je \
+      Jahrgang, später um zwei, bis auf 67 Jahre für die ab 1964 Geborenen." }),
   ("childcare-entitlement-2013", {
     title := "Rechtsanspruch auf Kinderbetreuung ab dem ersten Lebensjahr"
     summary := "Jedes Kind hat vom vollendeten ersten Lebensjahr an einen Rechtsanspruch auf \
@@ -163,8 +164,8 @@ def reformsDe : Array (String × ReformText) := #[
   ("minimum-wage-2026-2027", {
     title := "Mindestlohn 13,90 € und 14,60 €"
     summary := "Auf Empfehlung der Mindestlohnkommission stieg der Mindestlohn im Januar 2026 \
-      von 12,82 € auf 13,90 € je Stunde und steigt im Januar 2027 auf 14,60 €; die Grenze für \
-      Minijobs folgt, auf 633 € im Monat."
+      von 12,82 € auf 13,90 € je Stunde und steigt im Januar 2027 auf 14,60 €; die \
+      Minijob-Grenze steigt mit, auf 633 € im Monat."
     links := #["", "Bundestag, Drucksache 21/1403 (der Beschluss der Kommission vom \
       27. Juni 2025)", minimumWage2026De]
     comparisons := #[
@@ -179,7 +180,7 @@ def reformsDe : Array (String × ReformText) := #[
           60 % des Bruttomedianlohns der Vollzeitbeschäftigten; die niedrigsten Löhne steigen \
           also zur Mitte hin."
         source := minimumWage2026De },
-      { claim := "Lesart von Polity: folgt, wenn das untere Ende zur Mitte aufschließt; die \
+      { claim := "Einschätzung von Polity: ergibt sich, wenn das untere Ende zur Mitte aufschließt; die \
           Verdiensterhebung 2026 wird es zeigen." },
       { claim := "Umstritten: Arbeitgebernahe Ökonomen erwarten, dass einfache Arbeitsplätze \
           verloren gehen (Institut der deutschen Wirtschaft); Studien zur Einführung 2015 fanden \
@@ -199,8 +200,8 @@ def reformsDe : Array (String × ReformText) := #[
     expectations := #[
       { claim := "Die Koalition: Strengere Pflichten bringen mehr Leistungsbeziehende in Arbeit."
         source := bundestagMarch2026De },
-      { claim := "Umstritten: Sozialverbände warnen, die Sanktionen könnten in der \
-          Wohnungslosigkeit enden (Diakonie), und fordern Unterstützung statt Druck (VdK); die \
+      { claim := "Umstritten: Sozialverbände warnen, die Sanktionen könnten in die \
+          Wohnungslosigkeit führen (Diakonie), und fordern Unterstützung statt Druck (VdK); die \
           Koalition erwartet, dass Arbeit die Not verringert."
         source := "epd, Diakonie rügt von Misstrauen geprägte Reform, 5. März 2026"
         moreSources := #["ZDFheute, Sozialverbände kritisieren die Grundsicherung, 5. März 2026",
@@ -214,7 +215,7 @@ def reformsDe : Array (String × ReformText) := #[
     links := #["Bundestag, Drucksache 21/1929 (das Rentenpaket)"]
     comparisons := #[
       ("Erwerbstätigenquote der 65- bis 69-Jährigen im Verhältnis zu den 60- bis 64-Jährigen",
-       "Die Erwerbstätigenquote der 65- bis 69-Jährigen abzüglich der der 60- bis \
+       "Die Erwerbstätigenquote der 65- bis 69-Jährigen abzüglich derjenigen der 60- bis \
         64-Jährigen: Die Steuerbefreiung gilt erst nach Erreichen der Regelaltersgrenze.")]
     expectations := #[
       { claim := "Das Ziel der Aktivrente: Freiwillig länger zu arbeiten soll sich lohnen."
@@ -228,12 +229,12 @@ def reformsDe : Array (String × ReformText) := #[
     summary := "Löste das Gebäudeenergiegesetz ab: Neue Heizungen müssen nicht mehr zu 65 % mit \
       erneuerbaren Energien betrieben werden, und ältere Gas- und Ölheizungen müssen nicht \
       ersetzt werden; eine Quote für klimaneutrale Brennstoffe soll folgen. Ein Gesetzentwurf \
-      der Bundesregierung hält den CO₂-Preis auf Heiz- und Kraftstoffe 2027 bei 55–65 € und \
+      der Bundesregierung hält den CO₂-Preis auf Heiz- und Kraftstoffe 2027 in einem Korridor von 55 bis 65 € je Tonne und \
       verschiebt den EU-Emissionshandel für sie auf 2028."
     links := #["Bundesregierung, Das neue Gebäudemodernisierungsgesetz", co2Price2027De]
     expectations := #[
       { claim := "Kritiker: Das Gesetz hält fossile Heizungen am Leben (Deutsche Umwelthilfe); \
-          die Koalition erwartet, dass die offene Wahl der Technik nicht schlechter abschneidet."
+          die Koalition erwartet, dass Technologieoffenheit nicht schlechter abschneidet."
         source := "Deutsche Umwelthilfe, 10. Juli 2026" },
       { claim := "Der Gesetzentwurf der Bundesregierung: Ein in einem Korridor gehaltener \
           CO₂-Preis hält die Heizkosten bis 2028 niedrig; danach bestimmt ihn der \
@@ -247,7 +248,7 @@ def reformsDe : Array (String × ReformText) := #[
     links := #["", bmgDe]
     expectations := #[
       { claim := "Bundesministerium für Gesundheit: Die Zuzahlungen steigen, die Patienten \
-          tragen also mehr der Kosten selbst."
+          tragen also einen größeren Teil der Kosten selbst."
         size := "Zuzahlungen rund 50 % höher"
         source := bmgDe },
       { claim := "Das Ziel: Die Ausgaben wachsen langsamer, als sie es sonst getan hätten, damit \
@@ -268,9 +269,9 @@ def reformsDe : Array (String × ReformText) := #[
           Kindergeld, insgesamt rund 10 Mrd. € Entlastung."
         size := "rund 10 Mrd. € im Jahr für alle Steuerpflichtigen"
         source := bmf2026De },
-      { claim := "Lesart von Polity: folgt aus dem höheren Kindergeld, wenn es arme Familien \
+      { claim := "Einschätzung von Polity: ergibt sich aus dem höheren Kindergeld, wenn es arme Familien \
           erreicht (der Staat rechnet es auf die Grundsicherung an)." },
-      { claim := "Bundesministerium der Finanzen: Die Entlastung sind Einnahmen, auf die der \
+      { claim := "Bundesministerium der Finanzen: Die Entlastung bedeutet Einnahmen, auf die der \
           Staat verzichtet."
         size := "rund 10 Mrd. € im Jahr"
         source := bmf2026De }] }),

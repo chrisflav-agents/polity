@@ -306,6 +306,7 @@ def evaluate (reform : Reform) (indicator transforms : String) (window : Nat)
   let noun := if reform.kind == .event then "event" else "reform"
   -- The German noun with its article, after "vor" and "nach" (dative) and as a subject.
   let nounDat := if reform.kind == .event then "dem Ereignis" else "der Reform"
+  let nounGen := if reform.kind == .event then "des Ereignisses" else "der Reform"
   let nounNom := if reform.kind == .event then "das Ereignis" else "die Reform"
   let say (en de : String) : String := (tr en de).get locale
   let date (d : String) : String := dateIn locale d
@@ -355,7 +356,7 @@ def evaluate (reform : Reform) (indicator transforms : String) (window : Nat)
   else if known < eff then
     notes := notes.push <| say s!"The trend uses only the years before the {noun} was announced, \
       since people could adjust from then on."
-      s!"Der Trend beruht nur auf den Jahren, bevor {nounNom} angekündigt wurde, da man sich von \
+      s!"Der Trend beruht nur auf den Jahren vor der Ankündigung {nounGen}, da man sich von \
       da an darauf einstellen konnte."
   let pairs (os : Array Observation) := os.map fun o => (o.period.midpoint, o.value)
   let preTrend := match baseline with
@@ -450,15 +451,15 @@ def evaluate (reform : Reform) (indicator transforms : String) (window : Nat)
     notes := notes.push <| say s!"A break is marked in the series in \
       {periods (breaks.map (·.period))}: only the {observations postObs.size} after the \
       {noun}, up to {last}, are read."
-      s!"{markedDe (breaks.map (·.period))}: Ausgewertet {verbDe postObs.size} nur die \
-      {observationsDe postObs.size} nach {nounDat} bis {last}."
+      s!"{markedDe (breaks.map (·.period))}: Ausgewertet {verbDe postObs.size} nur \
+      {if postObs.size == 1 then "" else "die "}{observationsDe postObs.size} nach {nounDat} bis {last}."
   if let some f := preTrend then
     let fitted := if baseline.isSome then f.fit.n else preObs.size
     if f.model != .level && f.fit.r2 < 0.5 && (fitted ≥ 5 || baseline.isSome) then
       notes := notes.push <| say
         s!"The series did not follow the trend before the {noun} (R² below 0.5), so carrying \
         it forward says little. A flat line at the average may fit better."
-        s!"Die Reihe folgte vor {nounDat} nicht dem Trend (R² unter 0,5), seine Fortschreibung \
+        s!"Die Reihe folgte vor {nounDat} nicht dem Trend (R² unter 0,5); seine Fortschreibung \
         sagt daher wenig. Eine waagerechte Linie auf Höhe des Durchschnitts passt womöglich \
         besser."
   return { reform := reform.id, indicator, unit := series.unit, transforms, effectiveAt := eff,
