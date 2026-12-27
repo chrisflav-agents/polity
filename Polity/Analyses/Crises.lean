@@ -14,21 +14,53 @@ open Lean Polity
 
 def focus : String := "DE"
 
+/-- The words of the crises in German: the titles and reasons of `Catalog.DE.crisesDe`, and the
+names and reasons of the economic crises. -/
+def episodeWordsDe : Crises.EpisodeWords where
+  title r := ((Catalog.DE.crisesDe.find? (·.1 == r.id)).map (·.2.1)).getD r.title
+  basis r c := match Catalog.DE.crisesDe.find? (·.1 == r.id) with
+    | some (_, _, b) => if b.isEmpty then c.basis else b
+    | none => c.basis
+  recession := "Rezession"
+  inflation := "Inflation"
+  recessionAndInflation := "Rezession und Inflation"
+  titleSeparator := " und "
+  later t y := s!"{t} {y}"
+  gdpFell g := s!"BIP {formatNumberIn .de g 1} %"
+  pricesRose i := s!"Inflation {formatNumberIn .de i 1} %"
+
+/-- The words of the crises in a language. -/
+def episodeWordsIn : Locale → Crises.EpisodeWords
+  | .en => {}
+  | .de => episodeWordsDe
+
+/-- A formula in the language. -/
+def formulaIn (l : Locale) (en de : String) : Option String :=
+  some (if l == Locale.de then de else en)
+
 /-- The crises of the focus country, with the two series economic crises are found in. -/
 def overview : Calc Api.CrisisOverview := do
+  let l ← Calc.locale
   let store ← Calc.storeOf #[focus] #[Catalog.gdpGrowthId, Catalog.inflationId]
   let some country := Catalog.country? focus | throw s!"no country {focus}"
+  let t := formatNumberIn l Catalog.inflationThreshold 0
   Calc.uses Models.economicCrisis
-    s!"Found the economic crises: runs of years in which real GDP fell or consumer prices rose \
+    (tr s!"Found the economic crises: runs of years in which real GDP fell or consumer prices rose \
       by {formatNumber Catalog.inflationThreshold 0}% or more."
-    (some s!"crisis year ⇔ GDP growth < 0 ∨ inflation ≥ \
-      {formatNumber Catalog.inflationThreshold 0}%")
+      s!"Die Wirtschaftskrisen ermittelt: Folgen von Jahren, in denen das reale BIP sank oder die \
+      Verbraucherpreise um {t} % oder mehr stiegen.")
+    (formulaIn l s!"crisis year ⇔ GDP growth < 0 ∨ inflation ≥ \
+      {formatNumber Catalog.inflationThreshold 0}%"
+      s!"Krisenjahr ⇔ BIP-Wachstum < 0 ∨ Inflation ≥ {t} %")
   Calc.uses Models.crisisRules
-    "Took the catalogued events that meet the rule of their domain, and counted every crisis in \
+    (tr "Took the catalogued events that meet the rule of their domain, and counted every crisis in \
     the decade it began in."
-  for k in Catalog.crisisCriteria do
-    for l in k.sources do Calc.cite l
-  return Api.crises store country none
+      "Die erfassten Ereignisse genommen, die die Regel ihres Bereichs erfüllen, und jede Krise in \
+      dem Jahrzehnt gezählt, in dem sie begann.")
+  let criteria := Catalog.crisisCriteriaIn l
+  for k in criteria do
+    for s in k.sources do Calc.cite s
+  return Api.crises store country none (episodeWordsIn l) criteria
 
 def domainName : CrisisDomain → String
   | .war => "War and military threat"
@@ -38,24 +70,41 @@ def domainName : CrisisDomain → String
   | .terror => "Terrorism"
   | .refugees => "Refugee movement"
 
-/-- The label of a decade in a table or chart: `1990s`, or its years if not all are counted
-(`1951–59`, `2020–25`). -/
-def decadeLabel (d : CrisisDecade) : String :=
+/-- The name of a domain in the language. -/
+def domainNameIn (l : Locale) (d : CrisisDomain) : String :=
+  match l with
+  | .en => domainName d
+  | .de => ((Catalog.crisisCriteriaDe.find? (·.domain == d)).map (·.name)).getD (domainName d)
+
+/-- The label of a decade in a table or chart: `1990s` (`1990er`), or its years if not all are
+counted (`1951–59`, `2020–25`). -/
+def decadeLabel (d : CrisisDecade) (l : Locale := .en) : String :=
   if d.fromYear > d.decade || d.throughYear < d.decade + 9 then
     s!"{d.fromYear}–{(toString d.throughYear).drop 2}"
-  else s!"{d.decade}s"
+  else match l with
+    | .en => s!"{d.decade}s"
+    | .de => s!"{d.decade}er"
 
-/-- The name of a decade in a sentence: `the 1990s`, or its years (`2020–2025`). -/
-def decadeName (d : CrisisDecade) : String :=
+/-- The name of a decade in a sentence: `the 1990s`, or its years (`2020–2025`). German names
+it in the plural, as the nominative or accusative takes it (`die 1990er Jahre`,
+`die Jahre 2020–2025`), and the German text puts it only there. -/
+def decadeName (d : CrisisDecade) (l : Locale := .en) : String :=
   if d.fromYear > d.decade || d.throughYear < d.decade + 9 then
-    s!"{d.fromYear}–{d.throughYear}"
-  else s!"the {d.decade}s"
+    match l with
+    | .en => s!"{d.fromYear}–{d.throughYear}"
+    | .de => s!"die Jahre {d.fromYear}–{d.throughYear}"
+  else match l with
+    | .en => s!"the {d.decade}s"
+    | .de => s!"die {d.decade}er Jahre"
 
 /-- Names joined as in a sentence: `a`, `a and b`, `a, b and c`. -/
-def joinNames (xs : Array String) : String :=
-  match xs.back? with
-  | none => ""
-  | some l => if xs.size == 1 then l else s!"{", ".intercalate xs.pop.toList} and {l}"
+def joinNames (xs : Array String) (l : Locale := .en) : String :=
+  match l with
+  | .de => wordListIn .de xs
+  | .en =>
+    match xs.back? with
+    | none => ""
+    | some l => if xs.size == 1 then l else s!"{", ".intercalate xs.pop.toList} and {l}"
 
 def yearsOf (d : CrisisDecade) : Nat := d.throughYear + 1 - d.fromYear
 
@@ -72,43 +121,56 @@ def count (n : Nat) : Quantity := { value := n.toFloat, decimals := 0 }
 
 /-- Crises by the decade they began in. -/
 def decades : Calc Figure := do
+  let l ← Calc.locale
   let c ← overview
   if let (some y, some d) := (c.economyFrom, c.decades[0]?) then
     let before := c.episodes.filter (·.firstYear < d.fromYear)
-    Calc.note s!"The {d.decade}s are counted from {y}, the first year with both economic series, \
+    Calc.note (tr s!"The {d.decade}s are counted from {y}, the first year with both economic series, \
       in every domain; {before.size} crises of other domains began before."
+      s!"Die {d.decade}er Jahre werden in allen Bereichen ab {y} gezählt, dem ersten Jahr mit \
+      beiden Wirtschaftsreihen; {before.size} Krisen anderer Bereiche begannen davor.")
   if let some d := c.decades.back? then
     if isPart d then
-      Calc.note s!"The {d.decade}s are counted to {d.throughYear}, {yearsOf d} years."
+      Calc.note (tr s!"The {d.decade}s are counted to {d.throughYear}, {yearsOf d} years."
+        s!"Die {d.decade}er Jahre werden bis {d.throughYear} gezählt, {yearsOf d} Jahre.")
   let num (n : Nat) : Cell := { text := toString n, value := some n.toFloat }
-  let per (v : Float) : Cell := { text := formatNumber v 2, value := some v }
+  let per (v : Float) : Cell := { text := formatNumberIn l v 2, value := some v }
+  let w (en de : String) := (tr en de).get l
   return {
-    title := "How often crises came", kind := .custom, component := "decades",
-    payload := toJson c.decades,
-    columns := #["Decade", "Years"] ++ CrisisDomain.all.map domainName ++
-      #["All", "Per year", "Once per event", "Once per event, per year", "Years in crisis",
-        "Most domains at once"],
+    title := w "How often crises came" "Wie oft Krisen kamen", kind := .custom,
+    component := "decades", payload := toJson c.decades,
+    columns := #[w "Decade" "Jahrzehnt", w "Years" "Jahre"] ++
+      CrisisDomain.all.map (domainNameIn l) ++
+      #[w "All" "Alle", w "Per year" "Je Jahr", w "Once per event" "Einmal je Ereignis",
+        w "Once per event, per year" "Einmal je Ereignis, je Jahr",
+        w "Years in crisis" "Jahre in der Krise",
+        w "Most domains at once" "Höchstzahl gleichzeitiger Bereiche"],
     cells := c.decades.map fun d =>
-      #[{ text := decadeLabel d }, num (yearsOf d)] ++
+      #[{ text := decadeLabel d l }, num (yearsOf d)] ++
         CrisisDomain.all.map (fun dom =>
           num ((d.counts.find? (·.domain == dom)).map (·.count) |>.getD 0)) ++
         #[num d.total, per (rate d), num d.distinct, per (distinctRate d),
-          { text := s!"{d.yearsInCrisis} of {yearsOf d}", value := some d.yearsInCrisis.toFloat },
+          { text := w s!"{d.yearsInCrisis} of {yearsOf d}" s!"{d.yearsInCrisis} von {yearsOf d}",
+            value := some d.yearsInCrisis.toFloat },
           num d.mostConcurrent] }
 
 /-- Every crisis over the years it lasted. -/
 def timeline : Calc Figure := do
+  let l ← Calc.locale
   let c ← overview
   let start := (c.years[0]?.map (·.year)).getD Catalog.crisisFrom
   let title (id : String) := (c.episodes.find? (·.id == id)).map (·.title) |>.getD id
+  let w (en de : String) := (tr en de).get l
   return {
-    title := "When they came and how they \
-      overlapped", kind := .custom, component := "crisisTimeline",
+    title := w "When they came and how they \
+      overlapped" "Wann sie kamen und wie sie sich überlagerten", kind := .custom,
+    component := "crisisTimeline",
     payload := Json.mkObj [("episodes", toJson c.episodes), ("years", toJson c.years),
       ("country", toJson focus), ("from", toJson start), ("to", toJson c.throughYear)],
-    columns := #["Crisis", "Domain", "From", "To", "Why it counts", "Follows from"],
+    columns := #[w "Crisis" "Krise", w "Domain" "Bereich", w "From" "Von", w "To" "Bis",
+      w "Why it counts" "Warum sie zählt", w "Follows from" "Folgt aus"],
     cells := c.episodes.map fun e =>
-      #[{ text := e.title }, { text := domainName e.domain },
+      #[{ text := e.title }, { text := domainNameIn l e.domain },
         { text := toString e.firstYear, value := some e.firstYear.toFloat },
         { text := toString e.lastYear, value := some e.lastYear.toFloat }, { text := e.basis },
         { text := (e.linkedTo.map title).getD "" }] }
@@ -118,8 +180,10 @@ def counted : Calc (Array CrisisDecade) := do
   let c ← overview
   let ds := c.decades.filter (yearsOf · > 0)
   if ds.isEmpty then throw "no decade is counted"
-  Calc.step "Took every decade, each from the first year in which every domain is counted: the \
+  Calc.step (tr "Took every decade, each from the first year in which every domain is counted: the \
     first decade from the first year with both economic series."
+    "Jedes Jahrzehnt genommen, jedes ab dem ersten Jahr, in dem alle Bereiche gezählt werden: das \
+    erste Jahrzehnt ab dem ersten Jahr mit beiden Wirtschaftsreihen.")
   return ds
 
 /-- The first and the last year counted. -/
@@ -127,21 +191,27 @@ def span : Calc Quantity := do
   let ds ← counted
   let a := ds[0]!.fromYear
   let b := ds.back!.throughYear
-  Calc.step "Took the first and the last year counted."
-  return { value := (b + 1 - a).toFloat, decimals := 0, text := s!"{a} to {b}" }
+  Calc.step (tr "Took the first and the last year counted."
+    "Das erste und das letzte gezählte Jahr genommen.")
+  return { value := (b + 1 - a).toFloat, decimals := 0,
+           text := (tr s!"{a} to {b}" s!"{a} bis {b}").get (← Calc.locale) }
 
 def meanOf (ds : Array CrisisDecade) (n : CrisisDecade → Nat) : Float :=
   (ds.foldl (· + n ·) 0).toFloat / (ds.foldl (· + yearsOf ·) 0).toFloat
 
 def meanRate : Calc Quantity := do
   let ds ← counted
-  Calc.step "Divided all their crises by all their years." (some "Σ crises ÷ Σ years")
+  Calc.step (tr "Divided all their crises by all their years."
+      "Alle ihre Krisen durch alle ihre Jahre geteilt.")
+    (formulaIn (← Calc.locale) "Σ crises ÷ Σ years" "Σ Krisen ÷ Σ Jahre")
   return { value := meanOf ds (·.total), decimals := 2 }
 
 def distinctMeanRate : Calc Quantity := do
   let ds ← counted
-  Calc.step "Divided all their crises, counted once per event, by all their years."
-    (some "Σ crises once per event ÷ Σ years")
+  Calc.step (tr "Divided all their crises, counted once per event, by all their years."
+      "Alle ihre Krisen, einmal je Ereignis gezählt, durch alle ihre Jahre geteilt.")
+    (formulaIn (← Calc.locale) "Σ crises once per event ÷ Σ years"
+      "Σ Krisen einmal je Ereignis ÷ Σ Jahre")
   return { value := meanOf ds (·.distinct), decimals := 2 }
 
 /-- The decades with the most (or fewest) of `n` a year, all of them if several tie. The rates
@@ -158,34 +228,42 @@ def extremes (ds : Array CrisisDecade) (n : CrisisDecade → Nat) (most : Bool) 
   | none => #[]
   | some b => ds.filter (same · b)
 
-def best (n : CrisisDecade → Nat) (most : Bool) (what : String) : Calc (Array CrisisDecade) := do
+/-- What is counted, in the steps that pick decades. -/
+def crisesWhat : LText := tr "crises" "Krisen"
+def distinctWhat : LText := tr "crises once per event" "einmal je Ereignis gezählten Krisen"
+
+def best (n : CrisisDecade → Nat) (most : Bool) (what : LText) : Calc (Array CrisisDecade) := do
   let ds ← counted
-  Calc.step s!"Picked the decade with the {if most then "most" else "fewest"} {what} a year, or \
-    all of them if several tie." (some "crises ÷ years of the decade")
+  Calc.step (tr s!"Picked the decade with the {if most then "most" else "fewest"} {what.en} a year, \
+    or all of them if several tie."
+      s!"Das Jahrzehnt mit den {if most then "meisten" else "wenigsten"} {what.de} im Jahr \
+      ausgewählt, oder alle, wenn mehrere gleichauf liegen.")
+    (formulaIn (← Calc.locale) "crises ÷ years of the decade" "Krisen ÷ Jahre des Jahrzehnts")
   return extremes ds n most
 
-def namesQ (ds : Array CrisisDecade) : Quantity :=
+def namesQ (ds : Array CrisisDecade) (l : Locale) : Quantity :=
   { value := (ds[0]?.map (·.decade.toFloat)).getD 0,
-    text := joinNames (ds.map decadeName) }
+    text := joinNames (ds.map (decadeName · l)) l }
 
 def rateQ (ds : Array CrisisDecade) (n : CrisisDecade → Nat) : Quantity :=
   { value := (ds[0]?.map fun d => (n d).toFloat / (yearsOf d).toFloat).getD 0, decimals := 2 }
 
-def mostDecade : Calc Quantity := return namesQ (← best (·.total) true "crises")
-def mostRate : Calc Quantity := return rateQ (← best (·.total) true "crises") (·.total)
-def fewestDecade : Calc Quantity := return namesQ (← best (·.total) false "crises")
-def fewestRate : Calc Quantity := return rateQ (← best (·.total) false "crises") (·.total)
+def mostDecade : Calc Quantity := return namesQ (← best (·.total) true crisesWhat) (← Calc.locale)
+def mostRate : Calc Quantity := return rateQ (← best (·.total) true crisesWhat) (·.total)
+def fewestDecade : Calc Quantity :=
+  return namesQ (← best (·.total) false crisesWhat) (← Calc.locale)
+def fewestRate : Calc Quantity := return rateQ (← best (·.total) false crisesWhat) (·.total)
 
 /-- The decade not yet over, if the last one is. -/
 def partDecade : Calc CrisisDecade := do
   let ds ← counted
   let some d := ds.back? | throw "no decade"
-  Calc.step "Took the last decade counted."
+  Calc.step (tr "Took the last decade counted." "Das letzte gezählte Jahrzehnt genommen.")
   return d
 
 def partName : Calc Quantity := do
   let d ← partDecade
-  return { value := d.decade.toFloat, text := decadeName d }
+  return { value := d.decade.toFloat, text := decadeName d (← Calc.locale) }
 
 def partYears : Calc Quantity := return count (yearsOf (← partDecade))
 def partTotal : Calc Quantity := return count (← partDecade).total
@@ -194,7 +272,8 @@ def partDistinct : Calc Quantity := return count (← partDecade).distinct
 /-- The first decade, counted from a later year. -/
 def firstCounted : Calc Quantity := do
   let ds ← counted
-  Calc.step "Took the first year counted in the first decade."
+  Calc.step (tr "Took the first year counted in the first decade."
+    "Das erste gezählte Jahr des ersten Jahrzehnts genommen.")
   return yearQ ds[0]!.fromYear
 
 def firstRate : Calc Quantity := do
@@ -204,31 +283,38 @@ def firstRate : Calc Quantity := do
 /-- How many crises are left out by counting each event once. -/
 def linkedCount : Calc Quantity := do
   let ds ← counted
-  Calc.step "Counted the crises that follow from another crisis counted, in another domain."
+  Calc.step (tr "Counted the crises that follow from another crisis counted, in another domain."
+    "Die Krisen gezählt, die aus einer anderen gezählten Krise in einem anderen Bereich folgen.")
   return count (ds.foldl (· + ·.total) 0 - ds.foldl (· + ·.distinct) 0)
 
-def distinctMost : Calc Quantity := return namesQ (← best (·.distinct) true "crises once per event")
+def distinctMost : Calc Quantity :=
+  return namesQ (← best (·.distinct) true distinctWhat) (← Calc.locale)
 def distinctMostRate : Calc Quantity :=
-  return rateQ (← best (·.distinct) true "crises once per event") (·.distinct)
+  return rateQ (← best (·.distinct) true distinctWhat) (·.distinct)
 
 /-- The decades next to the most, once per event. -/
 def distinctNext : Calc (Array CrisisDecade) := do
-  let top ← best (·.distinct) true "crises once per event"
+  let top ← best (·.distinct) true distinctWhat
   let ds ← counted
-  Calc.step "Picked, among the other decades, the one with the most crises once per event a year."
+  Calc.step (tr "Picked, among the other decades, the one with the most crises once per event a year."
+    "Unter den übrigen Jahrzehnten das mit den meisten einmal je Ereignis gezählten Krisen im \
+    Jahr ausgewählt.")
   return extremes (ds.filter fun d => !top.any (·.decade == d.decade)) (·.distinct) true
 
-def distinctNextName : Calc Quantity := return namesQ (← distinctNext)
+def distinctNextName : Calc Quantity := return namesQ (← distinctNext) (← Calc.locale)
 def distinctNextRate : Calc Quantity := return rateQ (← distinctNext) (·.distinct)
 
 /-- The decades in crisis in the largest share of their years. -/
 def shareMost : Calc (Array CrisisDecade) := do
   let ds ← counted
-  Calc.step "Picked the decades with the largest share of years in which some crisis was going \
-    on." (some "years in crisis ÷ years of the decade")
+  Calc.step (tr "Picked the decades with the largest share of years in which some crisis was going \
+    on." "Die Jahrzehnte mit dem größten Anteil an Jahren ausgewählt, in denen irgendeine Krise \
+    andauerte.")
+    (formulaIn (← Calc.locale) "years in crisis ÷ years of the decade"
+      "Jahre in der Krise ÷ Jahre des Jahrzehnts")
   return extremes ds (·.yearsInCrisis) true
 
-def shareMostNames : Calc Quantity := return namesQ (← shareMost)
+def shareMostNames : Calc Quantity := return namesQ (← shareMost) (← Calc.locale)
 def shareMostValue : Calc Quantity := do
   let ds ← shareMost
   return { value := (ds[0]?.map fun d => 100 * d.yearsInCrisis.toFloat / (yearsOf d).toFloat).getD 0,
@@ -238,58 +324,80 @@ def shareMostValue : Calc Quantity := do
 def chanceCoverage : Float := 0.9
 
 def coverageQ : Calc Quantity := do
-  Calc.uses Models.crisesAtRandom "Took the range that a count at random falls in with this \
-    probability."
+  Calc.uses Models.crisesAtRandom (tr "Took the range that a count at random falls in with this \
+    probability." "Die Spanne genommen, in die eine zufällige Anzahl mit dieser \
+    Wahrscheinlichkeit fällt.")
   return { value := 100 * chanceCoverage, decimals := 0, unit := "%" }
 
-def rangeText (r : Nat × Nat) : String := s!"{r.1} to {r.2}"
+/-- A range of counts: `2 to 10`; in German, for "zwischen …", `2 und 10`. -/
+def rangeText (r : Nat × Nat) (l : Locale := .en) : String :=
+  match l with
+  | .en => s!"{r.1} to {r.2}"
+  | .de => s!"{r.1} und {r.2}"
 
 /-- The range of crises a span of years would bring if they came at random at a mean rate. -/
 def chance (mean : Calc Quantity) (years : Calc Nat) : Calc (Nat × Nat) := do
   let m ← mean
   let y ← years
-  Calc.uses Models.crisesAtRandom s!"Took the range a Poisson count with mean \
+  let l ← Calc.locale
+  Calc.uses Models.crisesAtRandom (tr s!"Took the range a Poisson count with mean \
     {formatNumber m.value 2} × {y} years falls in with a probability of \
     {formatNumber (100 * chanceCoverage) 0}%."
-    (some "λ = rate × years; P(k) = e^(−λ) λ^k ÷ k!")
+      s!"Die Spanne genommen, in die eine Poisson-verteilte Anzahl mit dem Mittelwert \
+      {formatNumberIn .de m.value 2} × {y} Jahre mit einer Wahrscheinlichkeit von \
+      {formatNumberIn .de (100 * chanceCoverage) 0} % fällt.")
+    (formulaIn l "λ = rate × years; P(k) = e^(−λ) λ^k ÷ k!"
+      "λ = Rate × Jahre; P(k) = e^(−λ) λ^k ÷ k!")
   return Crises.poissonRange (m.value * y.toFloat) chanceCoverage
 
 def chanceTen : Calc Quantity := do
   let r ← chance meanRate (pure 10)
-  return { value := r.2.toFloat, text := rangeText r }
+  return { value := r.2.toFloat, text := rangeText r (← Calc.locale) }
 
 def chancePart : Calc Quantity := do
   let r ← chance meanRate (return yearsOf (← partDecade))
-  return { value := r.2.toFloat, text := rangeText r }
+  return { value := r.2.toFloat, text := rangeText r (← Calc.locale) }
 
 def chancePartDistinct : Calc Quantity := do
   let r ← chance distinctMeanRate (return yearsOf (← partDecade))
-  return { value := r.2.toFloat, text := rangeText r }
+  return { value := r.2.toFloat, text := rangeText r (← Calc.locale) }
 
-def against (n : Nat) (r : Nat × Nat) : String :=
-  if n > r.2 then "above" else if n < r.1 then "below" else "within"
+/-- Where a count lies against a range: `above`, `below` or `within` it; in German before a
+genitive (`oberhalb der Spanne`). -/
+def against (n : Nat) (r : Nat × Nat) (l : Locale := .en) : String :=
+  match l with
+  | .en => if n > r.2 then "above" else if n < r.1 then "below" else "within"
+  | .de => if n > r.2 then "oberhalb" else if n < r.1 then "unterhalb" else "innerhalb"
 
-/-- The full decades outside the range of a count at random, by name. -/
+/-- The full decades outside the range of a count at random, by name, with the verb: in German
+it comes first (`liegen die 1950er Jahre`), after the place the sentence starts with. -/
 def fullAgainstChance : Calc Quantity := do
   let ds ← counted
   let r ← chance meanRate (pure 10)
-  Calc.step "Picked the full decades whose count lies outside the range."
+  let l ← Calc.locale
+  Calc.step (tr "Picked the full decades whose count lies outside the range."
+    "Die vollen Jahrzehnte ausgewählt, deren Anzahl außerhalb der Spanne liegt.")
   let out := (ds.filter (!isPart ·)).filter fun d => d.total < r.1 || d.total > r.2
+  let names := joinNames (out.map (decadeName · l)) l
   return { value := out.size.toFloat, decimals := 0,
-           text := if out.isEmpty then "none lie"
-             else s!"{joinNames (out.map decadeName)} {if out.size == 1 then "lies" else "lie"}" }
+           text := match l with
+             | .en => if out.isEmpty then "none lie"
+               else s!"{names} {if out.size == 1 then "lies" else "lie"}"
+             | .de => if out.isEmpty then "liegt keines" else s!"liegen {names}" }
 
 def partAgainstChance : Calc Quantity := do
   let d ← partDecade
   let r ← chance meanRate (return yearsOf d)
-  Calc.step "Compared the count of the decade with the range."
-  return { value := d.total.toFloat, text := against d.total r }
+  Calc.step (tr "Compared the count of the decade with the range."
+    "Die Anzahl des Jahrzehnts mit der Spanne verglichen.")
+  return { value := d.total.toFloat, text := against d.total r (← Calc.locale) }
 
 def partDistinctAgainstChance : Calc Quantity := do
   let d ← partDecade
   let r ← chance distinctMeanRate (return yearsOf d)
-  Calc.step "Compared the count once per event of the decade with the range."
-  return { value := d.distinct.toFloat, text := against d.distinct r }
+  Calc.step (tr "Compared the count once per event of the decade with the range."
+    "Die Anzahl des Jahrzehnts, einmal je Ereignis gezählt, mit der Spanne verglichen.")
+  return { value := d.distinct.toFloat, text := against d.distinct r (← Calc.locale) }
 
 def decadeCount : Calc Quantity := return count (← counted).size
 
@@ -298,12 +406,17 @@ counted would bring as many crises a year as the busiest did. -/
 def busiest : Calc Float := do
   let ds ← counted
   let m ← meanRate
-  let some d := (← best (·.total) true "crises")[0]? | throw "no decade"
+  let some d := (← best (·.total) true crisesWhat)[0]? | throw "no decade"
   -- The text tests the part decade as the busiest one.
   if d.decade != (← partDecade).decade then throw "the busiest decade is not the last one"
-  Calc.uses Models.crisesAtRandom s!"Took the chance that, at {formatNumber m.value 2} crises a \
+  Calc.uses Models.crisesAtRandom (tr s!"Took the chance that, at {formatNumber m.value 2} crises a \
     year, the busiest of the {ds.size} decades would bring {d.total} crises in {yearsOf d} years \
-    or more a year." (some "P(busiest ≥ r) = 1 − Π_i P(X_i < r × years_i)")
+    or more a year."
+      s!"Die Wahrscheinlichkeit genommen, dass bei {formatNumberIn .de m.value 2} Krisen im Jahr \
+      das krisenreichste der {ds.size} Jahrzehnte mindestens so viele Krisen im Jahr brächte wie \
+      {d.total} Krisen in {yearsOf d} Jahren.")
+    (formulaIn (← Calc.locale) "P(busiest ≥ r) = 1 − Π_i P(X_i < r × years_i)"
+      "P(krisenreichstes ≥ r) = 1 − Π_i P(X_i < r × Jahre_i)")
   return Crises.busiestChance m.value (ds.map yearsOf) d.total (yearsOf d)
 
 def busiestChanceQ : Calc Quantity := return { value := 100 * (← busiest), decimals := 0, unit := "%" }
@@ -312,9 +425,13 @@ def busiestChanceQ : Calc Quantity := return { value := 100 * (← busiest), dec
 often than the share left outside the range. -/
 def busiestVerdict : Calc Quantity := do
   let p ← busiest
-  Calc.step s!"Compared the chance with {formatNumber (100 * (1 - chanceCoverage)) 0}%."
-  return { value := p, text := if p < 1 - chanceCoverage then "unusual for chance alone"
-    else "within what chance alone would bring" }
+  Calc.step (tr s!"Compared the chance with {formatNumber (100 * (1 - chanceCoverage)) 0}%."
+    s!"Die Wahrscheinlichkeit mit {formatNumberIn .de (100 * (1 - chanceCoverage)) 0} % verglichen.")
+  let unusual := p < 1 - chanceCoverage
+  return { value := p, text := (if unusual then tr "unusual for chance alone"
+      "für den Zufall allein ungewöhnlich"
+    else tr "within what chance alone would bring"
+      "im Rahmen dessen, was der Zufall allein brächte").get (← Calc.locale) }
 
 /-- The years with the most domains in crisis at once. -/
 def overlap : Calc (Nat × Array Nat) := do
@@ -323,21 +440,34 @@ def overlap : Calc (Nat × Array Nat) := do
   let a := ds[0]!.fromYear
   let ys := c.years.filter (·.year ≥ a)
   let most := ys.foldl (fun m y => max m y.domains.size) 0
-  Calc.step "Picked the years with the most domains in crisis at once."
+  Calc.step (tr "Picked the years with the most domains in crisis at once."
+    "Die Jahre mit den meisten Bereichen gleichzeitig in der Krise ausgewählt.")
   return (most, (ys.filter (·.domains.size == most)).map (·.year))
 
 def overlapMost : Calc Quantity := return count (← overlap).1
+
+/-- The years with the most domains in crisis at once: `2020, 2022 and 2023`; in German with
+the preposition (`im Jahr 2020`, `in den Jahren 2020, 2022 und 2023`). -/
 def overlapYears : Calc Quantity := do
   let (_, ys) ← overlap
-  return { value := (ys[0]?.getD 0).toFloat, text := joinNames (ys.map toString) }
+  let names := ys.map toString
+  return { value := (ys[0]?.getD 0).toFloat,
+           text := match ← Calc.locale with
+             | .en => joinNames names
+             | .de => if ys.size == 1 then s!"im Jahr {names[0]!}"
+               else s!"in den Jahren {joinNames names .de}" }
 
 /-- The economic crises the series show with another inflation threshold. -/
 def economicAt (threshold : Float) : Calc Quantity := do
   let growth ← Calc.series focus Catalog.gdpGrowthId
   let inflation ← Calc.series focus Catalog.inflationId
-  Calc.uses Models.economicCrisis s!"Found the economic crises with an inflation threshold of \
-    {formatNumber threshold 0}%." (some s!"crisis year ⇔ GDP growth < 0 ∨ inflation ≥ \
-    {formatNumber threshold 0}%")
+  let l ← Calc.locale
+  let t := formatNumberIn l threshold 0
+  Calc.uses Models.economicCrisis (tr s!"Found the economic crises with an inflation threshold of \
+    {formatNumber threshold 0}%." s!"Die Wirtschaftskrisen mit einer Inflationsschwelle von {t} % \
+    ermittelt.")
+    (formulaIn l s!"crisis year ⇔ GDP growth < 0 ∨ inflation ≥ {formatNumber threshold 0}%"
+      s!"Krisenjahr ⇔ BIP-Wachstum < 0 ∨ Inflation ≥ {t} %")
   let eps := Crises.economic (some growth) (some inflation) threshold (Catalog.reformsOf focus)
   return count (eps.filter (·.firstYear ≥ Catalog.crisisFrom)).size
 
@@ -347,7 +477,7 @@ def thresholdHigh : Float := Catalog.inflationThreshold + 1
 def thresholdHigher : Float := Catalog.inflationThreshold + 3
 
 def thresholdQ (t : Float) : Calc Quantity := do
-  Calc.step "An inflation threshold to compare with."
+  Calc.step (tr "An inflation threshold to compare with." "Eine Inflationsschwelle zum Vergleich.")
   return { value := t, decimals := 0, unit := "%" }
 
 def threshold : Calc Quantity := thresholdQ Catalog.inflationThreshold
@@ -359,15 +489,19 @@ def economicLow : Calc Quantity := economicAt thresholdLow
 def economicHigh : Calc Quantity := economicAt thresholdHigh
 def economicHigher : Calc Quantity := economicAt thresholdHigher
 
-/-- Whether the economic count is the same at the lower, the chosen and the higher threshold. -/
+/-- Whether the economic count is the same at the lower, the chosen and the higher threshold. The
+German text puts the verb first, with its subject (`bleibt die Zahl der Wirtschaftskrisen
+gleich`). -/
 def economicSame : Calc Quantity := do
   let a ← economicLow
   let b ← economicCount
   let c ← economicHigh
-  Calc.step "Compared the counts at the three thresholds."
+  Calc.step (tr "Compared the counts at the three thresholds."
+    "Die Zahlen bei den drei Schwellen verglichen.")
   let same := a.value == b.value && b.value == c.value
   return { value := if same then 1 else 0,
-           text := if same then "is the same" else "changes" }
+           text := (if same then tr "is the same" "bleibt die Zahl der Wirtschaftskrisen gleich"
+             else tr "changes" "ändert sich die Zahl der Wirtschaftskrisen").get (← Calc.locale) }
 
 /-- The year the movement from the GDR and of ethnic Germans came to a head. -/
 def gdrYear : Nat := 1989
@@ -380,19 +514,24 @@ def gdrDecadeOf : Calc CrisisDecade := do
 
 def gdrDecade : Calc Quantity := do
   let d ← gdrDecadeOf
-  return { value := d.decade.toFloat, text := decadeName d }
+  return { value := d.decade.toFloat, text := decadeName d (← Calc.locale) }
 
 /-- The decade of 1989 and 1990 with one refugee crisis more. -/
 def withGdr : Calc Quantity := do
   let d ← gdrDecadeOf
-  Calc.step "Added one crisis, the movement from the GDR and of ethnic Germans from Eastern \
-    Europe in 1989 and 1990, to its decade." (some "(crises + 1) ÷ years")
+  Calc.step (tr "Added one crisis, the movement from the GDR and of ethnic Germans from Eastern \
+    Europe in 1989 and 1990, to its decade."
+      "Seinem Jahrzehnt eine Krise hinzugefügt: die Übersiedlung aus der DDR und die Zuwanderung \
+      der Aussiedler aus Osteuropa 1989 und 1990.")
+    (formulaIn (← Calc.locale) "(crises + 1) ÷ years" "(Krisen + 1) ÷ Jahre")
   return { value := (d.total + 1).toFloat / (yearsOf d).toFloat, decimals := 2 }
 
 /-- The year Germany was reunified: the series of West Germany run to it. -/
 def westUntil : Calc Quantity := do
-  Calc.step "Germany was reunified on 3 October 1990; the series of West Germany run through \
+  Calc.step (tr "Germany was reunified on 3 October 1990; the series of West Germany run through \
     that year, those of Germany from 1991."
+    "Deutschland wurde am 3. Oktober 1990 wiedervereinigt; die Reihen Westdeutschlands reichen \
+    bis in dieses Jahr, die Deutschlands beginnen 1991.")
   return yearQ 1990
 
 /-- A series' value and year at its first, last, highest or lowest observation. -/
@@ -407,10 +546,14 @@ def pick (id : String) (how : String) (since : Nat := 0) (before : Option Nat :=
     | "max" => obs.foldl (init := o0) fun (a b : Observation) => if b.value > a.value then b else a
     | "min" => obs.foldl (init := o0) fun (a b : Observation) => if b.value < a.value then b else a
     | _ => o0
-  Calc.step s!"Took the {match how with
+  Calc.step (tr s!"Took the {match how with
       | "last" => "latest" | "max" => "highest" | "min" => "lowest" | _ => "first"} \
     observation{if since > 0 then s!" from {since}" else ""}\
     {match before with | some y => s!" before {y}" | none => ""}."
+    s!"Die {match how with
+      | "last" => "letzte" | "max" => "höchste" | "min" => "niedrigste" | _ => "erste"} \
+    Beobachtung{if since > 0 then s!" ab {since}" else ""}\
+    {match before with | some y => s!" vor {y}" | none => ""} genommen.")
   return (o.value, o.period.year)
 
 def valueOf (id how : String) (decimals : Nat := 1) (unit := "") (since : Nat := 0) :
@@ -427,8 +570,11 @@ tenth of a point of GDP. -/
 def militaryRise : Calc Quantity := do
   let s ← Calc.series focus "military-expenditure"
   let obs := s.observations
-  Calc.step "Went back from the latest year as long as the share had risen by at least 0.1 \
-    points of GDP over the year before." (some "share(t) − share(t−1) ≥ 0.1")
+  Calc.step (tr "Went back from the latest year as long as the share had risen by at least 0.1 \
+    points of GDP over the year before."
+      "Vom letzten Jahr so weit zurückgegangen, wie der Anteil gegenüber dem Vorjahr um \
+      mindestens 0,1 Prozentpunkte des BIP gestiegen war.")
+    (formulaIn (← Calc.locale) "share(t) − share(t−1) ≥ 0.1" "Anteil(t) − Anteil(t−1) ≥ 0,1")
   let mut i := obs.size - 1
   while i > 0 && obs[i]!.value - obs[i - 1]!.value ≥ 0.1 do i := i - 1
   if i + 1 ≥ obs.size then throw "military expenditure did not rise in the latest year"
@@ -454,14 +600,20 @@ def unemploymentLast : Calc Quantity := valueOf "unemployment-rate-long" "last" 
 what changed then and the highest before it, as a sentence. -/
 def unemploymentPeakBreak : Calc Quantity := do
   let id := "unemployment-rate-long"
+  let l ← Calc.locale
   let (_, y) ← pick id "max"
   let some b := Catalog.seriesBreak? focus id (.annual y) |
-    return { value := 0, text := "The catalog records no break of the series in that year." }
-  Calc.cite b.source
+    return { value := 0, text := (tr "The catalog records no break of the series in that year."
+      "Der Katalog verzeichnet in diesem Jahr keinen Bruch der Reihe.").get l }
+  Calc.cite (b.sourceIn l)
   let (v, y') ← pick id "max" (before := some y)
   return { value := v, decimals := 1, unit := "%",
-           text := s!"That peak falls in the year of a break in the series: {b.reason}. Before \
-             {y}, registered unemployment was highest in {y'}, at {formatNumber v 1}%." }
+           text := ← Calc.text (tr s!"That peak falls in the year of a break in the series: \
+             {b.reason}. Before {y}, registered unemployment was highest in {y'}, at \
+             {formatNumber v 1}%."
+             (if b.reasonDe.isEmpty then "" else s!"Dieser Höchststand fällt in das Jahr eines \
+               Bruchs der Reihe, in dem {b.reasonDe}. Vor {y} war die registrierte \
+               Arbeitslosigkeit {y'} am höchsten, mit {formatNumberIn .de v 1} %.")) }
 
 def unemploymentLastYear : Calc Quantity := yearOf "unemployment-rate-long" "last"
 def militaryFirst : Calc Quantity := valueOf "military-expenditure" "first" 1 "%"
@@ -473,39 +625,52 @@ def inflationPeak : Calc Quantity := valueOf "inflation" "max" 1 "%"
 def inflationPeakYear : Calc Quantity := yearOf "inflation" "max"
 
 /-- A chart of series as published, with the economic crises shaded. -/
-def around (title : String) (series : Array (String × String)) (decimals : Nat := 1) :
+def around (title : LText) (series : Array (String × LText)) (decimals : Nat := 1) :
     Calc Figure := do
+  let l ← Calc.locale
   let c ← overview
   let start := (c.years[0]?.map (·.year)).getD Catalog.crisisFrom
-  let fig ← Calc.seriesFigure title focus series decimals start
-  Calc.step "Shaded the economic crises behind the lines."
+  let fig ← Calc.seriesFigure (← Calc.text title) focus (series.map fun (id, n) => (id, n.get l))
+    decimals start
+  Calc.step (tr "Shaded the economic crises behind the lines."
+    "Die Wirtschaftskrisen hinter den Linien schattiert.")
   return { fig with spans := (c.episodes.filter (·.domain == .economy)).map fun e =>
     { id := e.id, title := e.title, «from» := e.firstYear.toFloat, to := e.lastYear.toFloat + 1 } }
 
 def outputPrices : Calc Figure :=
-  around "Output and prices" #[("gdp-growth", "GDP growth"), ("inflation", "Inflation")]
+  around (tr "Output and prices" "Produktion und Preise")
+    #[("gdp-growth", tr "GDP growth" "BIP-Wachstum"), ("inflation", tr "Inflation" "Inflation")]
 
 def unemployment : Calc Figure :=
-  around "Unemployment" #[("unemployment-rate-long", "Registered unemployment"),
-    ("youth-unemployment-long", "Youth unemployment (15–24)")]
+  around (tr "Unemployment" "Arbeitslosigkeit")
+    #[("unemployment-rate-long", tr "Registered unemployment" "Registrierte Arbeitslosigkeit"),
+      ("youth-unemployment-long", tr "Youth unemployment (15–24)"
+        "Jugenderwerbslosigkeit (15–24)")]
 
 def military : Calc Figure :=
-  around "Military expenditure" #[("military-expenditure", "Military expenditure")]
+  around (tr "Military expenditure" "Militärausgaben")
+    #[("military-expenditure", tr "Military expenditure" "Militärausgaben")]
 
 def youthConfidence : Calc Figure :=
-  around "How the young see the future" #[("youth-confidence", "15–24, West"),
-    ("youth-confidence-12-25", "12–25, Germany")] 0
+  around (tr "How the young see the future" "Wie junge Menschen die Zukunft sehen")
+    #[("youth-confidence", tr "15–24, West" "15–24, West"),
+      ("youth-confidence-12-25", tr "12–25, Germany" "12–25, Deutschland")] 0
 
 def youthSuicide : Calc Figure :=
-  around "Suicides among the young" #[("youth-suicide-rate", "Suicide rate, 15–24")]
+  around (tr "Suicides among the young" "Suizide junger Menschen")
+    #[("youth-suicide-rate", tr "Suicide rate, 15–24" "Suizidrate, 15–24")]
 
 /-- The rule of each domain, with the crises it counted. -/
 def criteria : Calc Figure := do
+  let l ← Calc.locale
   let c ← overview
-  Calc.step "Listed the rule of each domain and the crises that meet it."
+  Calc.step (tr "Listed the rule of each domain and the crises that meet it."
+    "Die Regel jedes Bereichs und die Krisen aufgelistet, die sie erfüllen.")
+  let w (en de : String) := (tr en de).get l
   return {
-    title := "What counts as a crisis", kind := .table,
-    columns := #["Domain", "Rule", "Not counted", "Counted"],
+    title := w "What counts as a crisis" "Was als Krise zählt", kind := .table,
+    columns := #[w "Domain" "Bereich", w "Rule" "Regel", w "Not counted" "Nicht gezählt",
+      w "Counted" "Gezählt"],
     cells := c.criteria.map fun k =>
       let eps := c.episodes.filter (·.domain == k.domain)
       let span (e : CrisisEpisode) :=
