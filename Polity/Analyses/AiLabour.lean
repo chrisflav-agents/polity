@@ -123,7 +123,7 @@ def scenariosDe : Array (String × String × String) := #[
   ("baseline", "Basisszenario", "Kalibriert auf die Vereinigten Staaten; die Fähigkeiten der KI \
     haben 2040 den halben Weg zu ihrer Obergrenze zurückgelegt, die Einführung folgt dem mittleren \
     Tempo früherer Technologien, neue Aufgaben entstehen im Tempo der letzten Jahrzehnte, keine \
-    neue Politik."),
+    neuen Maßnahmen."),
   ("fast-ai", "Schnelle KI", "Fähigkeiten 2031 auf halbem Weg, die meisten Aufgaben am Ende \
     automatisierbar, Einführung 3,2-mal so schnell, KI-Kapital jedes Jahr 10 % billiger."),
   ("slow-adoption", "Langsame Einführung", "Die Fähigkeiten des Basisszenarios, langsam \
@@ -693,12 +693,12 @@ def scenarioTable : Calc Figure := do
 /-! ## Policy -/
 
 def policyUnemployment : Calc Figure :=
-  across (tr "Unemployment with fast AI, by policy" "Arbeitslosigkeit bei schneller KI, nach Politik")
+  across (tr "Unemployment with fast AI, by policy" "Arbeitslosigkeit bei schneller KI, nach Maßnahme")
     (tr "% of the labour force" "% der Erwerbspersonen") policies (·.unemploymentRate * 100)
 
 def policyGini : Calc Figure :=
   across (tr "Inequality of disposable income with fast AI, by policy"
-      "Ungleichheit der verfügbaren Einkommen bei schneller KI, nach Politik")
+      "Ungleichheit der verfügbaren Einkommen bei schneller KI, nach Maßnahme")
     (tr "Gini coefficient" "Gini-Koeffizient") policies (·.gini) 3
 
 def fullAutomationFigure : Calc Figure := do
@@ -1130,10 +1130,10 @@ def taxUbiOutputCost : Calc Quantity := do
   let (_, f) ← run "fast-ai"
   let (_, t) ← run "fast-ai-ai-tax-ubi"
   Calc.step (tr "Took the largest shortfall of output per adult against fast AI without the policy."
-    "Den größten Rückstand der Produktion je Erwachsenen gegenüber schneller KI ohne die Politik \
+    "Den größten Rückstand der Produktion je Erwachsenen gegenüber schneller KI ohne die Maßnahme \
     ermittelt.")
     (formulaIn (← Calc.locale) "max_t (1 − y_policy(t) ÷ y_fast AI(t))"
-      "max_t (1 − y_Politik(t) ÷ y_schnelle KI(t))")
+      "max_t (1 − y_Maßnahme(t) ÷ y_schnelle KI(t))")
   let gaps := (f.records.zip t.records).map fun (a, b) => 1 - b.gdpPerAdult / a.gdpPerAdult
   return pct (gaps.foldl max 0) 1
 
@@ -1141,7 +1141,7 @@ def workingTimeOutput : Calc Quantity := do
   let (_, f) ← run "fast-ai"
   let (_, w) ← run "fast-ai-working-time"
   Calc.step (tr "Compared output per adult in 2075 with fast AI without the policy."
-    "Die Produktion je Erwachsenen 2075 mit der bei schneller KI ohne die Politik verglichen.")
+    "Die Produktion je Erwachsenen 2075 mit der bei schneller KI ohne die Maßnahme verglichen.")
   return pct (1 - (← w.at 2075).gdpPerAdult / (← f.at 2075).gdpPerAdult) 0
 
 def workingTimePeak : Calc Quantity := do
@@ -1288,7 +1288,7 @@ def taxUbiAutomationGap : Calc Quantity := do
   Calc.step (tr "Took the largest difference in the automated share of the tasks without a degree \
     between the two runs, in any year." "Den größten Unterschied im automatisierten Anteil der \
     Aufgaben ohne Hochschulabschluss zwischen den beiden Läufen ermittelt, in irgendeinem Jahr.")
-    (formulaIn l "max_t |a_policy(t) − a_fast AI(t)|" "max_t |a_Politik(t) − a_schnelle KI(t)|")
+    (formulaIn l "max_t |a_policy(t) − a_fast AI(t)|" "max_t |a_Maßnahme(t) − a_schnelle KI(t)|")
   let gaps := (f.records.zip t.records).map fun (a, b) => (b.automation[0]! - a.automation[0]!).abs
   return { value := gaps.foldl max 0.0 * 100, decimals := 2, unit := unitText l " points" }
 
@@ -1536,7 +1536,7 @@ def maxSaving : Calc Quantity :=
 
 def policyStart : Calc Quantity :=
   yearParam "fast-ai-retraining" (tr "the year the policies start"
-    "Das Jahr, in dem die Politik beginnt,") (·.policy.startYear)
+    "Das Jahr, in dem die Maßnahmen beginnen,") (·.policy.startYear)
 def retrainingBoost : Calc Quantity :=
   scenarioParam "fast-ai-retraining" (tr "how many times faster retraining is"
     "Wie viel Mal schneller die Umschulung ist,") (·.policy.retrainingBoost)
@@ -1583,6 +1583,222 @@ def backtestUnemploymentGap : Calc Quantity := do
 end Polity.Analyses.AiLabour
 
 open Polity Polity.Doc Polity.Analyses.AiLabour
+
+-- The analysis in German: the same values and figures as the English `doc` below, which, written
+-- with `#doc`, has to end the file.
+#docs (Analysis) Polity.Analyses.AiLabour.docDe "KI und der Arbeitsmarkt" :=
+:::::::
+%%%
+slug := "ai-labour"
+date := "2026-12-25"
+summary := "Was KI in einem kalibrierten Modell der Vereinigten Staaten für Arbeitsplätze, Löhne und Wohlstand bedeuten kann: Arbeitslosigkeit, Löhne nach Bildung, die Lohnquote, Produktion und Ungleichheit in Szenarien der KI und der Politik, ein Test an der Computerisierung seit 1980 und die Frage, wer den Gewinn erhält."
+tags := #["Arbeit", "KI", "Löhne", "Vereinigte Staaten"]
+%%%
+
+Was wird KI mit der Arbeit machen? Diese Analyse stellt ein Modell vor, das die Frage in Zahlen beantwortet. KI übernimmt Aufgaben von Menschen; Unternehmen führen sie in dem Tempo ein, in dem sich frühere Technologien verbreitet haben; Arbeitskräfte, die ihre Aufgaben verlieren, verlieren ihre Stelle, schulen um und suchen erneut; neue Aufgaben entstehen fortlaufend; die Gewinne werden gespart, besteuert und ausgegeben. Das Modell ist auf die Vereinigten Staaten in den Jahren 2015–2024 kalibriert, die einzige Volkswirtschaft mit den Daten zu Arbeitsmarktströmen, die es braucht, und läuft {value horizon}[] Jahre ab {value startYear}[].
+
+Seine Ergebnisse sind quantifizierte Mechanismen unter offengelegten Annahmen, keine Prognosen. Was KI können wird, und wann, steht in keinen Daten: Es ist eine Wahl des Szenarios. Die Daten legen fest, wie die Wirtschaft von heute funktioniert, und das Modell sagt dann, was aus jeder Wahl folgt. Ein Test des Modells an der letzten großen Welle der Automatisierung, den Computern seit 1980, zeigt, wo man ihm trauen kann und wo nicht.
+
+Das Modell, seine Kalibrierung und seine Szenarien stammen aus der Studie [AI and society](https://github.com/chrisflav/ai-and-society), die das Modell auch im Browser des Lesers rechnet: Mit dem [Szenario-Explorer](https://chrisflav.github.io/ai-and-society/) kann jeder die Annahmen verändern und sehen, wie sich die Ergebnisse ändern. Hier läuft dasselbe Modell in polity, und die Berechnung jeder Abbildung nennt das Szenario, die Schritte des Modells und die Datenreihen, die es verwendet.
+
+# Das Modell
+%%%
+anchor := "the-model"
+%%%
+
+Die Wirtschaft stellt ein Gut aus gewöhnlichem Kapital und einer Reihe von Aufgaben her. Jede Aufgabe wird entweder von Menschen erledigt oder, sobald sie automatisiert ist, von KI-Kapital: Software, Rechenleistung, Robotern. Die Menschen bilden zwei Gruppen: Arbeitskräfte ohne Hochschulabschluss, deren Arbeit stärker aus Routine besteht, und Arbeitskräfte mit einem. Das {model "ai-labour-market"}[Modell] verschiebt Aufgaben mit vier Kräften:
+
+- Was KI kann, wächst entlang einer S-förmigen Kurve der Fähigkeiten auf eine Obergrenze zu: den Anteil der Aufgaben jeder Gruppe, den KI überhaupt je erledigen könnte;
+- Unternehmen automatisieren, was KI kann, in endlichem Tempo und nur dort, wo sie billiger ist als eine Arbeitskraft;
+- neue Aufgaben, bei denen Menschen im Vorteil sind, entstehen fortlaufend und verdünnen den automatisierten Anteil;
+- KI macht Arbeitskräfte in den Aufgaben, die ihnen bleiben, produktiver.
+
+Jede Gruppe hat ihren eigenen Arbeitsmarkt, auf dem Unternehmen Stellen ausschreiben, Löhne verhandelt werden und Menschen Stellen verlieren und finden. Eine Arbeitskraft, deren Aufgaben automatisiert werden, kann ihre Stelle verlieren und muss dann umschulen, bevor sie eine neue sucht: Das Modell nennt die Menschen, die sich noch umschulen, strukturell arbeitslos und die übrigen friktionell arbeitslos. Die Arbeitslosen wandern allmählich in die besser bezahlte Gruppe ab. Der Staat besteuert Arbeit, Kapital und in einigen Szenarien KI und zahlt Sozialleistungen, Umschulung und ein Grundeinkommen.
+
+Zwei Zahlen prägen alles. Zwischen KI und menschlicher Arbeit beträgt die Substitutionselastizität {value taskElasticity}[], weniger als eins: Je weniger Arbeit nur Menschen erledigen können, desto mehr ist sie wert. Zwischen den beiden Gruppen von Arbeitskräften beträgt sie {value skillElasticity}[], mehr als eins, wie Schätzungen der Lohnprämie für einen Hochschulabschluss seit [Katz und Murphy (1992)](https://doi.org/10.2307/2118323) ergeben haben.
+
+# Was gemessen und was angenommen ist
+%%%
+anchor := "what-is-measured-and-what-is-assumed"
+%%%
+
+:::figure labourShareHistory
+Der Anteil des BIP, der in fünf Volkswirtschaften an die Arbeit geht, wie die Penn World Table ihn misst. Das Modell ist auf die Vereinigten Staaten kalibriert. Von den fünf ist der Anteil seit 1970 {value largestFallCountry}[] am stärksten gesunken, um {value largestFallPoints}[] bis {value labourShareLastYear}[]; danach folgt {value secondFallCountry}[], mit einem Rückgang um {value secondFallPoints}[].
+:::
+
+:::figure premiumHistory
+Was Arbeitskräfte mit Hochschulabschluss im Durchschnitt für jeden Dollar derer ohne verdienen. Der Anteil der Erwerbstätigen mit Hochschulabschluss stieg von {value degreeShare1980}[] im Jahr 1980 auf {value degreeShare2015}[] im Jahr 2015, auf das {value degreeShareMultiple}[]-Fache, und die Lohnprämie stieg trotzdem.
+:::
+
+Die Parameter, die eine direkte Entsprechung in den Daten haben, werden aus ihnen gesetzt: wie schnell IKT-Kapital verschleißt und billiger wird, aus den Anlagevermögensrechnungen des BEA; wie schnell Arbeitslose Arbeit finden, aus den {series "US" "job-finding-rate"}[Strömen der Haushaltsbefragung]; wie schnell sich neue Technologien verbreiten, aus {value adoptionTechnologies}[] Haushaltstechnologien seit 1900. Die {value estimatedParameters}[] Parameter ohne Entsprechung werden so {model "ai-labour-calibration"}[geschätzt], dass die ersten Jahre des Modells die {value calibrationMoments}[] Kennzahlen der Daten in der Tabelle treffen.
+
+:::figure calibrationTable
+Die Kennzahlen, auf die das Basisszenario kalibriert ist, hier aus den Daten berechnet, neben denselben Kennzahlen des Modells. Das Wachstum wird in einem Lauf ohne neue KI getroffen, da es in den Jahren der Daten keine gab.
+:::
+
+Das Modell trifft jede Kennzahl. Dafür wurde es gebaut, und es zeigt nicht, dass das Modell stimmt. Drei Arten von Annahmen werden überhaupt nicht gemessen. Was KI können wird und wann, ist ein Szenario: Im Basisszenario haben die Fähigkeiten {value baselineMidpoint}[] den halben Weg zu ihrer Obergrenze zurückgelegt, und KI kann am Ende {value baselineCeilingRoutine}[] der Aufgaben von Arbeitskräften ohne Hochschulabschluss erledigen und {value baselineCeilingNonroutine}[] der Aufgaben derer mit einem, Größenordnungen wie die, die Studien zur Exposition gegenüber Sprachmodellen finden ([Eloundou und andere, 2024](https://doi.org/10.1126/science.adj0998)). Die Reihenfolge, mehr für Arbeitskräfte ohne Hochschulabschluss, ist eine Wahl der Studie und das Gegenteil dessen, was diese Studien finden: Die Exposition gegenüber Sprachmodellen steigt mit Lohn und Bildung. Für die Lohnprämie ist das wichtig: Mit zwischen den Gruppen vertauschten Obergrenzen der schnellen KI beträgt die Lohnprämie 2075 {value swappedPremium2075}[] statt {value fastPremium2075}[]. Wie viele verdrängte Arbeitskräfte ihre Stelle verlieren und wie lange die Umschulung dauert, hat in den verwendeten Daten keine Entsprechung: Das bestimmt die Höhe des Höchststands der Arbeitslosigkeit. Und die Elastizität zwischen KI und menschlicher Arbeit, die Zahl, auf die es am meisten ankommt, passt in den [Sensitivitätsläufen](https://github.com/chrisflav/ai-and-society/blob/main/docs/calibration.md#3-baseline-calibration-united-states-2025) der Studie überall zwischen {value sigmaLow}[] und {value sigmaHigh}[] etwa gleich gut zu den heutigen Daten.
+
+# Das Basisszenario
+%%%
+anchor := "the-baseline"
+%%%
+
+Im Basisszenario übernimmt KI Aufgaben langsam. Der automatisierte Anteil der Aufgaben von Arbeitskräften ohne Hochschulabschluss steigt von {value baselineAutomation2025}[] bis 2075 auf {value baselineAutomation2075}[].
+
+:::figure unemploymentBaseline
+Arbeitslosigkeit, friktionell und strukturell, im Basisszenario.
+:::
+
+Die Arbeitslosigkeit steigt von {value unemploymentStart}[] auf einen Höchststand von {value baselinePeak}[] im Jahr {value baselinePeakYear}[], davon {value baselineStructuralAtPeak}[] strukturell: verdrängte Arbeitskräfte, die noch nicht umgeschult sind.
+
+:::figure wagesBaseline
+Die Löhne je Arbeitskraft wachsen etwa so schnell wie die Produktion; der Lohn der Arbeitskräfte ohne Hochschulabschluss wächst schneller als der der Akademiker, weil die Arbeitslosen unter ihnen fortlaufend in die besser bezahlte Gruppe wechseln.
+:::
+
+Die Lohnquote sinkt von {value baselineLabourShare2025}[] auf einen Tiefstand von {value baselineLabourShareTrough}[] und endet bei {value baselineLabourShare2075}[]. Die Produktion je Erwachsenen wächst um {value baselineGrowth}[] im Jahr und ist 2075 {value baselineMultiple}[]-mal so hoch wie 2025. Ohne neue KI wächst dieselbe Wirtschaft um {value growthWithoutAi}[] im Jahr, der Trend, den die Kalibrierung trifft: Die Annahme über die KI fügt den Rest hinzu.
+
+# Schnellere KI, langsamere Einführung, mehr neue Aufgaben
+%%%
+anchor := "faster-ai-slower-adoption-more-new-tasks"
+%%%
+
+Im Szenario der schnellen KI legen die Fähigkeiten den halben Weg zu ihrer Obergrenze bis {value fastMidpoint}[] zurück, KI kann am Ende {value fastCeilingRoutine}[] der Aufgaben von Arbeitskräften ohne Hochschulabschluss und {value fastCeilingNonroutine}[] der Aufgaben derer mit einem erledigen, Unternehmen führen sie {value fastAdoptionMultiple}[]-mal so schnell ein, und KI-Kapital wird jedes Jahr um {value fastPriceDecline}[] billiger. Die langsame Einführung behält die Fähigkeiten des Basisszenarios bei, lässt Unternehmen sie aber über Jahrzehnte einführen. Das Szenario vieler neuer Aufgaben schafft in beiden Gruppen jedes Jahr neue Aufgaben im Umfang von {value newTaskRateBoth}[] der Aufgaben, gegenüber {value baselineNewTaskRoutine}[] und {value baselineNewTaskNonroutine}[] im Basisszenario.
+
+:::figure automationScenarios
+Der automatisierte Anteil der Aufgaben von Arbeitskräften ohne Hochschulabschluss.
+:::
+
+:::figure unemploymentScenarios
+Arbeitslosigkeit nach Szenario. Die gestrichelten Linien zerlegen die schnelle KI: „Nur schnelles Tempo“ ist das Basisszenario mit dem Verlauf der Fähigkeiten und dem Einführungstempo der schnellen KI, „Nur große Reichweite“ das Basisszenario mit ihren Obergrenzen.
+:::
+
+Schnelle KI drängt die Veränderung in die 2030er Jahre zusammen. Die Arbeitslosigkeit erreicht {value fastPeakYear}[] ihren Höchststand von {value fastPeak}[], davon {value fastStructuralAtPeak}[] strukturell. Die langsame Einführung verteilt dieselbe Veränderung über Jahrzehnte, und die Arbeitslosigkeit steigt nur wenig, von {value unemploymentStart}[] auf {value slowPeak}[].
+
+Schnelle KI verändert mehreres zugleich: wie schnell KI kommt (den Verlauf ihrer Fähigkeiten und wie schnell Unternehmen sie einführen), wie weit sie reicht (die Obergrenzen) und wie schnell KI-Kapital billiger wird. Getrennt auf das Basisszenario angewandt, hebt ein schnelles Tempo allein den Höchststand auf {value speedOnlyPeak}[] im Jahr {value speedOnlyPeakYear}[], eine große Reichweite allein auf {value extentOnlyPeak}[] im Jahr {value extentOnlyPeakYear}[]: {value speedOnlyRise}[] und {value extentOnlyRise}[] über den Höchststand des Basisszenarios von {value baselinePeak}[]. Schnelle KI, mit beidem und dem billigeren KI-Kapital, hebt ihn um {value fastRise}[], {value compoundingExcess}[] mehr als die beiden Anstiege zusammen: Sie verstärken sich gegenseitig. Wie schnell KI kommt, entscheidet vor allem, wann der Höchststand kommt.
+
+Wie hoch der Höchststand ist, hängt von zwei Parametern ab, die keine der hier verwendeten Daten messen: wie viele der Arbeitskräfte, deren Aufgaben automatisiert werden, ihre Stelle verlieren (die Verdrängungsintensität χ), und wie schnell sie ihre Umschulung abschließen (ρ_M). Für das Halbe und das Anderthalbfache des zentralen χ und das Halbe und das Doppelte des zentralen ρ_M liegt der Höchststand der schnellen KI zwischen {value fastPeakLow}[] und {value fastPeakHigh}[]; die Lohnquote von 2075 bewegt sich kaum.
+
+:::figure fastPeakSensitivity
+Der Höchststand der schnellen KI und die Lohnquote von 2075 bei anderen Werten für Verdrängung und Umschulung, jeweils einer verändert; die erste Zeile ist die schnelle KI selbst. Die Studie berichtet dieselben Läufe in ihrer Sensitivitätsanalyse.
+:::
+
+:::figure labourShareScenarios
+Der Anteil der Produktion, der als Löhne gezahlt wird, nach Szenario.
+:::
+
+Bei schneller KI sinkt die Lohnquote auf {value fastLabourShareTrough}[] im Jahr {value fastLabourShareTroughYear}[] und erholt sich dann, auf {value fastLabourShare2075}[] im Jahr 2075. Sobald KI-Kapital reichlich vorhanden ist, werden die Aufgaben, die nur Menschen erledigen, zum knappen Faktor, und neue Aufgaben verdünnen fortlaufend den automatisierten Anteil. Die Reallöhne bleiben während der Veränderung hinter der Produktion zurück: Der Lohn der Arbeitskräfte ohne Hochschulabschluss, gemessen an der Produktion je Erwachsenen und beide im Verhältnis zu 2025, sinkt auf {value fastWageToOutputLow}[] im Jahr {value fastWageToOutputLowYear}[] und beträgt 2075 {value fastWageToOutput2075}[]. Der Lohn selbst fällt aber nie unter sein Niveau von 2025: Sein niedrigster Wert nach 2025 ist das {value fastRoutineWageLow}[]-Fache dieses Niveaus. Viele neue Aufgaben halten die Lohnquote höher, bei {value newTasksLabourShare2075}[] im Jahr 2075, senken aber die Produktion um {value newTasksOutputLoss}[], weil das Modell neue Aufgaben als arbeitsintensiv behandelt, nicht als produktiver.
+
+Die Lohnprämie, {value premium2025}[] im Jahr 2025, verringert sich bei schneller KI auf {value fastPremium2075}[], obwohl die Aufgaben der Arbeitskräfte ohne Hochschulabschluss schneller automatisiert werden: Die Arbeitslosen wechseln fortlaufend in die besser bezahlte Gruppe, und bei einer Elastizität von {value skillElasticity}[] zwischen den Gruppen überwiegt diese Verschiebung des Angebots die Verschiebung der Nachfrage.
+
+:::figure gdpScenarios
+Produktion je Erwachsenen, verglichen mit einem Lauf ohne neue KI. Die schnelle KI fehlt: Sie endet beim {value fastMultiple}[]-Fachen des Niveaus von 2025.
+:::
+
+:::figure consumptionScenarios
+Konsum je Erwachsenen.
+:::
+
+:::figure fullAutomationFigure
+Der Grenzfall, keine Prognose: KI kann am Ende jede Aufgabe erledigen, und es entstehen keine neuen Aufgaben. Die beiden Linien teilen eine Skala, aber keine Einheit: Die Lohnquote ist in % der Produktion angegeben, die Arbeitslosigkeit in % der Erwerbspersonen. Die Lohnquote geht gegen null; 2050 beträgt sie {value fullAutomationLabourShare2050}[].
+:::
+
+# Wachstum, dem man nicht glauben sollte
+%%%
+anchor := "growth-that-should-not-be-believed"
+%%%
+
+Die Zahlen der schnellen KI gehen mit einem Wachstum einher, das weit außerhalb von allem Bisherigen liegt: Die Produktion je Erwachsenen wächst um {value fastGrowth}[] im Jahr und ist 2075 {value fastMultiple}[]-mal so hoch wie 2025. Die Nettorendite des Kapitals, was eine Einheit Kapital in einem Jahr nach Abzug ihres Verschleißes einbringt, steigt von {value startReturn}[] auf {value fastPeakReturn}[] (Basisszenario: {value baselinePeakReturn}[]). Beides folgt mechanisch aus dem Modell: Billiges KI-Kapital macht die automatisierten Aufgaben fast kostenlos, die übrigen Aufgaben und das gewöhnliche Kapital werden knapp, und die Ersparnis kann nicht über {value maxSaving}[] des Einkommens steigen, um die Rendite wegzukonkurrieren. Ein Modell mit vorausschauendem Sparen, Anpassungskosten oder einem begrenzten Angebot an Energie, Boden oder Daten würde diese Pfade begrenzen. Sie zeigen, was die Annahmen über die Preise und die Fähigkeiten der KI bedeuten; die Lohnquote und die Arbeitslosigkeit sind mit diesem Vorbehalt zu lesen.
+
+:::figure scenarioTable
+Die wichtigsten Ergebnisse jedes Szenarios. „Lohn ohne Abschluss, ד ist der Lohn von 2075 im Verhältnis zu dem von 2025.
+:::
+
+# Politik
+%%%
+anchor := "policy"
+%%%
+
+Drei Maßnahmen werden ab {value policyStart}[] gegen schnelle KI gerechnet: eine Umschulung, die Verdrängte und Arbeitslose {value retrainingBoost}[]-mal so schnell voranbringt; eine Steuer von {value aiTaxRate}[] auf das Nettoeinkommen des KI-Kapitals, die ein Grundeinkommen von {value ubiShare}[] der Produktion je Erwachsenen finanziert; und eine um {value hoursReduction}[] kürzere Arbeitszeit.
+
+:::figure policyUnemployment
+Arbeitslosigkeit bei schneller KI und jeder Maßnahme.
+:::
+
+Die Umschulung senkt den Höchststand der Arbeitslosigkeit von {value fastPeak}[] auf {value retrainingPeak}[]; der Staat gibt dafür in keinem Jahr mehr als {value retrainingSpendingPeak}[] der Produktion aus. Weil sie auch die Wechsel zwischen den Gruppen beschleunigt, haben am Ende mehr Arbeitskräfte einen Hochschulabschluss, und die Lohnprämie 2075 sinkt auf {value retrainingPremium2075}[]. Kürzere Arbeitszeiten senken die Produktion 2075 um {value workingTimeOutput}[] und verringern die Arbeitslosigkeit nicht, deren Höchststand bei {value workingTimePeak}[] bleibt. Das folgt daraus, wie das Modell Stellen schafft: Auf seinem Arbeitsmarkt mit Suche schaffen Unternehmen Stellen für den Überschuss, den jede Stelle bringt, nicht für die Menge an Arbeit, die es zu teilen gibt. Auch Studien zu den Arbeitszeitverkürzungen in Frankreich und Deutschland fanden keinen Gewinn an Arbeitsplätzen ([Crépon und Kramarz 2002](https://doi.org/10.1086/342807); [Hunt 1999](https://doi.org/10.1162/003355399555963)).
+
+:::figure policyGini
+Der Gini-Koeffizient der verfügbaren Einkommen, ein Maß der Ungleichheit von 0 (jeder Haushalt hat dasselbe Einkommen) bis 1 (ein Haushalt hat alles). Er wird über die Haushaltstypen des Modells berechnet und ist eine Untergrenze des wahren Werts: Innerhalb jedes Typs sind die Einkommen gleich.
+:::
+
+Die KI-Steuer mit Grundeinkommen senkt den höchsten Gini-Koeffizienten von {value fastGiniPeak}[] auf {value taxUbiGiniPeak}[]. Sie kostet in keinem Jahr mehr als {value taxUbiOutputCost}[] der Produktion, in einem Modell, in dem ein Grundeinkommen nicht verändert, wie viel Menschen arbeiten: Das Arbeitsangebot reagiert weder auf Löhne noch auf Transfers, was die in der Literatur am meisten diskutierten Kosten eines Grundeinkommens ausklammert. Die Kosten entstehen durch weniger Investitionen in KI, nicht durch langsamere Automatisierung: Der automatisierte Anteil der Aufgaben ohne Hochschulabschluss weicht in keinem Jahr um mehr als {value taxUbiAutomationGap}[] von dem der schnellen KI ab, weil die Automatisierung in diesen Szenarien dadurch gebremst wird, was KI kann, nicht dadurch, was sie kostet.
+
+# Der Test an der Computerisierung
+%%%
+anchor := "the-test-on-computerisation"
+%%%
+
+Hätte das Modell die letzte Welle der Automatisierung vorhergesagt? Der Backtest lässt es 1980 beginnen, mit IKT-Kapital (Computer, Kommunikationstechnik, Software) als KI-Kapital. Er ist auf die Wirtschaft von 1980, den Verlauf des IKT-Kapitals, das Wachstum der Produktion je Erwerbstätigen und den Anteil der Hochschulabsolventen 2015 kalibriert und auf nichts sonst. Die Lohnquote, die Löhne nach Bildung und die Arbeitslosigkeit bleiben frei, um sie mit dem zu vergleichen, was geschah.
+
+:::figure backtestIct
+Das IKT-Kapital im Verhältnis zum BIP, dem der Backtest durch seine Kalibrierung folgt.
+:::
+
+:::figure backtestPremium
+Die Lohnprämie, in den Daten und im Modell. Der zweite Lauf des Modells fügt einen eigenen Produktivitätstrend für Arbeitskräfte mit Hochschulabschluss hinzu.
+:::
+
+:::figure backtestLabourShare
+Die Lohnquote, in den Daten und im Modell.
+:::
+
+:::figure backtestWages
+Reallöhne nach Bildung, in den Daten und im Modell.
+:::
+
+:::figure backtestUnemployment
+Arbeitslosigkeit, in den Daten und im Modell. Das Modell kennt keinen Konjunkturzyklus.
+:::
+
+:::figure backtestTable
+Die Veränderungen von 1980 bis 2015.
+:::
+
+Das Modell trifft die Pfade, auf die es kalibriert ist, und verfehlt die anderen. Die Lohnprämie sinkt, wo sie stieg: Der Anteil der Erwerbstätigen mit Hochschulabschluss stieg von {value degreeShare1980}[] auf {value degreeShare2015}[], und im Modell überwiegt dieser Anstieg des Angebots, weil der gemessene Bestand an IKT-Kapital nur wenig Automatisierung zulässt. Es ist der klassische Befund von [Katz und Murphy (1992)](https://doi.org/10.2307/2118323) und von [Acemoglu und Autor (2011)](https://doi.org/10.1016/S0169-7218%2811%2902410-5): Die Lohnprämie stieg, weil die Nachfrage nach Akademikern schneller wuchs als ihr Angebot, und hier erklärt die an das IKT-Kapital gebundene Automatisierung wenig von dieser Nachfrage. Die Löhne der Arbeitskräfte ohne Hochschulabschluss wachsen dann viel zu schnell. Die Lohnquote sinkt nur um {value backtestLabourShareRatio}[] dessen, um das sie tatsächlich sank: Die Teile des Rückgangs, die Studien der Marktmacht, dem Wohnungsmarkt oder dem Handel zuschreiben, sind nicht im Modell. Die Arbeitslosigkeit ist zu hoch, im Mittel über 1990–2015 um {value backtestUnemploymentGap}[] Prozentpunkte und in ruhigen Jahren um mehr: Das Modell kennt keinen Konjunkturzyklus.
+
+Ein eigener Produktivitätstrend für Arbeitskräfte mit Hochschulabschluss trifft die Lohnprämie, aber nur mit einer unplausiblen Aufteilung: {value collegeTrend}[] im Jahr für Akademiker und {value noCollegeTrend}[] für die übrigen, und Löhnen beider Gruppen, die weit schneller wachsen als in den Daten. In den [Sensitivitätsläufen](https://github.com/chrisflav/ai-and-society/blob/main/docs/calibration.md#5-back-test-computerisation-in-the-united-states-19802024) der Studie trifft bei einer Elastizität zwischen den Gruppen am oberen Ende der Schätzungen, {value backtestSkillElasticityHigh}[], ein relativer Trend von {value backtestRelativeTrend}[] im Jahr die Lohnprämie, ohne die Anpassung an die Daten zu verlieren, aber die Lohnquote bewegt sich immer noch kaum.
+
+Für die Szenarien ergeben sich drei Lehren. Der Kanal der Automatisierung, wie er aus dem Wert des IKT-Kapitals kalibriert ist, ist schwach: Die Wirkungen der KI-Szenarien auf den Arbeitsmarkt stammen aus ihrer Annahme einer viel weiter reichenden Grenze des Automatisierbaren, nicht aus etwas, das die Vergangenheit bestätigt hätte. Die Szenarien halten die Bildung der neuen Arbeitskräfte fest, was die Kraft ausschaltet, die 1980–2015 bestimmend war. Und die Lohnquote im Modell ist der Teil ihrer Bewegung, der aus der Automatisierung von Aufgaben stammt; andere, ebenso große Kräfte sind nicht darin enthalten.
+
+# Wer den Gewinn erhält
+%%%
+anchor := "who-captures-the-gain"
+%%%
+
+KI erreicht die Unternehmen, die sie nutzen, über eine Kette: Rechenleistung und Energie, die Anbieter der Modelle und Vermittler, die Anwendungen verkaufen. Jede Stufe kann einen Aufschlag erheben. Die {model "ai-value-chain"}[Wertschöpfungskette] rechnet eine Wirtschaft mit und ohne Fortschritt der KI, bepreist die Differenz über die Kette und teilt den Gewinn auf die Arbeitskräfte auf, die drei Stufen der Kette, die Eigentümer der Unternehmen, die KI nutzen, und deren Kunden über niedrigere Preise. Ihre Parameter sind vorläufig: aus Belegen zu Margen, Preisen und Marktanteilen gesetzt, nicht kalibriert.
+
+:::figure valueChainShares
+Die Anteile am Barwert des Gewinns aus KI in jedem Szenario der Wertschöpfungskette. Der Barwert summiert die Gewinne aller Jahre, jeden mit {value discountRate}[] im Jahr abgezinst, sodass ein späterer Gewinn weniger zählt als derselbe Gewinn heute. Die Szenarien der „Vollautomatisierung“ laufen auf dem Grenzfall, in dem die Arbeitskräfte nichts gewinnen.
+:::
+
+Im zentralen Fall in der Wirtschaft der schnellen KI erhalten die Arbeitskräfte {value centralWorkers}[] des Gewinns und die Kette {value centralChain}[]; in der Wirtschaft der Vollautomatisierung erhält die Kette {value automationChain}[], die Verbraucher erhalten {value automationConsumers}[]. Konzentration verschiebt Renten zwischen den Stufen: Konzentrierte Anbieter ohne Konkurrenz durch Modelle mit offenen Gewichten (Modelle, deren Gewichte veröffentlicht sind, sodass jeder sie betreiben kann) heben den Anteil der Anbieter von {value centralProviders}[] auf {value concentratedProviders}[], und ein Monopolanbieter erreicht bei Vollautomatisierung {value monopolyProvider}[]. Monopole auf jeder Stufe nehmen {value concentratedChainShare}[] eines Überschusses, den sie viel kleiner machen. Zwischen Verbrauchern und Eigentümern entscheidet die Preisweitergabe, der Anteil einer Kostensenkung, den Unternehmen in niedrigeren Preisen weitergeben: Bei Anwendern im Wettbewerb erhalten die Verbraucher {value strongConsumers}[], bei konzentrierten behalten die Eigentümer {value weakOwners}[].
+
+Diese Ergebnisse hängen von der Form der Nachfrage nach KI-Diensten ab, die keine Evidenz festlegt. Bei einer Nachfrage mit konstanter Elastizität stammt der größte Teil des Überschusses aus Verwendungen, die weit mehr wert sind als ihre Kosten, und ein Monopolist kann sie nicht alle bepreisen: Er kann weniger als {value monopolyBound}[] (eins durch e) des möglichen Gewinns behalten. Bei linearer Nachfrage behält derselbe Monopolanbieter {value monopolyProviderLinear}[]. Der Anteil der Arbeitskräfte reagiert konstruktionsbedingt überhaupt nicht auf die Kette: Ihr Gewinn wird aus der Wirtschaft ohne Aufschläge genommen, und ein Modell, in dem höhere Preise der KI die Automatisierung verlangsamen, könnte ihn in beide Richtungen bewegen.
+
+:::figure valueChainOverTime
+Die zentrale Wertschöpfungskette bei schneller KI, Jahr für Jahr. In den ersten Jahren ist der Anteil der Kette negativ, {value chainYearLow}[] im Jahr {value chainYearLowYear}[], solange die Margen der Anbieter ihre Fixkosten noch nicht decken; er erreicht {value chainYearPeak}[] im Jahr {value chainYearPeakYear}[] und sinkt dann, während Kapazität aufgebaut wird und Modelle mit offenen Gewichten den Abstand schließen.
+:::
+
+# Was das zeigt und was nicht
+%%%
+anchor := "what-this-shows-and-what-it-does-not"
+%%%
+
+Unter seinen Annahmen sagt das Modell, dass sowohl das Tempo, mit dem KI kommt, als auch ihre Reichweite den Höchststand der Arbeitslosigkeit anheben, um ähnliche Beträge ({value speedOnlyRise}[] und {value extentOnlyRise}[] über den des Basisszenarios), und dass sie sich zusammen verstärken; das Tempo entscheidet vor allem, wann der Höchststand kommt. Eine langsame Einführung der Fähigkeiten des Basisszenarios lässt die Arbeitslosigkeit wenig steigen, von {value unemploymentStart}[] auf einen Höchststand von {value slowPeak}[]. Es sagt, dass die Lohnquote sinkt, solange die Automatisierung vorauseilt, und sich erholt, sobald die Arbeit, die nur Menschen erledigen, knapp wird, wenn KI und menschliche Arbeit schlechte Substitute sind. Es sagt, dass Umschulung das Schlimmste verkürzt, zu Kosten für den Staat von höchstens {value retrainingSpendingPeak}[] der Produktion im Jahr; dass eine Steuer auf KI, die ein Grundeinkommen finanziert, die Ungleichheit bei geringen Kosten an Produktion verringert, in einem Modell, in dem ein Grundeinkommen nicht verändert, wie viel Menschen arbeiten; und dass kürzere Arbeitszeiten keine Stellen schaffen, was aus einem Modell folgt, in dem Stellen vom Überschuss abhängen, den jede bringt, nicht von den Stunden, die es zu teilen gibt. Und es sagt, dass im zentralen Fall die Unternehmen, die KI liefern, einen kleinen Teil des Gewinns erhalten ({value centralChain}[]); konzentrierte Anbieter heben ihn auf {value concentratedChain}[], bei linearer Nachfrage auf {value concentratedLinearChain}[], und Monopole auf jeder Stufe in der Wirtschaft der Vollautomatisierung auf {value concentratedChainShare}[]: Wie konzentriert die Kette ist, die Form der Nachfrage und die Wirtschaft spielen alle eine Rolle.
+
+Es sagt nicht, was KI können wird. Es hat ein Gut, zwei Gruppen von Arbeitskräften, eine geschlossene Volkswirtschaft und Sparen nach einer Regel. Sein Wachstum bei schneller KI liegt weit jenseits von allem Beobachteten. Seine zentrale Elastizität lässt sich durch die Daten nicht festlegen: In den [Sensitivitätsläufen](https://github.com/chrisflav/ai-and-society/blob/main/docs/calibration.md#3-baseline-calibration-united-states-2025) der Studie, jeder neu auf die heutigen Daten kalibriert, verschiebt eine Änderung von {value sigmaLow}[] auf {value sigmaHigh}[] die Lohnquote der schnellen KI im Jahr 2075 von {value fastLabourShareSigmaLow}[] auf {value fastLabourShareSigmaHigh}[]. Die Höhe des Höchststands der Arbeitslosigkeit hängt davon ab, wie viele verdrängte Arbeitskräfte ihre Stelle verlieren und wie schnell sie umschulen, was keine der hier verwendeten Daten messen: Über die getesteten Werte hinweg liegt der Höchststand der schnellen KI zwischen {value fastPeakLow}[] und {value fastPeakHigh}[]. Und bei der Computerisierung von 1980–2015 lag es bei den Löhnen nach Bildung und bei der Lohnquote falsch. Der [Kalibrierungsbericht](https://github.com/chrisflav/ai-and-society/blob/main/docs/calibration.md) der Studie gibt die Unsicherheit jeder Schätzung und die Sensitivität jedes Ergebnisses an.
+
+Die Gleichungen der Konten des Modells sind in der Studie in Lean für jeden geordneten Körper bewiesen: Die Einkommensanteile summieren sich zu eins, der Haushalt des Staates ist ausgeglichen, Konsum, Investitionen und Staatsausgaben schöpfen die Produktion aus, und der automatisierte Anteil der Aufgaben verlässt nie den Bereich, den KI erledigen kann. Eine Portierung derselben Definitionen in Gleitkommazahlen läuft hier, und ihre Tests prüfen die Identitäten auf jedem Pfad numerisch. Der [Szenario-Explorer](https://chrisflav.github.io/ai-and-society/) rechnet sie im Browser, für alle Annahmen, die ein Leser ausprobieren möchte.
+:::::::
 
 def Polity.Analyses.AiLabour.doc : Verso.Doc.VersoDoc Analysis := #doc (Analysis) "AI and the labour market" =>
 %%%
