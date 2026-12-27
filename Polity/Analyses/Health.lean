@@ -854,7 +854,7 @@ def sideBySide : Calc Figure := do
   Calc.step (tr "Took the latest value of each series for Germany and each high performer, and the \
     median over all countries compared."
     "Den letzten Wert jeder Reihe für Deutschland und jedes leistungsstarke Land herangezogen und den \
-      Median über alle verglichenen Länder.")
+      Median über alle verglichenen Länder gebildet.")
   Calc.uses Models.median (tr "Took the median over all countries compared."
     "Den Median über alle verglichenen Länder gebildet.")
   let rows ← ids.filterMapM fun id => do
@@ -1948,7 +1948,8 @@ def breakText (id : String) : Calc Quantity := do
     breaks, the one with the largest change from the year before."
     s!"Den Wert Deutschlands {withPrep "bei" (deName id).dat} im Jahr {beforeMikrozensus}, vor dem Übergang \
       der Erhebung in den Mikrozensus, und seinen letzten Wert herangezogen; und von den Jahren seither, \
-      die Eurostat als Brüche kennzeichnet, das mit der größten Veränderung gegenüber dem Vorjahr.")
+      die Eurostat als Brüche kennzeichnet, das mit der größten Veränderung gegenüber dem Vorjahr \
+      ausgewählt.")
     (some (formulaIn l "jump = value in the year of the break − value the year before"
       "Sprung = Wert im Jahr des Bruchs − Wert des Vorjahrs"))
   let jumpUnit := if unit == "%" then " points" else unit
@@ -3007,8 +3008,8 @@ def covidPart : Calc Quantity := do
   Calc.step (tr s!"Took Eurostat's memorandum items for COVID-19 testing and contact tracing and for \
     vaccination in Germany in {y}, and the rise of spending on prevention from {beforePandemic}."
     s!"Die nachrichtlichen Positionen von Eurostat für COVID-19-Tests und Kontaktnachverfolgung und \
-      für Impfungen in Deutschland im Jahr {y} herangezogen, und den Anstieg der Präventionsausgaben \
-      seit {beforePandemic}.")
+      für Impfungen in Deutschland im Jahr {y} herangezogen und den Anstieg der Präventionsausgaben \
+      seit {beforePandemic} berechnet.")
     (some (formulaIn l "rise = prevention − prevention in 2019"
       "Anstieg = Prävention − Prävention 2019"))
   if l == .de then
@@ -3218,7 +3219,7 @@ def partGrowthTo (y : Nat) (n : Nat) : Calc Quantity := do
   Calc.step (tr s!"Took the change of each kind of prevention in Germany from {beforePandemic} to {y}, \
     and the largest."
     s!"Die Veränderung jeder Art der Prävention in Deutschland von {beforePandemic} bis {y} \
-      berechnet, und die größte.")
+      berechnet und die größte ausgewählt.")
     (some (formulaIn l "change = value in the year − value of 2019"
       "Veränderung = Wert im Jahr − Wert von 2019"))
   let top := (rows.qsort fun a b => a.2.2 - a.2.1 > b.2.2 - b.2.1).extract 0 n

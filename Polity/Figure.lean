@@ -495,14 +495,26 @@ def wordList (xs : Array String) : String :=
 /-- Years as words: `2018`, `2018 and 2024`, `2018, 2020 and 2024`. -/
 def yearList (ys : Array Nat) : String := wordList (ys.map toString)
 
+/-- Years as words in the language: `2018, 2020 and 2024`, `2018, 2020 und 2024`. -/
+def yearListIn (l : Locale) (ys : Array Nat) : String := wordListIn l (ys.map toString)
+
+/-- The years a break is marked in, after "in" in English (`2018 and 2024`), with the
+preposition in German (`im Jahr 2018`, `in den Jahren 2018 und 2024`). -/
+def breakYearsIn (l : Locale) (ys : Array Nat) : String :=
+  match l with
+  | .en => yearList ys
+  | .de => if ys.size == 1 then s!"im Jahr {ys[0]!}" else s!"in den Jahren {yearListIn .de ys}"
+
 /-- A table of indicators of a country: the latest value, the value of the same period ten
 years before, and the change. Indicators that are not stored are left out. Where the provider
-marks a break in a series between the two periods, a note says so. -/
-def Calc.latestTable (title country : String) (ids : Array String) : Calc Figure := do
+marks a break in a series between the two periods, a note says so. The words are those of the
+computation's language. -/
+def Calc.latestTable (title : LText) (country : String) (ids : Array String) : Calc Figure := do
+  let l ← Calc.locale
   let rows ← ids.filterMapM fun id => do
     let some s ← Calc.series? country id | return none
     let some last := s.observations.back? | return none
-    let ind := Catalog.indicator? id
+    let ind := (Catalog.indicator? id).map fun i => (Catalog.localize l i).1
     let name := (ind.map (·.name)).getD id
     let d := (ind.map (·.decimals)).getD 1
     let unit := (ind.map (·.unit)).getD ""
@@ -511,18 +523,27 @@ def Calc.latestTable (title country : String) (ids : Array String) : Calc Figure
     if before.isSome then
       let breaks := s.breaksBetween start last.period
       unless breaks.isEmpty do
-        Calc.note s!"{name}: the provider marks a break in the series in {yearList breaks}, \
+        Calc.note (tr s!"{name}: the provider marks a break in the series in {yearList breaks}, \
           between the two periods compared."
-    let cell (v : Option Float) : Cell := { text := formatOpt v d, value := v }
+          s!"{name}: Der Anbieter kennzeichnet einen Bruch der Reihe {breakYearsIn .de breaks}, \
+          zwischen den beiden verglichenen Zeiträumen.")
+    let cell (v : Option Float) : Cell :=
+      { text := (v.map (formatNumberIn l · d)).getD "–", value := v }
     return some #[{ text := name }, { text := unit }, cell (some last.value),
       { text := toString last.period }, cell before,
       cell (before.map (last.value - ·))]
-  if rows.isEmpty then throw s!"no series of {title} for {country}"
-  Calc.step "Took the latest observation of each series, and the observation of the same period \
+  if rows.isEmpty then throw s!"no series of {title.en} for {country}"
+  Calc.step (tr "Took the latest observation of each series, and the observation of the same period \
     ten years before: the same year, or the same month of a monthly series."
-    (some "change = latest − value ten years before")
-  return { title, kind := .table,
-           columns := #["Indicator", "Unit", "Latest", "Period", "Ten years before", "Change"],
+    "Die letzte Beobachtung jeder Reihe genommen und die Beobachtung desselben Zeitraums zehn \
+    Jahre zuvor: desselben Jahres oder bei einer Monatsreihe desselben Monats.")
+    (some (if l == Locale.de then "Veränderung = letzter Wert − Wert zehn Jahre zuvor"
+      else "change = latest − value ten years before"))
+  let w (en de : String) := (tr en de).get l
+  return { title := ← Calc.text title, kind := .table,
+           columns := #[w "Indicator" "Indikator", w "Unit" "Einheit", w "Latest" "Letzter Wert",
+             w "Period" "Zeitraum", w "Ten years before" "Zehn Jahre zuvor",
+             w "Change" "Veränderung"],
            cells := rows }
 
 end Polity

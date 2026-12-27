@@ -1194,7 +1194,10 @@ def societyIndicatorsDe : Array (String × IndicatorText) := #[
 /-- The table of indicator texts of a language. -/
 def indicatorTexts : Locale → Array (String × IndicatorText)
   | .en => #[]
-  | .de => indicatorsDe ++ labourIndicatorsDe ++ healthIndicatorsDe ++ societyIndicatorsDe ++
+  | .de => indicatorsDe ++
+      labourIndicatorsDe ++
+      healthIndicatorsDe ++
+      societyIndicatorsDe ++
       overviewIndicatorsDe
 
 /-- The table of country names of a language. -/

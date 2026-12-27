@@ -725,6 +725,87 @@ def aiValueChainDe : ModelText where
     "AI and society: Wer die Gewinne aus KI erhält. \
     https://github.com/chrisflav/ai-and-society/blob/main/docs/value-capture.md"]
 
+/-- The model of crises counted by rule in German. -/
+def crisisRulesDe : ModelText where
+  name := "Krisen nach Regeln gezählt"
+  summary := "Ein Ereignis zählt nur dann als Krise, wenn es die schriftlich festgelegte Regel \
+    seines Bereichs erfüllt, mit einer Schwelle und einer Quelle."
+  description := #[
+    "Ob manche Jahrzehnte mehr Krisen hatten als andere, hängt davon ab, was als Krise zählt. \
+    Jeder Bereich (Krieg und militärische Bedrohung, Wirtschaft, Pandemien, Katastrophen, \
+    Terrorismus, Fluchtbewegungen) hat eine Regel, die sagt, was zählt und was nicht, und jedes \
+    erfasste Ereignis wird an ihr geprüft.",
+    "Eine Krise wird in dem Jahrzehnt gezählt, in dem sie begann. Neben der Zahl gibt jedes \
+    Jahrzehnt an, in wie vielen seiner Jahre irgendeine Krise andauerte und wie viele Bereiche \
+    im selben Jahr höchstens in der Krise waren: Krisen, die sich überlagern, wiegen anders als \
+    Krisen, die aufeinander folgen.",
+    "Ein Ereignis kann in mehreren Bereichen eine Krise sein: ein Krieg, der Menschen in die \
+    Flucht treibt, eine Pandemie, die eine Rezession bringt. Eine solche Krise wird mit der Krise \
+    erfasst, aus der sie folgt, und die Zählung je Ereignis lässt sie weg. Eine Wirtschaftskrise \
+    übernimmt die Verknüpfung der Ereignisse, nach denen sie benannt ist, also derer ihres \
+    ersten Jahres oder des Jahres davor; ein Ereignis später in der Reihe kann ihre ersten Jahre \
+    nicht verursacht haben.",
+    "Ein Jahrzehnt, das noch nicht vorüber ist, hat weniger Jahre: Krisen je Jahr vergleichen \
+    Jahrzehnte unterschiedlicher Länge. Ein Jahrzehnt, in dem ein Bereich erst ab einem späteren \
+    Jahr gezählt werden kann, wird in allen Bereichen ab diesem Jahr gezählt."]
+  assumptions := #[
+    "Die Regeln zählen Ereignisse, nicht, wie bedrohlich sie sich anfühlten oder wie präsent sie \
+    in den Nachrichten waren.",
+    "Jede Krise wiegt gleich viel: Ein einzelner Anschlag zählt so viel wie ein jahrelanger Krieg \
+    oder eine lange Inflation.",
+    "Ein Ereignis kann in mehreren Bereichen zählen; die Zählung je Ereignis steht neben der \
+    vollen Zählung.",
+    "Eine Krise dauert vom ersten bis zum letzten Jahr, das ihre Regel erfüllt, die Jahre \
+    dazwischen eingeschlossen, auch wenn sie sie nicht erfüllen.",
+    "Die Regeln wurden in Kenntnis der Ereignisse geschrieben: Eine Klausel, die nur ein \
+    Ereignis erfüllt, ist in den Ausschlüssen der Regel genannt."]
+
+/-- The model of crises at random in German. -/
+def crisesAtRandomDe : ModelText where
+  name := "Krisen nach dem Zufall"
+  summary := "Wie stark die Zahl eines Jahrzehnts schwanken würde, wenn Krisen unabhängig \
+    voneinander mit konstanter Rate kämen: die Spanne, in die eine Poisson-verteilte Zahl fällt."
+  description := #[
+    "Kämen Krisen unabhängig voneinander, in jedem Jahr mit derselben durchschnittlichen Rate, \
+    so folgte ihre Zahl in einer Spanne von Jahren einer Poisson-Verteilung mit dem Mittelwert \
+    Rate × Jahre. Die Spanne, in die sie in neun von zehn Fällen fällt, zeigt, wie weit sich \
+    Jahrzehnte allein durch Zufall unterscheiden können.",
+    "Eine Zahl außerhalb der Spanne ist für eine konstante Rate ungewöhnlich; eine Zahl innerhalb \
+    zeigt nicht, dass die Rate konstant war.",
+    "Ein Jahrzehnt, das ausgewählt wurde, weil es das krisenreichste war, ist nicht im Voraus \
+    ausgewählt: Von mehreren Jahrzehnten fällt wahrscheinlich eines aus seiner Spanne. Die \
+    fairere Prüfung ist die Wahrscheinlichkeit, dass das krisenreichste von allen die \
+    beobachtete Rate erreicht."]
+  formulas := #["P(k) = e^(−λ) λ^k ÷ k!, λ = Rate × Jahre",
+    "P(krisenreichstes ≥ r) = 1 − Π_i P(X_i < r × Jahre_i)"]
+  assumptions := #[
+    "Krisen sind unabhängig: Krisen, die auseinander hervorgehen, lassen die Zahlen stärker schwanken.",
+    "Die Rate ist der Durchschnitt über alle gezählten Jahrzehnte."]
+
+/-- The model of economic crises found in the data in German. -/
+def economicCrisisDe : ModelText where
+  name := "Wirtschaftskrisen aus den Daten"
+  summary := s!"Ein Jahr, in dem das reale BIP sank oder die Verbraucherpreise um \
+    {Catalog.inflationThreshold.toUInt64} % oder mehr stiegen, ist ein Jahr der Wirtschaftskrise."
+  description := #[
+    "Wirtschaftskrisen werden nicht aus einer Liste ausgewählt, sondern in zwei Reihen gefunden: \
+    dem Wachstum des realen BIP und dem Anstieg der Verbraucherpreise. Aufeinanderfolgende Jahre, \
+    die die Regel erfüllen, bilden eine Krise.",
+    "Eine Krise wird nach einem erfassten wirtschaftlichen Ereignis ihres ersten Jahres oder des \
+    Jahres davor benannt; ein Ereignis, das später in der Reihe kommt, wird nur erwähnt, denn es \
+    kann die Jahre vor ihm nicht erklären.",
+    "Die Reihen gelten bis 1990 für Westdeutschland und ab 1991 für Deutschland. Vor 1960 \
+    stammen sie aus den langen Reihen des Statistischen Bundesamts."]
+  formulas := #[s!"Krisenjahr ⇔ BIP-Wachstum < 0 ∨ Inflation ≥ \
+    {Catalog.inflationThreshold.toUInt64} %"]
+  parameters := #["Inflationsschwelle"]
+  parameterValues := #[s!"{Catalog.inflationThreshold.toUInt64} % im Jahr"]
+  assumptions := #[
+    "Ein Rückgang der Produktion jeder Größe zählt; eine Verlangsamung ohne Rückgang nicht.",
+    "Wirtschaftskrisen werden erst ab dem ersten Jahr mit beiden Reihen gezählt.",
+    "Die Inflationsschwelle ist eine Wahl: Die Analyse zeigt, wie viele Krisen andere Schwellen \
+    finden würden."]
+
 /-- The models in German. -/
 def textsDe : Array (String × ModelText) := #[
   ("pension-calculator", pensionCalculatorDe),
@@ -742,7 +823,10 @@ def textsDe : Array (String × ModelText) := #[
   ("synthetic-control", syntheticControlDe),
   ("ai-labour-market", aiLabourMarketDe),
   ("ai-labour-calibration", aiLabourCalibrationDe),
-  ("ai-value-chain", aiValueChainDe)]
+  ("ai-value-chain", aiValueChainDe),
+  ("crisis-rules", crisisRulesDe),
+  ("crises-at-random", crisesAtRandomDe),
+  ("economic-crisis", economicCrisisDe)]
 
 /-- The table of model texts of a language. -/
 def texts : Locale → Array (String × ModelText)

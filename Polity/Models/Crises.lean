@@ -81,17 +81,6 @@ namespace Crises
 /-- The year of an ISO 8601 date. -/
 def yearOf? (date : String) : Option Nat := (date.take 4).toNat?
 
-/-- The catalogued events that are crises by a rule other than the economy's. -/
-def catalogued (reforms : Array Reform) (through : Nat) : Array CrisisEpisode :=
-  reforms.filterMap fun r => do
-    let c ← r.crisis
-    guard (c.domain != .economy)
-    let first := c.firstYear.getD (← yearOf? r.date)
-    let last := if c.ongoing then max through (c.lastYear.getD first) else c.lastYear.getD first
-    return { id := r.id, domain := c.domain, title := r.title, firstYear := first,
-             lastYear := max first last, ongoing := c.ongoing, basis := c.basis,
-             events := #[r.id], linkedTo := c.linkedTo }
-
 private def fmt (v : Float) : String :=
   let r := (v * 10).round / 10
   let s := toString r.abs
@@ -101,23 +90,45 @@ private def fmt (v : Float) : String :=
     | _ => s
   if r < 0 then s!"−{s}" else s
 
-/-- Why a year is an economic crisis, or `none` if it is not one. -/
-def economicYear (growth inflation : Option Float) (threshold : Float) : Option String :=
-  let fell := growth.filter (· < 0) |>.map fun g => s!"GDP {fmt g}%"
-  let rose := inflation.filter (· ≥ threshold) |>.map fun i => s!"inflation {fmt i}%"
-  match fell, rose with
-  | some f, some r => some s!"{f}, {r}"
-  | some f, none => some f
-  | none, some r => some r
-  | none, none => none
+/-- The words the crises are written in: the titles and the reasons of the catalogued events,
+and how an economic crisis found in the series is named and why its years count. English by
+default. -/
+structure EpisodeWords where
+  /-- The title of a catalogued event. -/
+  title : Reform → String := (·.title)
+  /-- How a catalogued event meets the rule of its domain. -/
+  basis : Reform → Crisis → String := fun _ c => c.basis
+  recession : String := "Recession"
+  inflation : String := "Inflation"
+  recessionAndInflation : String := "Recession and inflation"
+  /-- Joins the titles of the events a crisis is named after. -/
+  titleSeparator : String := " and "
+  /-- An event later in the run, mentioned with its year. -/
+  later : String → Nat → String := fun t y => s!"{t} in {y}"
+  /-- The fall of GDP in a year. -/
+  gdpFell : Float → String := fun g => s!"GDP {fmt g}%"
+  /-- The rise of consumer prices in a year. -/
+  pricesRose : Float → String := fun i => s!"inflation {fmt i}%"
+
+/-- The catalogued events that are crises by a rule other than the economy's. -/
+def catalogued (reforms : Array Reform) (through : Nat) (words : EpisodeWords := {}) :
+    Array CrisisEpisode :=
+  reforms.filterMap fun r => do
+    let c ← r.crisis
+    guard (c.domain != .economy)
+    let first := c.firstYear.getD (← yearOf? r.date)
+    let last := if c.ongoing then max through (c.lastYear.getD first) else c.lastYear.getD first
+    return { id := r.id, domain := c.domain, title := words.title r, firstYear := first,
+             lastYear := max first last, ongoing := c.ongoing, basis := words.basis r c,
+             events := #[r.id], linkedTo := c.linkedTo }
 
 /-- The economic crises in the series: runs of consecutive years in which real GDP fell or
 consumer prices rose by `threshold` percent or more. The catalogued economic events from the year
 before such a run to its end are its events. It is named after those of them that fall in its
 first year or the year before, and takes their link to a crisis of another domain; an event that
 comes later in the run is only mentioned, for it cannot have caused the years before it. -/
-def economic (growth inflation : Option Series) (threshold : Float) (reforms : Array Reform) :
-    Array CrisisEpisode := Id.run do
+def economic (growth inflation : Option Series) (threshold : Float) (reforms : Array Reform)
+    (words : EpisodeWords := {}) : Array CrisisEpisode := Id.run do
   let years : Array Nat := (growth.toArray ++ inflation.toArray).flatMap fun s =>
     s.observations.map (·.period.year)
   let some first := years.min? | return #[]
@@ -125,30 +136,34 @@ def economic (growth inflation : Option Series) (threshold : Float) (reforms : A
   let value (s : Option Series) (y : Nat) := s.bind (·.annualValue? y)
   let names := reforms.filter fun r => r.crisis.any (·.domain == .economy)
   let mut out := #[]
-  let mut run : Array (Nat × String) := #[]
+  -- The years of the run, each with the fall of GDP and the rise of prices that make it count.
+  let mut run : Array (Nat × Option Float × Option Float) := #[]
   for y in (List.range (last + 2 - first)).map (· + first) do
-    match economicYear (value growth y) (value inflation y) threshold with
-    | some why => run := run.push (y, why)
-    | none =>
+    let fell := (value growth y).filter (· < 0)
+    let rose := (value inflation y).filter (· ≥ threshold)
+    if fell.isSome || rose.isSome then run := run.push (y, fell, rose)
+    else
       if let (some (a, _), some (b, _)) := (run[0]?, run.back?) then
         let during := names.filter fun r => (yearOf? r.date).any fun d => a ≤ d + 1 && d ≤ b
         let named := during.filter fun r => (yearOf? r.date).any (· ≤ a)
         let later := during.filter fun r => (yearOf? r.date).any (· > a)
         let span := if a == b then s!"{a}" else s!"{a}–{b}"
         let kind :=
-          if run.all (·.2.startsWith "inflation") then "Inflation"
-          else if run.any (·.2.startsWith "inflation") || run.any (·.2.contains ',') then
-            "Recession and inflation"
-          else "Recession"
+          if run.all (·.2.1.isNone) then words.inflation
+          else if run.any (·.2.2.isSome) then words.recessionAndInflation
+          else words.recession
         let mention := ", ".intercalate (later.map fun r =>
-          s!"{r.title} in {(yearOf? r.date).getD a}").toList
+          words.later (words.title r) ((yearOf? r.date).getD a)).toList
         let title :=
-          if !named.isEmpty then " and ".intercalate (named.map (·.title)).toList
+          if !named.isEmpty then words.titleSeparator.intercalate (named.map words.title).toList
           else if later.isEmpty then s!"{kind} {span}"
           else s!"{kind} {span} ({mention})"
+        let why (fell rose : Option Float) : String :=
+          ", ".intercalate ((fell.map words.gdpFell).toList ++ (rose.map words.pricesRose).toList)
         out := out.push { id := s!"economy-{a}", domain := .economy, title, firstYear := a,
                           lastYear := b, ongoing := false,
-                          basis := "; ".intercalate (run.map fun (y, w) => s!"{y}: {w}").toList,
+                          basis := "; ".intercalate (run.map fun (y, f, r) =>
+                            s!"{y}: {why f r}").toList,
                           events := during.map (·.id),
                           linkedTo := named.findSome? (·.crisis.bind (·.linkedTo)) }
       run := #[]
