@@ -200,7 +200,8 @@ def sentimentSide : Calc Quantity := do
   let s ← Calc.series focus "economic-sentiment"
   let o ← Calc.need "economic sentiment" s.observations.back?
   Calc.step (tr "Compared the latest value with 100, the long-run average by construction."
-    "Den letzten Wert mit 100 verglichen, dem langjährigen Durchschnitt nach Konstruktion.")
+    "Den letzten Wert mit 100 verglichen, dem langjährigen Durchschnitt, wie der Indikator \
+    gebildet ist.")
   return { value := o.value - 100, text := (if o.value < 100 then tr "below" "unter"
     else tr "above" "über").get (← Calc.locale) }
 
@@ -520,8 +521,8 @@ def answerTextDe (better worse neither : Array String) : String :=
   let improved := s!"{wordListIn .de better} {verb better "verbesserte" "verbesserten"} sich"
   let worsened := s!"{wordListIn .de worse} {verb worse "verschlechterte" "verschlechterten"} sich"
   let main := match better.isEmpty, worse.isEmpty with
-    | false, false => s!"Die Trends weisen nicht in dieselbe Richtung: {improved}, während \
-        {worsened}."
+    | false, false => s!"Die Trends weisen nicht in dieselbe Richtung: {improved}; dagegen \
+        {verb worse "verschlechterte" "verschlechterten"} sich {wordListIn .de worse}."
     | false, true => s!"Die Trends weisen in dieselbe Richtung: {improved}."
     | true, false => s!"Die Trends weisen in dieselbe Richtung: {worsened}."
     | true, true => "Keiner der Trends zählt als Verbesserung oder Verschlechterung."

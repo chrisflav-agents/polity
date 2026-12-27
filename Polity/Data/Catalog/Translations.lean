@@ -686,18 +686,18 @@ def healthIndicatorsDe : Array (String × IndicatorText) := #[
       description := "Pflegekräfte, die Patienten versorgen, je 100.000 Einwohner.",
       unit := "je 100.000" })]
 
-/-- A mean score of PISA in German. -/
-private def pisaDe (id subject : String) : String × IndicatorText :=
+/-- A mean score of PISA in German: the subject, and the subject after "in" (`im Lesen`). -/
+private def pisaDe (id subject inSubject : String) : String × IndicatorText :=
   (id, { name := s!"PISA {subject}",
-         description := s!"Durchschnittliche Punktzahl der 15-Jährigen in {subject} in den \
+         description := s!"Durchschnittliche Punktzahl der 15-Jährigen {inSubject} in den \
            PISA-Tests der OECD, die alle drei Jahre stattfinden (2022 ein Jahr später). Die OECD \
            hat die Skala so festgelegt, dass ihre Mitglieder im Durchschnitt 500 Punkte erreichten.",
          unit := "PISA-Punkte" })
 
-/-- The share of low achievers in a subject of PISA in German. -/
-private def lowAchieversDe (id subject : String) : String × IndicatorText :=
-  (id, { name := s!"Leistungsschwache Schüler in {subject}",
-         description := s!"Anteil der 15-Jährigen unter Kompetenzstufe 2 in {subject} bei PISA: \
+/-- The share of low achievers in a subject of PISA in German, the subject after "in". -/
+private def lowAchieversDe (id inSubject : String) : String × IndicatorText :=
+  (id, { name := s!"Leistungsschwache Schüler {inSubject}",
+         description := s!"Anteil der 15-Jährigen unter Kompetenzstufe 2 {inSubject} bei PISA: \
            Sie können das Gelernte in einfachen Alltagssituationen nicht anwenden.",
          unit := "%" })
 
@@ -813,12 +813,12 @@ def societyIndicatorsDe : Array (String × IndicatorText) := #[
         erwartet.",
       unit := "Saldo der Antworten, Punkte" }),
   -- Education
-  pisaDe "pisa-maths" "Mathematik",
-  pisaDe "pisa-reading" "Lesen",
-  pisaDe "pisa-science" "Naturwissenschaften",
-  lowAchieversDe "pisa-low-maths" "Mathematik",
-  lowAchieversDe "pisa-low-reading" "Lesen",
-  lowAchieversDe "pisa-low-science" "Naturwissenschaften",
+  pisaDe "pisa-maths" "Mathematik" "in Mathematik",
+  pisaDe "pisa-reading" "Lesen" "im Lesen",
+  pisaDe "pisa-science" "Naturwissenschaften" "in den Naturwissenschaften",
+  lowAchieversDe "pisa-low-maths" "in Mathematik",
+  lowAchieversDe "pisa-low-reading" "im Lesen",
+  lowAchieversDe "pisa-low-science" "in den Naturwissenschaften",
   ("early-leavers",
     { name := "Frühe Schul- und Ausbildungsabgänger",
       description := "Anteil der 18- bis 24-Jährigen, die höchstens einen Abschluss der \
