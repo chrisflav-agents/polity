@@ -787,8 +787,8 @@ def unfrozenAfterBreak : Calc Quantity := do
       at all: {andList names}."
   let de := if n == 0 then "Keiner Reihe der kommenden Reformen fehlt wegen eines Bruchs ein Trend."
     else s!"{countDe} {if n == 1 then "Reihe" else "Reihen"} der kommenden Reformen \
-      {if n == 1 then "hat" else "haben"} seit einem Bruch zu wenige Beobachtungen für überhaupt \
-      einen Trend: {andList names (l := .de)}."
+      {if n == 1 then "hat" else "haben"} seit einem Bruch zu wenige Beobachtungen, um überhaupt \
+      einen Trend anzupassen: {andList names (l := .de)}."
   return { value := n.toFloat, decimals := 0, text := (tr en de).get l }
 
 /-- Fewer observations than this make a trend uncertain (`Polity.evaluate` notes it). -/
