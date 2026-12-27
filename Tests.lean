@@ -2251,7 +2251,8 @@ def i18n (s : Suite) : IO Unit := do
           t.expectations.size == r.expectations.size &&
           (r.expectations.zip t.expectations).all (fun (x, e) =>
             e.moreSources.size == x.moreSources.size && (x.size.isSome || e.size.isEmpty)) &&
-          (r.crisis.isNone || !t.basis.isEmpty))
+          (!t.title.isEmpty || Catalog.DE.crisesDe.any (·.1 == r.id)) &&
+          (r.crisis.isNone || !t.basis.isEmpty || Catalog.DE.crisesDe.any (·.1 == r.id)))
   for (id, _) in Catalog.reformTexts .de do
     s.check s!"German reform {id} is in the catalog" (Catalog.reforms.any (·.id == id))
   for m in #[Models.pensionCalculator, Models.versorgungsanstalt, Models.costPerOldPerson,
@@ -2338,7 +2339,7 @@ def i18n (s : Suite) : IO Unit := do
     | some e, some g =>
       s.check "the German reading of net migration after the refugee arrivals"
         (g.value == e.value && numbersIn .de g.text == numbersIn .en e.text &&
-          g.text.startsWith "Nach dem Ereignis lag die Reihe „Wanderungssaldo“ im Durchschnitt " &&
+          g.text.startsWith "Nach dem Ereignis lag die Reihe „Wanderungssaldo“ im Mittel " &&
           (g.text.splitOn " über dem Durchschnitt ").length ==
             (e.text.splitOn " above the average ").length)
         s!"{e.text} / {g.text}"
