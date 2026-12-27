@@ -174,8 +174,8 @@ def indicatorsDe : Array (String × IndicatorText) := #[
                              Jahren.",
                            unit := "je 100 von 15 bis 64 Jahren" }),
   ("old-age-relative-income", { name := "Relatives Einkommen der Menschen ab 66",
-                                description := "Einkommen nach Steuern und Sozialleistungen, nach \
-                                  der Haushaltsgröße gewichtet, der Menschen ab 66 Jahren, als \
+                                description := "Einkommen nach Steuern und Sozialleistungen, \
+                                  bedarfsgewichtet, der Menschen ab 66 Jahren, als \
                                   Anteil an dem der gesamten Bevölkerung.",
                                 unit := "% des Einkommens der Bevölkerung" }),
   ("median-income-oecd", { name := "Medianeinkommen (OECD)",
@@ -237,6 +237,151 @@ def indicatorsDe : Array (String × IndicatorText) := #[
                       ausländischer Unternehmen und der Löhne der Grenzpendler, zuzüglich der \
                       Einkommen, die aus dem Ausland zufließen.",
                     unit := "Landeswährung" })]
+
+/-- The indicators of the labour market, wages and poverty in German, as Destatis, the
+Bundesagentur für Arbeit, Eurostat and the OECD name them. -/
+def labourIndicatorsDe : Array (String × IndicatorText) := #[
+  ("employment-rate-lfs",
+    { name := "Erwerbstätigenquote (15–64, Arbeitskräfteerhebung)",
+      description := "Erwerbstätige im Alter von 15 bis 64 Jahren als Anteil an allen Personen \
+        dieses Alters, aus der Arbeitskräfteerhebung jedes Landes, wie die OECD sie harmonisiert. \
+        Als erwerbstätig zählt, wer in der Berichtswoche mindestens eine Stunde gearbeitet hat; \
+        ein Minijob zählt daher so viel wie eine Vollzeitstelle.",
+      unit := "%" }),
+  ("unemployment-rate-lfs",
+    { name := "Erwerbslosenquote (15–64, Arbeitskräfteerhebung)",
+      description := "Erwerbslose im Alter von 15 bis 64 Jahren als Anteil an den Erwerbspersonen \
+        dieses Alters, nach der Definition der ILO, aus der Arbeitskräfteerhebung jedes Landes, \
+        wie die OECD sie harmonisiert; für Deutschland der Mikrozensus, der 2005 auf eine über \
+        das ganze Jahr verteilte Erhebung umgestellt wurde.",
+      unit := "%" }),
+  ("unemployment-rate-long",
+    { name := "Registrierte Arbeitslosenquote",
+      description := "Registrierte Arbeitslose als Anteil an den abhängigen zivilen \
+        Erwerbspersonen (Bundesagentur für Arbeit): bis 1990 Westdeutschland, bis 1958 ohne das \
+        Saarland; ab 1991 Deutschland. Höher als die Erwerbslosenquote nach der ILO, die auf \
+        einer Befragung beruht.",
+      unit := "%" }),
+  ("registered-unemployed",
+    { name := "Registrierte Arbeitslose",
+      description := "Bei der öffentlichen Arbeitsverwaltung arbeitslos gemeldete Personen, \
+        Jahresdurchschnitt, in Tausend (OECD, für Deutschland nach der Bundesagentur für Arbeit). \
+        Ab 2005 zählen in Deutschland die erwerbsfähigen Bezieher von Arbeitslosengeld II mit, \
+        von denen viele zuvor Sozialhilfe bezogen hatten und nicht arbeitslos gemeldet waren.",
+      unit := "Tausend" }),
+  ("long-term-unemployment-share",
+    { name := "Langzeitarbeitslose",
+      description := "Personen, die seit einem Jahr oder länger arbeitslos sind, als Anteil an \
+        allen Arbeitslosen, aus der Arbeitskräfteerhebung (OECD).",
+      unit := "% der Arbeitslosen" }),
+  ("hours-per-worker",
+    { name := "Arbeitsstunden je Erwerbstätigen",
+      description := "Durchschnittlich tatsächlich geleistete Arbeitsstunden im Jahr je \
+        Erwerbstätigen, Arbeitnehmer und Selbstständige, aus den Volkswirtschaftlichen \
+        Gesamtrechnungen oder der Arbeitskräfteerhebung (OECD). Mehr Teilzeitarbeit senkt sie, \
+        ohne dass jemand in seiner Stelle weniger arbeitet.",
+      unit := "Stunden im Jahr" }),
+  ("minijobs",
+    { name := "Minijobs",
+      description := "Ausschließlich geringfügig entlohnte Beschäftigte (Verdienst bis zu einer \
+        Grenze, ab April 2003 400 € im Monat, ohne eigene Sozialbeiträge der Beschäftigten), am \
+        30. Juni, in Tausend (Bundesagentur für Arbeit). Die Tabelle beginnt im Juni 2003, nach \
+        der Minijob-Reform vom April 2003.",
+      unit := "Tausend" }),
+  ("agency-workers",
+    { name := "Leiharbeitnehmer",
+      description := "Leiharbeitnehmer Ende Juni, in Tausend (Bundesagentur für Arbeit): bis 2012 \
+        aus den Meldungen der Verleiher, ab 2013 aus der Beschäftigungsstatistik, die jeden \
+        Leiharbeitnehmer kennzeichnet.",
+      unit := "Tausend" }),
+  ("jobs-social-insurance",
+    { name := "Sozialversicherungspflichtig Beschäftigte",
+      description := "Sozialversicherungspflichtig Beschäftigte am 30. Juni, in Tausend \
+        (Bundesagentur für Arbeit), nach der Revision von 2014 bis 1999 zurückgerechnet.",
+      unit := "Tausend" }),
+  ("registered-vacancies",
+    { name := "Gemeldete Arbeitsstellen",
+      description := "Bei der öffentlichen Arbeitsverwaltung gemeldete offene Stellen, \
+        Jahresdurchschnitt, in Tausend (OECD, für Deutschland nach der Bundesagentur für Arbeit). \
+        Die Betriebe melden ihr nur einen Teil ihrer offenen Stellen, in Deutschland etwa die \
+        Hälfte.",
+      unit := "Tausend" }),
+  ("earnings-p90-p10",
+    { name := "Verdienste, 90. zu 10. Perzentil",
+      description := "Der Bruttoverdienst der vollzeitbeschäftigten Person am 90. Perzentil \
+        geteilt durch den der Person am 10. Perzentil (Verdienstdatenbank der OECD). Teilzeit- \
+        und Minijob-Beschäftigte sind nicht erfasst.",
+      unit := "Verhältnis" }),
+  ("earnings-p50-p10",
+    { name := "Verdienste, Median zu 10. Perzentil",
+      description := "Der Bruttoverdienst der vollzeitbeschäftigten Person in der Mitte (Median) \
+        geteilt durch den der Person am 10. Perzentil (Verdienstdatenbank der OECD): wie weit das \
+        untere Ende unter der Mitte liegt.",
+      unit := "Verhältnis" }),
+  ("earnings-p90-p50",
+    { name := "Verdienste, 90. Perzentil zu Median",
+      description := "Der Bruttoverdienst der vollzeitbeschäftigten Person am 90. Perzentil \
+        geteilt durch den der Person in der Mitte (Median) (Verdienstdatenbank der OECD): wie \
+        weit das obere Ende über der Mitte liegt.",
+      unit := "Verhältnis" }),
+  ("low-pay-incidence",
+    { name := "Vollzeitbeschäftigte mit Niedriglohn",
+      description := "Vollzeitbeschäftigte, die weniger als zwei Drittel des Medians der \
+        Bruttoverdienste der Vollzeitbeschäftigten verdienen, als Anteil an allen \
+        Vollzeitbeschäftigten (Verdienstdatenbank der OECD). Teilzeit- und \
+        Minijob-Beschäftigte sind nicht erfasst, anders als beim Niedriglohnanteil der \
+        Verdienststrukturerhebung.",
+      unit := "% der Vollzeitbeschäftigten" }),
+  ("low-wage-share",
+    { name := "Beschäftigte mit Niedriglohn",
+      description := "Anteil der Beschäftigten, die weniger als zwei Drittel des nationalen \
+        Medians des Bruttostundenverdiensts verdienen, aus der Verdienststrukturerhebung, die \
+        alle vier Jahre stattfindet.",
+      unit := "% der Beschäftigten" }),
+  ("real-average-wage",
+    { name := "Durchschnittlicher Jahreslohn, real",
+      description := "Durchschnittlicher Bruttojahreslohn je Vollzeitäquivalent in der \
+        Gesamtwirtschaft, in US-Dollar zu konstanten Preisen und Kaufkraftparitäten des letzten \
+        Basisjahres der OECD, sodass sich Jahre wie Länder vergleichen lassen.",
+      unit := "USD, konstante Preise und KKP" }),
+  ("bargaining-coverage",
+    { name := "Tarifbindung",
+      description := "Beschäftigte, für die ein Tarifvertrag gilt, als Anteil an allen \
+        Beschäftigten mit dem Recht auf Tarifverhandlungen (Datenbank ICTWSS von OECD und AIAS).",
+      unit := "% der Beschäftigten" }),
+  ("poverty-risk-rate",
+    { name := "Armutsgefährdungsquote",
+      description := "Anteil der Menschen, deren Einkommen nach Steuern und Sozialleistungen, \
+        bedarfsgewichtet, unter 60 % des nationalen Medians liegt.",
+      unit := "%" }),
+  ("poverty-rate-unemployed",
+    { name := "Armutsgefährdungsquote der Arbeitslosen",
+      description := "Anteil der Menschen ab 16 Jahren, die im Vorjahr überwiegend arbeitslos \
+        waren und deren Einkommen nach Steuern und Sozialleistungen, \
+        bedarfsgewichtet, unter 60 % des nationalen Medians liegt. Bis 2001 aus dem Europäischen \
+        Haushaltspanel, ab 2005 aus EU-SILC; für Deutschland veröffentlicht Eurostat nur einige \
+        Jahre von EU-SILC nach dem Erwerbsstatus.",
+      unit := "%" }),
+  ("involuntary-part-time",
+    { name := "Unfreiwillige Teilzeit",
+      description := "Personen, die in Teilzeit arbeiten, weil sie keine Vollzeitstelle finden \
+        konnten, als Anteil an allen Teilzeitbeschäftigten, aus der Arbeitskräfteerhebung (OECD).",
+      unit := "% der Teilzeitbeschäftigten" }),
+  ("exports-share",
+    { name := "Exporte",
+      description := "Exporte von Waren und Dienstleistungen als Anteil am BIP (Weltbank, aus den \
+        Volkswirtschaftlichen Gesamtrechnungen).",
+      unit := "% des BIP" }),
+  ("working-age-share",
+    { name := "Menschen im erwerbsfähigen Alter",
+      description := "Menschen im Alter von 15 bis 64 Jahren als Anteil an der gesamten \
+        Bevölkerung (Weltbank).",
+      unit := "% der Bevölkerung" }),
+  ("employment-rate-60-64",
+    { name := "Erwerbstätigenquote (60–64)",
+      description := "Erwerbstätige im Alter von 60 bis 64 Jahren als Anteil an allen Personen \
+        dieses Alters.",
+      unit := "%" })]
 
 /-- The countries' names in German. -/
 def countriesDe : Array (String × String) := #[
@@ -544,7 +689,7 @@ def healthIndicatorsDe : Array (String × IndicatorText) := #[
 /-- The table of indicator texts of a language. -/
 def indicatorTexts : Locale → Array (String × IndicatorText)
   | .en => #[]
-  | .de => indicatorsDe ++ healthIndicatorsDe
+  | .de => indicatorsDe ++ labourIndicatorsDe ++ healthIndicatorsDe
 
 /-- The table of country names of a language. -/
 def countryNames : Locale → Array (String × String)

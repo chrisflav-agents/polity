@@ -249,17 +249,17 @@ def evaluation (s : Suite) : IO Unit := do
     (approx (Period.annual 2015).endpoint 2016 && approx (Period.quarter 2015 1).endpoint 2015.25)
   let census := annualSeries "population" [(2010, 81.8), (2011, 80.3), (2012, 80.4)]
   let source : Link := { label := "", url := "" }
-  let census2011 : SeriesBreak := ⟨"DE", "population", .annual 2011, "", source⟩
+  let census2011 : SeriesBreak := ⟨"DE", "population", .annual 2011, "", source, "", ""⟩
   let marked := census.withBreaks #[census2011]
   s.check "a recorded break is flagged"
     (marked.observations.map (·.isBreak) == #[false, true, false])
   -- A break in 2005 of a series with no observation from 2002 to 2008: the first one after it,
   -- 2009, is flagged, so that the years on either side are not read as comparable.
   let gapped := annualSeries "population" [(2001, 34), (2009, 61.9), (2015, 69)]
-  let inGap : SeriesBreak := ⟨"DE", "population", .annual 2005, "", source⟩
+  let inGap : SeriesBreak := ⟨"DE", "population", .annual 2005, "", source, "", ""⟩
   s.check "a break in a gap of the series flags the first observation after it"
     ((gapped.withBreaks #[inGap]).observations.map (·.isBreak) == #[false, true, false])
-  let after : SeriesBreak := ⟨"DE", "population", .annual 2016, "", source⟩
+  let after : SeriesBreak := ⟨"DE", "population", .annual 2016, "", source, "", ""⟩
   s.check "a break after the last observation flags none"
     ((gapped.withBreaks #[after]).observations.map (·.isBreak) == #[false, false, false])
   -- Steady growth of 5% a year: on track for constant growth, above a straight line.
@@ -2234,12 +2234,12 @@ def i18n (s : Suite) : IO Unit := do
       s.check s!"German model {id} is not marked" (Models.localize .de m).fallback.isNone
   for m in #[Models.pensionCalculator, Models.versorgungsanstalt, Models.costPerOldPerson,
       Models.costFrontier, Models.lifeCycle, Models.wageBillReturn, Models.median, Models.realPrices,
-      Models.indexNumbers, Models.healthRegression, Models.highPerformers, Models.spendingInWages] do
+      Models.indexNumbers, Models.syntheticControl, Models.healthRegression, Models.highPerformers, Models.spendingInWages] do
     s.check s!"the model {m.id} is translated" (Models.textsDe.any (·.1 == m.id))
   -- The German pages: the same figures and numbers as the English ones, and every word of them
   -- translated.
   let (data, _) ← Store.load "data"
-  for slug in ["pension-calculator", "pensions", "living-standards", "health"] do
+  for slug in ["pension-calculator", "pensions", "living-standards", "agenda-2010", "health"] do
     let some (en, de) ← germanPages s data slug | pure ()
     let differ := Site.numbersDiffer .de en de
     s.check s!"the German page {slug} has the English numbers" differ.isEmpty
@@ -2290,6 +2290,33 @@ def i18n (s : Suite) : IO Unit := do
       s.check "the German spread of incomes moves as the English one"
         (g.value == e.value && german.lookup e.text == some g.text) s!"{e.text} / {g.text}"
     | _, _ => s.check "the living standards quote the change of the spread" false
+  if let some (en, de) ← germanPages s data "agenda-2010" then
+    match quantity en "Polity.Analyses.Agenda2010.employmentWeights",
+        quantity de "Polity.Analyses.Agenda2010.employmentWeights" with
+    | some e, some g =>
+      -- The donors of the twin in German, in the dative the text puts them in ("aus …"), with
+      -- the English weights.
+      s.check "the German donors of the synthetic Germany carry the English weights"
+        (numbersIn .de g.text == numbersIn .en e.text && (g.text.splitOn " %").length ==
+          (e.text.splitOn "%").length && (g.text.splitOn " und ").length == 2 &&
+          (g.text.splitOn "Frankreich").length == (e.text.splitOn "France").length)
+        s!"{e.text} / {g.text}"
+    | _, _ => s.check "the Agenda 2010 analysis names the donors of its twin" false
+    match quantity en "Polity.Analyses.Agenda2010.employmentRank",
+        quantity de "Polity.Analyses.Agenda2010.employmentRank" with
+    | some e, some g =>
+      s.check "the German rank of Germany's employment among the placebos"
+        (g.value == e.value && g.text == e.text.replace " of " " von ") s!"{e.text} / {g.text}"
+    | _, _ => s.check "the Agenda 2010 analysis ranks Germany among the placebos" false
+    -- The year the text gives for the latest low pay is the year its value is taken in.
+    for (lang, p, inYear) in [("en", en, fun (y : String) => s!" in {y}."), ("de", de, fun (y : String) => s!" im Jahr {y} ")] do
+      let step := ((p.values.find? (·.name == "Polity.Analyses.Agenda2010.lowPayLong")).bind
+        (·.trace.steps[0]?)).map (·.description : Step → String)
+      match quantity p "Polity.Analyses.Agenda2010.lowPayLongYear", step with
+      | some y, some d =>
+        s.check s!"the year of the latest low pay is the year of its value ({lang})"
+          ((d.splitOn (inYear y.text)).length == 2) s!"{y.text} / {d}"
+      | _, _ => s.check "the Agenda 2010 analysis gives the year of the latest low pay" false
 
 def main : IO UInt32 := do
   let s : Suite := { passed := ← IO.mkRef 0, failed := ← IO.mkRef #[] }
