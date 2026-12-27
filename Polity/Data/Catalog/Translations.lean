@@ -383,6 +383,146 @@ def labourIndicatorsDe : Array (String × IndicatorText) := #[
         dieses Alters.",
       unit := "%" })]
 
+/-- The indicators the reforms and events are read against, in German. -/
+def reformIndicatorsDe : Array (String × IndicatorText) := #[
+  ("gdp-growth",
+    { name := "BIP-Wachstum",
+      description := "Jährliche Veränderung des Bruttoinlandsprodukts, preisbereinigt. Vor 1961 \
+        aus den langen Reihen von Destatis für Westdeutschland, in Preisen von 1991.",
+      unit := "%" }),
+  ("inflation",
+    { name := "Inflation",
+      description := "Jährliche Veränderung der Verbraucherpreise. Vor 1960 aus den langen Reihen \
+        von Destatis für Westdeutschland: der Preisindex für die Lebenshaltung von \
+        4-Personen-Arbeitnehmerhaushalten, vor 1962 der einzige Index.",
+      unit := "%" }),
+  ("military-expenditure",
+    { name := "Militärausgaben",
+      description := "Militärausgaben als Anteil am BIP (SIPRI): was der Staat für seine \
+        Streitkräfte ausgibt, ein Maß dafür, wie bedroht er sich fühlte.",
+      unit := "% des BIP" }),
+  ("gdp-per-capita",
+    { name := "BIP je Einwohner",
+      description := "Bruttoinlandsprodukt je Einwohner, in US-Dollar zu Preisen von 2015.",
+      unit := "USD (Preise von 2015)" }),
+  ("unemployment-rate",
+    { name := "Erwerbslosenquote",
+      description := "Erwerbslose als Anteil an allen Erwerbspersonen, nach der Definition und \
+        Schätzung der ILO.",
+      unit := "%" }),
+  ("youth-unemployment-rate",
+    { name := "Jugenderwerbslosenquote",
+      description := "Erwerbslose im Alter von 15–24 Jahren als Anteil an allen Erwerbspersonen \
+        dieses Alters.",
+      unit := "%" }),
+  ("employment-rate",
+    { name := "Erwerbstätigenquote (20–64)",
+      description := "Erwerbstätige im Alter von 20–64 Jahren als Anteil an allen Personen \
+        dieses Alters.",
+      unit := "%" }),
+  ("employment-rate-65-69",
+    { name := "Erwerbstätigenquote (65–69)",
+      description := "Erwerbstätige im Alter von 65 bis 69 Jahren als Anteil an allen Personen \
+        dieses Alters.",
+      unit := "%" }),
+  ("female-labour-participation",
+    { name := "Erwerbsbeteiligung von Frauen",
+      description := "Frauen ab 15 Jahren, die erwerbstätig oder erwerbslos sind, als Anteil an \
+        allen Frauen dieses Alters.",
+      unit := "%" }),
+  ("minimum-wage",
+    { name := "Mindestlohn",
+      description := "Der gesetzliche Mindestlohn je Monat, in Euro (jeweilige Preise); \
+        zweimal im Jahr veröffentlicht.",
+      unit := "EUR im Monat" }),
+  ("severe-deprivation-rate",
+    { name := "Erhebliche materielle und soziale Entbehrung",
+      description := "Anteil der Menschen, die sich mindestens sieben von dreizehn Dingen nicht \
+        leisten können, die die EU für ein angemessenes Leben als notwendig ansieht.",
+      unit := "%" }),
+  ("gini", { name := "Gini-Index der Einkommen",
+             description := "Ungleichheit der Einkommen (0 = alle haben gleich viel, 100 = einer \
+               hat alles), Schätzung der Weltbank.",
+             unit := "Index" }),
+  ("house-prices", { name := "Häuserpreisindex",
+                     description := "Preise aller von Haushalten gekauften Wohnimmobilien, \
+                       2015 = 100.",
+                     unit := "Index, 2015 = 100" }),
+  ("government-debt",
+    { name := "Staatsschulden",
+      description := "Bruttoschulden aller staatlichen Ebenen ohne ihre Schulden untereinander \
+        (Maastricht-Abgrenzung), als Anteil am BIP.",
+      unit := "% des BIP" }),
+  ("government-balance",
+    { name := "Finanzierungssaldo des Staates",
+      description := "Überschuss (+) oder Defizit (−) aller staatlichen Ebenen, als Anteil am BIP.",
+      unit := "% des BIP" }),
+  ("tax-revenue",
+    { name := "Steuereinnahmen des Zentralstaats",
+      description := "An den Zentralstaat gezahlte Steuern als Anteil am BIP: ohne die Steuern \
+        der Länder und Gemeinden und ohne Sozialbeiträge, daher weit unter der Steuerquote des \
+        Staates insgesamt.",
+      unit := "% des BIP, nur Zentralstaat" }),
+  ("population",
+    { name := "Bevölkerung",
+      description := "Die im Land lebenden Menschen, geschätzt zur Jahresmitte. Polity teilt \
+        andere Reihen durch sie, um sie je Einwohner zu zeigen.",
+      unit := "Personen" }),
+  ("fertility-rate",
+    { name := "Geburtenrate",
+      description := "Die Zahl der Kinder, die eine Frau bekäme, wenn sie in jedem Alter ihrer \
+        fruchtbaren Jahre Kinder mit der diesjährigen Rate dieses Alters bekäme \
+        (zusammengefasste Geburtenziffer).",
+      unit := "Kinder je Frau" }),
+  ("net-migration",
+    { name := "Wanderungssaldo",
+      description := "Zuzüge abzüglich Fortzüge im Jahr, wie die nationalen statistischen Ämter \
+        sie zählen (Eurostat: Einwanderung abzüglich Auswanderung). Für Länder, die Eurostat \
+        nicht erfasst, der Wert der Weltbank, der für die letzten Jahre eine Schätzung der World \
+        Population Prospects der Vereinten Nationen ist.",
+      unit := "Personen" }),
+  ("health-expenditure",
+    { name := "Gesundheitsausgaben",
+      description := "Laufende Gesundheitsausgaben, öffentliche und private, als Anteil am BIP.",
+      unit := "% des BIP" }),
+  ("out-of-pocket-health",
+    { name := "Selbst gezahlte Gesundheitsausgaben",
+      description := "Gesundheitsausgaben, die die Haushalte selbst zahlen, als Anteil an den \
+        laufenden Gesundheitsausgaben.",
+      unit := "% der Gesundheitsausgaben" }),
+  ("pension-expenditure",
+    { name := "Öffentliche Ausgaben für Altersrenten",
+      description := "Ausgaben aller staatlichen Ebenen für das Alter (COFOG 10.2), als Anteil \
+        am BIP.",
+      unit := "% des BIP" }),
+  ("poverty-rate-families",
+    { name := "Armutsgefährdungsquote der Haushalte mit Kindern",
+      description := "Anteil der Menschen in Haushalten mit abhängigen Kindern, die \
+        armutsgefährdet sind.",
+      unit := "%" }),
+  ("poverty-rate-childless",
+    { name := "Armutsgefährdungsquote der Haushalte ohne Kinder",
+      description := "Anteil der Menschen in Haushalten ohne abhängige Kinder, die \
+        armutsgefährdet sind.",
+      unit := "%" }),
+  ("poverty-rate-65plus",
+    { name := "Armutsgefährdungsquote ab 65 Jahren",
+      description := "Anteil der Menschen ab 65 Jahren, die armutsgefährdet sind.",
+      unit := "%" }),
+  ("co2-per-capita",
+    { name := "CO₂-Emissionen je Einwohner",
+      description := "Kohlendioxidausstoß je Einwohner, ohne Landnutzung.",
+      unit := "t CO₂ je Einwohner" }),
+  ("renewable-energy-share",
+    { name := "Anteil erneuerbarer Energien",
+      description := "Erneuerbare Energien als Anteil am gesamten Endenergieverbrauch.",
+      unit := "%" }),
+  ("renewable-heating",
+    { name := "Erneuerbare Energien für Wärme und Kälte",
+      description := "Erneuerbare Energien als Anteil an der für Heizen und Kühlen verbrauchten \
+        Energie.",
+      unit := "%" })]
+
 /-- The countries' names in German. -/
 def countriesDe : Array (String × String) := #[
   ("DE", "Deutschland"), ("AT", "Österreich"), ("AU", "Australien"), ("BE", "Belgien"),
@@ -689,7 +829,7 @@ def healthIndicatorsDe : Array (String × IndicatorText) := #[
 /-- The table of indicator texts of a language. -/
 def indicatorTexts : Locale → Array (String × IndicatorText)
   | .en => #[]
-  | .de => indicatorsDe ++ labourIndicatorsDe ++ healthIndicatorsDe
+  | .de => indicatorsDe ++ labourIndicatorsDe ++ healthIndicatorsDe ++ reformIndicatorsDe
 
 /-- The table of country names of a language. -/
 def countryNames : Locale → Array (String × String)

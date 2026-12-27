@@ -284,6 +284,14 @@ def freeze (reform : Reform) (indicator transforms today : String) (window : Nat
   return { reform := reform.id, indicator, transforms, unit := series.unit, frozenAt := today,
            dataUntil := last.period, fittedBefore := known, trend }
 
+/-- Periods in German with their preposition: `im Jahr 2005`, `in den Jahren 2005 und 2011`,
+`im Zeitraum 2005-Q1`, each written by `text` (by default as it is). -/
+def periodsAtDe (ps : Array Period) (text : Period → String := toString) : String :=
+  let annual := ps.all fun p => p matches .annual _
+  let items := wordListIn .de (ps.map text)
+  if ps.size == 1 then (if annual then "im Jahr " else "im Zeitraum ") ++ items
+  else (if annual then "in den Jahren " else "in den Zeiträumen ") ++ items
+
 /-- Evaluate `reform` against a series of one indicator after the transforms `transforms`, with
 the trend model `model`, or `suggested` if none is asked for. A frozen `baseline` replaces the
 fit, and its model the choice. Other reforms overlap if they name one of `related`, by default
@@ -408,21 +416,17 @@ def evaluate (reform : Reform) (indicator transforms : String) (window : Nat)
     if let some first := preObs[0]? then
       notes := notes.push <| say s!"A break is marked in the series in {first.period}: the trend \
         is fitted only to the years from then on."
-        s!"Für {first.period} ist in der Reihe ein Bruch gekennzeichnet: Der Trend wird nur an \
-        die Jahre von da an angepasst."
+        s!"In der Reihe ist {periodsAtDe #[first.period]} ein Bruch gekennzeichnet: Der Trend \
+        wird nur an die Jahre von da an angepasst."
   let periods (ps : Array Period) := match (ps.toList.map toString).reverse with
     | [] => ""
     | [p] => p
     | last :: rest => ", ".intercalate rest.reverse ++ " and " ++ last
-  -- In German: "ein Bruch für 2005", "Brüche für 2005 und 2011".
-  let breaksDe (ps : Array Period) : String :=
-    if ps.size == 1 then s!"ein Bruch für {ps[0]!}"
-    else s!"Brüche für {wordListIn .de (ps.map toString)}"
   let markedDe (ps : Array Period) : String :=
-    s!"In der Reihe {if ps.size == 1 then "ist" else "sind"} {breaksDe ps} gekennzeichnet"
+    s!"In der Reihe {if ps.size == 1 then "ist ein Bruch" else "sind Brüche"} {periodsAtDe ps} \
+      gekennzeichnet"
   let acrossDe (ps : Array Period) : String :=
-    if ps.size == 1 then s!"über einen Bruch der Reihe für {ps[0]!} hinweg"
-    else s!"über Brüche der Reihe für {wordListIn .de (ps.map toString)} hinweg"
+    s!"über {if ps.size == 1 then "einen Bruch" else "Brüche"} der Reihe {periodsAtDe ps} hinweg"
   if let some b := baseline then
     if let (some first, some across) := (b.firstFrozenAt, b.refrozenAcross) then
       notes := notes.push <| say s!"A trend fixed on {first} was fitted across a break in the \

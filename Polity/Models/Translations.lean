@@ -322,6 +322,58 @@ def realPricesDe : ModelText where
   formulas := #["realer Wert(t) = Wert(t) × VPI(Basis) ÷ VPI(t)"]
   assumptions := #["Unterjährige Reihen werden mit dem Jahresindex ihres Jahres bereinigt."]
 
+/-- A reform against the trend before it, in German. -/
+def trendEvaluationDe : ModelText where
+  name := "Reform gegen den Trend davor"
+  summary := "Ein an die Jahre vor einer Reform angepasster Trend, mit seinem \
+    95-%-Prognoseintervall fortgeschrieben: was die Reihe wahrscheinlich getan hätte, wenn sich \
+    nichts geändert hätte."
+  description := #[
+    "Ein Trend wird nach der Methode der kleinsten Quadrate an die Beobachtungen der Jahre \
+    angepasst, bevor die Reform in Kraft trat, oder bevor sie angekündigt wurde, wenn man sich \
+    von da an auf sie einstellen konnte. Er wird über die Jahre danach fortgeschrieben, mit dem \
+    95-%-Prognoseintervall der Anpassung: dem Bereich, in den eine neue Beobachtung 95 von \
+    100 Malen fiele, wenn der Trend wie zuvor weiterliefe.",
+    "Eine Beobachtung zählt nur dann als vor der Reform, wenn ihr Zeitraum zu Ende ist, als die \
+    Reform bekannt wurde, und als danach, sobald ihr Zeitraum nach dem Inkrafttreten endet: Das \
+    Jahr einer Reform, die im September in Kraft trat, gehört zu den Jahren danach, nicht zum \
+    Trend.",
+    "Ein Trend wird nicht über einen Bruch der Reihe hinweg angepasst, den der Anbieter \
+    kennzeichnet oder der Katalog verzeichnet. Bricht die Reihe in den Jahren davor, wird der \
+    Trend an die Jahre ab dem Bruch angepasst. Bricht sie nach der Reform, werden nur die Jahre \
+    nach der Reform bis zum Bruch ausgewertet; bricht sie vor dem ersten von ihnen, sind die \
+    Jahre davor mit denen danach nicht vergleichbar, und es wird keine Abweichung angegeben. An \
+    einem gespeicherten Trend, der über einen Bruch hinweg angepasst wurde, wird nicht gemessen.",
+    "Nach der Reform wird jede Beobachtung mit dem Trend verglichen: Die Abweichung ist die \
+    Beobachtung abzüglich des Trends, und eine Beobachtung außerhalb des Intervalls ist allein \
+    unter dem Trend unwahrscheinlich. Dasselbe Modell wird an die Jahre nach der Reform \
+    angepasst, um die Raten zu vergleichen.",
+    "Drei Trends sind möglich: eine Gerade, stetiges Wachstum (eine Gerade durch die \
+    Logarithmen) und ein konstantes Niveau, der Durchschnitt der Jahre davor. Jede Reihe hat den, \
+    der zu ihr passt; Geldbeträge werden preisbereinigt gelesen.",
+    "Für eine Reform, die sich in den Daten noch nicht zeigt, wird der Trend angepasst und \
+    gespeichert, bevor Daten nach der Reform veröffentlicht sind (`polity freeze`), und nicht \
+    neu angepasst, sobald sie vorliegen: Der Maßstab steht vor dem Ergebnis fest. Ein \
+    gespeicherter Trend, der sich als über einen Bruch hinweg angepasst erweist, wird ab dem \
+    Bruch neu angepasst, solange keine Daten nach der Reform vorliegen, und die Seite sagt, \
+    wann.",
+    "Die Abweichung zeigt, was geschah, nicht, was es verursachte: Andere Reformen und \
+    Ereignisse derselben Jahre bewegen dieselben Reihen. Die im Katalog verzeichneten werden \
+    bei jeder Auswertung genannt: die Reformen, von denen erwartet wurde, dass sie dieselbe \
+    Reihe bewegen, und die Rezessionen und die Pandemie, die alle bewegen."]
+  formulas := #[
+    "Trend(t) = a + b·t, nach der Methode der kleinsten Quadrate an die Jahre davor angepasst",
+    "95-%-Intervall(t) = Trend(t) ± t₀,₉₇₅(n − 2) · s · √(1 + 1/n + (t − t̄)² / Σ(tᵢ − t̄)²)",
+    "Niveau: Trend(t) = ȳ, der Mittelwert der Jahre davor; 95-%-Intervall = ȳ ± t₀,₉₇₅(n − 1) · s \
+    · √(1 + 1/n)",
+    "Abweichung(t) = beobachtet(t) − Trend(t)"]
+  parameters := #["Jahre auf jeder Seite"]
+  assumptions := #[
+    "Ohne die Reform wäre die Reihe so weitergelaufen wie in den Jahren davor.",
+    "Die Beobachtungen streuen unabhängig um den Trend; bei einer Reihe, die sich in langen \
+    Wellen bewegt, ist das Intervall zu eng."]
+  references := #["Student (1908), The Probable Error of a Mean, Biometrika 6(1)."]
+
 /-- The outcome for the money in German. -/
 def healthRegressionDe : ModelText where
   name := "Ergebnis für das Geld"
@@ -506,6 +558,7 @@ def textsDe : Array (String × ModelText) := #[
   ("wage-bill-return", wageBillReturnDe),
   ("median", medianDe),
   ("real-prices", realPricesDe),
+  ("trend-evaluation", trendEvaluationDe),
   ("index", indexNumbersDe),
   ("synthetic-control", syntheticControlDe)]
 
