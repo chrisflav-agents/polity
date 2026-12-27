@@ -493,6 +493,238 @@ def syntheticControlDe : ModelText where
     "Die Zielgröße wird in jedem Land und Jahr gleich gemessen; ein Bruch in der Reihe eines \
     Landes erzeugt einen eigenen Abstand."]
 
+/-- The model of AI and the labour market in German. -/
+def aiLabourMarketDe : ModelText where
+  name := "Aufgaben, KI und der Arbeitsmarkt"
+  summary := "Eine Volkswirtschaft, in der KI Aufgaben von zwei Gruppen von Arbeitskräften \
+    übernimmt, jede mit einem eigenen Arbeitsmarkt, Jahr für Jahr ab 2025: Arbeitslosigkeit, \
+    Löhne, Lohnquote, Produktion, Konsum und Ungleichheit."
+  description := #[
+    "Die Produktion entsteht aus gewöhnlichem Kapital und einer Reihe von Aufgaben (Acemoglu und \
+    Restrepo). Jede Aufgabe wird entweder von Arbeitskräften einer von zwei Gruppen erledigt oder, \
+    sobald sie automatisiert ist, von KI-Kapital: Software, Rechenleistung, Robotern. Die Gruppen \
+    sind Arbeitskräfte ohne Hochschulabschluss, deren Arbeit stärker aus Routine besteht, und \
+    Arbeitskräfte mit einem. Vier Kräfte verschieben Aufgaben: Was KI kann, wächst entlang einer \
+    logistischen Kurve der Fähigkeiten; Unternehmen automatisieren, was KI kann, in endlichem \
+    Tempo und nur dort, wo sie billiger ist als Arbeit; neue Aufgaben, bei denen Arbeit im Vorteil \
+    ist, entstehen fortlaufend und verdünnen den automatisierten Anteil; und KI macht \
+    Arbeitskräfte in den Aufgaben, die ihnen bleiben, produktiver.",
+    "Arbeit und von KI erledigte Aufgaben werden mit einer Substitutionselastizität unter eins \
+    kombiniert: Je weniger es von der Arbeit gibt, die nur Menschen erledigen, desto mehr ist sie \
+    wert. Zwischen den beiden Gruppen von Arbeitskräften liegt die Elastizität über eins, wie es \
+    Schätzungen der Lohnprämie für einen Hochschulabschluss nahelegen.",
+    "Jede Gruppe hat einen Arbeitsmarkt mit Suchfriktionen (Diamond, Mortensen und Pissarides): \
+    Unternehmen schreiben Stellen aus, Löhne werden verhandelt, und Arbeitskräfte verlieren und \
+    finden Stellen mit Raten, die davon abhängen, wie angespannt der Markt ist. Eine Arbeitskraft, \
+    deren Aufgaben automatisiert werden, verliert ihre Stelle mit einer gewissen \
+    Wahrscheinlichkeit und muss umschulen, bevor sie wieder sucht: Das ist die strukturelle \
+    Arbeitslosigkeit. Die friktionelle Arbeitslosigkeit ist die Quote, die die aktuellen Ströme \
+    ohne Verdrängung aufrechterhielten. Arbeitslose wandern allmählich in die besser bezahlte \
+    Gruppe ab.",
+    "Die Haushalte sparen einen Teil ihres Einkommens, der mit der Rendite des Kapitals steigt, \
+    und halten gewöhnliches und KI-Kapital so, dass beide nach Steuern dasselbe einbringen. Der \
+    Staat besteuert Arbeit, Kapital und das Nettoeinkommen des KI-Kapitals und zahlt \
+    Sozialleistungen, ein Grundeinkommen und Umschulung; ein Transfer im Verhältnis zum \
+    Markteinkommen gleicht seinen Haushalt aus. Die Einkommen der Kapitaleigner und der \
+    beschäftigten und arbeitslosen Arbeitskräfte jeder Gruppe ergeben einen Gini-Koeffizienten: \
+    eine Untergrenze, da die Einkommen innerhalb jeder Gruppe gleich sind.",
+    "Das Modell rechnet in Quartalsschritten und berichtet jedes Jahr. Geldwerte sind relativ zur \
+    Produktion je Erwachsenen im ersten Jahr angegeben."]
+  assumptions := #[
+    "Ein Gut: Die relativen Preise von Waren und Dienstleistungen ändern sich nicht, nur der des \
+    KI-Kapitals.",
+    "Die Technologie ist ein Pfad, kein Ergebnis: die Fähigkeiten, der Anteil der Aufgaben, den KI \
+    je erledigen kann, und die Rate neuer Aufgaben sind Entscheidungen des Szenarios. Neue \
+    Aufgaben sind nicht produktiver als alte.",
+    "Das Sparen folgt einer Regel, nicht einem Plan: Es steigt mit der Rendite des Kapitals bis \
+    auf 40 % des Einkommens.",
+    "Eine geschlossene Volkswirtschaft mit zwei Gruppen von Arbeitskräften und festen Anteilen \
+    am Vermögen.",
+    "Verdrängung, Umschulung und Wechsel zwischen den Gruppen sind reduzierte Formen ohne \
+    empirische Entsprechung in den verwendeten Daten: Sie bestimmen die Höhe des Höchststands der \
+    Arbeitslosigkeit.",
+    "Das Arbeitsangebot reagiert nicht auf Löhne oder ein Grundeinkommen, außer über die \
+    Maßnahme zur Arbeitszeit."]
+  formulas := #[
+    "Y = Z · K^β · X^(1−β)",
+    "X = CES_σ((S_C, S_L), (C, B)),  B = S_L · CES_σL(S_g ÷ S_L, h A_g E_g ÷ S_L)",
+    "S_C = Σ_g a_g m_g,  S_g = (1 − a_g) m_g",
+    "c(t) = 1 ÷ (1 + e^(−k (t − t_mid)))",
+    "dφ_g/dt = k c(t) (φ̄_g − φ_g) − ν_g φ_g",
+    "da_g/dt = κ π_g (φ_g − a_g)⁺ − ν_g a_g",
+    "π_g = logistic(ln[(w_g ÷ h A_g) ÷ (p_C (r ÷ (1 − τ_C) + δ_C + g_p))] ÷ ς)",
+    "c_g y_g ÷ q(θ_g) = (1 − η)(y_g − z_g) ÷ (r̄ + s_g + η f(θ_g)),  f(θ) = μ θ^(1−ξ)",
+    "w_g = min(y_g, (1 − η) z_g + η y_g (1 + c_g θ_g)),  z_g = (b + ℓ) w_g(vorher)",
+    "verdrängt_g = χ · κ π_g (φ_g − a_g)⁺ dt ÷ (1 − a_g) · E_g",
+    "Lohnquote = Σ_g w_g E_g ÷ Y",
+    "Gini = Σ_i Σ_j p_i p_j |y_i − y_j| ÷ (2 P Σ_i p_i y_i)"]
+  references := #[
+    "Acemoglu, D. und Restrepo, P. (2018). The race between man and machine. American \
+    Economic Review 108(6).",
+    "Acemoglu, D. und Restrepo, P. (2022). Tasks, automation, and the rise in US wage \
+    inequality. Econometrica 90(5).",
+    "Pissarides, C. (2000). Equilibrium Unemployment Theory, 2. Aufl. MIT Press.",
+    "Katz, L. und Murphy, K. (1992). Changes in relative wages, 1963–1987. Quarterly Journal \
+    of Economics 107(1).",
+    "AI and society: Spezifikation des Modells. \
+    https://github.com/chrisflav/ai-and-society/blob/main/docs/model.md"]
+  parameters := #[
+    "σ, Elastizität zwischen KI- und Arbeitsaufgaben",
+    "σ_L, Elastizität zwischen den Gruppen",
+    "β, Kapitalelastizität",
+    "t_mid, k, Mittelpunkt und Steilheit der Fähigkeiten",
+    "φ̄, Anteil der Aufgaben, den KI bei vollen Fähigkeiten erledigen kann",
+    "κ, Einführungsrate",
+    "ν, neue Aufgaben",
+    "α, Produktivitätsgewinn durch KI bei vollen Fähigkeiten",
+    "μ, Rate, mit der Arbeitslose eine Stelle finden",
+    "s, Trennungsraten",
+    "χ, Anteil der verdrängten Arbeitskräfte, die ihre Stelle verlieren",
+    "ρ_M, Umschulungsrate",
+    "δ_C, g_p, Abschreibung und Preisrückgang des KI-Kapitals",
+    "τ_L, τ_K, Steuern auf Arbeit und Kapital"]
+  parameterValues := #[
+    "0,7 (Literatur, 0,5–0,9)",
+    "1,4 (Katz und Murphy 1992)",
+    "0,356 (geschätzt)",
+    "2040, 0,2 je Jahr (Szenario)",
+    "0,45 / 0,40 (Szenario)",
+    "0,094 je Jahr (Verbreitung früherer Technologien)",
+    "0,4 % / 0,6 % der Aufgaben je Jahr (Acemoglu und Restrepo 2019)",
+    "10 % / 15 % (Feldexperimente)",
+    "5,53 je Jahr (Ströme des CPS)",
+    "0,244 / 0,127 je Jahr (geschätzt)",
+    "0,5 (keine Schätzung, 0,25–0,75)",
+    "0,5 je Jahr (keine Schätzung, 0,25–1)",
+    "0,286, 0,041 je Jahr (BEA, IKT)",
+    "30 %, 25 %"]
+
+/-- The calibration and back-test of the model of AI and the labour market in German. -/
+def aiLabourCalibrationDe : ModelText where
+  name := "Kalibrierung und Backtest des KI-Arbeitsmarktmodells"
+  summary := "Wie die Parameter des Modells von KI und Arbeitsmarkt aus Daten der Vereinigten \
+    Staaten von 2015–2024 gesetzt werden und wie sich das Modell schlägt, wenn es ab 1980 auf die \
+    Computerisierung angewandt wird."
+  description := #[
+    "Parameter mit einer direkten Entsprechung in den Daten werden aus ihnen gesetzt: Abschreibung \
+    und Preisrückgang des KI-Kapitals sind die der Informations- und Kommunikationstechnik (IKT) \
+    in den Anlagevermögensrechnungen des BEA, die Rate, mit der Arbeitslose eine Stelle finden, \
+    stammt aus den Strömen des Current Population Survey, das Einführungstempo aus der \
+    Verbreitung von 31 Haushaltstechnologien seit 1900.",
+    "Sieben Parameter ohne Entsprechung werden so geschätzt, dass das erste Jahrzehnt des Modells \
+    acht Kennzahlen der Daten trifft: die Lohnquote, das IKT-Kapital im Verhältnis zum BIP, die \
+    Lohnprämie für einen Hochschulabschluss, die Investitionen, das Wachstum des BIP je Kopf, die \
+    Arbeitslosigkeit mit und ohne Hochschulabschluss und ein stabiles Verhältnis von Vermögen zu \
+    Produktion. Jede Kennzahl wird danach gewichtet, wie genau sie bekannt ist, beurteilt nach der \
+    Streuung alternativer Maße. Das Wachstum wird in einem Lauf ohne neue KI getroffen, da es in \
+    den Jahren der Daten keine gab.",
+    "Die Suche dauert etwa eine halbe Stunde und wird von der Studie durchgeführt \
+    (`ai-society calibrate`); polity übernimmt ihre Schätzungen und prüft, dass sie die Kennzahlen \
+    reproduzieren.",
+    "Der Backtest rechnet dasselbe Modell ab 1980, mit der IKT als KI-Kapital. Er ist auf die \
+    Wirtschaft von 1980, den Verlauf des IKT-Kapitals, das Wachstum der Produktion je \
+    Erwerbstätigen und den Anteil der Hochschulabsolventen 2015 kalibriert und lässt die \
+    Lohnquote, die Löhne nach Bildung und die Arbeitslosigkeit frei. Eine Variante fügt einen \
+    eigenen Produktivitätstrend für Arbeitskräfte mit Hochschulabschluss hinzu, so geschätzt, \
+    dass er die Lohnprämie von 2015 trifft."]
+  formulas := #[
+    "Schätzung = argmin Σ_k ((m_k(θ) − d_k) ÷ sd_k)²",
+    "Var θ ≈ (J'WJ)⁻¹,  J = ∂m ÷ ∂θ,  W = diag(1 ÷ sd²)",
+    "δ_K = (δ Ω − δ_C c) ÷ (Ω − c)",
+    "κ = k ÷ 2, k die mittlere logistische Steigung früherer Technologien"]
+  assumptions := #[
+    "Die Unsicherheiten der Zielgrößen sind Urteile, keine Stichprobenfehler.",
+    "Die IKT steht für das KI-Kapital: ihre Abschreibung, ihr Preisrückgang und ihr \
+    Anfangsanteil.",
+    "Die Elastizität σ, Verdrängung und Umschulung und die künftigen Fähigkeiten sind durch die \
+    Daten nicht identifiziert: Jeder Wert von σ zwischen 0,5 und 0,9 passt etwa gleich gut."]
+  parameters := #[
+    "Lohnquote, 2015–2023",
+    "IKT-Kapital, 2015–2024",
+    "Lohnprämie, 2015–2024",
+    "Investitionen, 2015–2024",
+    "Wachstum des BIP je Kopf, 2000–2024",
+    "Arbeitslosigkeit ohne und mit Hochschulabschluss"]
+  parameterValues := #[
+    "0,589 (PWT)",
+    "11,5 % des BIP (BEA)",
+    "2,07 (Census)",
+    "21,5 % des BIP (BEA)",
+    "1,34 % je Jahr im Datenstand des BEA, den die Studie verwendet",
+    "4,2 %, 2,25 % (BLS)"]
+  references := #[
+    "Shimer, R. (2012). Reassessing the ins and outs of unemployment. Review of Economic \
+    Dynamics 15(2).",
+    "Comin, D. und Hobijn, B. (2004). Cross-country technology adoption. Journal of Monetary \
+    Economics 51(1).",
+    "Feenstra, R., Inklaar, R. und Timmer, M. (2015). The next generation of the Penn World \
+    Table. American Economic Review 105(10).",
+    "AI and society: Kalibrierung und Backtest. \
+    https://github.com/chrisflav/ai-and-society/blob/main/docs/calibration.md"]
+
+/-- The value chain of AI in German. -/
+def aiValueChainDe : ModelText where
+  name := "Die Wertschöpfungskette der KI"
+  summary := "Wie sich der Gewinn aus KI auf Arbeitskräfte, Rechenleistung und Energie, \
+    Modellanbieter, Vermittler, die Eigentümer der Unternehmen, die KI nutzen, und die Verbraucher \
+    verteilt."
+  description := #[
+    "Der Baustein rechnet die Wirtschaft eines Szenarios zweimal, wie angegeben und ohne \
+    Fortschritt der KI, und bildet die Differenz: den Gewinn an Nettoproduktion, den Gewinn an \
+    Löhnen und die Ausgaben für KI-Dienste, alles zu Wettbewerbspreisen. Er wirkt nicht auf die \
+    Wirtschaft zurück.",
+    "KI-Dienste erreichen die Unternehmen, die sie nutzen, über drei Stufen: Rechenleistung und \
+    Energie, Modellanbieter und Vermittler. Jede schlägt einen Aufschlag auf: die Rechenleistung \
+    einen, der mit dem Aufbau der Kapazitäten sinkt; Anbieter und Vermittler den des \
+    Cournot-Wettbewerbs zwischen einer Zahl von Unternehmen, begrenzt durch die Alternative eines \
+    Modells mit offenen Gewichten oder einer Eigenentwicklung des Dienstes. Die Nutzer kaufen \
+    beim höheren Preis weniger, entlang einer Nachfragekurve, deren Überschuss zu Kosten dem \
+    Gewinn der Wirtschaft entspricht, was ihre Elastizität festlegt.",
+    "Was nach dem Wohlfahrtsverlust, den Fixkosten der Anbieter, dem Gewinn der Arbeitskräfte und \
+    den Renten der drei Stufen bleibt, geht an die Unternehmen, die KI nutzen; einen Teil davon \
+    geben sie in niedrigeren Preisen an ihre Kunden weiter. Die Barwerte der Teile, mit 3 % je \
+    Jahr abgezinst, ergeben den Anteil jeder Gruppe am Überschuss."]
+  formulas := #[
+    "m = (1 + μ_I)(p_M + θ_I),  p_M = (1 − ω)(1 + μ_M)(p_H + θ_M) + ω (p_H + θ_M),  \
+      p_H = (1 + μ_H) θ_H",
+    "μ = L ÷ (1 − L),  L = min(1 ÷ (N ε), 0,9)",
+    "ε = 1 + Q* ÷ ΔY*",
+    "q = m^(−ε),  DWL = Q* [(m^(1−ε) − 1) ÷ (1 − ε) − (m − 1) m^(−ε)]",
+    "S = ΔY* − DWL − F,  Arbeitskräfte = (1 − DWL ÷ ΔY*) ΔWB*",
+    "Unternehmen = S − Arbeitskräfte − Rechenleistung − Anbieter − Vermittler,  \
+      Verbraucher = ρ · Unternehmen"]
+  assumptions := #[
+    "Die Parameter sind vorläufig, aus Belegen zu Margen, Preisen und Marktanteilen gesetzt, nicht \
+    kalibriert.",
+    "Der Gewinn der Arbeitskräfte ist der der Wirtschaft im Wettbewerb, skaliert mit dem \
+    Wohlfahrtsverlust: Er reagiert konstruktionsbedingt nicht auf die Kette.",
+    "Bei einer Nachfrage mit konstanter Elastizität kann ein Monopolist weniger als 1/e (37 %) \
+    des möglichen Überschusses behalten; bei linearer Nachfrage behält er die Hälfte. Keine \
+    Evidenz entscheidet zwischen beiden.",
+    "Marktstruktur und Preisweitergabe sind Pfade, keine Ergebnisse von Markteintritt oder \
+    Regulierung."]
+  parameters := #[
+    "Kostenanteile: Rechenleistung, Anbieter, Vermittler",
+    "Aufschlag der Rechenleistung",
+    "Anbieter an der Spitze",
+    "Aufschlag gegenüber offenen Modellen und ihr Anteil",
+    "Vermittler, Aufschlag einer Eigenentwicklung",
+    "Weitergabe an die Preise",
+    "Abzinsungssatz"]
+  parameterValues := #[
+    "0,5, 0,2, 0,3",
+    "150 %, sinkend auf 30 %, Halbwertszeit 4 Jahre",
+    "3",
+    "100 % → 20 %; 20 % → 35 % der Nutzung",
+    "8, 30 %",
+    "50 % → 70 %",
+    "3 %"]
+  references := #[
+    "Nordhaus, W. (2004). Schumpeterian profits in the American economy. NBER Working Paper \
+    10433.",
+    "AI and society: Wer die Gewinne aus KI erhält. \
+    https://github.com/chrisflav/ai-and-society/blob/main/docs/value-capture.md"]
+
 /-- The model of crises counted by rule in German. -/
 def crisisRulesDe : ModelText where
   name := "Krisen nach Regeln gezählt"
@@ -589,6 +821,9 @@ def textsDe : Array (String × ModelText) := #[
   ("real-prices", realPricesDe),
   ("index", indexNumbersDe),
   ("synthetic-control", syntheticControlDe),
+  ("ai-labour-market", aiLabourMarketDe),
+  ("ai-labour-calibration", aiLabourCalibrationDe),
+  ("ai-value-chain", aiValueChainDe),
   ("crisis-rules", crisisRulesDe),
   ("crises-at-random", crisesAtRandomDe),
   ("economic-crisis", economicCrisisDe)]
