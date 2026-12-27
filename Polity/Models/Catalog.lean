@@ -656,9 +656,9 @@ def transformed (country id : String) (chain : String) :
       Calc.step (tr' s!"Divided {ind.name} by the population."
         fun n => s!"Durch die Bevölkerung geteilt: {n}.")
     | .pctChange => Calc.step (tr' s!"Took the change of {ind.name} on a year before, in percent."
-        fun n => s!"Die Veränderung gegenüber dem Vorjahr in Prozent genommen: {n}.")
+        fun n => s!"Die Veränderung gegenüber dem Vorjahr in Prozent berechnet: {n}.")
     | .change => Calc.step (tr' s!"Took the change of {ind.name} on a year before."
-        fun n => s!"Die Veränderung gegenüber dem Vorjahr genommen: {n}.")
+        fun n => s!"Die Veränderung gegenüber dem Vorjahr berechnet: {n}.")
   match applyTransforms env ind s ts with
   | .ok t => return some (s, t)
   | .error e => throw s!"{country} {id}: {e}"

@@ -151,13 +151,13 @@ def citeHartzBill : Calc Unit :=
 
 def citeEastAlignment : Calc Unit :=
   citeDe eastAlignment "Deutscher Bundestag, Drucksache 16/99: Entwurf des Gesetzes, das den \
-    Regelsatz Ost auf den Regelsatz West anhob"
+    Regelbedarf Ost auf den Regelbedarf West anhob"
 
 def eastRate : Calc Quantity := do
   citeHartzBill
   citeEastAlignment
   Calc.step (tr "Took the eastern standard rate from the law that created Arbeitslosengeld II."
-    "Den Regelsatz Ost aus dem Gesetz genommen, das das Arbeitslosengeld II einführte.")
+    "Den Regelbedarf Ost aus dem Gesetz entnommen, das das Arbeitslosengeld II einführte.")
   return { value := eastRateValue, decimals := 0, unit := " €" }
 
 /-! ## Pay and prices -/
@@ -249,7 +249,7 @@ def payPrices : Calc Figure := do
     | _, _ => #[]
   unless familyStat.isEmpty do
     Calc.step (tr s!"Did the same for the take-home pay of a one-earner couple with two children."
-      "Dasselbe für den Nettoverdienst eines Paares mit zwei Kindern und einem Verdiener getan.")
+      "Ebenso für den Nettoverdienst eines Paares mit zwei Kindern und einem Verdiener berechnet.")
   if let some b := c.breaks[0]? then
     citeDe netEarningsMeta "Eurostat, Net earnings and tax rates (earn_net_esms), \
       Referenz-Metadaten, 6.1"
@@ -392,7 +392,7 @@ def afterJump : Calc (Nat × Nat) := do
   unless a < j && j < b do
     throw s!"the largest rise of the spread, into {j}, is not inside the stretch {a}–{b}"
   Calc.step (tr s!"Took the first stretch from {j}, the second year of the largest rise of the \
-    spread without a break: {j} to {b}." s!"Den ersten Abschnitt ab {j} genommen, dem zweiten \
+    spread without a break: {j} to {b}." s!"Den ersten Abschnitt ab {j} herangezogen, dem zweiten \
     Jahr des größten Anstiegs der Spreizung ohne Bruch: {j} bis {b}.")
   return (j, b)
 
@@ -415,7 +415,7 @@ def distribution (title : LText) (family : String) (charted : Array String) : Ca
   let step := if charted.size == 3 then 2 else 1
   Calc.step (tr s!"Took the change after inflation of each percentile from {d.start} to {d.fin}, \
     the years all have." s!"Die Veränderung jedes Perzentils nach Inflation von {d.start} bis \
-    {d.fin} genommen, den Jahren, die alle haben.") (changeFormula lo)
+    {d.fin} herangezogen, den Jahren, die alle haben.") (changeFormula lo)
   let changes := d.lines.filterMap fun l => do
     return ({ label := l.name, value := ← lineChange l d.start d.fin, decimals := 1,
               unit := "%" } : Stat)
@@ -448,13 +448,13 @@ def distribution (title : LText) (family : String) (charted : Array String) : Ca
         return full ++ parts ++ jump ++ across
   unless spreadStats.isEmpty do
     Calc.step (tr "Divided the top percentile drawn by the bottom one: how many times as much."
-      "Das oberste gezeichnete Perzentil durch das unterste geteilt: wie viel Mal so viel.")
+      "Das oberste gezeichnete Perzentil durch das unterste geteilt: das Wievielfache.")
   let lines := charted.zipIdx.filterMap fun (id, i) =>
     (d.lines.find? (·.id == id)).map fun l => { l with color := some tones[i * step]! }
   let unit := ((indicatorIn lo d.lines[0]!.id).map (·.unit)).getD ""
   let y ← priceYear
   return { title := title.get lo, kind := .line, decimals := 0,
-           yUnit := (tr s!"{unit}, {y} prices" s!"{unit}, Preise von {y}").get lo,
+           yUnit := (tr s!"{unit}, {y} prices" s!"{unit.replace "EUR" "€"}, Preise von {y}").get lo,
            lines, stats := changes ++ spreadStats }
 
 /-- The notes on EU-SILC every income figure carries: its breaks and its years. -/
@@ -491,7 +491,7 @@ def incomes : Calc Figure := do
   let r1 ← Calc.need s!"the spread in {b}" (s.ratio b)
   Calc.step (tr s!"Took the change after inflation of each percentile from {a} to {b}, and the \
     spread in both years: the first stretch without the step from {jf} to {j}."
-    s!"Die Veränderung jedes Perzentils nach Inflation von {a} bis {b} genommen und die \
+    s!"Die Veränderung jedes Perzentils nach Inflation von {a} bis {b} berechnet und die \
     Spreizung in beiden Jahren: der erste Abschnitt ohne den Schritt von {jf} auf {j}.")
     (changeFormula lo)
   let within := d.lines.filterMap fun l => do
@@ -530,7 +530,7 @@ def incomeStretches : Calc Figure := do
   Calc.step (tr s!"Took the change after inflation of each percentile over the whole span, within \
     each stretch between breaks, within the first stretch from {j}, without the step from {jf} \
     to {j}, and from {next}, the year after the first survey."
-    s!"Die Veränderung jedes Perzentils nach Inflation genommen: über den ganzen Zeitraum, \
+    s!"Die Veränderung jedes Perzentils nach Inflation berechnet: über den ganzen Zeitraum, \
     innerhalb jedes Abschnitts zwischen den Brüchen, innerhalb des ersten Abschnitts ab {j}, \
     ohne den Schritt von {jf} auf {j}, und ab {next}, dem Jahr nach der ersten Erhebung.")
     (changeFormula lo)
@@ -541,7 +541,7 @@ def incomeStretches : Calc Figure := do
     else { text := formatOpt v 1 ++ (if v.isSome then "%" else ""),
                                           value := v }
   return { title := (tr "Incomes after inflation, within comparable stretches"
-             "Einkommen nach Inflation, innerhalb vergleichbarer Abschnitte").get lo, kind := .table,
+             "Preisbereinigtes Einkommen, innerhalb vergleichbarer Abschnitte").get lo, kind := .table,
            columns := #[(tr "Percentile" "Perzentil").get lo] ++ spans.map fun (a, b) => s!"{a}–{b}",
            cells := d.lines.map fun l =>
              #[{ text := l.name }] ++ spans.map fun (a, b) => cell (lineChange l a b) }
@@ -572,7 +572,7 @@ def incomeChange (id : String) (span : Nat := 0) : Calc Quantity := do
     | 3 => afterJump
     | _ => jumpYears
   Calc.step (tr s!"Took the change after inflation of {l.name.toLower} from {a} to {b}."
-      s!"Die Veränderung nach Inflation beim {l.name} von {a} bis {b} genommen.")
+      s!"Die Veränderung nach Inflation beim {l.name} von {a} bis {b} berechnet.")
     (formulaIn (← Calc.locale) "(value(end) ÷ value(start) − 1) × 100"
       "(Wert(Ende) ÷ Wert(Anfang) − 1) × 100")
   return pct (← Calc.need s!"{l.name} in {a} and {b}" (lineChange l a b))
@@ -606,7 +606,7 @@ def medianFromNext : Calc Quantity := do
   let d ← distributionData "income-distribution"
   let l ← Calc.need "median income" (d.lines.find? (·.id == "median-income"))
   Calc.step (tr s!"Took the change after inflation of the median from {d.start + 1} to {d.fin}."
-    s!"Die Veränderung des Medians nach Inflation von {d.start + 1} bis {d.fin} genommen.")
+    s!"Die Veränderung des Medians nach Inflation von {d.start + 1} bis {d.fin} berechnet.")
   return pct (← Calc.need "median income" (lineChange l (d.start + 1) d.fin))
 
 /-- The change of the median income as published into a year: the year after the first survey
@@ -621,7 +621,7 @@ def medianAround (which : Nat) : Calc Quantity := do
   let a ← Calc.need s!"median income in {y - 1}" (← published "median-income" (y - 1))
   let v ← Calc.need s!"median income in {y}" (← published "median-income" y)
   Calc.step (tr s!"Took the change of the median income, as published, from {y - 1} to {y}."
-    s!"Die Veränderung des Medianeinkommens wie veröffentlicht von {y - 1} auf {y} genommen.")
+    s!"Die Veränderung des Medianeinkommens wie veröffentlicht von {y - 1} auf {y} berechnet.")
   return pct (change a v)
 
 def medianFirstFall : Calc Quantity := medianAround 0
@@ -644,7 +644,7 @@ def spreadStep (what : Nat) : Calc Quantity := do
   Calc.step (tr "Divided the 90th percentile by the 10th, year by year, and took the largest rise \
     between two years without a break, and the rise across the break." "Das 90. Perzentil Jahr \
     für Jahr durch das 10. geteilt und den größten Anstieg zwischen zwei Jahren ohne Bruch sowie \
-    den Anstieg über den Bruch hinweg genommen.")
+    den Anstieg über den Bruch hinweg ermittelt.")
   let (a, b, r0, r1) ← Calc.need "a rise of the spread" s.jump
   match what with
   | 0 => return yearQ a
@@ -663,7 +663,7 @@ def spreadRise : Calc Quantity := do
   let s ← spreadOf
   let d ← distributionData "income-distribution"
   Calc.step (tr "Divided the 90th percentile by the 10th, and took the rise of the ratio."
-    "Das 90. Perzentil durch das 10. geteilt und den Anstieg des Verhältnisses genommen.")
+    "Das 90. Perzentil durch das 10. geteilt und den Anstieg des Verhältnisses ermittelt.")
   return { value := (← Calc.need "the spread" (s.ratio d.fin)) -
                     (← Calc.need "the spread" (s.ratio d.start)), decimals := 2 }
 
@@ -713,7 +713,7 @@ def stretchRise : Calc Quantity := do
   let (a, b) ← Calc.need "a stretch" (← distributionData "income-distribution").stretches[0]?
   Calc.step (tr s!"Divided the 90th percentile by the 10th, and took the rise of the ratio from {a} \
     to {b}." s!"Das 90. Perzentil durch das 10. geteilt und den Anstieg des Verhältnisses von {a} \
-    bis {b} genommen.")
+    bis {b} ermittelt.")
   return { value := (← Calc.need "the spread" (s.ratio b)) -
                     (← Calc.need "the spread" (s.ratio a)), decimals := 2 }
 
@@ -743,8 +743,8 @@ structure Minimum where
 
 def minimumData : Calc Minimum := do
   let lo ← Calc.locale
-  let charted := #[("standard-rate", tr "Basic benefit" "Regelsatz", "--cat-1", 0),
-    ("minimum-income-single", tr "Basic benefit with housing" "Regelsatz mit Unterkunft",
+  let charted := #[("standard-rate", tr "Basic benefit" "Regelbedarf", "--cat-1", 0),
+    ("minimum-income-single", tr "Basic benefit with housing" "Regelbedarf mit Unterkunft",
       "--cat-2", 0),
     ("poverty-threshold", tr "Poverty threshold" "Armutsgefährdungsschwelle", "--cat-3", base)]
   let lines ← charted.filterMapM fun (id, name, color, since) =>
@@ -782,7 +782,7 @@ def minimum : Calc Figure := do
     return a / b * 100
   Calc.step (tr s!"Took the amounts per month in {fin}, and the minimum with housing as a share of \
     the poverty threshold and of the median income (a twelfth of the yearly median)."
-    s!"Die Monatsbeträge {fin} genommen und das Minimum mit Unterkunft als Anteil an der \
+    s!"Die Monatsbeträge {fin} herangezogen und das Minimum mit Unterkunft als Anteil an der \
     Armutsgefährdungsschwelle und am Medianeinkommen (einem Zwölftel des Jahresmedians).")
   let familyStats : Array Stat := match family, familyLine with
     | some f, some th =>
@@ -791,7 +791,7 @@ def minimum : Calc Figure := do
         euro (t s!"Their poverty threshold, {y}" s!"Seine Armutsgefährdungsschwelle, {y}")
           (valueAt th y)]).filterMap id
     | _, _ => #[]
-  let amounts := #[euro (t s!"Basic benefit, {fin}" s!"Regelsatz, {fin}") (valueAt lines[0]! fin),
+  let amounts := #[euro (t s!"Basic benefit, {fin}" s!"Regelbedarf, {fin}") (valueAt lines[0]! fin),
     euro (t s!"With housing, {fin}" s!"Mit Unterkunft, {fin}") (valueAt lines[1]! fin),
     euro (t s!"Poverty threshold, single adult, {fin}"
       s!"Armutsgefährdungsschwelle, alleinlebende Person, {fin}") (valueAt lines[2]! fin)]
@@ -799,7 +799,7 @@ def minimum : Calc Figure := do
     v.toArray.map fun v => { label, value := v, decimals := 0, unit := "%" }
   let changes := lines.extract 0 2 |>.filterMap fun l => do
     return ({ label := t s!"{l.name}, change after inflation since {m.start}"
-                s!"{l.name}, Veränderung nach Inflation seit {m.start}",
+                s!"{l.name}, preisbereinigte Veränderung seit {m.start}",
               value := change (← l.valueIn m.start) (← l.valueIn fin), decimals := 1,
               unit := "%" } : Stat)
   let (jf, j) ← jumpYears
@@ -810,7 +810,7 @@ def minimum : Calc Figure := do
   Calc.step (tr s!"Took the minimum with housing as a share of the median income within the \
     stretches of EU-SILC, {j} to {b} and {t0} to {t1}, and from {jf} to {j}."
     s!"Das Minimum mit Unterkunft als Anteil am Medianeinkommen innerhalb der Abschnitte von \
-    EU-SILC genommen, {j} bis {b} und {t0} bis {t1}, sowie von {jf} bis {j}.")
+    EU-SILC herangezogen, {j} bis {b} und {t0} bis {t1}, sowie von {jf} bis {j}.")
   let within := (#[j, b, t0, t1].filter (fun y => y != m.start && y != fin)).map fun y =>
     shareStat (t s!"With housing, share of the median income, {y}"
       s!"Mit Unterkunft, Anteil am Medianeinkommen, {y}") (m.shareOfMedian y)
@@ -833,7 +833,7 @@ def minimum : Calc Figure := do
   let withHousing ← Calc.need "the minimum with housing" (do
     return change (← lines[1]!.valueIn m.start) (← lines[1]!.valueIn fin))
   holds (tr s!"the minimum with housing kept its value after inflation from {m.start} to {fin}"
-      s!"das Minimum mit Unterkunft von {m.start} bis {fin} nach Inflation seinen Wert hielt")
+      s!"das Minimum mit Unterkunft von {m.start} bis {fin} preisbereinigt seinen Wert hielt")
     (withHousing ≥ 0)
   holds (tr s!"the minimum with housing fell against the median income within each stretch, {j} to \
     {b} and {t0} to {t1}" s!"das Minimum mit Unterkunft gegenüber dem Medianeinkommen in jedem \
@@ -844,10 +844,10 @@ def minimum : Calc Figure := do
     goods, that Sozialhilfe paid separately: part of the step from {base - 1} to {base} is a \
     change of definition. The rate drawn is the western one; the eastern rate was \
     {formatNumber eastRateValue 0} € until it was raised to the western one in {eastRateUntil}."
-    s!"Ab {base} enthält der Regelsatz einmalige Leistungen für Kleidung oder Hausrat, die die \
+    s!"Ab {base} enthält der Regelbedarf einmalige Leistungen für Kleidung oder Hausrat, die die \
     Sozialhilfe gesondert zahlte: Ein Teil des Schritts von {base - 1} auf {base} ist eine \
-    Änderung der Abgrenzung. Gezeichnet ist der Regelsatz West; der Regelsatz Ost betrug \
-    {fmtDe eastRateValue 0} €, bis er {eastRateUntil} auf den Regelsatz West angehoben wurde.")
+    Änderung der Abgrenzung. Gezeichnet ist der Regelbedarf West; der Regelbedarf Ost betrug \
+    {fmtDe eastRateValue 0} €, bis er {eastRateUntil} auf den Regelbedarf West angehoben wurde.")
   return { title := t "The minimum the state guarantees" "Das Minimum, das der Staat garantiert",
            kind := .line, decimals := 0,
            yUnit := t s!"€ a month, {← priceYear} prices" s!"€ im Monat, Preise von {← priceYear}",
@@ -877,7 +877,7 @@ def minimumChange (i : Nat) : Calc Quantity := do
   let m ← minimumData
   let l ← Calc.need "a line of the minimum" m.lines[i]?
   Calc.step (tr s!"Took the change after inflation of {l.name.toLower} from {m.start} to {m.fin}."
-    s!"Die Veränderung nach Inflation beim {l.name} von {m.start} bis {m.fin} genommen.")
+    s!"Die Veränderung nach Inflation beim {l.name} von {m.start} bis {m.fin} berechnet.")
   return pct (change (← Calc.need "a start" (l.valueIn m.start))
     (← Calc.need "an end" (l.valueIn m.fin)))
 
@@ -967,7 +967,7 @@ def adequacySilc : Calc Quantity := return pct (← adequacyData).2.2 0
 def latestOf (id : String) : Calc Quantity := do
   let s ← Calc.series focus id
   let o ← Calc.need s!"{id}" s.observations.back?
-  Calc.step (tr s!"Took the latest value, {o.period}." s!"Den jüngsten Wert genommen, {o.period}.")
+  Calc.step (tr s!"Took the latest value, {o.period}." s!"Den jüngsten Wert herangezogen, {o.period}.")
   return pct o.value
 
 /-- A note on the breaks of a family's series, with the change of its total across each. -/
@@ -1082,17 +1082,17 @@ tags := #["Einkommen", "Preise", "Wohnen", "Deutschland"]
 
 Ist der Lebensstandard in Deutschland seit {value incomeStart}[] gestiegen, und für wen: für Beschäftigte mit dem Durchschnittslohn, für Haushalte über die ganze Einkommensverteilung, für Menschen, die von dem Minimum leben, das der Staat garantiert? Die Analyse antwortet mit dem, was der Verdienst eines Jahres kauft, mit den Einkommen nach Steuern und Sozialleistungen unten, in der Mitte und oben, mit dem garantierten Minimum und mit dem, was das Wohnen kostet.
 
-Sie betrachtet nur Deutschland, weil das Minimum, dem sie folgt, das deutsche System der Sozialleistungen ist. Sie beginnt {value incomeStart}[]: in dem Jahr, in dem das Arbeitslosengeld II für Erwerbsfähige die Sozialhilfe ablöste, und dem ersten Jahr der EU-Gemeinschaftsstatistik über Einkommen und Lebensbedingungen (EU-SILC) in Deutschland. Die Einkommen sind die von Menschen in privaten Haushalten; Menschen in Einrichtungen werden nicht befragt. Geldbeträge sind {model "real-prices"}[in heutigen Preisen] angegeben, umgerechnet mit dem nationalen Verbraucherpreisindex. Mehrere Reihen ändern unterwegs ihre Methode; jede Abbildung nennt die Brüche in ihren Anmerkungen, und die Vergleiche werden vor den Brüchen oder innerhalb der Abschnitte zwischen ihnen gezogen.
+Sie betrachtet nur Deutschland, weil das Minimum, dem sie folgt, das deutsche System der Sozialleistungen ist. Sie beginnt {value incomeStart}[]: in dem Jahr, in dem das Arbeitslosengeld II für Erwerbsfähige die Sozialhilfe ablöste, und dem ersten Jahr der EU-Gemeinschaftsstatistik über Einkommen und Lebensbedingungen (EU-SILC) in Deutschland. Die Einkommen sind die von Menschen in privaten Haushalten; Menschen in Einrichtungen werden nicht befragt. Geldbeträge sind {model "real-prices"}[in heutigen Preisen] angegeben, umgerechnet mit dem nationalen Verbraucherpreisindex. Mehrere Reihen ändern im Zeitverlauf ihre Methode; jede Abbildung nennt die Brüche in ihren Anmerkungen, und die Vergleiche werden vor den Brüchen oder innerhalb der Abschnitte zwischen ihnen gezogen.
 
-# Die Verdienste stiegen schneller als die Mieten und die Preise insgesamt, nicht als Nahrungsmittel und Energie
+# Die Verdienste stiegen schneller als die Mieten und die Preise insgesamt, aber nicht schneller als Nahrungsmittel und Energie
 %%%
 anchor := "pay-outran-rents-and-prices-in-general-not-food-or-energy"
 %%%
 
-Wo der Verdienst schneller steigt als ein Preis, kauft dieselbe Arbeit mehr. Eurostat hat {value payBreak}[] die Quelle seines Nettoverdiensts gewechselt, deshalb endet der Vergleich {value payEnd}[], im Jahr davor. Von {value payStart}[] bis {value payEnd}[] veränderte sich, was der Nettoverdienst eines Jahres mit dem Durchschnittslohn kaufte, gemessen an allen Verbraucherpreisen um {value payAll}[], gemessen an den Mieten um {value payRents}[], gemessen an Nahrungsmitteln um {value payFood}[] und gemessen an der Haushaltsenergie um {value payEnergy}[].
+Wo der Verdienst schneller steigt als ein Preis, kauft dieselbe Arbeit mehr. Eurostat hat {value payBreak}[] die Quelle seines Nettoverdiensts gewechselt, deshalb endet der Vergleich {value payEnd}[], im Jahr davor. Von {value payStart}[] bis {value payEnd}[] veränderte sich, was der Nettoverdienst eines Jahres bei Durchschnittslohn kaufte, gemessen an allen Verbraucherpreisen um {value payAll}[], gemessen an den Mieten um {value payRents}[], gemessen an Nahrungsmitteln um {value payFood}[] und gemessen an der Haushaltsenergie um {value payEnergy}[].
 
 :::figure payPrices
-Der Nettoverdienst einer alleinstehenden Person mit dem Durchschnittslohn im Vergleich zu den harmonisierten Verbraucherpreisen dessen, was sie davon kauft, mit {value payStart}[] = 100. Die Zahlen über dem Diagramm geben an, wie viel mehr oder weniger der Verdienst eines Jahres {value payEnd}[] kaufte als {value payStart}[], gemessen an jedem Preis, und dasselbe für ein Paar mit zwei Kindern und einem Verdiener. Der Nettoverdienst hat {value payBreak}[] einen Bruch, als Eurostat die Quelle von der OECD zur JRC wechselte: Der Vergleich endet im Jahr davor.
+Der Nettoverdienst einer alleinstehenden Person bei Durchschnittslohn im Vergleich zu den harmonisierten Verbraucherpreisen dessen, was sie davon kauft, mit {value payStart}[] = 100. Die Zahlen über dem Diagramm geben an, wie viel mehr oder weniger der Verdienst eines Jahres {value payEnd}[] kaufte als {value payStart}[], gemessen an jedem Preis, und dasselbe für ein Paar mit zwei Kindern und einem Verdiener. Der Nettoverdienst hat {value payBreak}[] einen Bruch, als Eurostat die Quelle von der OECD zur Gemeinsamen Forschungsstelle (JRC) wechselte: Der Vergleich endet im Jahr davor.
 :::
 
 # Die Einkommen stiegen, bevor sich die Erhebung änderte, nicht danach
@@ -1100,16 +1100,16 @@ Der Nettoverdienst einer alleinstehenden Person mit dem Durchschnittslohn im Ver
 anchor := "incomes-rose-before-the-survey-changed-not-after"
 %%%
 
-Nach Inflation war das Medianeinkommen {value incomeFin}[] um {value medianChange}[] höher als {value incomeStart}[]. Ein großer Teil des Anstiegs lag vor {value silcBreak}[], und die Erhebung änderte sich {value silcBreak}[], deshalb ist die Veränderung über dieses Jahr hinweg unsicher. Von {value incomeStart}[] bis {value beforeEnd}[], innerhalb einer Erhebung, stieg der Median um {value medianBefore}[], davon um {value medianJumpStep}[] in einem einzigen Jahr, von {value jumpFrom}[] auf {value jumpTo}[]; von {value jumpTo}[] bis {value beforeEnd}[] stieg er um {value medianSinceJump}[]. Von {value afterStart}[] bis {value incomeFin}[] veränderte er sich um {value medianAfter}[]. Im Jahr {value silcBreak}[] selbst veränderte sich der Median wie veröffentlicht um {value medianBreakRise}[] und im Jahr danach um {value medianBreakFall}[]: Der Vergleich lässt das Jahr des Bruchs aus. Auch das erste Jahr zählt: Von {value incomeStart}[] auf {value incomeNext}[] veränderte sich der Median um {value medianFirstFall}[], und von {value incomeNext}[] an gerechnet beträgt sein Anstieg bis {value incomeFin}[] {value medianFromNext}[].
+Preisbereinigt war das Medianeinkommen {value incomeFin}[] um {value medianChange}[] höher als {value incomeStart}[]. Ein großer Teil des Anstiegs lag vor {value silcBreak}[], und die Erhebung änderte sich {value silcBreak}[], deshalb ist die Veränderung über dieses Jahr hinweg unsicher. Von {value incomeStart}[] bis {value beforeEnd}[], innerhalb einer Erhebung, stieg der Median um {value medianBefore}[], davon {value medianJumpStep}[] in einem einzigen Jahr, von {value jumpFrom}[] auf {value jumpTo}[]; von {value jumpTo}[] bis {value beforeEnd}[] stieg er um {value medianSinceJump}[]. Von {value afterStart}[] bis {value incomeFin}[] veränderte er sich um {value medianAfter}[]. Im Jahr {value silcBreak}[] selbst veränderte sich der Median wie veröffentlicht um {value medianBreakRise}[] und im Jahr danach um {value medianBreakFall}[]: Der Vergleich lässt das Jahr des Bruchs aus. Auch das erste Jahr zählt: Von {value incomeStart}[] auf {value incomeNext}[] veränderte sich der Median um {value medianFirstFall}[], und von {value incomeNext}[] an gerechnet beträgt sein Anstieg {value medianFromNext}[] bis {value incomeFin}[].
 
 Unten und oben veränderte sich das 10. Perzentil über den ganzen Zeitraum um {value p10Change}[] und das 90. um {value p90Change}[]; vor dem Bruch um {value p10Before}[] und {value p90Before}[], danach um {value p10After}[] und {value p90After}[]. Das Verhältnis des 90. zum 10. Perzentil betrug {value spreadStart}[] im Jahr {value incomeStart}[] und {value spreadFin}[] im Jahr {value incomeFin}[], ein Anstieg um {value spreadRise}[] insgesamt. Allein von {value jumpFrom}[] auf {value jumpTo}[], ein Jahr ohne gekennzeichneten Bruch, stieg es um {value jumpSize}[] und über den Bruch von {value silcBreak}[] hinweg um {value breakStep}[]: zusammen {value jumpsAgainstRise}[] der ganze Anstieg. Innerhalb einer Erhebung, von {value incomeStart}[] bis {value beforeEnd}[], stieg die Spreizung um {value stretchRise}[]; der Schritt von {value jumpFrom}[] auf {value jumpTo}[] ist also {value jumpAgainstStretch}[] dieser ganze Anstieg. Lässt man dieses Jahr aus, veränderte sich von {value jumpTo}[] bis {value beforeEnd}[] das 10. Perzentil um {value p10SinceJump}[] und das 90. um {value p90SinceJump}[]; das untere Ende stieg also {value bottomAgainstTop}[] das obere, und die Spreizung {value spreadSinceJump}[], von {value spreadJumpStart}[] auf {value spreadStretchEnd}[]. Was von {value jumpFrom}[] auf {value jumpTo}[] geschah, sagen die Daten nicht; keine der beiden Lesarten der Jahre vor dem Bruch ist daher vorzuziehen.
 
 :::figure incomes
-Einkommen nach Steuern und Sozialleistungen, nach der Haushaltsgröße gewichtet, in heutigen Preisen, ab {value incomeStart}[]. Jede Linie markiert ein Einkommen, unter dem ein bestimmter Anteil der Menschen liegt: ein Zehntel unter dem 10. Perzentil, die Hälfte unter dem Median, dem mittleren Wert. Die Zahlen und die Daten zeigen auch das 95. und das 99. Perzentil. Die Jahre sind Erhebungsjahre; die Einkommen sind die des Vorjahres. EU-SILC hat Brüche {value incomeStart}[] (sein erstes Jahr) und {value silcBreak}[] (seine Überführung in den Mikrozensus); die Zahlen über dem Diagramm geben die Spreizung über den ganzen Zeitraum und innerhalb der Abschnitte zwischen den Brüchen an.
+Einkommen nach Steuern und Sozialleistungen, nach der Haushaltsgröße gewichtet, in heutigen Preisen, ab {value incomeStart}[]. Jede Linie markiert ein Einkommen, unter dem ein bestimmter Anteil der Menschen liegt: ein Zehntel unter dem 10. Perzentil, die Hälfte unter dem Median, dem mittleren Wert. Die Zahlen und die Daten zeigen auch das 95. und das 99. Perzentil. Die Jahre sind Erhebungsjahre; die Einkommen sind die des Vorjahres. EU-SILC hat Brüche in den Jahren {value incomeStart}[] (sein erstes Jahr) und {value silcBreak}[] (seine Überführung in den Mikrozensus); die Zahlen über dem Diagramm geben die Spreizung über den ganzen Zeitraum und innerhalb der Abschnitte zwischen den Brüchen an.
 :::
 
 :::figure incomeStretches
-Die Veränderung jedes Perzentils nach Inflation über den ganzen Zeitraum, innerhalb jedes Abschnitts zwischen den Brüchen von EU-SILC ohne das Jahr des Bruchs, innerhalb des ersten Abschnitts ab {value jumpTo}[], ohne den Schritt von {value jumpFrom}[], und ab {value incomeNext}[], dem Jahr nach der ersten Erhebung.
+Die preisbereinigte Veränderung jedes Perzentils über den ganzen Zeitraum, innerhalb jedes Abschnitts zwischen den Brüchen von EU-SILC ohne das Jahr des Bruchs, innerhalb des ersten Abschnitts ab {value jumpTo}[], ohne den Schritt von {value jumpFrom}[], und ab {value incomeNext}[], dem Jahr nach der ersten Erhebung.
 :::
 
 :::figure earnings
@@ -1121,10 +1121,10 @@ Bruttomonatsverdienste der Vollzeitbeschäftigten, in heutigen Preisen, aus der 
 anchor := "the-minimum-kept-pace-with-prices-not-with-incomes"
 %%%
 
-Im Jahr {value minimumFin}[] betrug der Regelsatz für eine alleinstehende Person ohne Arbeit {value benefitFin}[] im Monat, mit den Kosten der Unterkunft {value withHousingFin}[]: {value shareOfThreshold}[] der Armutsgefährdungsschwelle von {value thresholdFin}[]. Nach Inflation veränderte sich der Regelsatz seit {value incomeStart}[] um {value benefitChange}[] und das Minimum mit Unterkunft um {value withHousingChange}[]. Gemessen am Medianeinkommen ging das Minimum mit Unterkunft von {value medianShareStart}[] im Jahr {value incomeStart}[] auf {value medianShareFin}[] im Jahr {value minimumFin}[] zurück, über den Bruch von EU-SILC {value silcBreak}[] hinweg. {value shareFallPart}[] dieses Rückgangs entfiel auf ein einziges Jahr, von {value shareJumpFrom}[] im Jahr {value jumpFrom}[] auf {value shareJumpTo}[] im Jahr {value jumpTo}[]. Innerhalb der Abschnitte der Erhebung sank der Anteil von {value shareJumpTo}[] im Jahr {value jumpTo}[] auf {value shareStretchEnd}[] im Jahr {value beforeEnd}[] und von {value shareAfterStart}[] im Jahr {value afterStart}[] auf {value shareAfterEnd}[] im Jahr {value incomeFin}[].
+Im Jahr {value minimumFin}[] betrug der Regelbedarf (früher Regelsatz) für eine alleinstehende Person ohne Arbeit {value benefitFin}[] im Monat, mit den Kosten der Unterkunft {value withHousingFin}[]: {value shareOfThreshold}[] der Armutsgefährdungsschwelle von {value thresholdFin}[]. Preisbereinigt hat sich der Regelbedarf seit {value incomeStart}[] um {value benefitChange}[] und das Minimum mit Unterkunft um {value withHousingChange}[]. Gemessen am Medianeinkommen ging das Minimum mit Unterkunft von {value medianShareStart}[] im Jahr {value incomeStart}[] auf {value medianShareFin}[] im Jahr {value minimumFin}[] zurück, über den Bruch von EU-SILC {value silcBreak}[] hinweg. {value shareFallPart}[] dieses Rückgangs entfiel auf ein einziges Jahr, von {value shareJumpFrom}[] im Jahr {value jumpFrom}[] auf {value shareJumpTo}[] im Jahr {value jumpTo}[]. Innerhalb der Abschnitte der Erhebung sank der Anteil von {value shareJumpTo}[] im Jahr {value jumpTo}[] auf {value shareStretchEnd}[] im Jahr {value beforeEnd}[] und von {value shareAfterStart}[] im Jahr {value afterStart}[] auf {value shareAfterEnd}[] im Jahr {value incomeFin}[].
 
 :::figure minimum
-Was der Staat einem Erwachsenen ohne Arbeit garantiert, im Monat, in heutigen Preisen. Der Regelsatz soll Ernährung, Kleidung, Haushaltsstrom, Verkehr, Kommunikation und ein wenig Teilhabe am gesellschaftlichen Leben bezahlen; das Jobcenter übernimmt zusätzlich Miete und Heizung in tatsächlicher Höhe, soweit es sie für angemessen hält. Die OECD nimmt typische Wohnkosten an. Die Armutsgefährdungsschwelle liegt bei 60 % des Medians der Einkommen nach Steuern und Sozialleistungen, nach der Haushaltsgröße gewichtet: Eine alleinlebende Person mit weniger zählt die Statistik als armutsgefährdet. Die Leistung hieß bis 2004 Sozialhilfe, ab 2005 Arbeitslosengeld II und ab 2023 Bürgergeld. Ab 2005 enthält sie einmalige Leistungen, die die Sozialhilfe gesondert zahlte; ein Teil des Schritts in diesem Jahr ist daher eine Änderung der Abgrenzung. Gezeichnet ist der Regelsatz West; der Regelsatz Ost betrug bis 2006 {value eastRate}[]. Die Zahlen über dem Diagramm geben das Minimum und die Schwelle auch für ein Paar ohne Arbeit mit zwei Kindern an.
+Was der Staat einem Erwachsenen ohne Arbeit garantiert, im Monat, in heutigen Preisen. Der Regelbedarf soll Ernährung, Kleidung, Haushaltsstrom, Verkehr, Kommunikation und ein wenig Teilhabe am gesellschaftlichen Leben bezahlen; das Jobcenter übernimmt zusätzlich Miete und Heizung in tatsächlicher Höhe, soweit es sie für angemessen hält. Die OECD nimmt typische Wohnkosten an. Die Armutsgefährdungsschwelle liegt bei 60 % des Medians der Einkommen nach Steuern und Sozialleistungen, nach der Haushaltsgröße gewichtet: Eine alleinlebende Person mit weniger zählt die Statistik als armutsgefährdet. Die Leistung hieß bis 2004 Sozialhilfe, ab 2005 Arbeitslosengeld II und ab 2023 Bürgergeld. Ab 2005 enthält sie einmalige Leistungen, die die Sozialhilfe gesondert zahlte; ein Teil des Schritts in diesem Jahr ist daher eine Änderung der Abgrenzung. Gezeichnet ist der Regelbedarf West; der Regelbedarf Ost betrug bis 2006 {value eastRate}[]. Die Zahlen über dem Diagramm geben das Minimum und die Schwelle auch für ein Paar ohne Arbeit mit zwei Kindern an.
 :::
 
 Die OECD setzt dasselbe Minimum mit {value adequacyLatest}[] des Medians an, nicht mit {value adequacySilc}[], weil sie an ihrer eigenen Schätzung des Medians misst, nicht am Median von EU-SILC, auf dem die Armutsgefährdungsschwelle beruht.
@@ -1153,9 +1153,9 @@ Anteil der Menschen in jedem Fünftel der Einkommen, vom ärmsten bis zum reichs
 anchor := "what-this-shows-and-what-it-does-not"
 %%%
 
-Der Lebensstandard ist gestiegen, aber nicht für alle gleich und nicht durchgehend. Eine alleinstehende Person mit dem Durchschnittslohn konnte mit dem Nettoverdienst eines Jahres {value payEnd}[] um {value payAll}[] mehr kaufen als {value payStart}[], gemessen an allen Verbraucherpreisen; gemessen an den Mieten betrug die Veränderung {value payRents}[], an Nahrungsmitteln {value payFood}[] und an der Haushaltsenergie {value payEnergy}[]. Das Medianeinkommen stieg nach Inflation von {value incomeStart}[] bis {value beforeEnd}[] um {value medianBefore}[] und ab {value jumpTo}[] um {value medianSinceJump}[] und veränderte sich von {value afterStart}[] bis {value incomeFin}[] um {value medianAfter}[]. Von {value incomeStart}[] bis {value beforeEnd}[] gewann das 90. Perzentil {value p90Before}[] und das 10. {value p10Before}[]; ohne das eine Jahr von {value jumpFrom}[] auf {value jumpTo}[], von {value jumpTo}[] bis {value beforeEnd}[], gewann das 10. {value p10SinceJump}[] und das 90. {value p90SinceJump}[]: Das untere Ende stieg {value bottomAgainstTop}[] das obere, und die Spreizung {value spreadSinceJump}[]. Nach dem Bruch veränderte sich das 90. Perzentil um {value p90After}[] und das 10. um {value p10After}[]. Das garantierte Minimum mit Unterkunft hielt nach Inflation seinen Wert, mit einer Veränderung um {value withHousingChange}[], während es gemessen am Medianeinkommen in jedem Abschnitt der Erhebung sank, von {value shareJumpTo}[] auf {value shareStretchEnd}[] ({value jumpTo}[]–{value beforeEnd}[]) und von {value shareAfterStart}[] auf {value shareAfterEnd}[] ({value afterStart}[]–{value incomeFin}[]). Armutsgefährdete Menschen geben {value sharePoor}[] ihres Einkommens für das Wohnen aus.
+Der Lebensstandard ist gestiegen, aber nicht für alle gleich und nicht durchgehend. Eine alleinstehende Person mit dem Durchschnittslohn konnte mit dem Nettoverdienst eines Jahres {value payEnd}[] um {value payAll}[] mehr kaufen als {value payStart}[], gemessen an allen Verbraucherpreisen; gemessen an den Mieten betrug die Veränderung {value payRents}[], an Nahrungsmitteln {value payFood}[] und an der Haushaltsenergie {value payEnergy}[]. Das Medianeinkommen stieg preisbereinigt von {value incomeStart}[] bis {value beforeEnd}[] um {value medianBefore}[] und ab {value jumpTo}[] um {value medianSinceJump}[] und veränderte sich von {value afterStart}[] bis {value incomeFin}[] um {value medianAfter}[]. Von {value incomeStart}[] bis {value beforeEnd}[] gewann das 90. Perzentil {value p90Before}[] und das 10. {value p10Before}[]; ohne das eine Jahr von {value jumpFrom}[] auf {value jumpTo}[], von {value jumpTo}[] bis {value beforeEnd}[], gewann das 10. {value p10SinceJump}[] und das 90. {value p90SinceJump}[]: Das untere Ende stieg {value bottomAgainstTop}[] das obere, und die Spreizung {value spreadSinceJump}[]. Nach dem Bruch veränderte sich das 90. Perzentil um {value p90After}[] und das 10. um {value p10After}[]. Das garantierte Minimum mit Unterkunft hielt preisbereinigt seinen Wert, mit einer Veränderung um {value withHousingChange}[], während es gemessen am Medianeinkommen in jedem Abschnitt der Erhebung sank, von {value shareJumpTo}[] auf {value shareStretchEnd}[] ({value jumpTo}[]–{value beforeEnd}[]) und von {value shareAfterStart}[] auf {value shareAfterEnd}[] ({value afterStart}[]–{value incomeFin}[]). Armutsgefährdete Menschen geben {value sharePoor}[] ihres Einkommens für das Wohnen aus.
 
-Die Zahlen tragen die Grenzen ihrer Quellen. Der Nettoverdienst hat einen Bruch {value payBreak}[], EU-SILC {value incomeStart}[] und {value silcBreak}[], die Überbelastung durch Wohnkosten {value overburdenBreaks}[], und die Verdienststrukturerhebung erfasst erst ab 2022 alle Betriebe: Eine Veränderung über einen Bruch hinweg vermischt echte Veränderung mit einem Methodenwechsel. Auch innerhalb einer Erhebung hob ein einziges Jahr, von {value jumpFrom}[] auf {value jumpTo}[], dessen Ursache die Daten nicht nennen, die Spreizung der Einkommen um {value jumpSize}[], {value jumpAgainstStretch}[] ihr ganzer Anstieg um {value stretchRise}[] von {value incomeStart}[] bis {value beforeEnd}[]; ob das obere Ende vor {value silcBreak}[] mehr gewann als das untere, {value leadDependsOnJump}[] dieses Jahr. EU-SILC fragt nach dem Einkommen des Jahres vor der Erhebung, deshalb liegen seine Jahre ein Jahr hinter denen der Preise und Verdienste. Ein einziger Verbraucherpreisindex rechnet alle Beträge um, aber Haushalte, die mehr für Miete, Energie oder Nahrungsmittel ausgeben, wie ärmere es tun, hatten es mit anders steigenden Preisen zu tun, wie der Vergleich der Verdienste zeigt. Und die Mindesteinkommen der OECD sind die von Modellhaushalten, mit angenommener Miete und voller Inanspruchnahme: Sie sind nicht das, was Leistungsbezieher tatsächlich erhalten. Die Analyse vergleicht Deutschland nicht mit anderen Ländern, und sie sagt nicht, warum sich Einkommen oder Preise so bewegten, wie sie es taten.
+Die Zahlen unterliegen den Grenzen ihrer Quellen. Der Nettoverdienst hat einen Bruch {value payBreak}[], EU-SILC {value incomeStart}[] und {value silcBreak}[], die Überbelastung durch Wohnkosten {value overburdenBreaks}[], und die Verdienststrukturerhebung erfasst erst ab 2022 alle Betriebe: Eine Veränderung über einen Bruch hinweg vermischt echte Veränderung mit einem Methodenwechsel. Auch innerhalb einer Erhebung hob ein einziges Jahr, von {value jumpFrom}[] auf {value jumpTo}[], dessen Ursache die Daten nicht nennen, die Spreizung der Einkommen um {value jumpSize}[], {value jumpAgainstStretch}[] ihr ganzer Anstieg um {value stretchRise}[] von {value incomeStart}[] bis {value beforeEnd}[]; ob das obere Ende vor {value silcBreak}[] mehr gewann als das untere, {value leadDependsOnJump}[] dieses Jahr. EU-SILC fragt nach dem Einkommen des Jahres vor der Erhebung, deshalb liegen seine Jahre ein Jahr hinter denen der Preise und Verdienste. Ein einziger Verbraucherpreisindex rechnet alle Beträge um, aber Haushalte, die mehr für Miete, Energie oder Nahrungsmittel ausgeben, wie ärmere es tun, hatten es mit anders steigenden Preisen zu tun, wie der Vergleich der Verdienste zeigt. Und die Mindesteinkommen der OECD sind die von Modellhaushalten, mit angenommener Miete und voller Inanspruchnahme: Sie sind nicht das, was Leistungsbezieher tatsächlich erhalten. Die Analyse vergleicht Deutschland nicht mit anderen Ländern, und sie sagt nicht, warum sich Einkommen oder Preise so bewegten, wie sie es taten.
 :::::::
 
 def Polity.Analyses.LivingStandards.doc : Verso.Doc.VersoDoc Analysis := #doc (Analysis) "Living standards" =>
