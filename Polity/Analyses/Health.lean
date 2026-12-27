@@ -124,9 +124,10 @@ def deNames : Array (String × DeName) := #[
       acc := "die selbst eingeschätzte Gesundheit", dat := "der selbst eingeschätzten Gesundheit",
       gen := "der selbst eingeschätzten Gesundheit" }),
   ("unmet-medical-needs",
-    { nom := "der ungedeckte Bedarf an Versorgung",
-      acc := "den ungedeckten Bedarf an Versorgung", dat := "dem ungedeckten Bedarf an Versorgung",
-      gen := "des ungedeckten Bedarfs an Versorgung" }),
+    { nom := "der ungedeckte Bedarf an ärztlicher Versorgung",
+      acc := "den ungedeckten Bedarf an ärztlicher Versorgung",
+      dat := "dem ungedeckten Bedarf an ärztlicher Versorgung",
+      gen := "des ungedeckten Bedarfs an ärztlicher Versorgung" }),
   ("unmet-medical-cost",
     { nom := "der ungedeckte Bedarf aus Kostengründen",
       acc := "den ungedeckten Bedarf aus Kostengründen", dat := "dem ungedeckten Bedarf aus Kostengründen",
@@ -199,6 +200,18 @@ def deName (id : String) : DeName :=
     { nom := s!"die Reihe „{name}“", acc := s!"die Reihe „{name}“", dat := s!"der Reihe „{name}“",
       gen := s!"der Reihe „{name}“" }
 
+/-- A preposition and a German phrase after it, with the article contracted where German
+contracts it: "bei" and "dem ungedeckten Bedarf" give "beim ungedeckten Bedarf". -/
+def withPrep (p n : String) : String :=
+  let contracted := [("bei dem", "beim"), ("zu dem", "zum"), ("zu der", "zur"), ("von dem", "vom"),
+    ("in dem", "im"), ("an dem", "am")]
+  match n.splitOn " " with
+  | a :: rest =>
+    match contracted.lookup s!"{p.toLower} {a}" with
+    | some c => " ".intercalate ((if p.toLower == p then c else c.capitalize) :: rest)
+    | none => s!"{p} {n}"
+  | [] => p
+
 /-- A formula in the language. -/
 def formulaIn (l : Locale) (en de : String) : String := (tr en de).get l
 
@@ -220,7 +233,7 @@ def points (outcomeId : String) : Calc (Array Point) := do
   Calc.step (tr s!"Took each country's health spending per person, in purchasing power standards, \
     and its {outcome.toLower}, in the latest year with both."
     s!"Für jedes Land die Gesundheitsausgaben je Einwohner in Kaufkraftstandards und \
-      {(deName outcomeId).acc} genommen, im letzten Jahr mit beiden Angaben.")
+      {(deName outcomeId).acc} herangezogen, im letzten Jahr mit beiden Angaben.")
   let newest := pts.foldl (fun a p => max a p.year) 0
   let stale := pts.filter (·.year + 3 < newest)
   unless stale.isEmpty do
@@ -343,7 +356,7 @@ def outcomeScatter (title : String) (pts : Array Point) (outcomeId : String) (lo
     (tr s!"Marked the countries no other country beats on both lower {what.en} and \
       {if lowerIsBetter then "lower" else "higher"} {ind.name.toLower}."
       s!"Die Länder markiert, die kein anderes Land zugleich mit niedrigeren {whatDe} und einem \
-        {if lowerIsBetter then "niedrigeren" else "höheren"} Wert bei {(deName outcomeId).dat} \
+        {if lowerIsBetter then "niedrigeren" else "höheren"} Wert {withPrep "bei" (deName outcomeId).dat} \
         übertrifft.")
   Calc.uses Models.median (tr "Drew the medians of both measures as dashed lines."
     "Die Mediane beider Maße als gestrichelte Linien eingezeichnet.")
@@ -388,7 +401,7 @@ def residuals : Calc Figure := do
   Calc.uses Models.healthRegression (tr "Took each country's treatable mortality less the value of the \
     least-squares line at its spending."
     "Für jedes Land die behandelbare Sterblichkeit abzüglich des Werts der Regressionsgeraden bei \
-      seinen Ausgaben genommen.")
+      seinen Ausgaben berechnet.")
     (some (formulaIn l "residual = mortality − (a + b · ln(spending))"
       "Residuum = Sterblichkeit − (a + b · ln(Ausgaben))"))
   let perf := (highPerformers pts true).map (·.country)
@@ -453,7 +466,7 @@ def focusPoint (outcomeId : String) : Calc Point := do
   Calc.need s!"figures for {focus}" (pts.find? (·.country == focus))
 
 /-- The step of a median over the countries. -/
-def medianStep : LText := tr "Took the median over the countries." "Den Median über die Länder genommen."
+def medianStep : LText := tr "Took the median over the countries." "Den Median über die Länder gebildet."
 
 def focusSpending : Calc Quantity := do
   let p ← focusPoint treatableId
@@ -497,7 +510,7 @@ def focusResidual : Calc Quantity := do
   Calc.uses Models.healthRegression (tr "Took the treatable mortality of Germany less the value of \
     the line at its spending."
     "Die behandelbare Sterblichkeit Deutschlands abzüglich des Werts der Geraden bei seinen \
-      Ausgaben genommen.")
+      Ausgaben berechnet.")
     (some (formulaIn l "residual = mortality − (a + b · ln(spending))"
       "Residuum = Sterblichkeit − (a + b · ln(Ausgaben))"))
   return lineSide (residual f p) l
@@ -507,7 +520,7 @@ def slopeDoubling : Calc Quantity := do
   let f ← Calc.need "a regression line" (fit? pts)
   Calc.uses Models.healthRegression (tr "Took the slope of the line times ln 2: the change in \
     treatable mortality when spending doubles."
-    "Die Steigung der Geraden mal ln 2 genommen: die Änderung der behandelbaren Sterblichkeit, \
+    "Die Steigung der Geraden mal ln 2 berechnet: die Änderung der behandelbaren Sterblichkeit, \
       wenn sich die Ausgaben verdoppeln.") (some "b · ln 2")
   return { value := (f.slope * Float.log 2).abs, decimals := 0 }
 
@@ -534,7 +547,7 @@ def higherSpenders : Calc Quantity := do
   let above := (pts.filter (·.spending > p.spending)).qsort (·.spending > ·.spending)
   let l ← Calc.locale
   Calc.step (tr "Took the countries that spent more per person than Germany."
-    "Die Länder genommen, die je Einwohner mehr ausgaben als Deutschland.")
+    "Die Länder ausgewählt, die je Einwohner mehr ausgaben als Deutschland.")
     (some (formulaIn l "spending > Germany's spending" "Ausgaben > Ausgaben Deutschlands"))
   let text := match l, above.size with
     | .en, 0 => "no country compared spent more"
@@ -586,7 +599,7 @@ def furtherAbove : Calc Quantity := do
   let l ← Calc.locale
   Calc.uses Models.healthRegression (tr s!"Took the countries whose treatable mortality lies further \
     {side} the line than Germany's."
-    s!"Die Länder genommen, deren behandelbare Sterblichkeit weiter \
+    s!"Die Länder ausgewählt, deren behandelbare Sterblichkeit weiter \
       {if below then "unter" else "über"} der Geraden liegt als die Deutschlands.")
     (some (if below then formulaIn l "residual < Germany's residual" "Residuum < Residuum Deutschlands"
       else formulaIn l "residual > Germany's residual" "Residuum > Residuum Deutschlands"))
@@ -600,7 +613,7 @@ def furtherAbove : Calc Quantity := do
 def rSquared : Calc Quantity := do
   let pts ← points treatableId
   let f ← Calc.need "a regression line" (fit? pts)
-  Calc.uses Models.healthRegression (tr "Took R² of the line." "R² der Geraden genommen.")
+  Calc.uses Models.healthRegression (tr "Took R² of the line." "R² der Geraden berechnet.")
   return { value := f.r2 * 100, decimals := 0, unit := "%" }
 
 /-- The German names of the parts and items of spending, by their English names, which the
@@ -751,7 +764,7 @@ def comparison (parts : Array (String × String × String)) :
   let meanTotal := others.foldl (· + ·.2.1) 0 / others.size.toFloat
   Calc.step (tr "Took the mean spending per person of the high performers on each part, and \
     Germany's less that mean."
-    "Die mittleren Ausgaben je Einwohner der leistungsstarken Länder für jeden Teil genommen und \
+    "Die mittleren Ausgaben je Einwohner der leistungsstarken Länder für jeden Teil berechnet und \
       die Ausgaben Deutschlands abzüglich dieses Mittelwerts.")
     (some (formulaIn (← Calc.locale) "gap = Germany − mean of the high performers"
       "Abstand = Deutschland − Mittelwert der leistungsstarken Länder"))
@@ -840,10 +853,10 @@ def sideBySide : Calc Figure := do
   let l ← Calc.locale
   Calc.step (tr "Took the latest value of each series for Germany and each high performer, and the \
     median over all countries compared."
-    "Den letzten Wert jeder Reihe für Deutschland und jedes leistungsstarke Land genommen und den \
+    "Den letzten Wert jeder Reihe für Deutschland und jedes leistungsstarke Land herangezogen und den \
       Median über alle verglichenen Länder.")
   Calc.uses Models.median (tr "Took the median over all countries compared."
-    "Den Median über alle verglichenen Länder genommen.")
+    "Den Median über alle verglichenen Länder gebildet.")
   let rows ← ids.filterMapM fun id => do
     let some ind := Catalog.indicator? id | return none
     let ind := (Catalog.localize l ind).1
@@ -891,7 +904,7 @@ def mortalityTrend : Calc Quantity := do
   Calc.step (tr "Took the change of treatable mortality from 2011 to the latest year in Germany and \
     each high performer."
     "Die Veränderung der behandelbaren Sterblichkeit von 2011 bis zum letzten Jahr in Deutschland \
-      und jedem leistungsstarken Land genommen.")
+      und jedem leistungsstarken Land berechnet.")
     (some (formulaIn l "change = latest − 2011" "Veränderung = letzter Wert − 2011"))
   let fell := changes.filter (·.2 < 0)
   let least ← Calc.need "a change" (changes.foldl (init := none) fun a x =>
@@ -936,7 +949,7 @@ def ranking (title : LText) (id : String) : Calc Figure := do
     return (← latest c id).map (c, ·)
   let ind ← Calc.need id (Catalog.indicator? id)
   let ind := (Catalog.localize l ind).1
-  Calc.step (tr "Took the latest value of each country." "Den letzten Wert jedes Landes genommen.")
+  Calc.step (tr "Took the latest value of each country." "Den letzten Wert jedes Landes herangezogen.")
   Calc.uses Models.median (tr "Drew the median as a dashed line."
     "Den Median als gestrichelte Linie eingezeichnet.")
   let newest := vals.foldl (fun a (_, (y, _)) => max a y) 0
@@ -974,7 +987,7 @@ def unmet : Calc Figure :=
 
 /-- The step of a mean over the high performers. -/
 def meanStep : LText :=
-  tr "Took the mean of the high performers." "Den Mittelwert der leistungsstarken Länder genommen."
+  tr "Took the mean of the high performers." "Den Mittelwert der leistungsstarken Länder gebildet."
 
 def focusBeds : Calc Quantity := do
   let (_, v) ← Calc.need "hospital beds" (← latest focus "hospital-beds")
@@ -1104,7 +1117,7 @@ def moversOf (up : Bool) (n : Nat := 3) : Calc (Array (String × Nat)) := do
   let some (_, last) := sorted[n - 1]? <|> sorted.back? | return #[]
   Calc.step (tr s!"Took the {n} countries that move furthest {if up then "up" else "down"}, and \
     every country tied with the last of them."
-    s!"Die {n} Länder genommen, die am weitesten {if up then "aufsteigen" else "absteigen"}, und \
+    s!"Die {n} Länder ausgewählt, die am weitesten {if up then "aufsteigen" else "absteigen"}, und \
       jedes Land, das gleichauf mit dem letzten von ihnen liegt.")
   return sorted.filter (·.2 ≥ last)
 
@@ -1168,7 +1181,7 @@ def focusResidualWages : Calc Quantity := do
   Calc.uses Models.healthRegression (tr "Took the treatable mortality of Germany less the value of \
     the line at its spending in wages."
     "Die behandelbare Sterblichkeit Deutschlands abzüglich des Werts der Geraden bei seinen \
-      Ausgaben in Löhnen genommen.")
+      Ausgaben in Löhnen berechnet.")
     (some (formulaIn l "residual = mortality − (a + b · ln(spending))"
       "Residuum = Sterblichkeit − (a + b · ln(Ausgaben))"))
   return lineSide (residual f p) l
@@ -1177,7 +1190,7 @@ def rSquaredWages : Calc Quantity := do
   let pts ← wagePoints treatableId
   let f ← Calc.need "a regression line" (fit? pts)
   Calc.uses Models.healthRegression (tr "Took R² of the line, with spending counted in wages."
-    "R² der Geraden genommen, mit den Ausgaben in Löhnen gezählt.")
+    "R² der Geraden berechnet, mit den Ausgaben in Löhnen gezählt.")
   return { value := f.r2 * 100, decimals := 0, unit := "%" }
 
 /-- The high performers with spending counted in wages. -/
@@ -1314,7 +1327,7 @@ def ambulatorySplits (items : Array (String × Array String × String)) (totalId
     unless missing.isEmpty do
       Calc.note (tr s!"{nameOf c} reports no {andList (missing.map indicatorName)} for {y}: its \
         total leaves {if missing.size == 1 then "it" else "them"} out."
-        s!"{(proseName l c).capitalize} meldet für {y} keine Angaben zu {andListIn .de (missing.map (deName · |>.dat))}: \
+        s!"{(proseName l c).capitalize} meldet für {y} keine Angaben {withPrep "zu" (andListIn .de (missing.map (deName · |>.dat)))}: \
           {if missing.size == 1 then "Dieser Teil fehlt" else "Diese Teile fehlen"} in der Summe des Landes.")
   return rows.map fun (c, y, total, vals, rest, _) => (c, y, total, vals, rest)
 
@@ -1334,8 +1347,8 @@ def unsplitNote (items : Array (String × Array String × String)) (totalIds : A
   if l == .de then
     let parts := (rows.map fun (c, y, gaps) =>
       let gapsDe := gaps.map fun g => ((items.find? (·.1.toLower == g)).map (partProse .de ·.1)).getD g
-      if gaps.size == items.size then s!"{(proseName l c).capitalize} meldet keinen der Posten ({y})"
-      else s!"{(proseName l c).capitalize} ({y}): {andListIn l gapsDe}")
+      if gaps.size == items.size then s!"{proseName l c} meldet keinen der Posten ({y})"
+      else s!"{proseName l c} ({y}): {andListIn l gapsDe}")
     let text := if parts.isEmpty then "Jedes Land meldet jeden Posten."
       else s!"Nicht vollständig gemeldet und daher als nicht aufgeteilt gezeigt: \
         {"; ".intercalate parts.toList}."
@@ -1394,7 +1407,7 @@ def itemRows (items : Array (String × Array String × String)) (totalIds : Arra
     (what : String) : Calc (Array ItemRow) := do
   let rows ← ambulatorySplits items totalIds what
   Calc.uses Models.median (tr "Took the median of each item over the countries that report it."
-    "Den Median jedes Postens über die Länder genommen, die ihn melden.")
+    "Den Median jedes Postens über die Länder gebildet, die ihn melden.")
   let row (name : String) (vals : Array (String × Float)) : Option ItemRow := do
     let m ← median? (vals.map (·.2))
     let top ← vals.foldl (fun (a : Option (String × Float)) v =>
@@ -1445,7 +1458,7 @@ def outsideHospitalGap : Calc Figure := do
   let rows := (rows.filter (·.1.name != "All care outside hospital")).qsort (·.2 > ·.2)
   let l ← Calc.locale
   Calc.step (tr "Took Germany's spending on each item less the median."
-    "Die Ausgaben Deutschlands für jeden Posten abzüglich des Medians genommen.")
+    "Die Ausgaben Deutschlands für jeden Posten abzüglich des Medians berechnet.")
     (some (formulaIn l "gap = Germany − median" "Abstand = Deutschland − Median"))
   return {
     title := (tr "Where Germany spends more than the median outside hospital"
@@ -1467,7 +1480,7 @@ def gapItems : Calc Quantity := do
     r.focus.bind fun v => if v > r.median then some (partProse l r.name, v - r.median) else none
   let gaps := gaps.qsort (·.2 > ·.2)
   Calc.step (tr "Took the items on which Germany spends more than the median, the largest first."
-    "Die Posten genommen, für die Deutschland mehr ausgibt als der Median, den größten zuerst.")
+    "Die Posten ausgewählt, für die Deutschland mehr ausgibt als der Median, den größten zuerst.")
     (some (formulaIn l "gap = Germany − median > 0" "Abstand = Deutschland − Median > 0"))
   if l == .de then
     let text := match gaps.toList with
@@ -1527,7 +1540,7 @@ def largestItems (n : Nat := 3) : Calc Quantity := do
     r.focus.map (r.name, ·)
   let top := (rows.qsort (·.2 > ·.2)).extract 0 n
   let l ← Calc.locale
-  Calc.step (tr s!"Took Germany's {n} largest items." s!"Die {n} größten Posten Deutschlands genommen.")
+  Calc.step (tr s!"Took Germany's {n} largest items." s!"Die {n} größten Posten Deutschlands ausgewählt.")
   let names := top.map fun (name, v) =>
     if l == .en then s!"{name.toLower} ({formatNumber v 0} PPS)"
     else s!"{partProse l name} ({formatNumberIn l v 0} KKS)"
@@ -1580,13 +1593,13 @@ def latestAll (id : String) : Calc (Array (String × Nat × Float)) := do
   let vals ← countries.filterMapM fun c => do
     return (← latest c id).map fun (y, v) => (c, y, v)
   Calc.step (tr s!"Took each country's latest {indicatorName id}."
-    s!"Für jedes Land den letzten Wert {(deName id).gen} genommen.")
+    s!"Für jedes Land den letzten Wert {(deName id).gen} herangezogen.")
   let newest := vals.foldl (fun a (_, y, _) => max a y) 0
   let stale := vals.filter (·.2.1 + 3 < newest)
   unless stale.isEmpty do
     Calc.note (tr s!"Left out of the {indicatorName id}, as more than three years older than the \
       newest figure: {andList (stale.map fun (c, y, _) => s!"{nameOf c} ({y})")}."
-      s!"Bei {(deName id).dat} weggelassen, weil mehr als drei Jahre älter als die neueste Angabe: \
+      s!"{withPrep "Bei" (deName id).dat} weggelassen, weil mehr als drei Jahre älter als die neueste Angabe: \
         {andListIn l (stale.map fun (c, y, _) => s!"{proseName l c} ({y})")}.")
   return vals.filter (·.2.1 + 3 ≥ newest)
 
@@ -1683,8 +1696,8 @@ def betterThanLine (id : String) (lens : Lens) : Calc (Option Float) := do
   Calc.uses Models.healthRegression (tr s!"Took Germany's {indicatorName id} less the value of the \
     line at its spending, {if lens == .pps then "in PPS" else "in wages"}, with the sign turned so \
     that a positive distance is better than spending predicts."
-    s!"Den Wert Deutschlands bei {(deName id).dat} abzüglich des Werts der Geraden bei seinen \
-      Ausgaben {if lens == .pps then "in KKS" else "in Löhnen"} genommen, mit umgekehrtem \
+    s!"Den Wert Deutschlands {withPrep "bei" (deName id).dat} abzüglich des Werts der Geraden bei seinen \
+      Ausgaben {if lens == .pps then "in KKS" else "in Löhnen"} berechnet, mit umgekehrtem \
       Vorzeichen, wo nötig, sodass ein positiver Abstand besser ist, als die Ausgaben erwarten lassen.")
     (some (formulaIn (← Calc.locale) "distance = ± (outcome − (a + b · ln(spending)))"
       "Abstand = ± (Ergebnis − (a + b · ln(Ausgaben)))"))
@@ -1711,7 +1724,7 @@ def preBreak (id : String) : Calc (Option (Float × Nat × Nat × Bool)) := do
   Calc.step (tr s!"Put Germany's {indicatorName id} of {beforeMikrozensus}, before the survey moved \
     into the Mikrozensus, in place of its latest value, kept the other countries' latest values, \
     and ranked again from the best."
-    s!"Den Wert Deutschlands bei {(deName id).dat} von {beforeMikrozensus}, vor dem Übergang der \
+    s!"Den Wert Deutschlands {withPrep "bei" (deName id).dat} von {beforeMikrozensus}, vor dem Übergang der \
       Erhebung in den Mikrozensus, an die Stelle seines letzten Werts gesetzt, die letzten Werte \
       der anderen Länder behalten und erneut vom besten an geordnet.")
     (some (formulaIn (← Calc.locale) "rank = 1 + countries better than Germany's value of 2019"
@@ -1725,7 +1738,7 @@ def metricRow (id : String) : Calc MetricRow := do
   let l ← Calc.locale
   let dn := deName id
   Calc.uses Models.median (tr s!"Took the median of the {indicatorName id} over the countries."
-    s!"Den Median {dn.gen} über die Länder genommen.")
+    s!"Den Median {dn.gen} über die Länder gebildet.")
   let median ← Calc.need "median" (median? (vals.map (·.2.2)))
   let breaks ← recentBreaks id
   if !directed id then
@@ -1765,7 +1778,7 @@ def metricRow (id : String) : Calc MetricRow := do
         the Mikrozensus, lies on the other side of the median from its latest value: the measure is \
         not compared for Germany."
         s!"Die deutsche Reihe {dn.gen} hat einen Bruch {ys}, und ihr Wert von {beforeMikrozensus}, \
-          vor dem Übergang in den Mikrozensus, liegt auf der anderen Seite des Medians als ihr \
+          vor dem Übergang in den Mikrozensus, liegt nicht auf derselben Seite des Medians wie ihr \
           letzter Wert: Das Maß wird für Deutschland nicht verglichen.")
   return { id, value, year, median, rank := some rank, count := vals.size,
            residualPps := ← betterThanLine id .pps, residualWages := ← betterThanLine id .wages,
@@ -1933,8 +1946,8 @@ def breakText (id : String) : Calc Quantity := do
   Calc.step (tr s!"Took Germany's {indicatorName id} in {beforeMikrozensus}, before the survey moved \
     into the Mikrozensus, and its latest value; and of the years since that Eurostat marks as \
     breaks, the one with the largest change from the year before."
-    s!"Den Wert Deutschlands bei {(deName id).dat} im Jahr {beforeMikrozensus}, vor dem Übergang \
-      der Erhebung in den Mikrozensus, und seinen letzten Wert genommen; und von den Jahren seither, \
+    s!"Den Wert Deutschlands {withPrep "bei" (deName id).dat} im Jahr {beforeMikrozensus}, vor dem Übergang \
+      der Erhebung in den Mikrozensus, und seinen letzten Wert herangezogen; und von den Jahren seither, \
       die Eurostat als Brüche kennzeichnet, das mit der größten Veränderung gegenüber dem Vorjahr.")
     (some (formulaIn l "jump = value in the year of the break − value the year before"
       "Sprung = Wert im Jahr des Bruchs − Wert des Vorjahrs"))
@@ -1942,9 +1955,11 @@ def breakText (id : String) : Calc Quantity := do
   if l == .de then
     let u := if unit == "%" then " %" else unitWord .de unit
     let ju := if unit == "%" then " Prozentpunkte" else u
+    -- After "von" the unit is in the dative: "von 66,3 Jahren".
+    let u₀ := match u with | " Jahre" => " Jahren" | " Tage" => " Tagen" | u => u
     let f (v : Float) := formatNumberIn .de v d
     return { value := b - a,
-             text := s!"{f v0}{u} im Jahr {beforeMikrozensus} auf {f last.value}{u} im Jahr \
+             text := s!"{f v0}{u₀} im Jahr {beforeMikrozensus} auf {f last.value}{u} im Jahr \
                {last.period.year}, und {if b > a then "stieg" else "fiel"} allein beim Bruch von \
                {y} um {f (b - a).abs}{ju}, von {f a} auf {f b}" }
   return { value := b - a,
@@ -1969,7 +1984,7 @@ def metricsWhere (better : Bool) : Calc Quantity := do
   Calc.step (tr s!"Took the measures that can be compared for Germany on which it does \
     {if better then "better" else "worse"} than the median, counting the measures of access, which \
     overlap, as one."
-    s!"Die für Deutschland vergleichbaren Maße genommen, bei denen es \
+    s!"Die für Deutschland vergleichbaren Maße ausgewählt, bei denen es \
       {if better then "besser" else "schlechter"} abschneidet als der Median, die sich \
       überschneidenden Maße des Zugangs als eines gezählt.")
   let sel := rows.filter fun r => r.comparable && r.better == some better
@@ -1980,11 +1995,11 @@ def metricsWhere (better : Bool) : Calc Quantity := do
 def metricsSetAside (neutral : Bool) : Calc Quantity := do
   let rows ← metricRows
   Calc.step (if neutral then tr "Took the measures shown for context, on which neither more nor less \
-    is better." "Die nur zur Einordnung gezeigten Maße genommen, bei denen weder mehr noch weniger \
+    is better." "Die nur zur Einordnung gezeigten Maße ausgewählt, bei denen weder mehr noch weniger \
       besser ist." else tr "Took the measures on which Germany's own series breaks after the move into \
     the Mikrozensus and its value of 2019 lies on the other side of the median from its latest \
-    value." "Die Maße genommen, bei denen die deutsche Reihe nach dem Übergang in den Mikrozensus \
-      bricht und ihr Wert von 2019 auf der anderen Seite des Medians liegt als ihr letzter Wert.")
+    value." "Die Maße ausgewählt, bei denen die deutsche Reihe nach dem Übergang in den Mikrozensus \
+      bricht und ihr Wert von 2019 nicht auf derselben Seite des Medians liegt wie ihr letzter Wert.")
   let sel := rows.filter fun r => if neutral then !directed r.id else directed r.id && !r.comparable
   let l ← Calc.locale
   return { value := sel.size.toFloat,
@@ -1998,7 +2013,7 @@ def metricsBreakKept : Calc Quantity := do
   Calc.step (tr "Took the measures on which Germany's own series breaks after the move into the \
     Mikrozensus and its value of 2019 lies on the same side of the median as its latest value, \
     counting the measures of access, which overlap, as one."
-    "Die Maße genommen, bei denen die deutsche Reihe nach dem Übergang in den Mikrozensus bricht \
+    "Die Maße ausgewählt, bei denen die deutsche Reihe nach dem Übergang in den Mikrozensus bricht \
       und ihr Wert von 2019 auf derselben Seite des Medians liegt wie ihr letzter Wert, die sich \
       überschneidenden Maße des Zugangs als eines gezählt.")
   let sel := rows.filter fun r => r.comparable && !r.breaks.isEmpty
@@ -2079,7 +2094,7 @@ def unmetReasons : Calc Figure := do
     return some (c, vals.map fun v => (v.map (·.2)).getD 0, (vals[0]!.map (·.1)).getD 0)
   Calc.step (tr "Took each country's latest share of people who went without an examination they \
     needed, by the reason they gave."
-    "Für jedes Land den letzten Anteil der Menschen genommen, die eine benötigte Untersuchung nicht \
+    "Für jedes Land den letzten Anteil der Menschen herangezogen, die eine benötigte Untersuchung nicht \
       erhielten, nach dem angegebenen Grund.")
   Calc.note (tr "The survey asks for the main reason only, so the three shares add up to the share \
     with unmet need for any of them."
@@ -2118,17 +2133,17 @@ def yearRunsIn (l : Locale) (years : Array Nat) : String := Id.run do
 (flag `n`), reason by reason, as prose. -/
 def unreliableYears : Calc Quantity := do
   let l ← Calc.locale
-  let parts := #[("unmet-medical-needs", tr "for any reason" "aus irgendeinem Grund"),
-    ("unmet-medical-cost", tr "for cost" "aus Kostengründen"),
-    ("unmet-medical-waiting", tr "for the wait" "wegen der Wartezeit"),
-    ("unmet-medical-distance", tr "for distance" "wegen der Entfernung")]
+  let parts := #[("unmet-medical-needs", tr "for any reason" "beim Verzicht aus irgendeinem Grund"),
+    ("unmet-medical-cost", tr "for cost" "beim Verzicht aus Kostengründen"),
+    ("unmet-medical-waiting", tr "for the wait" "beim Verzicht wegen der Wartezeit"),
+    ("unmet-medical-distance", tr "for distance" "beim Verzicht wegen der Entfernung")]
   let found : Array (LText × Array Nat) ← parts.filterMapM fun (id, what) => do
     let some s ← Calc.series? focus id | return none
     let ys := (s.observations.filter (·.flag == some "n")).map (·.period.year)
     return if ys.isEmpty then none else some (what, ys)
   Calc.step (tr "Took the years in which Eurostat marks Germany's shares of unmet need as of low \
     reliability (flag n)."
-    "Die Jahre genommen, in denen Eurostat die deutschen Anteile des ungedeckten Bedarfs als wenig \
+    "Die Jahre ausgewählt, in denen Eurostat die deutschen Anteile des ungedeckten Bedarfs als wenig \
       verlässlich kennzeichnet (Kennzeichen n).")
   return { value := (found.foldl (fun a (x : LText × Array Nat) => a + x.2.size) 0).toFloat,
            text := if l == .en then andList (found.map fun (w, ys) => s!"{w.en} in {yearRuns ys}")
@@ -2143,7 +2158,7 @@ def recentOf (id : String) : Calc Quantity := do
   let l ← Calc.locale
   Calc.step (tr s!"Took Germany's {metricLabel id} two years before its latest value, and the latest \
     value."
-    s!"Den Wert Deutschlands bei {(deName id).dat} zwei Jahre vor seinem letzten Wert genommen, und \
+    s!"Den Wert Deutschlands {withPrep "bei" (deName id).dat} zwei Jahre vor seinem letzten Wert herangezogen, und \
       den letzten Wert.")
   return { value := last.value - a,
            text := if l == .en then s!"{formatNumber a 1}% in {y} to {formatNumber last.value 1}% in \
@@ -2213,7 +2228,7 @@ def sickLeaveGap : Calc Quantity := do
   let gaps := (obs.zip (obs.extract 1 obs.size)).filter fun (a, b) => b.period.year > a.period.year + 1
   let (a, b) ← Calc.need "a gap in the series" gaps.back?
   Calc.step (tr "Took the years around the latest gap in Germany's series of sick leave."
-    "Die Jahre um die letzte Lücke in der deutschen Reihe der Fehlzeiten genommen.")
+    "Die Jahre um die letzte Lücke in der deutschen Reihe der Fehlzeiten ausgewählt.")
   let missing := (List.range (b.period.year - a.period.year - 1)).toArray.map (a.period.year + 1 + ·)
   if (← Calc.locale) == .de then
     return { value := b.value - a.value,
@@ -2231,7 +2246,7 @@ def sickLeaveStep (year : Nat) : Calc Quantity := do
   let b ← Calc.need "the year" (← valueIn focus "sick-leave" year)
   let l ← Calc.locale
   Calc.step (tr s!"Took Germany's sick leave in {year - 1} and {year}."
-    s!"Die Fehlzeiten Deutschlands in den Jahren {year - 1} und {year} genommen.")
+    s!"Die Fehlzeiten Deutschlands in den Jahren {year - 1} und {year} herangezogen.")
   return { value := b - a, text := if l == .en then s!"{formatNumber a 1} weeks in {year - 1} to \
     {formatNumber b 1} in {year}"
     else s!"{formatNumberIn l a 1} Wochen im Jahr {year - 1} auf {formatNumberIn l b 1} im Jahr {year}" }
@@ -2249,9 +2264,9 @@ def sickLeaveOthers2023 : Calc Quantity := do
   Calc.step (tr "Took the change of sick leave from 2022 to 2023 in every other country with figures \
     for both years, and counted those in which it fell."
     "Die Veränderung der Fehlzeiten von 2022 bis 2023 in jedem anderen Land mit Werten für beide \
-      Jahre genommen und die Länder gezählt, in denen sie sanken.")
+      Jahre berechnet und die Länder gezählt, in denen sie sanken.")
     (some (formulaIn l "change = 2023 − 2022" "Veränderung = 2023 − 2022"))
-  Calc.uses Models.median (tr "Took the median of the changes." "Den Median der Veränderungen genommen.")
+  Calc.uses Models.median (tr "Took the median of the changes." "Den Median der Veränderungen gebildet.")
   let fell := (changes.filter (· < 0)).size
   let m ← Calc.need "median" (median? changes)
   if l == .de then
@@ -2279,7 +2294,7 @@ def sickLeaveLevels : Calc Quantity := do
   Calc.step (tr "Took the lowest and the highest of Germany's sick leave in 2015 to 2019, before the \
     gap in its series, and since 2023."
     "Den niedrigsten und den höchsten Wert der deutschen Fehlzeiten in den Jahren 2015 bis 2019, \
-      vor der Lücke in der Reihe, und seit 2023 genommen.")
+      vor der Lücke in der Reihe, und seit 2023 herangezogen.")
   let r (lo hi : Float) := if formatNumber lo 1 == formatNumber hi 1 then formatNumber lo 1
     else s!"{formatNumber lo 1} to {formatNumber hi 1}"
   if (← Calc.locale) == .de then
@@ -2550,7 +2565,7 @@ def psySwissSharePractices : Calc Quantity := do
 def swissHospitalPercent : Calc Quantity := do
   citeIn obsanBillers obsanBillersDe
   Calc.step (tr "Took the share of the amount billed by hospitals, 2024, from table T 7.4."
-    "Den Anteil des von Spitälern abgerechneten Betrags genommen, 2024, aus Tabelle T 7.4.")
+    "Den Anteil des von Spitälern abgerechneten Betrags herangezogen, 2024, aus Tabelle T 7.4.")
   return { value := 17, decimals := 0, unit := "%" }
 
 def psyAustriaShare : Calc Quantity := psyShareIn "AT"
@@ -2629,9 +2644,9 @@ def gafTable : Calc Figure := do
   Calc.step (tr "Took the mean GAF at the start and at the end of therapy, and the share of patients \
     able to work, as the study reports them for the patients rated at both."
     "Den mittleren GAF-Wert zu Beginn und am Ende der Therapie und den Anteil der arbeitsfähigen \
-      Patienten genommen, wie die Studie sie für die zu beiden Zeitpunkten eingeschätzten Patienten \
+      Patienten herangezogen, wie die Studie sie für die zu beiden Zeitpunkten eingeschätzten Patienten \
       angibt.")
-  Calc.step (tr "Took the end less the start." "Das Ende abzüglich des Beginns genommen.")
+  Calc.step (tr "Took the end less the start." "Das Ende abzüglich des Beginns berechnet.")
     (some (formulaIn l "change = GAF at the end − GAF at the start"
       "Veränderung = GAF am Ende − GAF zu Beginn"))
   let num (v : Float) (d : Nat) (u := "") : Cell :=
@@ -2657,7 +2672,7 @@ def gafMean (f : GafGroup → Float) (what : LText) (decimals : Nat := 1) (unit 
   citeGaf
   let n := gafGroups.foldl (fun a g => a + (count g).toFloat) 0
   Calc.step (tr s!"Took the mean {what.en} over the patients of both groups for whom it is reported."
-    s!"Den Mittelwert {what.get .de} über die Patienten beider Gruppen genommen, für die er \
+    s!"Den Mittelwert {what.get .de} über die Patienten beider Gruppen gebildet, für die er \
       angegeben ist.")
     (some (formulaIn l "Σ (patients × value) ÷ Σ patients" "Σ (Patienten × Wert) ÷ Σ Patienten"))
   return { value := gafGroups.foldl (fun a g => a + (count g).toFloat * f g) 0 / n, decimals,
@@ -2695,7 +2710,7 @@ def gafEndGap : Calc Quantity := do
       "Abstand = höherer Mittelwert − niedrigerer Mittelwert"))
   if l == .de then
     return { value := hi.after - lo.after,
-             text := s!"Die Gruppe der {gafNameDe hi.name} endete höher, bei \
+             text := s!"Die Gruppe der {gafNameDe hi.name} lag am Ende höher, bei \
                {formatNumberIn l hi.after 1} gegenüber {formatNumberIn l lo.after 1}" }
   return { value := hi.after - lo.after,
            text := s!"the group of the {hi.name.toLower} ended higher, at {formatNumber hi.after 1} \
@@ -2705,7 +2720,7 @@ def gafEndGap : Calc Quantity := do
 def gafEndP : Calc Quantity := do
   citeGaf
   Calc.step (tr "Took the p-value of the difference between the groups at the end, from table 88."
-    "Den p-Wert des Unterschieds zwischen den Gruppen am Ende genommen, aus Tabelle 88.")
+    "Den p-Wert des Unterschieds zwischen den Gruppen am Ende herangezogen, aus Tabelle 88.")
   return { value := 0.010, decimals := 3 }
 
 /-! ## Prevention -/
@@ -2753,7 +2768,7 @@ def compareIn (id : String) (year : Nat) : Calc YearComparison := do
   let vals ← valuesIn id year
   Calc.uses Models.median (tr s!"Took the median of the {indicatorName id} over the countries that \
     report it for {year}, and ranked them from the highest."
-    s!"Den Median {(deName id).gen} über die Länder genommen, die Angaben für {year} melden, und \
+    s!"Den Median {(deName id).gen} über die Länder gebildet, die Angaben für {year} melden, und \
       sie vom höchsten Wert an geordnet.")
     (some (formulaIn (← Calc.locale) "rank = 1 + countries with more" "Rang = 1 + Länder mit mehr"))
   let m ← Calc.need s!"a median of {id} in {year}" (median? (vals.map (·.2)))
@@ -2773,7 +2788,7 @@ def preventionSince : Calc Nat := do
     return some y
   Calc.step (tr s!"Took the first year from which every country with spending on prevention for \
     {beforePandemic} reports it every year."
-    s!"Das erste Jahr genommen, ab dem jedes Land mit Präventionsausgaben für {beforePandemic} sie \
+    s!"Das erste Jahr ausgewählt, ab dem jedes Land mit Präventionsausgaben für {beforePandemic} sie \
       in jedem Jahr meldet.")
     (some (formulaIn (← Calc.locale) "start = latest of the countries' first years"
       "Beginn = spätestes der ersten Jahre der Länder"))
@@ -2795,7 +2810,7 @@ def missingNote (id : String) (rows : Array YearComparison) : Calc Unit := do
   unless gaps.isEmpty do
     Calc.note (tr s!"Without {indicatorName id} in some years, and left out of those years' medians \
       and ranks: {andList (gaps.map fun (c, ys) => s!"{nameOf c} ({yearRuns ys})")}."
-      s!"In einigen Jahren ohne Angaben zu {(deName id).dat} und bei Median und Rang dieser Jahre \
+      s!"In einigen Jahren ohne Angaben {withPrep "zu" (deName id).dat} und bei Median und Rang dieser Jahre \
         weggelassen: {andListIn l (gaps.map fun (c, ys) => s!"{proseName l c} ({yearRunsIn l ys})")}.")
 
 /-- A country's name as it stands in a sentence: "the Netherlands". -/
@@ -2873,7 +2888,7 @@ def preventionFigure (share : Bool) (year : Option Nat) (what : String) : Calc Q
 
 def beforePandemicText : Calc Quantity := do
   Calc.step (tr s!"Took {beforePandemic}, the last year before the pandemic."
-    s!"{beforePandemic} genommen, das letzte Jahr vor der Pandemie.")
+    s!"{beforePandemic} ausgewählt, das letzte Jahr vor der Pandemie.")
   return { value := beforePandemic.toFloat, text := toString beforePandemic }
 
 def preventionYearText : Calc Quantity := do
@@ -2901,7 +2916,7 @@ def preventionAbove (year : Option Nat) : Calc Quantity := do
   let above := (vals.filter (·.2 > de)).qsort (·.2 > ·.2)
   let l ← Calc.locale
   Calc.step (tr s!"Took the countries that spent more per person on prevention than Germany in {y}."
-    s!"Die Länder genommen, die {y} je Einwohner mehr für Prävention ausgaben als Deutschland.")
+    s!"Die Länder ausgewählt, die {y} je Einwohner mehr für Prävention ausgaben als Deutschland.")
     (some (formulaIn l "spending > Germany's spending" "Ausgaben > Ausgaben Deutschlands"))
   if l == .de then
     let text := match above.size with
@@ -2970,14 +2985,14 @@ def preventionPeakOf : Calc (Nat × Float × Float) := do
   let y := o.period.year
   let sh ← Calc.need "a share" (← valueIn focus preventionShareId y)
   Calc.step (tr "Took the year of Germany's highest spending per person on prevention."
-    "Das Jahr der höchsten Präventionsausgaben je Einwohner in Deutschland genommen.")
+    "Das Jahr der höchsten Präventionsausgaben je Einwohner in Deutschland ausgewählt.")
   return (y, o.value, sh)
 
 def prevPeak : Calc Quantity := do
   let (y, v, sh) ← preventionPeakOf
   if (← Calc.locale) == .de then
     return { value := v, text := s!"{formatNumberIn .de v 0} KKS je Einwohner im Jahr {y}, \
-      {formatNumberIn .de sh 1} % seiner Gesundheitsausgaben" }
+      {formatNumberIn .de sh 1} % der Gesundheitsausgaben" }
   return { value := v, text := s!"{formatNumber v 0} PPS per person in {y}, \
     {formatNumber sh 1}% of its health spending" }
 
@@ -2992,7 +3007,7 @@ def covidPart : Calc Quantity := do
   Calc.step (tr s!"Took Eurostat's memorandum items for COVID-19 testing and contact tracing and for \
     vaccination in Germany in {y}, and the rise of spending on prevention from {beforePandemic}."
     s!"Die nachrichtlichen Positionen von Eurostat für COVID-19-Tests und Kontaktnachverfolgung und \
-      für Impfungen in Deutschland im Jahr {y} genommen, und den Anstieg der Präventionsausgaben \
+      für Impfungen in Deutschland im Jahr {y} herangezogen, und den Anstieg der Präventionsausgaben \
       seit {beforePandemic}.")
     (some (formulaIn l "rise = prevention − prevention in 2019"
       "Anstieg = Prävention − Prävention 2019"))
@@ -3013,7 +3028,7 @@ def realChange (id : String) : Calc Quantity := do
   let b ← Calc.need "latest" t.observations.back?
   let l ← Calc.locale
   Calc.step (tr s!"Took the change from {beforePandemic} to {b.period.year} in real terms."
-    s!"Die reale Veränderung von {beforePandemic} bis {b.period.year} genommen.")
+    s!"Die reale Veränderung von {beforePandemic} bis {b.period.year} berechnet.")
     (some (formulaIn l "change = (latest ÷ value of 2019 − 1) × 100"
       "Veränderung = (letzter Wert ÷ Wert von 2019 − 1) × 100"))
   let c := (b.value / a - 1) * 100
@@ -3133,7 +3148,7 @@ def preventionByPart : Calc Figure := do
 
 def preventionByPartLatest : Calc Figure := do
   preventionStacked (tr "What prevention pays for, latest year"
-    "Wofür die Präventionsausgaben verwendet werden, letztes Jahr") preventionParts
+    "Wofür die Präventionsausgaben verwendet werden, im letzten Jahr") preventionParts
     (← preventionYear) "programme" "Not split"
 
 def preventionByPayer : Calc Figure := do
@@ -3148,7 +3163,7 @@ def partIn (parts : Array (String × Array String × String)) (name : String) (y
   let some i := parts.findIdx? (·.1 == name) | throw s!"no part {name}"
   let vals := rows.filterMap fun (c, _, items, _) => (items[i]?.join).map (c, ·)
   Calc.uses Models.median (tr s!"Took the median of {name.toLower} over the countries that report it."
-    s!"Den Median für {partProse .de name} über die Länder genommen, die Angaben dazu melden.")
+    s!"Den Median für {partProse .de name} über die Länder gebildet, die Angaben dazu melden.")
   let m ← Calc.need s!"a median of {name}" (median? (vals.map (·.2)))
   return ((vals.find? (·.1 == focus)).map (·.2), m, rank? vals focus, vals.size)
 
@@ -3181,7 +3196,7 @@ def partsAboveMedian : Calc Quantity := do
     return v.bind fun v => if v > m then some (n, v, m) else none
   let l ← Calc.locale
   Calc.step (tr "Took the kinds of prevention on which Germany spent more than the median, the largest \
-    gap first." "Die Arten der Prävention genommen, für die Deutschland mehr ausgab als der Median, \
+    gap first." "Die Arten der Prävention ausgewählt, für die Deutschland mehr ausgab als der Median, \
       den größten Abstand zuerst.")
     (some (formulaIn l "gap = Germany − median > 0" "Abstand = Deutschland − Median > 0"))
   let rows := rows.qsort fun a b => a.2.1 - a.2.2 > b.2.1 - b.2.2
@@ -3203,7 +3218,7 @@ def partGrowthTo (y : Nat) (n : Nat) : Calc Quantity := do
   Calc.step (tr s!"Took the change of each kind of prevention in Germany from {beforePandemic} to {y}, \
     and the largest."
     s!"Die Veränderung jeder Art der Prävention in Deutschland von {beforePandemic} bis {y} \
-      genommen, und die größte.")
+      berechnet, und die größte.")
     (some (formulaIn l "change = value in the year − value of 2019"
       "Veränderung = Wert im Jahr − Wert von 2019"))
   let top := (rows.qsort fun a b => a.2.2 - a.2.1 > b.2.2 - b.2.1).extract 0 n
@@ -3260,7 +3275,7 @@ def employerShareMedian : Calc Quantity := do
   let l ← Calc.locale
   Calc.uses Models.median (tr "Took the median of employers' share of spending on prevention over the \
     countries that report it."
-    "Den Median des Anteils der Arbeitgeber an den Präventionsausgaben über die Länder genommen, \
+    "Den Median des Anteils der Arbeitgeber an den Präventionsausgaben über die Länder gebildet, \
       die ihn melden.")
     (some (formulaIn l "share = employers ÷ prevention × 100" "Anteil = Arbeitgeber ÷ Prävention × 100"))
   let m ← Calc.need "a median" (median? (shares.map (·.2)))
@@ -3271,7 +3286,7 @@ def employerShareMedian : Calc Quantity := do
   let (few, rest) := shares.partition (·.2 < nearZeroShare)
   Calc.uses Models.median (tr s!"Took the median again without the countries where employers paid \
     less than {formatNumber nearZeroShare 0}% of spending on prevention."
-    s!"Den Median noch einmal ohne die Länder genommen, in denen die Arbeitgeber weniger als \
+    s!"Den Median noch einmal ohne die Länder gebildet, in denen die Arbeitgeber weniger als \
       {formatNumberIn .de nearZeroShare 0} % der Präventionsausgaben zahlten.")
   if l == .de then
     let top := ((shares.qsort (·.2 > ·.2)).extract 0 3).map fun (c, v) =>
@@ -3327,8 +3342,8 @@ def preventionPoints (outcomeId : String) (lens : Lens) (share := false) :
     {outcome}, both in {y}, the last year before the pandemic."
     s!"Für jedes Land die Präventionsausgaben {if share then "als Anteil an seinen \
       Gesundheitsausgaben" else if lens == .pps then "je Einwohner in Kaufkraftstandards" else "je \
-      Einwohner als Anteil am durchschnittlichen Jahreslohn, beide in Landeswährung"} und \
-      {(deName outcomeId).acc} genommen, beide im Jahr {y}, dem letzten Jahr vor der Pandemie.")
+      Einwohner als Anteil am durchschnittlichen Jahreslohn, beide in Landeswährung,"} und \
+      {(deName outcomeId).acc} herangezogen, beide im Jahr {y}, dem letzten Jahr vor der Pandemie.")
   if lens == .wages && !share then
     Calc.uses Models.spendingInWages (tr "Divided spending on prevention per person by the average \
       annual wage per full-time employee, both in national currency, in the same year."
@@ -3431,7 +3446,7 @@ def prevSlopePps : Calc Quantity := do
   let (_, f) ← preventionFit .pps
   Calc.uses Models.healthRegression (tr "Took the slope of the line times ln 2: the change in \
     preventable mortality when spending on prevention doubles."
-    "Die Steigung der Geraden mal ln 2 genommen: die Änderung der durch Prävention vermeidbaren \
+    "Die Steigung der Geraden mal ln 2 berechnet: die Änderung der durch Prävention vermeidbaren \
       Sterblichkeit, wenn sich die Präventionsausgaben verdoppeln.") (some "b · ln 2")
   if (← Calc.locale) == .de then
     return { value := f.slope * Float.log 2, text := s!"einer \
@@ -3535,7 +3550,7 @@ def prevPartialFit : Calc Quantity := do
   Calc.uses Models.healthRegression (tr "Took the slope of prevention times ln 2, health spending held \
     fixed; described the association as largely that of health spending as a whole if its \
     p-value is 0.05 or more."
-    "Die Steigung der Prävention mal ln 2 genommen, bei festgehaltenen Gesundheitsausgaben; den \
+    "Die Steigung der Prävention mal ln 2 berechnet, bei festgehaltenen Gesundheitsausgaben; den \
       Zusammenhang als weitgehend den der gesamten Gesundheitsausgaben beschrieben, wenn ihr \
       p-Wert 0,05 oder mehr beträgt.") (some "b₂ · ln 2")
   if l == .de then
@@ -3586,7 +3601,7 @@ def prevFocusResidual : Calc Quantity := do
   Calc.uses Models.healthRegression (tr "Took Germany's preventable mortality less the value of the \
     line at its spending on prevention."
     "Die durch Prävention vermeidbare Sterblichkeit Deutschlands abzüglich des Werts der Geraden bei \
-      seinen Präventionsausgaben genommen.")
+      seinen Präventionsausgaben berechnet.")
     (some (formulaIn l "residual = mortality − (a + b · ln(prevention))"
       "Residuum = Sterblichkeit − (a + b · ln(Prävention))"))
   return lineSide (residual f p) l
@@ -3598,7 +3613,7 @@ def prevFocusResidualWages : Calc Quantity := do
   Calc.uses Models.healthRegression (tr "Took Germany's preventable mortality less the value of the \
     line at its spending on prevention in wages."
     "Die durch Prävention vermeidbare Sterblichkeit Deutschlands abzüglich des Werts der Geraden bei \
-      seinen Präventionsausgaben in Löhnen genommen.")
+      seinen Präventionsausgaben in Löhnen berechnet.")
     (some (formulaIn l "residual = mortality − (a + b · ln(prevention))"
       "Residuum = Sterblichkeit − (a + b · ln(Prävention))"))
   return lineSide (residual f p) l
@@ -3610,7 +3625,7 @@ def prevMortality (what : String) : Calc Quantity := do
   Calc.uses Models.median (tr "Took the median of preventable mortality in 2019 over the countries \
     compared, and ranked them from the lowest."
     "Den Median der durch Prävention vermeidbaren Sterblichkeit 2019 über die verglichenen Länder \
-      genommen und sie vom niedrigsten Wert an geordnet.")
+      gebildet und sie vom niedrigsten Wert an geordnet.")
     (some (formulaIn (← Calc.locale) "rank = 1 + countries with lower mortality"
       "Rang = 1 + Länder mit niedrigerer Sterblichkeit"))
   let p ← Calc.need focus (pts.find? (·.country == focus))
@@ -3653,7 +3668,7 @@ def prevHlyResidual : Calc Quantity := do
   Calc.uses Models.healthRegression (tr "Took Germany's healthy life years at birth less the value of \
     the line at its spending on prevention."
     "Die gesunden Lebensjahre bei Geburt in Deutschland abzüglich des Werts der Geraden bei seinen \
-      Präventionsausgaben genommen.")
+      Präventionsausgaben berechnet.")
     (some (formulaIn l "residual = years − (a + b · ln(prevention))"
       "Residuum = Jahre − (a + b · ln(Prävention))"))
   let r := residual f p
@@ -3668,7 +3683,7 @@ def prevFrontier : Calc Quantity := do
   let (pts, _) ← preventionFit .pps
   Calc.uses Models.costFrontier (tr "Took the countries no other country beats on both lower spending \
     on prevention and lower preventable mortality."
-    "Die Länder genommen, die kein anderes Land zugleich mit niedrigeren Präventionsausgaben und \
+    "Die Länder ausgewählt, die kein anderes Land zugleich mit niedrigeren Präventionsausgaben und \
       niedrigerer durch Prävention vermeidbarer Sterblichkeit übertrifft.")
   let ids := Pensions.frontier (pts.map fun p => (p.country, p.spending, -p.outcome))
   let l ← Calc.locale
@@ -3684,7 +3699,7 @@ def prevCheaperBetter : Calc Quantity := do
   let l ← Calc.locale
   Calc.step (tr "Took the countries that spent less per person on prevention than Germany and had lower \
     preventable mortality, in 2019."
-    "Die Länder genommen, die 2019 je Einwohner weniger für Prävention ausgaben als Deutschland und \
+    "Die Länder ausgewählt, die 2019 je Einwohner weniger für Prävention ausgaben als Deutschland und \
       eine niedrigere durch Prävention vermeidbare Sterblichkeit hatten.")
     (some (formulaIn l "prevention < Germany's ∧ mortality < Germany's"
       "Prävention < Deutschland ∧ Sterblichkeit < Deutschland"))
@@ -3711,7 +3726,7 @@ open Polity Polity.Doc Polity.Analyses.Health
 %%%
 slug := "health"
 date := "2026-12-26"
-summary := "Was Europas Gesundheitssysteme kosten, in Kaufkraft und in Löhnen, und was sie erreichen, gemessen an Sterblichkeit, gesunden Lebensjahren, Zugang und Fehlzeiten; wohin das Geld in Deutschland fließt, im Krankenhaus und außerhalb, wie viel davon Psychotherapie ist, was es für Prävention ausgibt, gemessen an den vermeidbaren Todesfällen, und was die Länder anders machen, die mit weniger Geld gut abschneiden."
+summary := "Was Europas Gesundheitssysteme kosten, in Kaufkraft und in Löhnen, und was sie erreichen, gemessen an Sterblichkeit, gesunden Lebensjahren, Zugang und Fehlzeiten; wohin das Geld in Deutschland fließt, im Krankenhaus und außerhalb, wie viel davon Psychotherapie ist, was Deutschland für Prävention ausgibt, gemessen an den durch Prävention vermeidbaren Todesfällen, und was die Länder anders machen, die mit weniger Geld gut abschneiden."
 tags := #["Gesundheit", "Deutschland", "Europa"]
 %%%
 
@@ -3730,7 +3745,7 @@ anchor := "cost-and-outcome"
 Jeder Punkt ist ein Land. Die gestrichelte Kurve ist die {model "health-regression"}[Regressionsgerade] der Sterblichkeit auf den Logarithmus der Ausgaben; die gestrichelten geraden Linien sind die Mediane. Die Stufenlinie verbindet die Länder, die kein anderes Land zugleich bei den Ausgaben und bei der Sterblichkeit übertrifft.
 :::
 
-Über die Länder erklären die Ausgaben {value rSquared}[] der Streuung der behandelbaren Sterblichkeit, und doppelt so hohe Ausgaben gehen mit {value slopeDoubling}[] Todesfällen je 100.000 weniger einher. Vieles davon ist Wohlstand: Reiche Länder geben mehr aus, und ihre Menschen leben gesünder. Deutschland liegt {value focusResidual}[]: {value furtherAbove}[].
+Über die Länder hinweg erklären die Ausgaben {value rSquared}[] der Streuung der behandelbaren Sterblichkeit, und doppelt so hohe Ausgaben gehen mit {value slopeDoubling}[] Todesfällen je 100.000 weniger einher. Vieles davon ist Wohlstand: Reiche Länder geben mehr aus, und ihre Menschen leben gesünder. Deutschland liegt {value focusResidual}[]: {value furtherAbove}[].
 
 :::figure costLife
 Dasselbe für die Lebenserwartung bei Geburt, die von weit mehr abhängt als von der Versorgung: vom Rauchen, von Ernährung, Alkohol und Einkommen.
@@ -3753,15 +3768,15 @@ Eine zweite Sichtweise zählt daher die {model "spending-in-wages"}[Ausgaben in 
 Dasselbe wie in der ersten Abbildung, mit den Ausgaben als Anteil am durchschnittlichen Jahreslohn je Vollzeitbeschäftigten.
 :::
 
-Nach den Ausgaben je Einwohner geordnet, von den höchsten an, steht Deutschland in Kaufkraft auf {value focusRankPps}[] und in Löhnen auf {value focusRankWages}[]. Sein Platz ändert sich kaum, und es liegt weiterhin {value focusResidualWages}[]. Andere Länder verschieben sich weit. Ein Land steigt auf, wo die Löhne gemessen an seinen allgemeinen Preisen niedrig sind, und ab, wo sie hoch sind: am weitesten auf steigen {value moversUp}[], am weitesten ab {value moversDown}[]. {value commuterNote}[]
+Nach den Ausgaben je Einwohner geordnet, von den höchsten an, steht Deutschland in Kaufkraft auf {value focusRankPps}[] und in Löhnen auf {value focusRankWages}[]. Sein Platz ändert sich kaum, und es liegt weiterhin {value focusResidualWages}[]. Andere Länder verschieben sich weit. Ein Land rückt nach oben, wo die Löhne gemessen an seinen allgemeinen Preisen niedrig sind, und nach unten, wo sie hoch sind: am weitesten nach oben rücken {value moversUp}[], am weitesten nach unten {value moversDown}[]. {value commuterNote}[]
 
 Die Ausgaben in Löhnen erklären weniger von der Streuung der behandelbaren Sterblichkeit, {value rSquaredWages}[] statt {value rSquared}[]: Vieles von dem, was die Ausgaben in KKS mit der Sterblichkeit gemeinsam haben, ist Wohlstand, und die Division durch den Lohn nimmt einen Teil des Wohlstands heraus. Nach derselben Regel wie zuvor sind die leistungsstarken Länder in Löhnen: {value performerNamesWages}[]. {value performersChange}[].
 
 :::figure lensTable
-Die Ausgaben je Einwohner jedes Landes in beiden Sichtweisen, im selben Jahr, und sein Rang in jeder, von den höchsten an. Ein Land steigt auf, wenn sein Geld im Vergleich zu den anderen mehr Arbeit als Waren kauft.
+Die Ausgaben je Einwohner jedes Landes in beiden Sichtweisen, im selben Jahr, und sein Rang in jeder, von den höchsten an. Ein Land rückt nach oben, wenn sein Geld im Vergleich zu den anderen mehr Arbeit als Waren kauft.
 :::
 
-Welche Sichtweise die richtige ist, hängt von der Frage ab. Wer fragt, wie viel seiner Mittel ein Land für Gesundheit aufgibt, was seine Menschen sonst hätten kaufen können, für den sind die KKS das richtige Maß, oder der Anteil am BIP. Wer fragt, ob ein Land für sein Geld weniger Versorgung erhält als andere, kommt mit der Lohnsicht näher, weil das Geld vor allem Arbeit kauft. Keine erfasst drei Dinge. Arzneimittel und Medizinprodukte werden auf Weltmärkten zu Preisen gekauft, die nicht den heimischen Löhnen folgen; für sie sind KKS oder sogar Wechselkurse der bessere Maßstab. Die Zusammensetzung der Qualifikationen unterscheidet sich: Was ein Arzt im Verhältnis zum Durchschnittslohn verdient, ist von Land zu Land verschieden, und das eine Land überlässt Pflegekräften, was das andere Ärzten überträgt. Und nur ein Teil der Gesundheitsausgaben bezahlt Löhne, ein Teil, der sich zwischen den Ländern unterscheidet, sodass die richtige Bereinigung irgendwo zwischen den beiden Sichtweisen liegt. Kaufkraftparitäten allein für Gesundheit würden die Frage klären, doch für die Versorgung, die Staat und Versicherungen bezahlen, werden sie größtenteils aus der Bezahlung des Personals abgeleitet, und Eurostat veröffentlicht sie nicht für die Gesundheitsausgaben insgesamt. Die Lohnsicht ist der Ersatz, den ein Leser nachprüfen kann.
+Welche Sichtweise die richtige ist, hängt von der Frage ab. Wer fragt, wie viel seiner Mittel ein Land für Gesundheit aufgibt, was seine Menschen sonst hätten kaufen können, für den sind die KKS das richtige Maß, oder der Anteil am BIP. Wer fragt, ob ein Land für sein Geld weniger Versorgung erhält als andere, kommt der Antwort mit der Lohnsicht näher, weil das Geld vor allem Arbeit kauft. Keine der beiden erfasst drei Dinge. Arzneimittel und Medizinprodukte werden auf Weltmärkten zu Preisen gekauft, die nicht den heimischen Löhnen folgen; für sie sind KKS oder sogar Wechselkurse der bessere Maßstab. Die Zusammensetzung der Qualifikationen unterscheidet sich: Was ein Arzt im Verhältnis zum Durchschnittslohn verdient, ist von Land zu Land verschieden, und das eine Land überlässt Pflegekräften, was das andere Ärzten überträgt. Und nur ein Teil der Gesundheitsausgaben bezahlt Löhne, ein Teil, der sich zwischen den Ländern unterscheidet, sodass die richtige Bereinigung irgendwo zwischen den beiden Sichtweisen liegt. Kaufkraftparitäten allein für Gesundheit würden die Frage klären, doch für die Versorgung, die Staat und Versicherungen bezahlen, werden sie größtenteils aus der Bezahlung des Personals abgeleitet, und Eurostat veröffentlicht sie nicht für die Gesundheitsausgaben insgesamt. Die Lohnsicht ist der Ersatz, den ein Leser nachprüfen kann.
 
 # Die leistungsstarken Länder
 %%%
@@ -3833,13 +3848,13 @@ Deutschland hat seit 2000 Betten abgebaut, wie die anderen auch, aber es begann 
 anchor := "what-care-outside-hospital-costs"
 %%%
 
-Die Versorgung außerhalb des Krankenhauses ist, was Ärzte, Zahnärzte und andere Gesundheitsberufe in ihren Praxen leisten, was Labore und Rettungsdienste leisten, und die Arzneimittel und Hilfsmittel, die in Apotheken und Geschäften gekauft werden. Sie kostete Deutschland {value focusOutsideHospital}[] je Einwohner, {value outsideHospitalShare}[] aller seiner Gesundheitsausgaben, {value rankOutsideHospital}[] von den höchsten an gezählt; der Median der verglichenen Länder lag bei {value medianOutsideHospital}[]. Die größten Posten Deutschlands sind {value largestItems}[].
+Die Versorgung außerhalb des Krankenhauses ist, was Ärzte, Zahnärzte und andere Gesundheitsberufe in ihren Praxen leisten, was Labore und Rettungsdienste leisten, und die Arzneimittel und Hilfsmittel, die in Apotheken und Geschäften gekauft werden. Sie kostete Deutschland {value focusOutsideHospital}[] je Einwohner, {value outsideHospitalShare}[] aller seiner Gesundheitsausgaben, {value rankOutsideHospital}[], von den höchsten an gezählt; der Median der verglichenen Länder lag bei {value medianOutsideHospital}[]. Die größten Posten Deutschlands sind {value largestItems}[].
 
 :::figure ambulatoryByFunction
 Ausgaben je Einwohner für die Versorgung außerhalb des Krankenhauses nach Funktion, im letzten Jahr jedes Landes: ambulante Behandlung, häusliche Behandlung, Nebenleistungen und medizinische Güter. Die häusliche Pflege fehlt: Sie ist Langzeitpflege und oben gezählt. {value unsplitFunctions}[]
 :::
 
-Wo Deutschland mehr ausgibt als der Median, ist es weniger bei den Ärzten als bei dem, was sie umgibt. Verschriebene Arzneimittel kosten {value prescribedFocus}[] je Einwohner gegenüber einem Median von {value prescribedMedian}[], {value prescribedRank}[] von den höchsten an unter den Ländern, die sie melden. Zahnärzte kosten {value dentistsFocus}[] gegenüber {value dentistsMedian}[], {value dentistsRank}[] von den höchsten an. Physiotherapeuten, Psychotherapeuten und andere Gesundheitsberufe mit der ambulanten Rehabilitation kosten {value otherFocus}[] gegenüber {value otherMedian}[]; Hörgeräte, Brillen, Rollstühle und andere Hilfsmittel {value appliancesFocus}[] gegenüber {value appliancesMedian}[]; Rettungswagen und andere Krankentransporte {value transportFocus}[] gegenüber {value transportMedian}[]; Labore und Bildgebung {value labFocus}[] gegenüber {value labMedian}[]. Die ärztliche Versorgung selbst kostet weniger als der Median, soweit die Länder sie gleich einordnen: die Allgemeinmedizin {value gpFocus}[] gegenüber {value gpMedian}[], die Fachärzte {value specialistsFocus}[] gegenüber {value specialistsMedian}[].
+Wo Deutschland mehr ausgibt als der Median, ist es weniger bei den Ärzten als bei dem, was sie umgibt. Verschriebene Arzneimittel kosten {value prescribedFocus}[] je Einwohner gegenüber einem Median von {value prescribedMedian}[], {value prescribedRank}[], von den höchsten an gezählt, unter den Ländern, die sie melden. Zahnärzte kosten {value dentistsFocus}[] gegenüber {value dentistsMedian}[], {value dentistsRank}[], von den höchsten an gezählt. Physiotherapeuten, Psychotherapeuten und andere Gesundheitsberufe mit der ambulanten Rehabilitation kosten {value otherFocus}[] gegenüber {value otherMedian}[]; Hörgeräte, Brillen, Rollstühle und andere Hilfsmittel {value appliancesFocus}[] gegenüber {value appliancesMedian}[]; Rettungswagen und andere Krankentransporte {value transportFocus}[] gegenüber {value transportMedian}[]; Labore und Bildgebung {value labFocus}[] gegenüber {value labMedian}[]. Die ärztliche Versorgung selbst kostet weniger als der Median, soweit die Länder sie gleich einordnen: die Allgemeinmedizin {value gpFocus}[] gegenüber {value gpMedian}[], die Fachärzte {value specialistsFocus}[] gegenüber {value specialistsMedian}[].
 
 :::figure outsideHospitalGap
 Die Ausgaben Deutschlands je Einwohner für jeden Posten abzüglich des Medians der Länder, die ihn melden.
@@ -3851,9 +3866,9 @@ Jeder Posten für Deutschland, sein Median und der Rang Deutschlands unter den L
 
 Über den größten Posten sagt die Lohnsicht am wenigsten. Arzneimittelpreise folgen nicht den heimischen Löhnen: Sie werden vom Hersteller und in den Verhandlungen jedes Landes festgelegt und unterscheiden sich stark zwischen den Ländern. In Deutschland wird ein neues Arzneimittel in den ersten Monaten zu dem Preis verkauft, den sein Hersteller verlangt, bevor der mit den Krankenkassen verhandelte Preis gilt.
 
-Nach den Empfängern des Geldes aufgeteilt, kehrt sich das Bild der Ärzte um. Deutschlands Arztpraxen erhalten {value practicesFocus}[] je Einwohner gegenüber einem Median von {value practicesMedian}[], weil in Deutschland Fachärzte ambulante Patienten in eigenen Praxen behandeln, während sie in den meisten anderen Ländern in den Ambulanzen der Krankenhäuser oder in ambulanten Zentren arbeiten. Deutschlands ambulante Zentren erhalten {value centresFocus}[] je Einwohner, gegenüber einem Median von {value centresMedian}[]. Die Apotheken erhalten {value pharmaciesFocus}[] gegenüber {value pharmaciesMedian}[]. Die ambulanten Pflegedienste erhalten {value homeServicesFocus}[] gegenüber {value homeServicesMedian}[], vor allem für die Pflege von Menschen, die auf Hilfe angewiesen sind, die die Aufteilung nach Funktionen als Langzeitpflege zählt.
+Nach den Empfängern des Geldes aufgeteilt, kehrt sich das Bild der Ärzte um. Deutschlands Arztpraxen erhalten {value practicesFocus}[] je Einwohner gegenüber einem Median von {value practicesMedian}[], weil in Deutschland Fachärzte ambulante Patienten in eigenen Praxen behandeln, während sie in den meisten anderen Ländern in den Ambulanzen der Krankenhäuser oder in ambulanten Zentren arbeiten. Deutschlands ambulante Zentren erhalten {value centresFocus}[] je Einwohner, gegenüber einem Median von {value centresMedian}[]. Die Apotheken erhalten {value pharmaciesFocus}[] gegenüber {value pharmaciesMedian}[]. Die ambulanten Pflegedienste erhalten {value homeServicesFocus}[] gegenüber {value homeServicesMedian}[], vor allem für die Pflege Pflegebedürftiger, die die Aufteilung nach Funktionen zur Langzeitpflege zählt.
 
-Nach Leistungserbringern gezählt, kostet die Versorgung außerhalb des Krankenhauses Deutschland {value focusProviderTotal}[] je Einwohner gegenüber einem Median von {value medianProviderTotal}[]: {value rankProviderTotal}[] von den höchsten an, gegenüber {value rankOutsideHospital}[] nach Funktionen. Die beiden Summen zählen Verschiedenes. Nach Leistungserbringern enthält das Geld der ambulanten Pflegedienste ihre Pflege von Menschen, die auf Hilfe angewiesen sind, die die Aufteilung nach Funktionen als Langzeitpflege weglässt; und die ambulante Versorgung, die Krankenhäuser leisten, wird bei den Krankenhäusern gezählt, nicht hier. Deutschland pflegt viele Menschen zu Hause und überlässt die ambulante Versorgung eher den Praxen als den Krankenhäusern, sodass beide Unterschiede seinen Platz anheben.
+Nach Leistungserbringern gezählt, kostet die Versorgung außerhalb des Krankenhauses Deutschland {value focusProviderTotal}[] je Einwohner gegenüber einem Median von {value medianProviderTotal}[]: {value rankProviderTotal}[], von den höchsten an gezählt, gegenüber {value rankOutsideHospital}[] nach Funktionen. Die beiden Summen zählen Verschiedenes. Nach Leistungserbringern enthält das Geld der ambulanten Pflegedienste ihre Pflege Pflegebedürftiger, die die Aufteilung nach Funktionen als Langzeitpflege weglässt; und die ambulante Versorgung, die Krankenhäuser leisten, wird bei den Krankenhäusern gezählt, nicht hier. Deutschland pflegt viele Menschen zu Hause und überlässt die ambulante Versorgung eher den Praxen als den Krankenhäusern, sodass beide Unterschiede seinen Platz anheben.
 
 :::figure ambulatoryByProvider
 Dieselbe Versorgung, nach den Empfängern des Geldes aufgeteilt: Praxen, ambulante Zentren, ambulante Pflegedienste, Erbringer von Nebenleistungen und Einzelhandel. Die Ambulanzen der Krankenhäuser werden bei den Krankenhäusern gezählt, oben. {value unsplitProviders}[]
@@ -3870,7 +3885,7 @@ anchor := "psychotherapy-among-the-other-practitioners"
 
 Die Gesundheitsausgabenrechnung zählt die Praxen von Psychotherapeuten, Physiotherapeuten, Hebammen und anderen Gesundheitsberufen, die keine Ärzte sind, als einen Leistungserbringer und die ambulante Versorgung, die sie leisten, als eine Funktion: Die Rechnung keines Landes sagt, wie viel davon Psychotherapie ist. Nationale Quellen füllen einen Teil der Lücke, die deutschen am besten. Die gesetzliche Krankenversicherung bezahlt die Psychotherapie aus einem eigenen Konto, außerhalb der ärztlichen Budgets, und der Betrag stieg in jeweiligen Preisen von {value psyGrowth}[]. Im Jahr {value psyFocusYear}[] machte er {value psyFocusShare}[] von allem aus, was Deutschland in den Praxen sonstiger Gesundheitsberufe ausgab, oder {value psyFocusPps}[] je Einwohner.
 
-Aus dem Konto werden auch Ärzte bezahlt, die Psychotherapie geben, und ihre Praxen werden bei den Ärzten gezählt. Im Jahr 2018 gingen {value nonPhysicianPercent}[] der Honorare an psychologische Psychotherapeuten und an Kinder- und Jugendlichenpsychotherapeuten, sodass die Psychotherapie eher {value psyFocusShareNonPhysician}[] der Ausgaben bei den sonstigen Gesundheitsberufen ausmacht. Physiotherapie, Ergotherapie und Logopädie und die anderen Heilmittel, die Ärzte verordnen und die gesetzliche Krankenversicherung bezahlt, nehmen {value remediesShare}[] ein. Der Rest ist, was die gesetzliche Krankenversicherung Hebammen und den anderen Gesundheitsberufen zahlt, und was private Versicherungen, Patienten und andere Zahler in all diesen Praxen ausgeben. Das Konto zählt nur die Psychotherapie, die außerhalb der ärztlichen Budgets bezahlt wird; was innerhalb von ihnen bezahlt wird, fehlt. Der Anteil ist daher insofern zu hoch, als das Konto Ärzte enthält, deren Praxen nicht zu den sonstigen Gesundheitsberufen gehören, und insofern zu niedrig, als er weglässt, was private Versicherungen und Patienten für Psychotherapie zahlen und was innerhalb der ärztlichen Budgets bezahlt wird. Psychiater sind Ärzte: Ihre Versorgung und die Psychotherapie, die sie geben, werden bei den Arztpraxen gezählt.
+Aus dem Konto werden auch Ärzte bezahlt, die Psychotherapie geben, und ihre Praxen werden bei den Ärzten gezählt. Im Jahr 2018 gingen {value nonPhysicianPercent}[] der Honorare an psychologische Psychotherapeuten und an Kinder- und Jugendlichenpsychotherapeuten, sodass die Psychotherapie eher {value psyFocusShareNonPhysician}[] der Ausgaben bei den sonstigen Gesundheitsberufen ausmacht. Physiotherapie, Ergotherapie und Logopädie und die anderen Heilmittel, die Ärzte verordnen und die gesetzliche Krankenversicherung bezahlt, nehmen {value remediesShare}[] ein. Der Rest ist, was die gesetzliche Krankenversicherung Hebammen und den anderen Gesundheitsberufen zahlt, und was private Versicherungen, Patienten und andere Zahler in all diesen Praxen ausgeben. Das Konto zählt nur die Psychotherapie, die außerhalb der ärztlichen Budgets bezahlt wird; was innerhalb dieser Budgets bezahlt wird, fehlt. Der Anteil ist daher insofern zu hoch, als das Konto Ärzte enthält, deren Praxen nicht zu den sonstigen Gesundheitsberufen gehören, und insofern zu niedrig, als er weglässt, was private Versicherungen und Patienten für Psychotherapie zahlen und was innerhalb der ärztlichen Budgets bezahlt wird. Psychiater sind Ärzte: Ihre Versorgung und die Psychotherapie, die sie geben, werden bei den Arztpraxen gezählt.
 
 :::figure psychotherapySplit
 Die Ausgaben Deutschlands in den Praxen sonstiger Gesundheitsberufe, aus der Gesundheitsausgabenrechnung, und was die gesetzliche Krankenversicherung davon für Psychotherapie (ihr Konto 04003) und für Physiotherapie und andere Heilmittel zahlt, Jahr für Jahr. Destatis, das die deutsche Rechnung erstellt, teilt das Konto 04003 seit der Revision seiner Rechnung mit dem Berichtsjahr 2018 nach den Leistungserbringern auf, und die Abbildung beginnt in diesem Jahr: Die Psychotherapie psychologischer Psychotherapeuten wird bei den sonstigen Gesundheitsberufen gezählt, die von Ärzten bei den Arztpraxen (seine Methodenbeschreibung, 2020).
@@ -3880,7 +3895,7 @@ Die Ausgaben Deutschlands in den Praxen sonstiger Gesundheitsberufe, aus der Ges
 Was die gesetzliche Krankenversicherung in Deutschland für ambulante Psychotherapie und für Heilmittel zahlt, in Millionen Euro in jeweiligen Preisen, aus ihren endgültigen Rechnungsergebnissen (KJ1).
 :::
 
-Andere Länder veröffentlichen weniger, und was sie veröffentlichen, zählt Verschiedenes. In der Schweiz rechnen Psychologinnen und Psychologen seit 2022 auf ärztliche Anordnung selbst mit der obligatorischen Krankenpflegeversicherung ab, nicht mehr als Angestellte eines Arztes; die Umstellung war 2023 abgeschlossen, als die Schweizer Ausgaben bei den sonstigen Gesundheitsberufen sprunghaft stiegen. Die Psychotherapie machte 2024 {value psySwissShare}[] davon aus, {value psySwissPps}[] je Einwohner. Der Betrag ist das, was unter der obligatorischen Versicherung abgerechnet wurde, einschließlich dessen, was die Patienten als Kostenbeteiligung selbst zahlen; der Betrag für 2024 ist geschätzt; und er enthält die Psychotherapie der Spitalambulatorien, die {value swissHospitalPercent}[] davon abrechneten und die die Rechnung bei den Krankenhäusern zählt. Nur das gezählt, was Psychotherapeuten aus eigener Praxis abrechneten, beträgt der Anteil etwa {value psySwissSharePractices}[]. Die österreichischen Sozialversicherungsträger gaben nach einer einzelnen Zahl des Psychotherapeutenverbands, deren Umfang nicht klar ist, 2022 {value psyAustriaShare}[] dessen für Psychotherapie aus, was Österreich bei den sonstigen Gesundheitsberufen ausgab, {value psyAustriaPps}[] je Einwohner; Österreicher bezahlen einen großen Teil ihrer Psychotherapie selbst, mit einem Zuschuss ihrer Versicherung. Für die anderen gibt es keine vergleichbare Reihe. In den Niederlanden wird die psychologische Grundversorgung seit 2022 nicht mehr gesondert gezählt, als sich die Vergütung der Versorgung änderte; das französische Programm erstatteter Sitzungen bei Psychologen meldet seit 2022 nur seine Summen; die englischen Talking Therapies sind Dienste des National Health Service, keine Praxen; und für die nordischen Länder wurden keine solchen Zahlen gefunden. Die Tabelle ist daher ein grober Anhaltspunkt, keine Rangfolge.
+Andere Länder veröffentlichen weniger, und was sie veröffentlichen, zählt Verschiedenes. In der Schweiz rechnen Psychologinnen und Psychologen seit 2022 auf ärztliche Anordnung selbst mit der obligatorischen Krankenpflegeversicherung ab, nicht mehr als Angestellte eines Arztes; die Umstellung war 2023 abgeschlossen, als die Schweizer Ausgaben bei den sonstigen Gesundheitsberufen sprunghaft stiegen. Die Psychotherapie machte 2024 {value psySwissShare}[] davon aus, {value psySwissPps}[] je Einwohner. Der Betrag ist das, was unter der obligatorischen Versicherung abgerechnet wurde, einschließlich dessen, was die Patienten als Kostenbeteiligung selbst zahlen; der Betrag für 2024 ist geschätzt; und er enthält die Psychotherapie der Spitalambulatorien, die {value swissHospitalPercent}[] davon abrechneten und die die Rechnung bei den Krankenhäusern zählt. Zählt man nur, was Psychotherapeuten aus eigener Praxis abrechneten, beträgt der Anteil etwa {value psySwissSharePractices}[]. Die österreichischen Sozialversicherungsträger gaben nach einer einzelnen Zahl des Psychotherapeutenverbands, deren Umfang nicht klar ist, 2022 {value psyAustriaShare}[] dessen für Psychotherapie aus, was Österreich bei den sonstigen Gesundheitsberufen ausgab, {value psyAustriaPps}[] je Einwohner; Österreicher bezahlen einen großen Teil ihrer Psychotherapie selbst, mit einem Zuschuss ihrer Versicherung. Für die anderen gibt es keine vergleichbare Reihe. In den Niederlanden wird die psychologische Grundversorgung durch Psychologen seit 2022, als sich ihre Vergütung änderte, nicht mehr gesondert gezählt; das französische Programm erstatteter Sitzungen bei Psychologen meldet seit 2022 nur seine Summen; die englischen Talking Therapies sind Dienste des National Health Service, keine Praxen; und für die nordischen Länder wurden keine solchen Zahlen gefunden. Die Tabelle ist daher ein grober Anhaltspunkt, keine Rangfolge.
 
 :::figure psychotherapyTable
 Die von der öffentlichen Versicherung bezahlte Psychotherapie, als Anteil an den Ausgaben jedes Landes in den Praxen sonstiger Gesundheitsberufe und in KKS je Einwohner, im letzten Jahr mit beiden Angaben. Gezählt wird nur die öffentliche Versicherung, während die Ausgaben bei den sonstigen Gesundheitsberufen alle Zahler umfassen.
@@ -3891,28 +3906,28 @@ Die von der öffentlichen Versicherung bezahlte Psychotherapie, als Anteil an de
 anchor := "who-pays-and-who-goes-without"
 %%%
 
-Was Deutschland für sein Geld erhält, ist ein leichter Zugang. Nur {value focusUnmet}[] der Menschen in Deutschland verzichteten auf eine Untersuchung, die sie brauchten, gegenüber {value performerUnmet}[] in den leistungsstarken Ländern, und die Haushalte zahlen {value focusOutOfPocket}[] der Kosten selbst, gegenüber {value performerOutOfPocket}[]. Einen Teil dessen, was die leistungsstarken Länder sparen, zahlen ihre Patienten am Schalter oder mit Warten.
+Was Deutschland für sein Geld erhält, ist ein leichter Zugang. Nur {value focusUnmet}[] der Menschen in Deutschland verzichteten auf eine ärztliche Untersuchung, die sie brauchten, gegenüber {value performerUnmet}[] in den leistungsstarken Ländern, und die Haushalte zahlen {value focusOutOfPocket}[] der Kosten selbst, gegenüber {value performerOutOfPocket}[]. Einen Teil dessen, was die leistungsstarken Länder sparen, zahlen ihre Patienten aus eigener Tasche oder mit Wartezeit.
 
 :::figure outOfPocket
 Der Anteil der Gesundheitsausgaben, den die Haushalte bei der Behandlung selbst zahlen.
 :::
 
 :::figure unmet
-Personen ab 16 Jahren, die eine Untersuchung gebraucht, aber nicht erhalten haben.
+Personen ab 16 Jahren, die eine ärztliche Untersuchung gebraucht, aber nicht erhalten haben.
 :::
 
 :::figure unmetReasons
-Der Anteil der Menschen, die eine Untersuchung gebraucht, aber nicht erhalten haben, nach dem Hauptgrund, den sie angaben, im letzten Jahr jedes Landes.
+Der Anteil der Menschen, die eine ärztliche Untersuchung gebraucht, aber nicht erhalten haben, nach dem Hauptgrund, den sie angaben, im letzten Jahr jedes Landes.
 :::
 
-Aus keinem der beiden Gründe verzichten Menschen in Deutschland oft: {value unmetCostFocus}[] wegen der Kosten, gegenüber einem Median von {value unmetCostMedian}[], und {value unmetWaitingFocus}[] wegen der Wartezeit, gegenüber {value unmetWaitingMedian}[] ({value unmetWaitingRank}[] vom besten Wert an). Der dritte Grund, die Entfernung, spielt in Deutschland fast keine Rolle: {value unmetDistanceFocus}[]. Die Anteile sind klein, und ebenso die Stichproben dahinter: Eurostat kennzeichnet die deutschen Werte als wenig verlässlich, {value unreliableYears}[]. Der ungedeckte Bedarf wegen Wartezeiten veränderte sich von {value waitingRecent}[]. Die Erhebung zählt nur den Bedarf, den die Menschen empfanden und der nicht gedeckt wurde; über die Qualität der Versorgung, die sie erhielten, sagt sie nichts.
+Aus keinem der beiden Gründe verzichten Menschen in Deutschland oft: {value unmetCostFocus}[] wegen der Kosten, gegenüber einem Median von {value unmetCostMedian}[], und {value unmetWaitingFocus}[] wegen der Wartezeit, gegenüber {value unmetWaitingMedian}[] ({value unmetWaitingRank}[] vom besten Wert an). Der dritte Grund, die Entfernung, spielt in Deutschland fast keine Rolle: {value unmetDistanceFocus}[]. Die Anteile sind klein, und ebenso die Stichproben dahinter: Eurostat kennzeichnet die deutschen Werte als wenig verlässlich, und zwar {value unreliableYears}[]. Der ungedeckte Bedarf wegen Wartezeiten veränderte sich von {value waitingRecent}[]. Die Erhebung zählt nur den Bedarf, den die Menschen empfanden und der nicht gedeckt wurde; über die Qualität der Versorgung, die sie erhielten, sagt sie nichts.
 
 # Jenseits der behandelbaren Sterblichkeit
 %%%
 anchor := "beyond-treatable-mortality"
 %%%
 
-Die behandelbare Sterblichkeit misst eines von dem, was ein Gesundheitssystem tut. Andere Maße betrachten, wie lange die Menschen in guter Gesundheit leben, wie viele durch ihre Gesundheit eingeschränkt sind und wie viel Arbeit Krankheit kostet. Jedes stammt aus einer eigenen Quelle und hat eigene Schwächen, und keines ist für sich ein Urteil. Zwei Schwächen wiegen für Deutschland am schwersten. Die Erhebung hinter den gesunden Lebensjahren, der Einschränkung, der selbst eingeschätzten Gesundheit und dem ungedeckten Bedarf ging 2020 im Mikrozensus auf, und Eurostat kennzeichnet seither Brüche in den deutschen Reihen. Ein solcher Bruch veraltet nicht; ein Maß mit einem Bruch wird daher nur verglichen, wo der Wert Deutschlands von 2019, vor dem Übergang, auf derselben Seite des Medians liegt wie sein letzter Wert, sodass der Bruch nicht entscheiden kann, ob Deutschland besser oder schlechter abschneidet. Diese Prüfung bestehen: {value metricsBreakKept}[]; nicht bestehen: {value metricsBroken}[]. Und Fehlzeiten sind nicht besser, weil sie niedrig sind.
+Die behandelbare Sterblichkeit misst eines von dem, was ein Gesundheitssystem tut. Andere Maße betrachten, wie lange die Menschen in guter Gesundheit leben, wie viele durch ihre Gesundheit eingeschränkt sind und wie viel Arbeit Krankheit kostet. Jedes stammt aus einer eigenen Quelle und hat eigene Schwächen, und keines ist für sich ein Urteil. Zwei Schwächen wiegen für Deutschland am schwersten. Die Erhebung hinter den gesunden Lebensjahren, der Einschränkung, der selbst eingeschätzten Gesundheit und dem ungedeckten Bedarf ging 2020 im Mikrozensus auf, und Eurostat kennzeichnet seither Brüche in den deutschen Reihen. Ein solcher Bruch wächst sich nicht aus; ein Maß mit einem Bruch wird daher nur verglichen, wo der Wert Deutschlands von 2019, vor dem Übergang, auf derselben Seite des Medians liegt wie sein letzter Wert, sodass der Bruch nicht entscheiden kann, ob Deutschland besser oder schlechter abschneidet. Diese Prüfung bestehen: {value metricsBreakKept}[]; nicht bestehen: {value metricsBroken}[]. Und Fehlzeiten sind nicht besser, weil sie niedrig sind.
 
 :::figure scorecard
 Der letzte Wert Deutschlands bei jedem Maß, der Median der verglichenen Länder und sein Rang vom besten Wert an. Die nächsten beiden Spalten geben an, wie weit Deutschland von der Regressionsgeraden des Maßes auf die Ausgaben je Einwohner liegt, in KKS und in Löhnen, mit umgekehrtem Vorzeichen, wo nötig, sodass eine positive Zahl besser ist, als die Ausgaben erwarten lassen. Die letzte Spalte sagt, ob das Maß für Deutschland vergleichbar ist. Wo die deutsche Reihe nach dem Übergang der Erhebung in den Mikrozensus 2020 bricht, ist zur Prüfung der Rang angegeben, den Deutschland mit seinem Wert von 2019, vor dem Übergang, hätte; das Maß wird nur verglichen, wenn dieser Wert auf derselben Seite des Medians liegt wie der letzte. Die Fehlzeiten sind nur zur Einordnung gezeigt.
@@ -3920,7 +3935,7 @@ Der letzte Wert Deutschlands bei jedem Maß, der Median der verglichenen Länder
 
 Die Lebenserwartung bei Geburt beträgt in Deutschland {value lifeFocus}[], gegenüber einem Median von {value lifeMedian}[] ({value lifeRank}[]). Bei der durch Prävention vermeidbaren Sterblichkeit, den Todesfällen, die öffentliche Gesundheit und Prävention hätten vermeiden können, steht Deutschland auf {value preventableRank}[] vom besten Wert an; bei der behandelbaren Sterblichkeit auf {value treatableRank}[]. Diese drei werden aus den Sterberegistern berechnet, in jedem Land nach denselben Regeln.
 
-Die gesunden Lebensjahre nicht. Sie verbinden die Sterberaten mit den Antworten auf die Frage nach der Einschränkung, unten, und erben deren Schwächen, in Deutschland vor allem den Übergang der Erhebung in den Mikrozensus. Die letzten deutschen Werte sind {value hlyFocus}[] bei Geburt, gegenüber einem Median von {value hlyMedian}[] ({value hlyRank}[]), und {value hly65Focus}[] mit 65, gegenüber {value hly65Median}[] ({value hly65Rank}[]). Doch die eigene Reihe bei Geburt ging von {value hlyBreak}[]; mit 65 von {value hly65Break}[]. Eine Veränderung dieser Größe in einem Jahr, das Eurostat als Bruch kennzeichnet, sagt mehr über die Erhebung als über die Gesundheit. Mit seinen Werten von 2019 stünde Deutschland bei Geburt {value hlyPreBreak}[] und mit 65 {value hly65PreBreak}[]. Weder sein letzter Rang noch der von 2019 lässt sich für bare Münze nehmen, und der Vergleich unten zählt keinen von beiden.
+Für die gesunden Lebensjahre gilt das nicht. Sie verbinden die Sterberaten mit den Antworten auf die Frage nach der Einschränkung, unten, und erben deren Schwächen, in Deutschland vor allem den Übergang der Erhebung in den Mikrozensus. Die letzten deutschen Werte sind {value hlyFocus}[] bei Geburt, gegenüber einem Median von {value hlyMedian}[] ({value hlyRank}[]), und {value hly65Focus}[] mit 65, gegenüber {value hly65Median}[] ({value hly65Rank}[]). Doch ihre eigene Reihe bei Geburt ging von {value hlyBreak}[]; mit 65 von {value hly65Break}[]. Eine so große Veränderung binnen eines Jahres, in einem Jahr, das Eurostat als Bruch kennzeichnet, sagt mehr über die Erhebung als über die Gesundheit. Mit seinen Werten von 2019 stünde Deutschland bei Geburt {value hlyPreBreak}[], und mit 65 {value hly65PreBreak}[]. Weder sein letzter Rang noch der von 2019 lässt sich für bare Münze nehmen, und der Vergleich unten zählt keinen von beiden.
 
 :::figure costHealthyYears
 Die Ausgaben je Einwohner jedes Landes und die Jahre, die eine Person mit 65 noch ohne Einschränkung erwarten kann, mit der Regressionsgeraden, den Medianen und der Grenze. Der Wert Deutschlands ist wegen der Brüche in seiner Reihe nicht mit den anderen vergleichbar.
@@ -3958,7 +3973,7 @@ Ausgaben und Einschränkung im Alltag.
 anchor := "sick-leave"
 %%%
 
-Die OECD zählt die Wochen krankheitsbedingter Fehlzeit je Vollzeitbeschäftigten aus den Arbeitskräfteerhebungen: was Beschäftigte über ihre Abwesenheit in der Woche angeben, nach der die Erhebung fragt, ganze und angebrochene Wochen zusammen. Es sind nicht die Aufzeichnungen dessen, was Versicherungen oder Arbeitgeber zahlen. Beschäftigte in Deutschland fehlten {value sickLeaveFocus}[] im Jahr, etwa {value sickLeaveDays}[], gegenüber einem Median von {value sickLeaveMedian}[]: {value sickLeavePlace}[] von den wenigsten an. Die deutsche Reihe hat eine Lücke, wo die Arbeitskräfteerhebung in den Mikrozensus überging: {value sickLeaveGap}[], ein Rückgang, den die Änderung der Erhebung besser erklärt als eine Änderung der Gesundheit. Danach ging sie von {value sickLeave2023}[]. Von 2022 auf 2023 sanken die Fehlzeiten in {value sickLeaveOthers2023}[]. Die deutschen Fehlzeiten haben seither {value sickLeaveLevels}[] erreicht, den letzten Jahren vor der Lücke. Ob die niedrigen Werte von 2021 und 2022 eher zu den ersten Jahren des Mikrozensus als zur Gesundheit gehören, lässt sich der Reihe nicht entnehmen. Die elektronische Arbeitsunfähigkeitsbescheinigung von 2023 erklärt den Anstieg nicht, da eine Antwort in der Erhebung nicht von ihr abhängt.
+Die OECD zählt die Wochen krankheitsbedingter Fehlzeit je Vollzeitbeschäftigten aus den Arbeitskräfteerhebungen: was Beschäftigte über ihre Abwesenheit in der Woche angeben, nach der die Erhebung fragt, ganze und angebrochene Wochen zusammen. Es sind nicht die Aufzeichnungen dessen, was Versicherungen oder Arbeitgeber zahlen. Beschäftigte in Deutschland fehlten {value sickLeaveFocus}[] im Jahr, etwa {value sickLeaveDays}[], gegenüber einem Median von {value sickLeaveMedian}[]: {value sickLeavePlace}[], von den wenigsten an gezählt. Die deutsche Reihe hat eine Lücke, wo die Arbeitskräfteerhebung in den Mikrozensus überging: {value sickLeaveGap}[], ein Rückgang, den die Änderung der Erhebung besser erklärt als eine Änderung der Gesundheit. Danach ging sie von {value sickLeave2023}[]. Von 2022 auf 2023 sanken die Fehlzeiten in {value sickLeaveOthers2023}[]. Seither liegen die deutschen Fehlzeiten bei {value sickLeaveLevels}[], den letzten Jahren vor der Lücke. Ob die niedrigen Werte von 2021 und 2022 eher zu den ersten Jahren des Mikrozensus als zur Gesundheit gehören, lässt sich der Reihe nicht entnehmen. Die elektronische Arbeitsunfähigkeitsbescheinigung von 2023 erklärt den Anstieg nicht, da eine Antwort in der Erhebung nicht von ihr abhängt.
 
 Fehlzeiten messen die Regeln und Gepflogenheiten des Arbeitsmarkts ebenso wie die Gesundheit. In Deutschland zahlen die Arbeitgeber bei einer Krankheit bis zu sechs Wochen den vollen Lohn, ohne Karenztage, sobald das Arbeitsverhältnis vier Wochen besteht ([§ 3](https://www.gesetze-im-internet.de/entgfg/__3.html) und [§ 4](https://www.gesetze-im-internet.de/entgfg/__4.html) des Entgeltfortzahlungsgesetzes); wo das Krankengeld erst nach Karenztagen einsetzt oder weniger zahlt, gehen mehr Menschen krank zur Arbeit. Das ändert, wie viel Fehlzeit sie nehmen, nicht, wie die Erhebung sie zählt. Ein niedriger Wert ist an sich nicht besser: Wer krank arbeitet, ist dadurch nicht gesünder. Die Fehlzeiten sind daher nur zur Einordnung gezeigt: Sie werden von den wenigsten an eingeordnet, nicht vom besten Wert an, nicht den Ausgaben gegenübergestellt und zählen nicht zu den Maßen, bei denen Deutschland besser oder schlechter abschneidet.
 
@@ -3977,7 +3992,7 @@ anchor := "functioning"
 
 Eine Skala des Funktionsniveaus von 1 bis 100, auf der 100 bedeutet, ohne Schwierigkeiten arbeiten und unter anderen leben zu können, gibt es: die Global Assessment of Functioning (GAF), Achse V der vierten Auflage des amerikanischen Handbuchs psychischer Störungen, DSM-IV, die in der deutschen Psychiatrie, Psychosomatik und Rehabilitation noch verwendet wird. Ihr Nachfolger im DSM-5 ist der Fragebogen der WHO zur Behinderung, WHODAS 2.0. Der Barthel-Index reicht von 0 bis 100, misst aber nur die Selbständigkeit im Alltag; der Grad der Behinderung (GdB) des deutschen Rechts reicht von 20 bis 100, in umgekehrter Richtung. Den GAF-Wert schätzt ein Kliniker bei Patienten ein; es gibt daher keine Zahlen für ganze Bevölkerungen und keine, nach denen sich Länder vergleichen ließen; das nächste Maß für Bevölkerungen ist der Anteil der im Alltag Eingeschränkten, oben.
 
-Es gibt Studien an Patienten. Eine deutsche Studie mit dem GAF begleitete Versicherte der Techniker Krankenkasse, einer großen Krankenkasse, von 2005 bis 2009 durch eine ambulante Psychotherapie. Bei den {value gafPatients}[] Patienten, die ihre Therapeuten zu Beginn und am Ende einschätzten, stieg der GAF-Wert von {value gafBefore}[] auf {value gafAfter}[], um {value gafChange}[]. Der Anteil der Arbeitsfähigen, zu beiden Zeitpunkten für {value ablePatients}[] Patienten erfasst, ging von {value ableBefore}[] auf {value ableAfter}[]. Gezählt werden nur Patienten, die zu beiden Zeitpunkten eingeschätzt wurden: Wer die Therapie abbrach oder an ihrem Ende nicht eingeschätzt wurde, fehlt, und da es diesen Patienten wahrscheinlich schlechter erging, ist die Veränderung nach oben verzerrt. Es ist ein Vorher-nachher-Vergleich, kein Vergleich mit unbehandelten Patienten, und die Therapeuten schätzten ihre eigenen Patienten ein. Die Studie war ein Versuch mit Rückmeldung, bei dem die Therapeuten der einen Gruppe Berichte über den Fortschritt ihrer Patienten erhielten; den GAF-Wert hob das nicht: {value gafEndGap}[] (p = {value gafEndP}[] in der Studie). Die Evaluationen der Psychotherapiereform von 2017, vom Innovationsfonds des Gemeinsamen Bundesausschusses finanziert, berichten den GAF-Wert nicht.
+Es gibt Studien an Patienten. Eine deutsche Studie mit der GAF-Skala begleitete Versicherte der Techniker Krankenkasse, einer großen Krankenkasse, von 2005 bis 2009 durch eine ambulante Psychotherapie. Bei den {value gafPatients}[] Patienten, die von ihren Therapeuten zu Beginn und am Ende eingeschätzt wurden, stieg der GAF-Wert von {value gafBefore}[] auf {value gafAfter}[], um {value gafChange}[]. Der Anteil der Arbeitsfähigen, zu beiden Zeitpunkten für {value ablePatients}[] Patienten erfasst, ging von {value ableBefore}[] auf {value ableAfter}[]. Gezählt werden nur Patienten, die zu beiden Zeitpunkten eingeschätzt wurden: Wer die Therapie abbrach oder an ihrem Ende nicht eingeschätzt wurde, fehlt, und da es diesen Patienten wahrscheinlich schlechter erging, ist die Veränderung nach oben verzerrt. Es ist ein Vorher-nachher-Vergleich, kein Vergleich mit unbehandelten Patienten, und die Therapeuten schätzten ihre eigenen Patienten ein. Die Studie prüfte die Wirkung von Rückmeldungen: Die Therapeuten der einen Gruppe erhielten Berichte über den Fortschritt ihrer Patienten; den GAF-Wert hob das nicht: {value gafEndGap}[] (p = {value gafEndP}[] in der Studie). Die Evaluationen der Psychotherapiereform von 2017, vom Innovationsfonds des Gemeinsamen Bundesausschusses finanziert, weisen den GAF-Wert nicht aus.
 
 :::figure gafTable
 Das Funktionsniveau vor und nach ambulanter Psychotherapie, von den Therapeuten auf der GAF-Skala von 1 bis 100 eingeschätzt, und der Anteil der arbeitsfähigen Patienten, für die zu beiden Zeitpunkten eingeschätzten Patienten; die Studie erfasst beides für unterschiedlich viele Patienten. In einer Gruppe erhielten die Therapeuten während der Studie Rückmeldungen über den Fortschritt ihrer Patienten.
@@ -3988,20 +4003,20 @@ Das Funktionsniveau vor und nach ambulanter Psychotherapie, von den Therapeuten 
 anchor := "prevention"
 %%%
 
-Die durch Prävention vermeidbare Sterblichkeit, oben, zählt Todesfälle, die Prävention und öffentliche Gesundheit hätten vermeiden können. Was geben die Länder für Prävention aus, und gehen höhere Ausgaben mit weniger solchen Todesfällen einher? Die Gesundheitsausgabenrechnung zählt sie als eine Funktion, die Prävention: Programme, deren Hauptzweck es ist, Menschen vor Krankheit zu bewahren oder eine Krankheit früh zu erkennen. Sie teilt sie in sechs Arten von Programmen auf: Information, Aufklärung und Beratung; Impfungen; Früherkennung von Krankheiten, etwa Krebsfrüherkennung; Überwachung des Gesundheitszustands gesunder Menschen, etwa Gesundheitsuntersuchungen und arbeitsmedizinische Betreuung; epidemiologische Überwachung und Krankheitsbekämpfung; und Vorsorge für Katastrophen und Notlagen.
+Die durch Prävention vermeidbare Sterblichkeit, oben, zählt Todesfälle, die Prävention und öffentliche Gesundheit hätten vermeiden können. Was geben die Länder für Prävention aus, und gehen höhere Ausgaben mit weniger solchen Todesfällen einher? Die Gesundheitsausgabenrechnung zählt sie als eine Funktion, die Prävention: Programme, deren Hauptzweck es ist, Menschen vor Krankheit zu bewahren oder eine Krankheit früh zu erkennen. Sie teilt sie in sechs Arten von Programmen auf: Information, Aufklärung und Beratung; Impfungen; Früherkennung von Krankheiten, etwa Krebsfrüherkennung; Überwachung des Gesundheitszustands gesunder Menschen, etwa Gesundheitsuntersuchungen und arbeitsmedizinische Betreuung; epidemiologische Überwachung und Krankheitsbekämpfung; und Vorbereitung auf Katastrophen und Notfälle.
 
 Die Rechnung zählt weniger Prävention, als stattfindet, und sie zählt sie nicht überall gleich. Eine Umfrage unter den Korrespondenten der OECD ergab ([OECD Health Working Paper 101](https://doi.org/10.1787/f19e803c-en), Kasten 2), dass die Prävention in den meisten Ländern unterschätzt wird: Beratung und Routineuntersuchungen in einer gewöhnlichen Sprechstunde werden meist als kurative Behandlung gezählt, Impfungen außerhalb eines organisierten Programms ebenso, und manche Länder zählen die Laborarbeit der Früherkennung als Nebenleistung. Vorbeugende Arzneimittel, etwa gegen Bluthochdruck, werden als medizinische Güter gezählt, und die Arbeit der öffentlichen Gesundheit jenseits der Versorgung, etwa Lebensmittelsicherheit, Umweltschutz oder die Gesetze gegen das Rauchen, liegt außerhalb der Rechnung oder wird als Verwaltung gezählt. Die arbeitsmedizinische Betreuung wird als Überwachung des Gesundheitszustands gezählt und vor allem von den Arbeitgebern bezahlt, und mehrere Länder melden nichts von dem, was Arbeitgeber für Prävention zahlen, eher mangels Daten als mangels solcher Betreuung (Ziffer 40). Wie groß die Unterschiede der Verbuchung sind, ist nicht bekannt; sie können daher einen Teil des deutschen Vorsprungs unten erklären, namentlich bei der epidemiologischen Überwachung und Krankheitsbekämpfung und bei der Überwachung des Gesundheitszustands, zu der die arbeitsmedizinische Betreuung gehört.
 
-Im Jahr {value preventionYearText}[] gab Deutschland je Einwohner {value prevFocus}[] für Prävention aus, gegenüber einem Median von {value prevMedian}[]: {value prevRank}[] von den höchsten an, {value prevAbove}[]. {value prevBreaks}[]. Das waren {value prevShare}[] seiner Gesundheitsausgaben, gegenüber einem Median von {value prevShareMedian}[] ({value prevShareRank}[]). Seit 2020 enthalten die Zahlen die Kosten der Pandemie, da Tests und Impfungen gegen COVID-19 großenteils als Prävention gezählt werden. Die deutschen Präventionsausgaben erreichten ihren Höchststand mit {value prevPeak}[]. Für dieses Jahr zählen die nachrichtlichen Positionen von Eurostat {value covidPart}[]; die Positionen zählen die Kosten der Pandemie, wo immer sie verbucht sind, nicht alles davon ist also Prävention. In Deutschland wuchsen bis zu diesem Jahr am stärksten {value partGrowthPeak}[]: Deutschland scheint die Tests als Früherkennung von Krankheiten zu verbuchen. {value prevMissing}[].
+Im Jahr {value preventionYearText}[] gab Deutschland je Einwohner {value prevFocus}[] für Prävention aus, gegenüber einem Median von {value prevMedian}[]: {value prevRank}[], von den höchsten an gezählt, {value prevAbove}[]. {value prevBreaks}[]. Das waren {value prevShare}[] seiner Gesundheitsausgaben, gegenüber einem Median von {value prevShareMedian}[] ({value prevShareRank}[]). Seit 2020 enthalten die Zahlen die Kosten der Pandemie, da Tests und Impfungen gegen COVID-19 großenteils als Prävention gezählt werden. Die deutschen Präventionsausgaben erreichten ihren Höchststand mit {value prevPeak}[]. Für dieses Jahr zählen die nachrichtlichen Positionen von Eurostat {value covidPart}[]; die Positionen zählen die Kosten der Pandemie, wo immer sie verbucht sind; nicht alles davon ist also Prävention. Am stärksten wuchsen in Deutschland bis zu diesem Jahr die Arten {value partGrowthPeak}[]: Deutschland scheint die Tests als Früherkennung von Krankheiten zu verbuchen. {value prevMissing}[].
 
-Vor der Pandemie, im Jahr {value beforePandemicText}[], gab Deutschland je Einwohner {value prevFocus2019}[] für Prävention aus, gegenüber einem Median von {value prevMedian2019}[]: {value prevRank2019}[] von den höchsten an, {value prevAbove2019}[]. Sein Anteil an den Gesundheitsausgaben betrug {value prevShare2019}[], gegenüber {value prevShareMedian2019}[] ({value prevShareRank2019}[]). Deutschland gibt je Einwohner viel für Prävention aus, wie es viel für Gesundheit ausgibt: Bei den Gesundheitsausgaben je Einwohner stand es in diesem Jahr auf {value spendingRank2019}[]. In Landeswährung gerechnet und mit den Verbraucherpreisen deflationiert, veränderten sich seine Präventionsausgaben je Einwohner von {value beforePandemicText}[] bis {value preventionYearText}[] um {value prevRealChange}[], seine Gesundheitsausgaben insgesamt um {value healthRealChange}[].
+Vor der Pandemie, im Jahr {value beforePandemicText}[], gab Deutschland je Einwohner {value prevFocus2019}[] für Prävention aus, gegenüber einem Median von {value prevMedian2019}[]: {value prevRank2019}[], von den höchsten an gezählt, {value prevAbove2019}[]. Sein Anteil an den Gesundheitsausgaben betrug {value prevShare2019}[], gegenüber {value prevShareMedian2019}[] ({value prevShareRank2019}[]). Deutschland gibt je Einwohner viel für Prävention aus, wie es viel für Gesundheit ausgibt: Bei den Gesundheitsausgaben je Einwohner stand es in diesem Jahr auf {value spendingRank2019}[]. In Landeswährung gerechnet und mit den Verbraucherpreisen bereinigt, veränderten sich seine Präventionsausgaben je Einwohner von {value beforePandemicText}[] bis {value preventionYearText}[] um {value prevRealChange}[], seine Gesundheitsausgaben insgesamt um {value healthRealChange}[].
 
 :::figure preventionTable
 Die Präventionsausgaben Deutschlands je Einwohner in KKS und als Anteil an seinen Gesundheitsausgaben, der Median der Länder, die sie für das Jahr melden, und der Rang Deutschlands von den höchsten an. Die Jahre ab 2020 enthalten die Kosten der Tests und Impfungen gegen COVID-19.
 :::
 
 :::figure preventionOverTime
-Die Präventionsausgaben als Anteil an den Gesundheitsausgaben, für Deutschland, die leistungsstarken Länder und den Median der Länder, die sie für das jeweilige Jahr melden. Der Anstieg von 2020 bis {value prevPeakYear}[] sind vor allem die Kosten der Pandemie.
+Die Präventionsausgaben als Anteil an den Gesundheitsausgaben, für Deutschland, die leistungsstarken Länder und den Median der Länder, die sie für das jeweilige Jahr melden. Der Anstieg von 2020 bis {value prevPeakYear}[] geht vor allem auf die Kosten der Pandemie zurück.
 :::
 
 ## Wofür das Geld ausgegeben wird
@@ -4010,14 +4025,14 @@ anchor := "what-the-money-pays-for"
 %%%
 
 :::figure preventionByPart
-Präventionsausgaben je Einwohner nach Art des Programms, im Jahr {value beforePandemicText}[], vor der Pandemie. Wo ein Land die Arten nicht oder nicht alle meldet, ist der Rest als nicht aufgeteilt gezeigt, ebenso die sechste Art, die Vorsorge für Katastrophen und Notlagen, die Deutschland nicht meldet; die Länder verbuchen zudem dasselbe Programm unter verschiedenen Arten.
+Präventionsausgaben je Einwohner nach Art des Programms, im Jahr {value beforePandemicText}[], vor der Pandemie. Wo ein Land die Arten nicht oder nicht alle meldet, ist der Rest als nicht aufgeteilt gezeigt, ebenso die sechste Art, die Vorbereitung auf Katastrophen und Notfälle, die Deutschland nicht meldet; die Länder verbuchen zudem dasselbe Programm unter verschiedenen Arten.
 :::
 
 :::figure preventionPartTable
 Die Ausgaben Deutschlands je Einwohner für jede Art der Prävention in KKS, der Median der Länder, die die Art melden, und der Rang Deutschlands von den höchsten an, vor der Pandemie und im letzten Jahr.
 :::
 
-Vor der Pandemie gab Deutschland mehr aus als der Median für {value partsAboveMedian}[]. Von {value beforePandemicText}[] bis {value preventionYearText}[] wuchs in Deutschland am stärksten: {value partGrowth}[].
+Vor der Pandemie gab Deutschland mehr aus als der Median für {value partsAboveMedian}[]. Von {value beforePandemicText}[] bis {value preventionYearText}[] wuchs in Deutschland am stärksten die Art {value partGrowth}[].
 
 :::figure preventionByPartLatest
 Dasselbe im letzten Jahr.
@@ -4028,7 +4043,7 @@ Dasselbe im letzten Jahr.
 anchor := "who-pays-for-it"
 %%%
 
-Im Jahr {value preventionYearText}[] zahlte die Pflichtversicherung, in Deutschland vor allem die gesetzliche Krankenversicherung, {value insuranceShare}[] der deutschen Präventionsausgaben ({value insuranceShare2019}[] im Jahr {value beforePandemicText}[]) und Bund, Länder und Gemeinden {value governmentShare}[] ({value governmentShare2019}[] im Jahr {value beforePandemicText}[], {value governmentSharePeak}[]). Die Arbeitgeber zahlten {value employerShare}[], vor allem für die arbeitsmedizinische Betreuung. Über die Länder, die ihn melden, betrug der Median des Arbeitgeberanteils {value employerShareMedian}[]. Wo ein Land zählt, was die Arbeitgeber zahlen, und ein anderes nicht, sind die beiden nicht gleich.
+Im Jahr {value preventionYearText}[] zahlte die Pflichtversicherung, in Deutschland vor allem die gesetzliche Krankenversicherung, {value insuranceShare}[] der deutschen Präventionsausgaben ({value insuranceShare2019}[] im Jahr {value beforePandemicText}[]) und Bund, Länder und Gemeinden {value governmentShare}[] ({value governmentShare2019}[] im Jahr {value beforePandemicText}[], {value governmentSharePeak}[]). Die Arbeitgeber zahlten {value employerShare}[], vor allem für die arbeitsmedizinische Betreuung. Über die Länder, die ihn melden, betrug der Median des Arbeitgeberanteils {value employerShareMedian}[]. Wo ein Land zählt, was die Arbeitgeber zahlen, und ein anderes nicht, sind die beiden nicht vergleichbar.
 
 :::figure preventionByPayer
 Präventionsausgaben je Einwohner nach Zahler, im Jahr {value preventionYearText}[]: staatliche Systeme, Pflichtkrankenversicherung, Arbeitgeber und die Haushalte direkt; der Rest sind freiwillige Versicherungen, gemeinnützige Organisationen, die übrige Welt (System HF.4, etwa aus dem Ausland bezahlte Versorgung) und unbekannte Zahler.
@@ -4039,19 +4054,19 @@ Präventionsausgaben je Einwohner nach Zahler, im Jahr {value preventionYearText
 anchor := "prevention-and-preventable-deaths"
 %%%
 
-Der Vergleich mit den Ergebnissen wird im Jahr {value beforePandemicText}[] angestellt, vor der Pandemie, als weder die Präventionsausgaben noch die Sterblichkeit die Kosten und die Todesfälle von COVID-19 enthielten. In diesem Jahr verlor Deutschland vor dem Alter von 75 Jahren {value prevMortalityFocus}[] von 100.000 Menschen an durch Prävention vermeidbare Ursachen, gegenüber einem Median von {value prevMortalityMedian}[]: {value prevMortalityRank}[] vom niedrigsten Wert an.
+Der Vergleich mit den Ergebnissen wird im Jahr {value beforePandemicText}[] angestellt, vor der Pandemie, als weder die Präventionsausgaben noch die Sterblichkeit die Kosten und die Todesfälle von COVID-19 enthielten. In diesem Jahr verlor Deutschland vor dem Alter von 75 Jahren {value prevMortalityFocus}[] von 100.000 Menschen an durch Prävention vermeidbare Ursachen, gegenüber einem Median von {value prevMortalityMedian}[]: {value prevMortalityRank}[], vom niedrigsten Wert an gezählt.
 
 :::figure preventionMortality
-Jeder Punkt ist ein Land, im Jahr {value beforePandemicText}[]. Die gestrichelte Kurve ist die {model "health-regression"}[Regressionsgerade] der durch Prävention vermeidbaren Sterblichkeit auf den Logarithmus der Präventionsausgaben je Einwohner; die gestrichelten geraden Linien sind die Mediane; die Stufenlinie verbindet die Länder, die kein anderes Land zugleich mit niedrigeren Präventionsausgaben und niedrigerer vermeidbarer Sterblichkeit übertrifft.
+Jeder Punkt ist ein Land, im Jahr {value beforePandemicText}[]. Die gestrichelte Kurve ist die {model "health-regression"}[Regressionsgerade] der durch Prävention vermeidbaren Sterblichkeit auf den Logarithmus der Präventionsausgaben je Einwohner; die gestrichelten geraden Linien sind die Mediane; die Stufenlinie verbindet die Länder, die kein anderes Land zugleich mit niedrigeren Präventionsausgaben und niedrigerer durch Prävention vermeidbarer Sterblichkeit übertrifft.
 :::
 
-Über die Länder gehen höhere Präventionsausgaben je Einwohner bei einer Verdopplung mit {value prevSlopePps}[] ({value prevFitPps}[]). Deutschland liegt {value prevFocusResidual}[]. Die Länder, die kein anderes zugleich bei beidem übertrifft, sind {value prevFrontier}[]. Weniger als Deutschland für Prävention ausgegeben und weniger Menschen an vermeidbare Ursachen verloren haben: {value prevCheaperBetter}[].
+Über die Länder hinweg gehen höhere Präventionsausgaben je Einwohner bei einer Verdopplung mit {value prevSlopePps}[] ({value prevFitPps}[]). Deutschland liegt {value prevFocusResidual}[]. Die Länder, die kein anderes zugleich bei beidem übertrifft, sind {value prevFrontier}[]. Weniger als Deutschland für Prävention ausgegeben und weniger Menschen an durch Prävention vermeidbare Ursachen verloren haben: {value prevCheaperBetter}[].
 
 :::figure preventionMortalityWages
 Dasselbe, mit den Präventionsausgaben als Anteil am durchschnittlichen Jahreslohn je Vollzeitbeschäftigten, beide in Landeswährung.
 :::
 
-{model "spending-in-wages"}[In Löhnen] gezählt, ist die Gerade {value prevFitWages}[], und Deutschland liegt {value prevFocusResidualWages}[]. Der Zusammenhang in KKS ist {value prevPartialFit}[]. Länder, die mehr für Gesundheit ausgeben, geben auch mehr für Prävention aus: Die Gesundheitsausgaben insgesamt erklären {value preventionWithTotal}[] der Streuung der Präventionsausgaben über die Länder, und sie erklären {value totalSpendingFit}[]. Als Anteil an den Gesundheitsausgaben gezählt, also das, was ein Land lieber der Prävention als anderer Versorgung gibt, geht mehr Prävention mit {value prevSlopeShare}[] vermeidbarer Sterblichkeit einher, aber die Gerade {value prevFitShare}[].
+{model "spending-in-wages"}[In Löhnen] gezählt, ist die Gerade {value prevFitWages}[], und Deutschland liegt {value prevFocusResidualWages}[]. Der Zusammenhang in KKS ist {value prevPartialFit}[]. Länder, die mehr für Gesundheit ausgeben, geben auch mehr für Prävention aus: Die Gesundheitsausgaben insgesamt erklären {value preventionWithTotal}[] der Streuung der Präventionsausgaben über die Länder, und sie erklären {value totalSpendingFit}[]. Als Anteil an den Gesundheitsausgaben gezählt, also das, was ein Land lieber der Prävention als anderer Versorgung gibt, geht mehr Prävention mit {value prevSlopeShare}[] durch Prävention vermeidbarer Sterblichkeit einher, aber die Gerade {value prevFitShare}[].
 
 :::figure preventionHealthyYears
 Präventionsausgaben je Einwohner und gesunde Lebensjahre bei Geburt, im Jahr {value beforePandemicText}[], bevor die deutsche Erhebung in den Mikrozensus überging.
@@ -4059,16 +4074,16 @@ Präventionsausgaben je Einwohner und gesunde Lebensjahre bei Geburt, im Jahr {v
 
 Die gesunden Lebensjahre bei Geburt, die {value beforePandemicText}[] vom Bruch der deutschen Erhebung noch nicht berührt sind, lassen sich ebenfalls vergleichen: Höhere Präventionsausgaben gehen mit {value prevHlyFit}[], und Deutschland liegt {value prevHlyResidual}[].
 
-Nichts davon zeigt, was Prävention bewirkt. Ein Vergleich von Ländern in einem Jahr kann die Wirkung der Prävention nicht von dem trennen, was sich sonst zwischen ihnen unterscheidet. Die durch Prävention vermeidbare Sterblichkeit ist vor allem eine Folge der Lebensweise: des Rauchens, des Trinkens, der Ernährung und Bewegung, der Verkehrssicherheit und der Arbeit, die Tabak- und Alkoholsteuern, Werbe- und Rauchverbote sowie Einkommen und Bildung weit stärker prägen als die Programme des Gesundheitssystems. Prävention wirkt zudem verzögert: Ein Früherkennungsprogramm oder eine Kampagne gegen das Rauchen rettet Leben Jahre oder Jahrzehnte später, und die Todesfälle von {value beforePandemicText}[] spiegeln die Gewohnheiten und die Versorgung der Jahre davor. Innerhalb der Jahre, die die Rechnung abdeckt, lässt sich die Verzögerung prüfen: {value prevLagFit}[]. Und was ein Land als Prävention zählt, zählt ein anderes als kurative Behandlung, sodass die verglichenen Ausgaben nicht ganz dasselbe sind. Dass Deutschland {value beforePandemicText}[] bei den Präventionsausgaben je Einwohner auf {value prevRank2019}[] und bei der vermeidbaren Sterblichkeit auf {value prevMortalityRank}[] stand, sagt ebenso viel darüber, was die Rechnung zählt und wie die Menschen in Deutschland leben, wie über das Geld.
+Nichts davon zeigt, was Prävention bewirkt. Ein Vergleich von Ländern in einem Jahr kann die Wirkung der Prävention nicht von dem trennen, was sich sonst zwischen ihnen unterscheidet. Die durch Prävention vermeidbare Sterblichkeit ist vor allem eine Folge der Lebensweise: des Rauchens, des Trinkens, der Ernährung und Bewegung, der Verkehrssicherheit und der Arbeit, die Tabak- und Alkoholsteuern, Vorschriften zu Werbung und Rauchen sowie Einkommen und Bildung weit stärker prägen als die Programme des Gesundheitssystems. Prävention wirkt zudem verzögert: Ein Früherkennungsprogramm oder eine Kampagne gegen das Rauchen rettet Leben Jahre oder Jahrzehnte später, und die Todesfälle von {value beforePandemicText}[] spiegeln die Gewohnheiten und die Versorgung der Jahre davor wider. Innerhalb der Jahre, die die Rechnung abdeckt, lässt sich die Verzögerung prüfen: {value prevLagFit}[]. Und was ein Land als Prävention zählt, zählt ein anderes als kurative Behandlung, sodass die verglichenen Ausgaben nicht ganz dasselbe sind. Dass Deutschland {value beforePandemicText}[] bei den Präventionsausgaben je Einwohner auf {value prevRank2019}[] und bei der durch Prävention vermeidbaren Sterblichkeit auf {value prevMortalityRank}[] stand, sagt ebenso viel darüber, was die Rechnung zählt und wie die Menschen in Deutschland leben, wie über das Geld.
 
 # Kauft das Geld Ergebnisse?
 %%%
 anchor := "does-the-money-buy-results"
 %%%
 
-Von den verglichenen Maßen sind nur zur Einordnung gezeigt: {value metricsContext}[]; bei diesen liegt der Wert Deutschlands von 2019, bevor seine Erhebung in den Mikrozensus überging, auf der anderen Seite des Medians als sein letzter Wert: {value metricsBroken}[]. Sie bleiben bei der Zählung außen vor. Bei den übrigen schneidet Deutschland besser ab als der Median bei {value metricsBetter}[] und schlechter bei {value metricsWorse}[]. Gemessen an dem, was seine Ausgaben erwarten lassen, schneidet es in KKS bei {value metricsAboveLinePps}[] besser ab und in Löhnen bei {value metricsAboveLineWages}[].
+Von den verglichenen Maßen werden {value metricsContext}[] nur zur Einordnung gezeigt. Bei den folgenden liegt der Wert Deutschlands von 2019, bevor seine Erhebung in den Mikrozensus überging, nicht auf derselben Seite des Medians wie sein letzter Wert: {value metricsBroken}[]. Sie bleiben bei der Zählung außen vor. Bei den übrigen schneidet Deutschland besser ab als der Median bei {value metricsBetter}[] und schlechter bei {value metricsWorse}[]. Gemessen an dem, was seine Ausgaben erwarten lassen, schneidet es in KKS bei {value metricsAboveLinePps}[] besser ab und in Löhnen bei {value metricsAboveLineWages}[].
 
-Dies ist ein Vergleich über Länder, jedes in einem Jahr, und er zeigt, was zusammengeht, nicht, was das deutsche Geld bewirkt. Die Sterblichkeit folgt der Lebensweise ebenso wie der Versorgung: Rauchen, Trinken und Ernährung unterscheiden sich zwischen den Ländern, und die durch Prävention vermeidbare Sterblichkeit ist schon ihrer Definition nach vor allem eine Frage der Prävention und der Lebensweise, nicht der Ausgaben für Behandlung. Der Vorteil beim Zugang ist echt, aber klein und weniger sicher, als sein Rang nahelegt. {value unmetCostFocus}[] der Menschen in Deutschland verzichteten aus Kostengründen auf Versorgung, gegenüber einem Median von {value unmetCostMedian}[]: ein Bruchteil eines Prozentpunkts. Gemessen an den Ausgaben in KKS liegt der deutsche ungedeckte Bedarf aus Kostengründen {value unmetCostLinePps}[] von der Geraden entfernt, fast auf ihr, und in Löhnen {value unmetCostLineWages}[]. Die Anteile sind so klein, dass Eurostat einige der deutschen als wenig verlässlich kennzeichnet; der ungedeckte Bedarf wegen Wartezeiten veränderte sich von {value waitingRecent}[], der ungedeckte Bedarf aus irgendeinem Grund von {value unmetRecent}[]. Was der Vergleich stützt, ist enger und beruht auf den Sterberegistern: Deutschland steht bei den Ausgaben je Einwohner auf {value focusSpendingRank}[], die Lebenserwartung beträgt {value lifeFocus}[] gegenüber einem Median von {value lifeMedian}[], und bei der behandelbaren Sterblichkeit steht es auf {value treatableRank}[], bei der durch Prävention vermeidbaren auf {value preventableRank}[].
+Dies ist ein Vergleich zwischen Ländern, jedes in einem Jahr, und er zeigt, was miteinander einhergeht, nicht, was das deutsche Geld bewirkt. Die Sterblichkeit folgt der Lebensweise ebenso wie der Versorgung: Rauchen, Trinken und Ernährung unterscheiden sich zwischen den Ländern, und die durch Prävention vermeidbare Sterblichkeit ist schon ihrer Definition nach vor allem eine Frage der Prävention und der Lebensweise, nicht der Ausgaben für Behandlung. Der Vorteil beim Zugang ist echt, aber klein und weniger sicher, als sein Rang nahelegt. {value unmetCostFocus}[] der Menschen in Deutschland verzichteten aus Kostengründen auf ärztliche Versorgung, gegenüber einem Median von {value unmetCostMedian}[]: ein Bruchteil eines Prozentpunkts. Gemessen an den Ausgaben in KKS liegt der deutsche ungedeckte Bedarf aus Kostengründen {value unmetCostLinePps}[] von der Geraden entfernt, fast auf ihr, und in Löhnen {value unmetCostLineWages}[]. Die Anteile sind so klein, dass Eurostat einige der deutschen als wenig verlässlich kennzeichnet; der ungedeckte Bedarf wegen Wartezeiten veränderte sich von {value waitingRecent}[], der ungedeckte Bedarf aus irgendeinem Grund von {value unmetRecent}[]. Was der Vergleich stützt, ist enger und beruht auf den Sterberegistern: Deutschland steht bei den Ausgaben je Einwohner auf {value focusSpendingRank}[], die Lebenserwartung beträgt {value lifeFocus}[] gegenüber einem Median von {value lifeMedian}[], und bei der behandelbaren Sterblichkeit steht es auf {value treatableRank}[], bei der durch Prävention vermeidbaren auf {value preventableRank}[].
 
 # Was dies zeigt und was nicht
 %%%
@@ -4077,11 +4092,11 @@ anchor := "what-this-shows-and-what-it-does-not"
 
 Deutschland steht bei den Gesundheitsausgaben je Einwohner auf {value focusSpendingRank}[], und seine Menschen sterben häufiger an behandelbaren Ursachen als in {value performerNames}[], die {value performerSpendingShare}[] davon ausgeben. Vom Unterschied im Geld sind die größten Teile die Langzeitpflege, die uneinheitlich gezählt wird, und die Versorgung im Krankenhaus, wo Deutschland {value hospitalBeyondPerformers}[]. Arzneimittel und Verwaltung tragen je einen kleineren Teil bei. Dafür warten die Menschen in Deutschland weniger und zahlen bei der Behandlung weniger selbst. In Löhnen statt in Kaufkraft gerechnet, behält das Bild seine Gestalt: Deutschland steht bei den Ausgaben auf {value focusRankWages}[] und liegt weiterhin {value focusResidualWages}[]. Außerhalb des Krankenhauses wird, was Deutschland über den Median hinaus ausgibt, vor allem für {value gapItems}[] ausgegeben, nicht für die ärztliche Versorgung.
 
-Deutschland gibt auch viel für Prävention aus: Vor der Pandemie stand es bei den Präventionsausgaben je Einwohner auf {value prevRank2019}[] und gab {value prevShare2019}[] seiner Gesundheitsausgaben dafür aus, gegenüber einem Median von {value prevShareMedian2019}[]. Über die Länder gehen höhere Präventionsausgaben je Einwohner bei einer Verdopplung mit {value prevSlopePps}[], doch Länder, die mehr für Gesundheit ausgeben, geben auch mehr für Prävention aus, und als Anteil an den Gesundheitsausgaben gezählt gilt für die Gerade: Sie {value prevFitShare}[]. Ein Vergleich eines Jahres kann nicht sagen, ob Prävention die Sterblichkeit senkt, was sie verzögert und gegen das Gewicht von Rauchen, Trinken und Ernährung täte, noch ob die deutsche Prävention zu gering oder für das Falsche ausgegeben ist; und er zählt nur, was die Gesundheitsausgabenrechnung Prävention nennt, was die Prävention in gewöhnlichen Sprechstunden und die Arbeit der öffentlichen Gesundheit jenseits der Versorgung weglässt.
+Deutschland gibt auch viel für Prävention aus: Vor der Pandemie stand es bei den Präventionsausgaben je Einwohner auf {value prevRank2019}[] und gab {value prevShare2019}[] seiner Gesundheitsausgaben dafür aus, gegenüber einem Median von {value prevShareMedian2019}[]. Über die Länder hinweg gehen höhere Präventionsausgaben je Einwohner bei einer Verdopplung mit {value prevSlopePps}[], doch Länder, die mehr für Gesundheit ausgeben, geben auch mehr für Prävention aus, und für die Anteile an den Gesundheitsausgaben gilt: Die Gerade {value prevFitShare}[]. Ein Vergleich eines Jahres kann nicht sagen, ob Prävention die Sterblichkeit senkt, was sie verzögert und gegen das Gewicht von Rauchen, Trinken und Ernährung täte, noch ob die deutsche Prävention zu gering ist oder für die falschen Dinge ausgegeben wird; und er zählt nur, was die Gesundheitsausgabenrechnung Prävention nennt, was die Prävention in gewöhnlichen Sprechstunden und die Arbeit der öffentlichen Gesundheit jenseits der Versorgung weglässt.
 
 Der Vergleich zeigt nicht, dass ein Abbau von Krankenhäusern Leben retten würde. Die behandelbare Sterblichkeit hängt von mehr ab als von der Versorgung: davon, wie früh die Menschen sie suchen, und von der Gesundheit, die sie mitbringen. Die durch Prävention vermeidbare Sterblichkeit, die Todesfälle, die Prävention und öffentliche Gesundheit hätten vermeiden können, beträgt in Deutschland {value focusPreventable}[] je 100.000 gegenüber {value performerPreventable}[] in den leistungsstarken Ländern. Dieser Abstand verweist darauf, wie die Menschen leben, nicht nur darauf, wie sie behandelt werden. Was der Vergleich zeigt, ist, dass eine niedrigere behandelbare Sterblichkeit als die deutsche anderswo mit {value performerSpendingShare}[] seiner Ausgaben erreicht wird, anders ausgegeben, obwohl über alle Länder höhere Ausgaben mit niedrigerer Sterblichkeit einhergehen.
 
-Die weiteren Maße lassen dieses Bild, wie es war. Bei den für Deutschland vergleichbaren schneidet es schlechter ab als der Median bei {value metricsWorse}[]. Ob die Menschen in Deutschland auch mehr Jahre durch ihre Gesundheit eingeschränkt verbringen, lässt sich nicht sagen, solange die deutsche Reihe der Erhebung bricht; und die Fehlzeiten sagen mehr über die Regeln der Entgeltfortzahlung als über die Gesundheit. Besser schneidet Deutschland bei {value metricsBetter}[] ab, mit knappem Vorsprung. Wie viel der Ausgaben außerhalb des Krankenhauses auf Psychotherapie entfällt, sagt die Gesundheitsausgabenrechnung nicht; in Deutschland sind es etwa {value psyFocusShareNonPhysician}[] dessen, was in den Praxen sonstiger Gesundheitsberufe ausgegeben wird. Die eine deutsche Studie zum Funktionsniveau fand die Patienten am Ende der Therapie besser als zu ihrem Beginn, ohne einen Vergleich, der sagen würde, wie viel davon die Therapie bewirkte.
+Die weiteren Maße lassen dieses Bild, wie es war. Bei den für Deutschland vergleichbaren schneidet es schlechter ab als der Median bei {value metricsWorse}[]. Ob die Menschen in Deutschland auch mehr Jahre durch ihre Gesundheit eingeschränkt verbringen, lässt sich nicht sagen, solange die deutsche Reihe der Erhebung bricht; und die Fehlzeiten sagen mehr über die Regeln der Entgeltfortzahlung als über die Gesundheit. Besser schneidet Deutschland bei {value metricsBetter}[] ab, mit knappem Vorsprung. Wie viel der Ausgaben außerhalb des Krankenhauses auf Psychotherapie entfällt, sagt die Gesundheitsausgabenrechnung nicht; in Deutschland sind es etwa {value psyFocusShareNonPhysician}[] dessen, was in den Praxen sonstiger Gesundheitsberufe ausgegeben wird. Die einzige deutsche Studie zum Funktionsniveau fand die Patienten am Ende der Therapie besser als zu ihrem Beginn, ohne einen Vergleich, der sagen würde, wie viel davon die Therapie bewirkte.
 :::::::
 
 def Polity.Analyses.Health.doc : Verso.Doc.VersoDoc Analysis := #doc (Analysis) "Health systems in Europe" =>
